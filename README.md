@@ -11,12 +11,14 @@ Paste a link, and Lyricards downloads the song, writes down its lyrics on your c
 - **Songs from a link**: YouTube, YouTube Music, SoundCloud, Bilibili, Niconico and most video sites. You can paste several links or a whole playlist at once, and a playlist is kept together as a collection.
 - **Lyrics written down offline**: Whisper (faster-whisper) runs on your PC, on the processor or an NVIDIA graphics card. When a video has people-made subtitles in the language, those are used instead, and English subtitles become the line-by-line translation.
 - **Other lyrics sources**: synced lyrics from LRCLIB, lyrics sites you choose, a page you link, or pasted text. Lyrics without timing are timed to the song automatically.
-- **Video or audio**: watch the music video with subtitles, or focus on the lyrics. Karaoke-style highlighting is optional.
+- **Video or audio**: watch the music video with subtitles (full screen too), or focus on the lyrics.
+- **Karaoke**: optional word-by-word fill timed to the singing, a two-line karaoke mode on the video, and a per-song sync nudge. An optional "clean vocals" step separates the voice from the music for better timing (fastest with an NVIDIA graphics card).
+- **Make it yours**: lyrics size, position (or drag them anywhere), background, karaoke colours and lyrics font.
 - **Readings**: furigana, pinyin and romanization, switched on or off per language.
 - **Stand-out words**: picked for your level from word-frequency data, with offline dictionaries (JMdict, CC-CEDICT, Kengdic, plus optional Wiktionary).
 - **Review**: spaced repetition with FSRS, with word, listening, fill-in-the-lyric, sentence and scene cards. Cards of the same word are spaced out.
 - **Anki**: export and import `.apkg` files, and sync through AnkiConnect.
-- **Video clips**: cut clips from links, local files or a Jellyfin server, with shadowing practice.
+- **Video clips**: cut clips from links, local files or a Jellyfin server, with shadowing practice. When you add a link, the app checks whether it's a song or a regular video.
 - **Translations**: a local AI through Ollama (free and private), DeepL or Microsoft Translator, switchable per song.
 - **App languages**: English, Français, 日本語, 한국어, 简体中文, 繁體中文, Español.
 
