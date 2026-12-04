@@ -144,6 +144,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.bo
 
 // ---------------------------------------------------------------- navigation
 function go(page, params = {}) {
+  if (S.vid?.full) videoFull(false);
   if (S.page === 'song' && page !== 'song') stopPlayer();
   S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks')));

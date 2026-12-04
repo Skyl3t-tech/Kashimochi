@@ -558,5 +558,7 @@
  "On-screen lyrics": "화면 가사",
  "Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)": "영상 위에 표시. 노래방: 두 줄씩 왼쪽과 오른쪽으로 엇갈려 보여 주고 다음 줄을 미리 띄웁니다(이 모드에서는 영상 위에 번역이 나오지 않습니다)",
  "Standard": "기본",
- "Karaoke": "노래방"
+ "Karaoke": "노래방",
+ "Full screen (F)": "전체 화면 (F)",
+ "Leave full screen (F or Esc)": "전체 화면 끝내기 (F 또는 Esc)"
 }

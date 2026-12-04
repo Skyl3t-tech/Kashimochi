@@ -558,5 +558,7 @@
  "On-screen lyrics": "Letra en pantalla",
  "Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)": "Sobre el vídeo. Karaoke: dos líneas a la vez, escalonadas a izquierda y derecha, con la siguiente ya visible (en este modo no se muestran traducciones sobre el vídeo)",
  "Standard": "Estándar",
- "Karaoke": "Karaoke"
+ "Karaoke": "Karaoke",
+ "Full screen (F)": "Pantalla completa (F)",
+ "Leave full screen (F or Esc)": "Salir de pantalla completa (F o Esc)"
 }

@@ -558,5 +558,7 @@
  "On-screen lyrics": "螢幕歌詞",
  "Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)": "顯示在影片上。卡拉 OK：一次兩行，左右錯開，下一行提前顯示（此模式下影片上不顯示翻譯）",
  "Standard": "標準",
- "Karaoke": "卡拉 OK"
+ "Karaoke": "卡拉 OK",
+ "Full screen (F)": "全屏（F）",
+ "Leave full screen (F or Esc)": "退出全屏（F 或 Esc）"
 }

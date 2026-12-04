@@ -2353,6 +2353,12 @@ class Api:
                 return {"text": f.read_text(encoding="utf-8")}
         return {"text": ""}
 
+    def window_fullscreen(self, on):
+        f = self.hooks.get("fullscreen")
+        if f:
+            f(bool(on))
+        return True
+
     def open_logs(self):
         return self.show_in_folder(DATA / "log.txt")
 

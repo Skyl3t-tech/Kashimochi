@@ -101,6 +101,12 @@ class Window:
                                                            "All files (*.*)"))
         return r[0] if r else ""
 
+    def fullscreen(self, on):
+        """The window fills the screen while a video is in full screen."""
+        if on != getattr(self, "_full", False):
+            self._full = on
+            self.main.toggle_fullscreen()
+
     def pick_folder(self):
         kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
         r = self.main.create_file_dialog(kind)
@@ -135,7 +141,7 @@ def main():
     sys.stdout = sys.stderr = log
     kill_leftovers()
     win = Window()
-    srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "pick_folder": win.pick_folder,
+    srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder,
                                                  "pick_file": win.pick_file})
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
     win.main = webview.create_window("Lyricards", url, width=1360, height=880, min_size=(980, 640),

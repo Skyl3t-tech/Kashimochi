@@ -245,7 +245,7 @@ function pageVideo(data) {
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span><button class="btn small" id="retry">Try again</button></div></div>` : ''}
     ${data.video ? `<div class="video-body">
-      <div>
+      <div id="vstage">
         <div class="vbox" id="vbox">
           <video id="vv" src="${media(data.video)}" preload="auto"></video>
           <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}"></div>
@@ -264,6 +264,7 @@ function pageVideo(data) {
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
           <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="Romanization"><span style="font-weight:700;font-size:13px">Aa</span></button>
           <button class="icon-btn" id="v-shadow" title="Shadowing: say the line after it (R)">${icon('mic')}</button>
+          <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
           ${syncCtl()}
         </div>
       </div>
@@ -396,6 +397,8 @@ function setupVideo(d) {
   resumeAt(v, d, () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   pp.onclick = () => v.paused ? v.play() : v.pause();
   v.onclick = () => pp.click();
+  $('#v-full').onclick = () => videoFull();
+  v.ondblclick = e => { e.preventDefault(); videoFull(); };
   v.onplay = v.onpause = () => { pp.innerHTML = icon(v.paused ? 'play' : 'pause', 26); if (v.paused) savePosition(true); };
   v.ontimeupdate = () => {
     const dur = v.duration || d.song.duration || 1;
@@ -443,6 +446,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'h') { if (S.vid.hide && S.vid.shown >= 0 && !S.vid.revealed?.has(S.vid.shown)) { S.vid.revealed.add(S.vid.shown); drawVideoSub(S.vid.shown); } else $('#v-hide').click(); }
   else if (k === 't') $('#v-tr').click();
   else if (k === 'r') shadowLine();
+  else if (k === 'f') videoFull();
+  else if (e.key === 'Escape' && S.vid.full) videoFull(false);
   else if (e.key === 'ArrowLeft') v.currentTime -= 3;
   else if (e.key === 'ArrowRight') v.currentTime += 3;
   else return;
@@ -526,3 +531,23 @@ S.listeners.song = [m => {
   if (m.status === 'video-ready') { toast('The video is ready.'); if (S.page === 'song' && S.params.id === m.id) pageSong({ id: m.id }); }
   if (m.status === 'video-failed') toast('Couldn\'t download the video for this song.', 'bad');
 }];
+
+// full screen: the video fills the window (and the window fills the screen), with the subtitles and every
+// control still there; the controls fade while playing and come back when the mouse moves
+function videoFull(on = !S.vid?.full) {
+  const st = $('#vstage');
+  if (!st && on) return;
+  S.vid.full = on;
+  st?.classList.toggle('vfull', on);
+  document.body.classList.toggle('vfull-on', on);
+  if ($('#v-full')) { $('#v-full').innerHTML = icon(on ? 'shrink' : 'expand'); $('#v-full').title = on ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)'); }
+  api('window_fullscreen', { on }).catch(() => {});
+  clearTimeout(S.vid.idleT);
+  const wake = () => {
+    st?.classList.remove('idle');
+    clearTimeout(S.vid.idleT);
+    S.vid.idleT = setTimeout(() => { if (S.vid.full && !$('#vv')?.paused && !st.querySelector('.vcontrols:hover')) st.classList.add('idle'); }, 2500);
+  };
+  if (on) { st.onmousemove = wake; wake(); } else if (st) { st.onmousemove = null; st.classList.remove('idle'); }
+  setTimeout(() => highlightVideoLine(true), 50);
+}
