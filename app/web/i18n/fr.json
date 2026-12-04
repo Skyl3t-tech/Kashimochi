@@ -554,5 +554,9 @@
  "Separating the vocals on the graphics card: {a} of {b}": "Séparation de la voix sur la carte graphique : {a} sur {b}",
  "The vocals model is ready.": "Le modèle de voix est prêt.",
  "Free and open source": "Libre et open source",
- "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "Lyricards est un logiciel libre sous licence GNU GPL v3. Son code, ses versions et les signalements de bugs sont sur GitHub."
+ "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "Lyricards est un logiciel libre sous licence GNU GPL v3. Son code, ses versions et les signalements de bugs sont sur GitHub.",
+ "On-screen lyrics": "Paroles à l'écran",
+ "Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)": "Sur la vidéo. Karaoké : deux lignes à la fois, décalées à gauche et à droite, la suivante déjà affichée (pas de traduction sur la vidéo dans ce mode)",
+ "Standard": "Standard",
+ "Karaoke": "Karaoké"
 }

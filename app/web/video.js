@@ -342,11 +342,40 @@ function drawVideoSub(idx) {
     if (w) { $('#vv').pause(); wordSheet(JSON.parse(w.dataset.ks), idx, JSON.parse(w.dataset.rs || '[]')); }
   };
 }
+// karaoke-style on-screen lyrics: two lines, the upper one on the left and the lower one on the right;
+// while one is sung the other already shows what comes next, and each swaps once it has been sung
+function karaokeAt(t) {
+  const timed = S.song.lines.filter(l => l.start != null);
+  let i = -1;
+  timed.forEach((l, k) => { if (l.start <= t + 0.05) i = k; });
+  const a = i < 0 ? 0 : (t <= timed[i].end + 0.3 || i === timed.length - 1 ? i : i + 1);
+  return { a, timed };
+}
+function drawKaraokeSub(a, timed) {
+  const box = $('#vsub'); if (!box) return;
+  box.classList.add('kara');
+  const lang = S.song.song.lang;
+  const hidden = S.vid.hide && !S.vid.revealed?.has(-2);
+  if (hidden) { box.innerHTML = `<span class="vsub-hidden">${icon('eyeoff', 18)} Press H or click to show</span>`; }
+  else {
+    const slot = p => { const l = timed[p]; return l ? `<div class="vsub-line" data-idx="${l.idx}">${segsHtml(l, lang)}</div>${rdg(lang, 'ro') ? `<div class="vsub-ro">${esc(roLine(l, lang))}</div>` : ''}` : ''; };
+    const top = a % 2 === 0 ? a : a + 1, bottom = a % 2 === 0 ? a + 1 : a; // even lines above, odd lines below
+    box.innerHTML = `<div class="kara-row top ${top === a ? 'cur' : ''}">${slot(top)}</div><div class="kara-row bottom ${bottom === a ? 'cur' : ''}">${slot(bottom)}</div>`;
+  }
+  box.onclick = e => {
+    if (hidden) { (S.vid.revealed ||= new Set()).add(-2); drawKaraokeSub(a, timed); return; }
+    const w = e.target.closest('.seg-w'), line = e.target.closest('.vsub-line');
+    if (w && line) { $('#vv').pause(); wordSheet(JSON.parse(w.dataset.ks), +line.dataset.idx, JSON.parse(w.dataset.rs || '[]')); }
+  };
+}
 function highlightVideoLine(force) {
   const v = $('#vv'); if (!v) return;
   const { idx, inside } = lineAt(v.currentTime);
   const shown = inside ? idx : -1;
-  if (shown !== S.vid.shown || force) { S.vid.shown = shown; drawVideoSub(shown); }
+  if (S.boot.settings.onscreen_lyrics === 'karaoke') {
+    const { a, timed } = karaokeAt(v.currentTime);
+    if (a !== S.vid.ka || force) { S.vid.ka = a; drawKaraokeSub(a, timed); }
+  } else if (shown !== S.vid.shown || force) { $('#vsub')?.classList.remove('kara'); S.vid.shown = shown; drawVideoSub(shown); }
   if (idx !== S.vid.cur || force) {
     S.vid.cur = idx;
     $$('#vlines .vline').forEach(el => el.classList.toggle('now', +el.dataset.idx === idx));

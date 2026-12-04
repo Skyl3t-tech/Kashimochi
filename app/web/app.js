@@ -1340,6 +1340,7 @@ async function pageSettings() {
     <div class="section-title">Video</div>
     <div class="card">
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
+      <div class="setting"><div><div class="t">On-screen lyrics</div><div class="d">Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)</div></div><div class="c"><div class="seg" id="onscreen">${[['standard', 'Standard'], ['karaoke', 'Karaoke']].map(([k, l]) => `<button data-v="${k}" class="${(st.onscreen_lyrics || 'standard') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Open songs in</div><div class="d">Each song can switch with its Video / Audio button</div></div><div class="c"><div class="seg" id="song-view">${[['video', 'Video'], ['audio', 'Audio']].map(([k, l]) => `<button data-v="${k}" class="${(st.song_view || 'video') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Video quality</div><div class="d">For songs and clips. Higher looks better and takes more space</div></div><div class="c"><div class="seg" id="vq">${[480, 720, 1080].map(q => `<button data-v="${q}" class="${+st.video_quality === q ? 'on' : ''}">${q}p</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Use people-made subtitles when a video has them</div><div class="d">More accurate than writing them down from the sound, and already timed</div></div><div class="c">${sw('prefer_subs', st.prefer_subs)}</div></div>
@@ -1414,6 +1415,7 @@ async function pageSettings() {
   $$('#accent button').forEach(b => b.onclick = async () => { await save({ accent: b.dataset.v }); pageSettings(); });
   $$('[data-s]').forEach(i => i.onchange = () => save({ [i.dataset.s]: i.checked }));
   $('#ui-lang').onchange = async e => { await save({ ui_lang: e.target.value }); location.reload(); };
+  $$('#onscreen button').forEach(b => b.onclick = async () => { $$('#onscreen button').forEach(x => x.classList.toggle('on', x === b)); await save({ onscreen_lyrics: b.dataset.v }); });
   drawSites();
   api('ytdlp_version').then(r => { if (r.version && $('#ytv')) $('#ytv').textContent = `Version ${r.version}. Sites change often; if songs stop downloading, update it.`; });
   $('#ytu').onclick = async () => { const b = $('#ytu'); b.disabled = true; b.textContent = 'Updating…'; const r = await call('update_ytdlp'); b.disabled = false; b.innerHTML = `${icon('download', 16)} Update`; if (r) { $('#ytv').textContent = `Version ${r.version}. ${r.message}`; toast(r.message); } };

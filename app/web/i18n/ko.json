@@ -554,5 +554,9 @@
  "Separating the vocals on the graphics card: {a} of {b}": "그래픽카드로 보컬 분리 중: {a} / {b}",
  "The vocals model is ready.": "보컬 모델이 준비되었습니다.",
  "Free and open source": "무료 오픈 소스",
- "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "Lyricards는 GNU GPL v3 자유 소프트웨어입니다. 코드, 릴리스, 버그 신고는 GitHub에 있습니다."
+ "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "Lyricards는 GNU GPL v3 자유 소프트웨어입니다. 코드, 릴리스, 버그 신고는 GitHub에 있습니다.",
+ "On-screen lyrics": "화면 가사",
+ "Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)": "영상 위에 표시. 노래방: 두 줄씩 왼쪽과 오른쪽으로 엇갈려 보여 주고 다음 줄을 미리 띄웁니다(이 모드에서는 영상 위에 번역이 나오지 않습니다)",
+ "Standard": "기본",
+ "Karaoke": "노래방"
 }

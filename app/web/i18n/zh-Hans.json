@@ -554,5 +554,9 @@
  "Separating the vocals on the graphics card: {a} of {b}": "正在用显卡分离人声：{a} / {b}",
  "The vocals model is ready.": "人声模型已就绪。",
  "Free and open source": "免费开源",
- "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "Lyricards 是采用 GNU GPL v3 的自由软件。代码、版本和问题反馈都在 GitHub 上。"
+ "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "Lyricards 是采用 GNU GPL v3 的自由软件。代码、版本和问题反馈都在 GitHub 上。",
+ "On-screen lyrics": "屏幕歌词",
+ "Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)": "显示在视频上。卡拉 OK：一次两行，左右错开，下一行提前显示（此模式下视频上不显示翻译）",
+ "Standard": "标准",
+ "Karaoke": "卡拉 OK"
 }

@@ -554,5 +554,9 @@
  "Separating the vocals on the graphics card: {a} of {b}": "グラフィックカードでボーカルを分離中：{a} / {b}",
  "The vocals model is ready.": "ボーカルモデルの準備ができました。",
  "Free and open source": "無料・オープンソース",
- "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "LyricardsはGNU GPL v3のフリーソフトウェアです。コード、リリース、バグ報告はGitHubにあります。"
+ "Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.": "LyricardsはGNU GPL v3のフリーソフトウェアです。コード、リリース、バグ報告はGitHubにあります。",
+ "On-screen lyrics": "画面上の歌詞",
+ "Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)": "動画の上に表示。カラオケ：2行ずつ左右にずらして表示し、次の行を先に出します（このモードでは動画上に翻訳は表示されません）",
+ "Standard": "標準",
+ "Karaoke": "カラオケ"
 }

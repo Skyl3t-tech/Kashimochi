@@ -152,7 +152,7 @@ class Settings:
         "keep_sources": False, "jellyfin_url": "", "jellyfin_key": "",
         "deepl_key": "", "deepl_target": "EN-US", "deepl_auto": False, "tr_default": "deepl",
         "ms_key": "", "ms_region": "", "last_deck": {}, "song_video": True, "song_view": "video", "llm_url": "http://127.0.0.1:11434", "llm_model": "qwen3:8b",
-        "ui_lang": "en", "setup_done": False, "clean_vocals": False, "update_check": True,
+        "ui_lang": "en", "setup_done": False, "clean_vocals": False, "onscreen_lyrics": "standard", "update_check": True,
     }
 
     def __init__(self, path):
