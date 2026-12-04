@@ -51,7 +51,7 @@ Put `ffmpeg.exe`, `yt-dlp.exe` and `deno.exe` in a `tools/` folder next to `app/
 
 **Dictionaries:** `build/build_dicts.py` builds `ja.db`, `ko.db` and `zh.db` from JMdict (jmdict-simplified JSON), CC-CEDICT and Kengdic. `build/build_freq.py` adds the wordfreq frequency tables. The installer build takes them from a release tagged `dicts` (asset `lyricards-dicts.zip`).
 
-**Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` does this on every `v*` tag and attaches the installer to the release.
+**Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` does this whenever a release with a `v…` tag is published, and attaches the installer to it.
 
 ## Translating the app
 
