@@ -480,3 +480,18 @@ body.vfull-on { overflow: hidden; }
 .add-card .ask-box .muted, .add-card .ask-box .faint { color: rgba(255,255,255,.82); }
 .add-card .ask-box.bad { background: #fff; color: var(--bad); }
 .add-card .btn.primary, .add-card .btn.tonal { background: #fff; color: var(--accent); }
+/* first-run setup: installing Ollama */
+.wz-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.wz-step { display: flex; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); }
+.wz-step.todo { opacity: .55; }
+.wz-step .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--surface-3); }
+.wz-step.cur .num { background: var(--accent); color: var(--on-accent); }
+.wz-step.done .num { background: var(--good); color: #fff; }
+.wz-step .t { font-weight: 600; }
+.wz-step .d { color: var(--text-2); font-size: 13.5px; margin-top: 2px; }
+.wz-list { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
+.wz-opt { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+.wz-opt input { margin-top: 3px; }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--accent); animation: spin 0.9s linear infinite; display: inline-block; }
+.wnav { display: flex; align-items: center; justify-content: center; gap: 10px; margin: -6px 0 10px; }
+.wnav .mono { font-size: 13px; min-width: 56px; text-align: center; }

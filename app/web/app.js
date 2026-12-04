@@ -701,7 +701,8 @@ async function drawWords() {
     const k = r.dataset.k;
     const chk = $('.check', r);
     if (chk) chk.onclick = e => { e.stopPropagation(); S.selected.has(k) ? S.selected.delete(k) : S.selected.add(k); chk.classList.toggle('on'); const b = $('#add-sel'); if (b) b.innerHTML = `${icon('plus', 18)} Add ${S.selected.size} to deck`; };
-    r.onclick = () => { const w = d.words.find(x => x.lemma === k); wordSheet([k], w?.lines[0], [w?.r || '']); };
+    // from the stand-out words: the sheet can step through the whole list (arrows, ← →), and moves on after I know it / Add card
+    r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: w.r || '' })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
   });
   if ($('#add-sel', card)) {
     $('#add-sel', card).onclick = () => addCardsSheet([...S.selected]);
@@ -928,15 +929,33 @@ function lyricsSheet(tab = 'paste') {
 }
 
 // ---------- word sheet ----------
-async function wordSheet(lemmas, lineIdx, readings = []) {
+async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
   const lang = S.song?.song.lang || S.params.lang;
-  let i = 0;
-  const sh = sheet('<div class="faint">Looking it up…</div>');
+  if (nav) { const it = nav.items[nav.pos]; lemmas = [it.lemma]; lineIdx = it.line; readings = [it.r]; }
+  let i = 0, leaving = false;
+  const onKey = e => {
+    if (!nav || e.target.closest('input,textarea,select')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  };
+  const sh = sheet('<div class="faint">Looking it up…</div>', { onClose: () => document.removeEventListener('keydown', onKey) });
+  if (nav) document.addEventListener('keydown', onKey);
+  // to another word of the list in the same window; past the last one, the window closes
+  const step = d => {
+    const p = nav.pos + d;
+    if (p < 0) return;
+    if (p >= nav.items.length) return sh.close();
+    nav.pos = p; const it = nav.items[p]; lemmas = [it.lemma]; lineIdx = it.line; readings = [it.r]; i = 0; draw();
+  };
   const draw = async () => {
-    const k = lemmas[i];
+    const k = lemmas[i], at = nav?.pos;
     const r = await api('word', { lang, lemma: k, reading: readings[i] || null });
+    if (nav && at !== nav.pos) return; // moved on while this was loading
     const line = S.song?.lines.find(l => l.idx === lineIdx);
     sh.el.innerHTML = `
+      ${nav ? `<div class="wnav"><button class="icon-btn" id="wn-prev" title="Previous word (←)" ${nav.pos ? '' : 'disabled'}>${icon('back', 20)}</button>
+        <span class="faint mono">${nav.pos + 1} / ${nav.items.length}</span>
+        <button class="icon-btn" id="wn-next" title="Next word (→)" ${nav.pos < nav.items.length - 1 ? '' : 'disabled'}>${icon('back', 20).replace('<svg', '<svg style="transform:scaleX(-1)"')}</button></div>` : ''}
       ${lemmas.length > 1 ? `<div class="chips" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="chip ${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
       <div class="dict-head"><span class="w" lang="${lang}">${esc(k)}</span><span class="r">${esc(r.reading || '')}</span>
         <span class="spacer"></span>${statusTag(r.status)}</div>
@@ -953,18 +972,26 @@ async function wordSheet(lemmas, lineIdx, readings = []) {
     hydrate(sh.el);
     $$('[data-j]', sh.el).forEach(b => b.onclick = () => { i = +b.dataset.j; draw(); });
     $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
-    const set = async st => { await call('set_word_status', { lang, lemmas: [k], status: st }); if (S.page === 'song') refreshWords(); draw(); };
+    const set = async st => { await call('set_word_status', { lang, lemmas: [k], status: st }); if (S.page === 'song') refreshWords(); nav && st !== 'new' ? step(1) : draw(); };
     $('#w-known', sh.el) && ($('#w-known', sh.el).onclick = () => set('known'));
     $('#w-unknown', sh.el) && ($('#w-unknown', sh.el).onclick = () => set('new'));
     $('#w-ignore', sh.el) && ($('#w-ignore', sh.el).onclick = () => set('ignored'));
-    $('#w-add', sh.el) && ($('#w-add', sh.el).onclick = () => { sh.close(); addCardsSheet([k], lineIdx, { [k]: readings[i] || '' }); });
+    $('#w-add', sh.el) && ($('#w-add', sh.el).onclick = () => {
+      sh.close();
+      // from the list: after adding, the next word opens; on Cancel, this one comes back
+      const back = nav && (added => wordSheet(null, null, [], { items: nav.items, pos: nav.pos + (added ? 1 : 0) }));
+      if (nav && nav.pos + 1 >= nav.items.length) addCardsSheet([k], lineIdx, { [k]: readings[i] || '' }, { after: added => !added && back(false) });
+      else addCardsSheet([k], lineIdx, { [k]: readings[i] || '' }, back ? { after: back } : {});
+    });
+    if (nav) { $('#wn-prev', sh.el).onclick = () => step(-1); $('#wn-next', sh.el).onclick = () => step(1); }
   };
   draw();
 }
 function statusTag(st) { return { known: '<span class="tag good">Known</span>', ignored: '<span class="tag">Ignored</span>', deck: '<span class="tag accent">In a deck</span>' }[st] || '<span class="tag warn">New</span>'; }
 
 // ---------- add cards ----------
-async function addCardsSheet(lemmas, lineIdx, hints = {}) {
+async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
+  let added = false;
   if (!lemmas.length) return toast('Tick some words first.');
   const d = S.song, lang = d.song.lang;
   const decks = (await api('decks')).filter(x => x.lang === lang);
@@ -982,7 +1009,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}) {
       <div style="flex:1" class="stack">
       ${r.options.length > 1 ? `<div class="faint" style="font-size:13px">${r.options.length} meanings — click to add or remove them:</div><div class="defs notr">${r.options.map((o, j) => `<button class="def ${r.picked.includes(j) ? 'on' : ''}" data-i="${i}" data-o="${j}"><span class="n">${j + 1}</span><span class="t">${esc(o.glosses.slice(0, 3).join('; '))}${o.pos ? ` <span class="faint">${esc(o.pos)}</span>` : ''}</span><span class="ck">${icon('check', 14)}</span></button>`).join('')}</div>` : ''}
       <textarea class="input notr" data-i="${i}" data-f="meaning" rows="${Math.max(1, r.picked.length)}" placeholder="Meaning" style="min-height:0;resize:vertical">${esc(r.meaning)}</textarea></div></div>`).join('')}</div>
-    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${icon('plus', 18)} Add</button></div>`, { wide: true });
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${icon('plus', 18)} Add</button></div>`, { wide: true, onClose: () => after && after(added) });
   const last = (S.boot.settings.last_deck || {})[lang];
   if (!decks.length) $('#deck', sh.el).value = 'new';
   else if (decks.some(x => x.id === last)) $('#deck', sh.el).value = String(last);
@@ -1010,7 +1037,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}) {
     try {
       const r = await call('add_cards', { song_id: d.song.id, items: rows.map(({ options, picked, ...x }) => x), deck_id: +deck });
       S.boot.settings.last_deck = { ...(S.boot.settings.last_deck || {}), [lang]: r.deck_id };
-      sh.close();
+      added = true; sh.close();
       toast(`${plural(r.added, 'word')} added${r.skipped ? `, ${r.skipped} already in the deck` : ''}.`, '', { label: 'Review now', run: () => go('review') });
       refreshWords(); refreshBadge();
     } catch (e) { $('#ok', sh.el).disabled = false; $('#ok', sh.el).textContent = 'Add'; }
@@ -1550,17 +1577,20 @@ async function checkUpdate(manual) {
 // ---------- first run ----------
 const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
+const LLM_CHOICES = [['qwen3:4b', 'Light', 'qwen3:4b, about 2.5 GB. For computers without a strong graphics card'], ['qwen3:8b', 'Recommended', 'qwen3:8b, about 5 GB'], ['qwen3:14b', 'Best', 'qwen3:14b, about 9 GB. Needs a strong graphics card']];
 const UI_LANGS = [['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['es', 'Español']];
 async function setupWizard() {
   const st = S.boot.settings;
   let step = 0;
-  const steps = ['welcome', 'levels', 'model', 'translate', 'done'];
+  const steps = ['welcome', 'levels', 'model', 'translate', 'ollama', 'done'];
+  let olTimer = null, olReady = false;
   const save = v => api('settings_update', { values: v }).then(x => S.boot.settings = x);
   const sh = sheet('<div id="wz"></div>', { wide: true, onClose: () => save({ setup_done: true }) });
   const nav = (back = true, next = 'Next') => `<div class="actions">${back && step ? '<button class="btn" id="wb">Back</button>' : '<button class="btn" id="wskip">Skip setup</button>'}<button class="btn primary" id="wn">${next}</button></div>
     <div class="row" style="justify-content:center;gap:6px;margin-top:6px">${steps.map((_, i) => `<i style="width:8px;height:8px;border-radius:4px;background:${i === step ? 'var(--accent)' : 'var(--line)'}"></i>`).join('')}</div>`;
   const draw = async () => {
     const box = $('#wz', sh.el), k = steps[step];
+    clearInterval(olTimer);
     if (k === 'welcome') box.innerHTML = `<div style="font-size:44px">歌</div><h2>Welcome to Lyricards</h2>
       <p class="muted">Learn Korean, Japanese and Chinese from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
       <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>${nav()}`;
@@ -1583,26 +1613,60 @@ async function setupWizard() {
       const llm = await api('llm_status').catch(() => ({}));
       box.innerHTML = `<h2>Translations</h2><p class="muted">Lines can be translated by a free AI running on your computer (Ollama), or by DeepL or Microsoft with a key from their websites. Each song can switch.</p>
         <div class="stack" style="margin-top:14px">
-          <label class="setting" style="cursor:pointer"><div><div class="t">Local AI (Ollama)</div><div class="d">${llm.running ? 'Ollama is running on this computer.' : 'Free and private. Install Ollama from ollama.com, then pick a model in Settings → Translations.'}</div></div><div class="c"><input type="radio" name="wt" value="llm" ${st.tr_default === 'llm' ? 'checked' : ''}></div></label>
+          <label class="setting" style="cursor:pointer"><div><div class="t">Local AI (Ollama)</div><div class="d">${llm.running ? 'Ollama is running on this computer.' : 'Free and private. If you pick it, the next step helps you install it.'}</div></div><div class="c"><input type="radio" name="wt" value="llm" ${st.tr_default === 'llm' ? 'checked' : ''}></div></label>
           <label class="setting" style="cursor:pointer"><div><div class="t">DeepL</div><div class="d">Natural translations. Needs a DeepL API key (Settings → Translations).</div></div><div class="c"><input type="radio" name="wt" value="deepl" ${st.tr_default === 'deepl' ? 'checked' : ''}></div></label>
           <label class="setting" style="cursor:pointer"><div><div class="t">Microsoft Translator</div><div class="d">Needs a key from Azure (Settings → Translations).</div></div><div class="c"><input type="radio" name="wt" value="ms" ${st.tr_default === 'ms' ? 'checked' : ''}></div></label>
         </div><div class="faint" style="margin-top:10px;font-size:13px">Songs whose videos have English subtitles use those, whatever you pick here.</div>${nav()}`;
       $$('[name=wt]', box).forEach(r => r.onchange = () => save({ tr_default: r.value }));
     }
+    if (k === 'ollama') {
+      const llm = await api('llm_status').catch(() => ({}));
+      const model = S.boot.settings.llm_model || 'qwen3:8b';
+      olReady = !!(llm.running && llm.has_model);
+      const step1 = llm.running, step2 = llm.running && llm.has_model;
+      box.innerHTML = `<h2>Set up the local AI</h2><p class="muted">Ollama is a free app that runs AI models on your computer. Lyricards uses it to translate lyrics, privately and without an account. Two steps, done once.</p>
+        <div class="wz-steps">
+          <div class="wz-step ${step1 ? 'done' : 'cur'}"><span class="num">${step1 ? icon('check', 16) : '1'}</span><div style="flex:1;min-width:0">
+            <div class="t">Install Ollama</div>
+            ${step1 ? '<div class="d">Ollama is running on this computer.</div>' : `<ol class="d wz-list"><li>Press Download Ollama: the download page opens in your browser.</li><li>Run OllamaSetup.exe and press Install.</li><li>Ollama starts by itself (a llama icon appears next to the clock). Lyricards notices it here.</li></ol>
+            <div class="row" style="margin-top:10px;gap:10px"><button class="btn tonal" id="ol-get">${icon('download', 18)} Download Ollama</button><span class="faint row" style="gap:8px"><span class="spin"></span>Waiting for Ollama…</span></div>
+            <div class="faint" style="font-size:12.5px;margin-top:8px">Already installed? Open Ollama from the Start menu.</div>`}</div></div>
+          <div class="wz-step ${step2 ? 'done' : step1 ? 'cur' : 'todo'}"><span class="num">${step2 ? icon('check', 16) : '2'}</span><div style="flex:1;min-width:0">
+            <div class="t">Download a translation model</div>
+            ${step2 ? `<div class="d">${esc(model)} is ready. Translations will work offline.</div>` : `<div class="d">The AI that does the translating. It downloads once, through Ollama.</div>
+            <div class="stack" style="margin-top:8px;gap:6px">${LLM_CHOICES.map(([id, label, d]) => `<label class="wz-opt"><input type="radio" name="olm" value="${id}" ${model === id ? 'checked' : ''} ${step1 ? '' : 'disabled'}><div><b>${label}</b> <span class="faint">${d}</span></div></label>`).join('')}</div>
+            <div class="row" style="margin-top:10px;gap:10px"><button class="btn primary" id="ol-pull" ${step1 && !llm.busy ? '' : 'disabled'}>${icon('download', 18)} Download</button><span class="faint" id="ol-step">${llm.busy ? 'Downloading…' : ''}</span></div>
+            <div class="progress" id="ol-bar" style="margin-top:10px;${llm.busy ? '' : 'display:none'}"><div style="width:0"></div></div>`}</div></div>
+        </div>
+        <div class="faint" style="font-size:13px;margin-top:12px">You can also do this later in Settings › Translations.</div>${nav(true, olReady ? 'Next' : 'Skip for now')}`;
+      if ($('#ol-get', box)) $('#ol-get', box).onclick = () => api('open_url', { url: 'https://ollama.com/download/windows' });
+      $$('[name=olm]', box).forEach(r => r.onchange = () => save({ llm_model: r.value }));
+      if ($('#ol-pull', box)) $('#ol-pull', box).onclick = async () => { await save({ llm_model: $('[name=olm]:checked', box)?.value || model }); await call('llm_pull'); $('#ol-pull', box).disabled = true; $('#ol-step', box).textContent = tr('Starting…'); $('#ol-bar', box).style.display = ''; };
+      if (!step1) olTimer = setInterval(async () => { const r = await api('llm_status').catch(() => ({})); if (r.running && steps[step] === 'ollama') draw(); }, 3000);
+    }
     if (k === 'done') box.innerHTML = `<h2>All set</h2><p class="muted">Add a song with its link, or paste several links — or a whole playlist — with Batch links. The lyrics are written down, the stand-out words are underlined, and anything you click can become a card.</p>
       <div class="row" style="margin-top:18px"><button class="btn primary" id="wadd">${icon('plus', 18)} ${addLabel()}</button><button class="btn tonal" id="wbatch">${icon('paste', 18)} Batch links</button></div>
       <div class="actions"><button class="btn" id="wb">Back</button><button class="btn" id="wn">Close</button></div>`;
-    $('#wb', box) && ($('#wb', box).onclick = () => { step--; draw(); });
+    $('#wb', box) && ($('#wb', box).onclick = () => { step--; if (steps[step] === 'ollama' && S.boot.settings.tr_default !== 'llm') step--; draw(); });
     $('#wskip', box) && ($('#wskip', box).onclick = () => { save({ setup_done: true }); sh.close(); });
     $('#wn', box).onclick = async () => {
       if (k === 'welcome' && $('#wl', box).value !== S.boot.settings.ui_lang) { await save({ ui_lang: $('#wl', box).value }); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); }
       if (k === 'levels') { const lv = { ...(st.level || {}) }; $$('[data-lv]', box).forEach(g => lv[g.dataset.lv] = $('.on', g)?.dataset.v || 'beginner'); await save({ level: lv }); }
       if (k === 'done') { await save({ setup_done: true }); return sh.close(); }
-      step++; draw();
+      step++; if (steps[step] === 'ollama' && S.boot.settings.tr_default !== 'llm') step++;
+      draw();
     };
     $$('[data-lv] button', box).forEach(b => b.onclick = () => $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b)));
     if (k === 'done') { $('#wadd', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); addSongSheet(); }; $('#wbatch', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); batchSheet(); }; }
   };
+  const olListen = Object.assign(m => {
+    const el = $('#ol-step'); if (!el) return;
+    const left = m.eta != null && m.eta >= 0 ? ' · ' + etaWords(m.eta) : '';
+    el.textContent = m.step + left;
+    if (m.progress != null && $('#ol-bar div')) $('#ol-bar div').style.width = m.progress * 100 + '%';
+    if (m.done || m.error) draw();
+  }, { wz: 1 });
+  S.listeners.llm = (S.listeners.llm || []).filter(f => !f.wz).concat(olListen);
   S.listeners.model = [m => { const el = $('#wdls'); if (el) el.textContent = m.done || m.error ? m.step : `${Math.round((m.progress || 0) * 100)}% · ${m.step}`; if (m.done || m.error) toast(m.step, m.error ? 'bad' : ''); }];
   draw();
 }
