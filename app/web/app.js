@@ -139,6 +139,9 @@ function applyTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.dataset.accent = st.accent || 'blue';
   document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
+  document.documentElement.dataset.lfont = st.lyrics_font || 'default';
+  document.documentElement.style.setProperty('--k-fill', st.kara_fill || '#ffd84d');
+  document.documentElement.style.setProperty('--k-rest', st.kara_rest || '#ffffff');
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.boot && applyTheme());
 
@@ -1345,6 +1348,13 @@ async function pageSettings() {
     <div class="card">
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
       <div class="setting"><div><div class="t">On-screen lyrics</div><div class="d">Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)</div></div><div class="c"><div class="seg" id="onscreen">${[['standard', 'Standard'], ['karaoke', 'Karaoke']].map(([k, l]) => `<button data-v="${k}" class="${(st.onscreen_lyrics || 'standard') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Lyrics font</div><div class="d">For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Karaoke colours</div><div class="d">On the video: the colour the words fill with, and their colour before</div></div><div class="c kcols">
+        ${KARA_PRESETS.map(c => `<button class="kswatch ${(st.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
+        <label class="kpick" title="Fill colour">Fill <input type="color" id="k-fill" value="${st.kara_fill || '#ffd84d'}"></label>
+        <label class="kpick" title="Colour before it fills">Before <input type="color" id="k-rest" value="${st.kara_rest || '#ffffff'}"></label>
+        <span class="kprev notr" lang="ja"><span class="ks" style="--p:55%">カラオケ</span></span>
+        <button class="btn small" id="k-reset">Reset</button></div></div>
       <div class="setting"><div><div class="t">Open songs in</div><div class="d">Each song can switch with its Video / Audio button</div></div><div class="c"><div class="seg" id="song-view">${[['video', 'Video'], ['audio', 'Audio']].map(([k, l]) => `<button data-v="${k}" class="${(st.song_view || 'video') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Video quality</div><div class="d">For songs and clips. Higher looks better and takes more space</div></div><div class="c"><div class="seg" id="vq">${[480, 720, 1080].map(q => `<button data-v="${q}" class="${+st.video_quality === q ? 'on' : ''}">${q}p</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Use people-made subtitles when a video has them</div><div class="d">More accurate than writing them down from the sound, and already timed</div></div><div class="c">${sw('prefer_subs', st.prefer_subs)}</div></div>
@@ -1419,6 +1429,12 @@ async function pageSettings() {
   $$('#accent button').forEach(b => b.onclick = async () => { await save({ accent: b.dataset.v }); pageSettings(); });
   $$('[data-s]').forEach(i => i.onchange = () => save({ [i.dataset.s]: i.checked }));
   $('#ui-lang').onchange = async e => { await save({ ui_lang: e.target.value }); location.reload(); };
+  $$('#lfont button').forEach(b => b.onclick = async () => { $$('#lfont button').forEach(x => x.classList.toggle('on', x === b)); await save({ lyrics_font: b.dataset.v }); });
+  const kset = async v => { await save(v); const f = S.boot.settings.kara_fill; $$('.kswatch').forEach(x => x.classList.toggle('on', x.dataset.kc === f.toLowerCase())); $('#k-fill').value = f; $('#k-rest').value = S.boot.settings.kara_rest; };
+  $$('.kswatch').forEach(b => b.onclick = () => kset({ kara_fill: b.dataset.kc }));
+  $('#k-fill').onchange = e => kset({ kara_fill: e.target.value });
+  $('#k-rest').onchange = e => kset({ kara_rest: e.target.value });
+  $('#k-reset').onclick = () => kset({ kara_fill: '#ffd84d', kara_rest: '#ffffff' });
   $$('#onscreen button').forEach(b => b.onclick = async () => { $$('#onscreen button').forEach(x => x.classList.toggle('on', x === b)); await save({ onscreen_lyrics: b.dataset.v }); });
   drawSites();
   api('ytdlp_version').then(r => { if (r.version && $('#ytv')) $('#ytv').textContent = `Version ${r.version}. Sites change often; if songs stop downloading, update it.`; });
@@ -1496,6 +1512,8 @@ async function checkUpdate(manual) {
 }
 
 // ---------- first run ----------
+const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
+const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
 const UI_LANGS = [['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['es', 'Español']];
 async function setupWizard() {
   const st = S.boot.settings;

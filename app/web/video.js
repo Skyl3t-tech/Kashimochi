@@ -248,7 +248,7 @@ function pageVideo(data) {
       <div id="vstage">
         <div class="vbox" id="vbox">
           <video id="vv" src="${media(data.video)}" preload="auto"></video>
-          <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}"></div>
+          <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}" title="Drag to move the lyrics"></div>
         </div>
         <div class="vcontrols">
           <button class="icon-btn filled" id="v-pp">${icon('play', 26)}</button>
@@ -261,6 +261,7 @@ function pageVideo(data) {
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
+          <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
@@ -401,6 +402,8 @@ function setupVideo(d) {
   v.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
+  applySubLook(); bindSubDrag();
+  $('#v-look').onclick = e => { e.stopPropagation(); lookPop(); };
   $('#v-kara').onclick = async () => {
     const on = S.boot.settings.onscreen_lyrics !== 'karaoke';
     S.boot.settings = await api('settings_update', { values: { onscreen_lyrics: on ? 'karaoke' : 'standard' } });
@@ -574,4 +577,70 @@ function subSize(dir) {
   if ($('#subsz-v')) $('#subsz-v').textContent = Math.round(v * 100) + '%';
   clearTimeout(subSizeT);
   subSizeT = setTimeout(() => api('settings_update', { values: { sub_scale: v } }).then(x => S.boot.settings = x), 400);
+}
+
+// ---------------------------------------------------------------- lyrics look on the video
+// position (bottom, top, or dragged anywhere) and how dark the box behind the lyrics is
+function applySubLook() {
+  const st = S.boot.settings, box = $('#vsub'); if (!box) return;
+  const pos = st.sub_pos || 'bottom';
+  box.classList.toggle('pos-top', pos === 'top');
+  box.classList.toggle('pos-custom', pos === 'custom');
+  const [x, y] = st.sub_xy || [50, 82];
+  box.style.left = pos === 'custom' ? x + '%' : '';
+  box.style.top = pos === 'custom' ? y + '%' : '';
+  box.style.setProperty('--sub-bg', st.sub_bg ?? 0.62);
+}
+let subLookT;
+function saveSubLook(v) {
+  Object.assign(S.boot.settings, v); applySubLook();
+  clearTimeout(subLookT);
+  subLookT = setTimeout(() => api('settings_update', { values: v }).then(x => S.boot.settings = x), 400);
+}
+function bindSubDrag() {
+  const box = $('#vsub'), vb = $('#vbox'); if (!box || !vb) return;
+  let start = null;
+  box.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.target.closest('.vsub-line, .vsub-tr, .vsub-ro')) return;
+    const r = box.getBoundingClientRect();
+    start = { x: e.clientX, y: e.clientY, cx: r.left + r.width / 2, cy: r.top + r.height / 2, moved: false, id: e.pointerId };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!start || e.pointerId !== start.id) return;
+    if (!start.moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+    if (!start.moved) { start.moved = true; box.classList.add('dragging'); }
+    const R = vb.getBoundingClientRect(), cl = v => Math.max(5, Math.min(95, v));
+    const x = cl((start.cx + e.clientX - start.x - R.left) / R.width * 100), y = cl((start.cy + e.clientY - start.y - R.top) / R.height * 100);
+    Object.assign(S.boot.settings, { sub_pos: 'custom', sub_xy: [Math.round(x * 10) / 10, Math.round(y * 10) / 10] }); applySubLook();
+  });
+  window.addEventListener('pointerup', () => {
+    if (!start) return;
+    if (start.moved) {
+      S.vid.dragged = Date.now(); box.classList.remove('dragging');
+      saveSubLook({ sub_pos: 'custom', sub_xy: S.boot.settings.sub_xy });
+      $('.vlook-pop') && lookPop(true);
+    }
+    start = null;
+  });
+  // a drag isn't a click on a word
+  box.addEventListener('click', e => { if (Date.now() - (S.vid.dragged || 0) < 300) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+function lookPop(refresh) {
+  const old = $('.vlook-pop');
+  if (old && !refresh) { old.remove(); return; }
+  old?.remove();
+  const st = S.boot.settings, pos = st.sub_pos || 'bottom', bg = Math.round((st.sub_bg ?? 0.62) * 100);
+  const pop = document.createElement('div');
+  pop.className = 'vlook-pop';
+  pop.innerHTML = `<div class="t">Position</div>
+    <div class="seg" id="sl-pos">${[['bottom', 'Bottom'], ['top', 'Top']].map(([k, l]) => `<button data-v="${k}" class="${pos === k ? 'on' : ''}">${l}</button>`).join('')}${pos === 'custom' ? '<button class="on" disabled>Moved</button>' : ''}</div>
+    <div class="faint" style="margin-top:6px">Or drag the lyrics anywhere on the video</div>
+    <div class="t" style="margin-top:14px">Background <span class="mono faint" id="sl-bgv">${bg}%</span></div>
+    <input type="range" id="sl-bg" min="0" max="100" step="5" value="${bg}">
+    <div class="faint" style="margin-top:4px">At 0 the words get an outline instead of a box</div>`;
+  $('.vlook-wrap').appendChild(pop);
+  pop.onclick = e => e.stopPropagation();
+  $$('#sl-pos button[data-v]', pop).forEach(b => b.onclick = () => { saveSubLook({ sub_pos: b.dataset.v }); lookPop(true); });
+  $('#sl-bg', pop).oninput = e => { $('#sl-bgv').textContent = e.target.value + '%'; saveSubLook({ sub_bg: +e.target.value / 100 }); };
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }

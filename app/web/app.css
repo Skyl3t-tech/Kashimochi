@@ -346,11 +346,11 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 .vbox video { width: 100%; display: block; max-height: 70vh; background: #000; cursor: pointer; }
 .vsub { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; padding: 0 6%; pointer-events: none; }
 .vsub > * { pointer-events: auto; }
-.vsub-line { display: inline-block; background: rgba(0, 0, 0, .62); color: #fff; padding: 4px 16px; border-radius: 14px;
+.vsub-line { display: inline-block; background: rgba(0, 0, 0, var(--sub-bg, .62)); color: #fff; padding: 4px 16px; border-radius: 14px;
   font-size: calc(26px * var(--scale)); line-height: 1.9; }
 .vsub-line ruby rt { color: #d7dbe6; }
 .vsub-line .seg-w:hover { background: rgba(255, 255, 255, .18); }
-.vsub-tr { display: table; margin: 6px auto 0; background: rgba(0, 0, 0, .55); color: #e9ecf3; padding: 3px 14px; border-radius: 12px;
+.vsub-tr { display: table; margin: 6px auto 0; background: rgba(0, 0, 0, calc(var(--sub-bg, .62) * .9)); color: #e9ecf3; padding: 3px 14px; border-radius: 12px;
   font-size: calc(16px * var(--scale)); font-family: var(--font); }
 .vsub-hidden { display: inline-flex; gap: 8px; align-items: center; background: rgba(0, 0, 0, .6); color: #fff; padding: 8px 16px; border-radius: 14px; cursor: pointer; }
 .vcontrols { margin-top: 14px; background: var(--surface); border-radius: 999px; padding: 10px 16px 10px 10px; display: flex; align-items: center; gap: 6px; box-shadow: var(--shadow); }
@@ -384,7 +384,7 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 .line.now .ks, .vline.now .ks, .vsub-line .ks { --fill: var(--accent); --rest: color-mix(in srgb, var(--text) 45%, transparent);
   background: linear-gradient(90deg, var(--fill) var(--p, 0%), var(--rest) var(--p, 0%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .line.now .ks *, .vline.now .ks *, .vsub-line .ks * { color: transparent !important; }
-.vsub-line .ks { --fill: #ffd84d; --rest: rgba(255, 255, 255, .6); }
+.vsub-line .ks { --fill: var(--k-fill, #ffd84d); --rest: color-mix(in srgb, var(--k-rest, #fff) 60%, transparent); }
 .vro { font-size: 13px; color: var(--text-3); margin-top: 2px; }
 .vsub-ro { font-size: 15px; opacity: .8; margin-top: 2px; }
 #words-card .seg, .side .seg { flex-wrap: wrap; }
@@ -444,3 +444,27 @@ body.vfull-on { overflow: hidden; }
 .vdl #vdl-eta { margin-top: 6px; }
 #vsub { zoom: var(--sub-scale, 1); }
 .sync-ctl [data-subsz] { font-size: 13px; font-weight: 700; width: 34px; }
+
+/* lyrics look on the video: position, background, drag */
+#vsub { --sh: calc(1 - var(--sub-bg, .62)); }
+#vsub .vsub-line, #vsub .vsub-tr, #vsub .vsub-ro { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, var(--sh))) drop-shadow(0 1px 2px rgba(0, 0, 0, var(--sh))); cursor: grab; }
+#vbox #vsub.pos-top { top: 4%; bottom: auto; }
+#vbox #vsub.pos-custom { right: auto; bottom: auto; width: 88%; padding: 0; transform: translate(-50%, -50%); }
+#vsub.dragging, #vsub.dragging * { cursor: grabbing !important; user-select: none; }
+.vlook-wrap { position: relative; display: inline-flex; }
+.vlook-pop { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); z-index: 30; width: 250px;
+  background: var(--surface); color: var(--text); border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, .28); border: 1px solid var(--surface-3); font-size: 13px; }
+.vlook-pop .t { font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; }
+.vcontrols .vlook-pop input[type=range] { width: 100%; margin: 4px 0; flex: none; }
+/* settings: karaoke colours and lyrics fonts */
+.kcols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
+.kswatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--surface-3); cursor: pointer; padding: 0; }
+.kswatch.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kpick { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); }
+.kpick input { width: 28px; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; }
+.kprev { background: #222; border-radius: 10px; padding: 2px 12px; font-size: 18px; }
+.kprev .ks { --fill: var(--k-fill, #ffd84d); --rest: color-mix(in srgb, var(--k-rest, #fff) 60%, transparent);
+  background: linear-gradient(90deg, var(--fill) var(--p), var(--rest) var(--p)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-lfont="serif"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "Yu Mincho", "MS Mincho", "Noto Serif JP", serif; --ko: "Batang", "Noto Serif KR", serif; --zh: "SimSun", "MingLiU", "Noto Serif SC", serif; }
+[data-lfont="brush"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "UD Digi Kyokasho NK-R", "UD Digi Kyokasho N-R", "Yu Mincho", serif; --ko: "Gungsuh", "Batang", serif; --zh: "KaiTi", "DFKai-SB", "STKaiti", serif; }
+[data-lfont="easy"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "BIZ UDPGothic", "Meiryo", "Yu Gothic UI", sans-serif; --ko: "Malgun Gothic", sans-serif; --zh: "Microsoft YaHei", "Microsoft JhengHei", sans-serif; }
