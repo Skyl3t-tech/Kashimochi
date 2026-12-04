@@ -565,5 +565,6 @@
  "Video download stopped.": "動画のダウンロードを停止しました。",
  "less than a minute left": "残り1分未満",
  "about {n} min left": "残り約{n}分",
- "Couldn't download the video for this song.": "この曲の動画をダウンロードできませんでした。"
+ "Couldn't download the video for this song.": "この曲の動画をダウンロードできませんでした。",
+ "Karaoke lyrics on the video: two staggered lines (K)": "動画上のカラオケ歌詞：2行を左右にずらして表示（K）"
 }

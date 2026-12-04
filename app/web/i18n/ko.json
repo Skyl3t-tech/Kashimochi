@@ -565,5 +565,6 @@
  "Video download stopped.": "영상 다운로드를 중지했습니다.",
  "less than a minute left": "1분 미만 남음",
  "about {n} min left": "약 {n}분 남음",
- "Couldn't download the video for this song.": "이 노래의 영상을 다운로드하지 못했습니다."
+ "Couldn't download the video for this song.": "이 노래의 영상을 다운로드하지 못했습니다.",
+ "Karaoke lyrics on the video: two staggered lines (K)": "영상 위 노래방 가사: 엇갈린 두 줄 (K)"
 }

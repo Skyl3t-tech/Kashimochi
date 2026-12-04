@@ -565,5 +565,6 @@
  "Video download stopped.": "Téléchargement de la vidéo arrêté.",
  "less than a minute left": "moins d'une minute restante",
  "about {n} min left": "environ {n} min restantes",
- "Couldn't download the video for this song.": "Impossible de télécharger la vidéo de cette chanson."
+ "Couldn't download the video for this song.": "Impossible de télécharger la vidéo de cette chanson.",
+ "Karaoke lyrics on the video: two staggered lines (K)": "Paroles karaoké sur la vidéo : deux lignes décalées (K)"
 }

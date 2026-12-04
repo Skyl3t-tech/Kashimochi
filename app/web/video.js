@@ -259,6 +259,7 @@ function pageVideo(data) {
           <input type="range" id="v-seek" min="0" max="1000" value="0">
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
+          <button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
@@ -398,6 +399,12 @@ function setupVideo(d) {
   pp.onclick = () => v.paused ? v.play() : v.pause();
   v.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();
+  $('#v-kara').onclick = async () => {
+    const on = S.boot.settings.onscreen_lyrics !== 'karaoke';
+    S.boot.settings = await api('settings_update', { values: { onscreen_lyrics: on ? 'karaoke' : 'standard' } });
+    $('#v-kara').classList.toggle('on', on);
+    S.vid.ka = S.vid.shown = undefined; highlightVideoLine(true);
+  };
   v.ondblclick = e => { e.preventDefault(); videoFull(); };
   v.onplay = v.onpause = () => { pp.innerHTML = icon(v.paused ? 'play' : 'pause', 26); if (v.paused) savePosition(true); };
   v.ontimeupdate = () => {
@@ -447,6 +454,7 @@ document.addEventListener('keydown', e => {
   else if (k === 't') $('#v-tr').click();
   else if (k === 'r') shadowLine();
   else if (k === 'f') videoFull();
+  else if (k === 'k') $('#v-kara').click();
   else if (e.key === 'Escape' && S.vid.full) videoFull(false);
   else if (e.key === 'ArrowLeft') v.currentTime -= 3;
   else if (e.key === 'ArrowRight') v.currentTime += 3;
