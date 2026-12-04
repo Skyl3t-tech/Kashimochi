@@ -560,5 +560,10 @@
  "Standard": "標準",
  "Karaoke": "カラオケ",
  "Full screen (F)": "全画面（F）",
- "Leave full screen (F or Esc)": "全画面を終了（F または Esc）"
+ "Leave full screen (F or Esc)": "全画面を終了（F または Esc）",
+ "Downloading the video": "動画をダウンロード中",
+ "Video download stopped.": "動画のダウンロードを停止しました。",
+ "less than a minute left": "残り1分未満",
+ "about {n} min left": "残り約{n}分",
+ "Couldn't download the video for this song.": "この曲の動画をダウンロードできませんでした。"
 }

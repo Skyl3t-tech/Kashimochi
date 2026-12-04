@@ -525,11 +525,13 @@ async function pageSong({ id, preload }) {
         <h1 id="song-title">${esc(s.title)}</h1>
         <div class="artist" id="song-artist">${esc(s.artist || '')}</div>
       </div>
+      <div class="stack" style="align-items:flex-end;gap:10px">
+      <div id="vdl-box">${data.vdl ? vdlBar(data.vdl) : ''}</div>
       <div class="row">
         ${data.video ? viewSwitch('audio') : ''}
         <button class="btn tonal" id="lyrics-btn" ${!s.audio && !data.lines.length ? 'disabled' : ''}>${icon('edit', 18)} Lyrics</button>
         <button class="icon-btn" id="song-more">${icon('more')}</button>
-      </div>
+      </div></div>
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(s.id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div>
       <div class="hint" style="margin-top:16px">The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
@@ -555,11 +557,12 @@ async function pageSong({ id, preload }) {
   $('#back').onclick = () => history.length && S.prevPage ? go(S.prevPage) : go('library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
   $('#lyrics-btn').onclick = () => lyricsSheet();
+  bindVdl();
   $('#song-more').onclick = e => menu(e.currentTarget, [
     { icon: 'edit', label: 'Edit title and artist', run: editSongInfo },
     { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
     { icon: 'mic', label: 'Transcribe again', run: () => retranscribeSheet(id) },
-    ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); toast('Downloading the video. The song switches to it when it\'s ready.'); } }] : []),
+    ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); const b = $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); } } }] : []),
     { icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) },
     { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
     '-',
@@ -1648,4 +1651,23 @@ S.listeners.vocals = [m => {
   $$('#voc-step, #wvoc-step').forEach(el => el.textContent = m.done || m.error ? m.step : `${Math.round((m.progress || 0) * 100)}% · ${m.step}${m.eta > 0 ? ' · ' + etaWords(m.eta) : ''}`);
   if (m.done) { api('settings_update', { values: { clean_vocals: true } }).then(x => { S.boot.settings = x; drawVocals(); }); toast(m.step); }
   if (m.error) { toast(m.step, 'bad'); drawVocals(); }
+}];
+
+// downloading the video of a song already in the library: a bar above the Video / Audio buttons
+function vdlBar(v) {
+  const pct = Math.round((v.progress || 0) * 100);
+  return `<div class="vdl"><div class="vdl-head"><span class="vdl-t">${icon('download', 16)} ${tr('Downloading the video')}</span>
+    <button class="icon-btn" id="vdl-stop" title="Stop" style="width:28px;height:28px">${icon('close', 14)}</button></div>
+    <div class="vdl-track"><span id="vdl-fill" style="width:${pct}%"></span></div>
+    <div class="faint mono" id="vdl-eta">${pct}%${v.eta != null ? ' · ' + tr(etaWords(v.eta)) : ''}</div></div>`;
+}
+function bindVdl() { const b = $('#vdl-stop'); if (b) b.onclick = () => api('stop_video', { id: S.song.song.id }); }
+S.listeners.vdl = [m => {
+  if (S.page !== 'song' || S.song?.song?.id !== m.id) return;
+  const box = $('#vdl-box'); if (!box) return;
+  if (m.stopped) { box.innerHTML = ''; toast('Video download stopped.'); return; }
+  if (!$('#vdl-fill')) { box.innerHTML = vdlBar(m); bindVdl(); return; }
+  const pct = Math.round((m.progress || 0) * 100);
+  $('#vdl-fill').style.width = pct + '%';
+  $('#vdl-eta').textContent = `${pct}%${m.eta != null ? ' · ' + tr(etaWords(m.eta)) : ''}`;
 }];

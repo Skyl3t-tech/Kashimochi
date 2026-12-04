@@ -435,3 +435,10 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 #vstage.vfull.idle, #vstage.vfull.idle video { cursor: none; }
 #vstage.vfull.idle .vsub { bottom: 6%; transition: bottom .3s; }
 body.vfull-on { overflow: hidden; }
+.vdl { width: 320px; background: var(--surface); border-radius: 18px; padding: 10px 12px 12px 16px; box-shadow: var(--shadow); }
+.vdl-t { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.vdl .mono { font-size: 12px; }
+.vdl-track { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 8px; overflow: hidden; }
+.vdl-track span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s; }
+.vdl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vdl #vdl-eta { margin-top: 6px; }

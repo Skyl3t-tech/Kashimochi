@@ -169,6 +169,7 @@ class Api:
         self.live = {}
         self.local_files, self.local_tokens = {}, {}
         self.stopped = set()
+        self.vdl = {}  # songs whose video is being downloaded: progress, time left
         self.closing = False
         self._first_run()
         # two lines of work: downloads (light, one after another) and transcriptions (heavy;
@@ -443,6 +444,8 @@ class Api:
         except Exception:
             traceback.print_exc()
         out["song"]["sync"] = s.get("sync") or 0
+        if id in self.vdl:
+            out["vdl"] = {k: self.vdl[id].get(k) for k in ("progress", "eta")}
         return out
 
     def pick_words(self, s, lines):
@@ -459,15 +462,17 @@ class Api:
         self.analyze(id)
         return self.song(id)
 
-    def _download_song_video(self, sid, url):
-        """The song's video; "" when it can't be had (the song then carries on with the sound only)."""
+    def _download_song_video(self, sid, url, report=None):
+        """The song's video; "" when it can't be had (the song then carries on with the sound only).
+        report(fraction, seconds left): progress for a song already in the library."""
         vid.VIDEOS.mkdir(parents=True, exist_ok=True)
         dest = vid.VIDEOS / f"{sid}.mp4"
         height = int(self.settings.get("video_quality") or 720)
-        self.progress(sid, "Downloading the video...", 0.05)
+        if not report:
+            self.progress(sid, "Downloading the video...", 0.05)
+            report = lambda f, eta: self.progress(sid, "Downloading the video...", 0.05 + 0.15 * f, eta)  # noqa: E731
         try:
-            vid.download_video(url, dest, height, lambda f, eta: self.progress(
-                sid, "Downloading the video...", 0.05 + 0.15 * f, eta), lambda p: self.active.__setitem__(sid, p))
+            vid.download_video(url, dest, height, report, lambda p: self.active.__setitem__(sid, p))
             return dest.name if dest.exists() else ""
         except media.MediaError:
             traceback.print_exc()
@@ -481,16 +486,50 @@ class Api:
         if not s or not s.get("url") or s.get("kind") == "video":
             raise UserError("This song has no link to download a video from.")
 
+        if id in self.vdl:
+            return True
+        self.vdl[id] = {"progress": 0, "eta": None, "part": 0, "last": 0}
+
+        def report(f, eta):
+            # yt-dlp fetches the picture, then the sound: two runs from 0 to 100 %, the picture being most of it
+            st = self.vdl.get(id)
+            if st is None:
+                return
+            if f + 0.3 < st["last"]:
+                st["part"] = 1
+            st["last"] = f
+            total = 0.88 * f if st["part"] == 0 else 0.88 + 0.12 * f
+            st["progress"] = max(st["progress"], total)
+            st["eta"] = None if eta is None or eta < 0 else eta + (5 if st["part"] == 0 else 0)
+            self.events.emit("vdl", id=id, progress=st["progress"], eta=st["eta"])
+
         def work():
-            self.events.emit("song", id=id, status="video", step="Downloading the video...")
-            name = self._download_song_video(id, s["url"])
-            self.live.pop(id, None)
+            self.events.emit("vdl", id=id, progress=0, eta=None)
+            try:
+                name = self._download_song_video(id, s["url"], report)
+            finally:
+                stopped = self.vdl.pop(id, {}).get("stopped")
+            if stopped:
+                (vid.VIDEOS / f"{id}.mp4").unlink(missing_ok=True)
+                self.events.emit("vdl", id=id, stopped=True)
+                return
             if name:
                 self.store.save_song(id, video=name, view="video")
                 self.events.emit("song", id=id, status="video-ready")
             else:
                 self.events.emit("song", id=id, status="video-failed")
         threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def stop_video(self, id):
+        if id in self.vdl:
+            self.vdl[id]["stopped"] = True
+            p = self.active.get(id)
+            if p:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
         return True
 
     def set_view(self, id, view):

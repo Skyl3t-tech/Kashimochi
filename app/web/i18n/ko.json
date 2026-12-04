@@ -560,5 +560,10 @@
  "Standard": "기본",
  "Karaoke": "노래방",
  "Full screen (F)": "전체 화면 (F)",
- "Leave full screen (F or Esc)": "전체 화면 끝내기 (F 또는 Esc)"
+ "Leave full screen (F or Esc)": "전체 화면 끝내기 (F 또는 Esc)",
+ "Downloading the video": "영상 다운로드 중",
+ "Video download stopped.": "영상 다운로드를 중지했습니다.",
+ "less than a minute left": "1분 미만 남음",
+ "about {n} min left": "약 {n}분 남음",
+ "Couldn't download the video for this song.": "이 노래의 영상을 다운로드하지 못했습니다."
 }

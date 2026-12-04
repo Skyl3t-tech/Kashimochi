@@ -560,5 +560,10 @@
  "Standard": "标准",
  "Karaoke": "卡拉 OK",
  "Full screen (F)": "全屏（F）",
- "Leave full screen (F or Esc)": "退出全屏（F 或 Esc）"
+ "Leave full screen (F or Esc)": "退出全屏（F 或 Esc）",
+ "Downloading the video": "正在下载视频",
+ "Video download stopped.": "已停止下载视频。",
+ "less than a minute left": "剩余不到一分钟",
+ "about {n} min left": "大约还剩 {n} 分钟",
+ "Couldn't download the video for this song.": "无法下载这首歌的视频。"
 }

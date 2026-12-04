@@ -560,5 +560,10 @@
  "Standard": "Estándar",
  "Karaoke": "Karaoke",
  "Full screen (F)": "Pantalla completa (F)",
- "Leave full screen (F or Esc)": "Salir de pantalla completa (F o Esc)"
+ "Leave full screen (F or Esc)": "Salir de pantalla completa (F o Esc)",
+ "Downloading the video": "Descargando el vídeo",
+ "Video download stopped.": "Descarga del vídeo detenida.",
+ "less than a minute left": "menos de un minuto",
+ "about {n} min left": "unos {n} min restantes",
+ "Couldn't download the video for this song.": "No se pudo descargar el vídeo de esta canción."
 }
