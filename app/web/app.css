@@ -470,3 +470,13 @@ body.vfull-on { overflow: hidden; }
 [data-lfont="easy"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "BIZ UDPGothic", "Meiryo", "Yu Gothic UI", sans-serif; --ko: "Malgun Gothic", sans-serif; --zh: "Microsoft YaHei", "Microsoft JhengHei", sans-serif; }
 .ask-box { margin-top: 4px; background: var(--surface-2); border-radius: 16px; padding: 14px 16px; }
 .ask-box.bad { color: var(--bad); }
+/* the add form on the blue Home card */
+.add-card .field label, .add-card .faint { color: color-mix(in srgb, var(--on-accent) 78%, transparent); }
+.add-card .seg { background: rgba(255,255,255,.18); }
+.add-card .seg button { color: #fff; }
+.add-card .seg button.on { background: #fff; color: var(--accent); }
+:root[data-theme="dark"] .add-card .seg button.on { color: color-mix(in srgb, var(--accent) 70%, #000); }
+.add-card .ask-box { background: rgba(255,255,255,.16); color: #fff; }
+.add-card .ask-box .muted, .add-card .ask-box .faint { color: rgba(255,255,255,.82); }
+.add-card .ask-box.bad { background: #fff; color: var(--bad); }
+.add-card .btn.primary, .add-card .btn.tonal { background: #fff; color: var(--accent); }

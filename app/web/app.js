@@ -219,11 +219,9 @@ async function pageHome() {
     <div class="grid cols-2">
       <div class="add-card">
         <h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div>
-        <div class="muted" style="margin-top:8px">Paste a YouTube (or other) link. The app downloads the audio, writes down the lyrics and picks out words for you.</div>
-        <div class="stack" style="margin-top:18px">
-          <input class="input" id="add-url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
-          <div class="row wrap">${langChips('auto', true, 'add-lang')}<div class="spacer"></div><span class="row" style="gap:8px;flex:none;margin-left:auto"><button class="btn tonal" id="add-batch">${icon('paste', 18)} Batch links</button><button class="btn" id="add-go">${icon('plus', 18)} Add</button></span></div>
-        </div>
+        <div class="muted" style="margin-top:8px">${ADD_DESC}</div>
+        <div id="home-add">${addFormHtml()}</div>
+        <div class="row" style="gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn tonal" id="add-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="add-go">${icon('plus', 18)} Add</button></div>
       </div>
       <div class="card">
         <h2>Today's review</h2>
@@ -240,22 +238,8 @@ async function pageHome() {
     ${recent.length ? `<div class="songs">${recent.map(songTile).join('')}</div>` :
       `<div class="card empty"><div class="big">🎧</div>Your songs will show up here. Add one above to start.</div>`}
   </div>`;
-  let lang = 'auto';
-  bindChips($('#main'), '.add-lang .chip', b => lang = b.dataset.lang);
-  const add = async () => {
-    const url = $('#add-url').value.trim();
-    if (!url) return $('#add-url').focus();
-    if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { $('#add-url').value = ''; return batchSheet(url, lang); }
-    const r = await call('add_song', { url, lang });
-    if (!r) return;
-    if (r.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
-    else toast('Added. It will be ready in a few minutes.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
-    $('#add-url').value = '';
-    pageHome();
-  };
-  $('#add-go').onclick = add;
-  $('#add-batch').onclick = () => batchSheet($('#add-url').value, lang);
-  $('#add-url').onkeydown = e => { if (e.key === 'Enter') add(); };
+  const af = bindAddForm($('#home-add'), $('#add-go'), { added: () => pageHome() });
+  $('#add-batch').onclick = () => batchSheet(af.url.value, af.lang());
   $('#start-review').onclick = () => go('review');
   bindTiles();
   refreshBadge();
@@ -360,47 +344,59 @@ function drawSongGrid() {
     `<div class="card empty"><div class="big">🎵</div>${S.songs.length ? 'No songs match.' : 'No songs yet. Add one with its link, or paste several with Batch links.'}</div>`;
   bindTiles(g);
 }
-function addSongSheet() {
+// the "Add a song or video" form, shared by the Home card and the Library sheet
+const ADD_DESC = 'Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.';
+function addFormHtml() {
+  return `<div class="stack af" style="margin-top:16px"><input class="input af-url" placeholder="https://…" autocomplete="off">
+    <div class="field"><label>What is it?</label><div class="seg af-kind">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
+      <div class="faint af-d" style="font-size:13px;margin-top:6px"></div></div>
+    <div class="field af-lang"><label>Language</label>${langChips('auto', true, 'sl')}</div>
+    <div class="af-ask"></div></div>`;
+}
+// root: the element holding addFormHtml(); goBtn: the Add button; leave(): called before going elsewhere; added(r): after a song is added
+function bindAddForm(root, goBtn, { leave = () => {}, added = () => {} } = {}) {
   let lang = 'auto', kind = 'detect';
-  const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div><p class="muted" style="margin-top:8px">Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.</p>
-    <div class="stack" style="margin-top:16px"><input class="input" id="u" placeholder="https://…" autocomplete="off">
-    <div class="field"><label>What is it?</label><div class="seg" id="ak">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}" class="${k === kind ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="faint" id="ak-d" style="font-size:13px;margin-top:6px"></div></div>
-    <div class="field" id="al"><label>Language</label>${langChips('auto', true, 'sl')}</div>
-    <div id="ask"></div></div>
-    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Add</button></div>`);
+  const q = sel => $(sel, root), url_ = q('.af-url');
   const desc = { detect: 'Checks the link first. If it looks like a regular video, you can choose what to do with it', song: 'Downloads it and writes down the lyrics', video: 'Opens Make video clips: you mark the parts you want, and each becomes a clip to study' };
-  const setKind = k => { kind = k; $$('#ak button', s.el).forEach(x => x.classList.toggle('on', x.dataset.k === k)); $('#ak-d', s.el).textContent = desc[k]; $('#al', s.el).style.display = k === 'video' ? 'none' : ''; $('#ask', s.el).innerHTML = ''; };
-  $$('#ak button', s.el).forEach(b => b.onclick = () => setKind(b.dataset.k));
+  const setKind = k => { kind = k; $$('.af-kind button', root).forEach(x => x.classList.toggle('on', x.dataset.k === k)); q('.af-d').textContent = desc[k]; q('.af-lang').style.display = k === 'video' ? 'none' : ''; q('.af-ask').innerHTML = ''; };
+  $$('.af-kind button', root).forEach(b => b.onclick = () => setKind(b.dataset.k));
   setKind(kind);
-  bindChips(s.el, '.sl .chip', b => lang = b.dataset.lang);
-  $('#u', s.el).focus();
+  bindChips(root, '.sl .chip', b => lang = b.dataset.lang);
   const asSong = async url => {
-    const r = await call('add_song', { url, lang }); s.close();
-    if (r?.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
-    else toast('Added. It will be ready in a few minutes.');
-    loadSongs().then(drawSongGrid);
+    const r = await call('add_song', { url, lang }); if (!r) return;
+    if (r.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
+    else toast('Added. It will be ready in a few minutes.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
+    url_.value = ''; q('.af-ask').innerHTML = '';
+    added(r);
   };
-  const go_ = async () => {
-    const url = $('#u', s.el).value.trim(); if (!url) return;
-    if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { s.close(); return batchSheet(url, lang); }
-    if (kind === 'video') { s.close(); return openAsVideo(url); }
+  const run = async () => {
+    const url = url_.value.trim(); if (!url) return url_.focus();
+    if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { url_.value = ''; leave(); return batchSheet(url, lang); }
+    if (kind === 'video') { leave(); return openAsVideo(url); }
     if (kind === 'song') return asSong(url);
-    const b = $('#go', s.el); b.disabled = true; b.textContent = 'Checking…';
+    const label = goBtn.innerHTML; goBtn.disabled = true; goBtn.textContent = 'Checking…';
     let it;
     try { it = (await api('check_links', { text: url })).items[0]; } catch (e) { it = { kind: 'error', error: e.message }; }
-    b.disabled = false; b.textContent = 'Add';
-    if (it.kind === 'error') { $('#ask', s.el).innerHTML = `<div class="ask-box bad">${esc(it.error)}</div>`; return; }
-    if (it.kind === 'playlist') { s.close(); return batchSheet(url, lang); }
+    goBtn.disabled = false; goBtn.innerHTML = label;
+    if (it.kind === 'error') { q('.af-ask').innerHTML = `<div class="ask-box bad">${esc(it.error)}</div>`; return; }
+    if (it.kind === 'playlist') { leave(); return batchSheet(url, lang); }
     if (it.in_library || it.music !== false) return asSong(url);
-    $('#ask', s.el).innerHTML = `<div class="ask-box"><b>This looks like a regular video, not a song</b>${it.category ? ` <span class="faint">(${esc(it.category)})</span>` : ''}
+    q('.af-ask').innerHTML = `<div class="ask-box"><b>This looks like a regular video, not a song</b>${it.category ? ` <span class="faint">(${esc(it.category)})</span>` : ''}
       <div class="muted" style="margin:6px 0 12px">Videos become study clips: you mark the parts you want to keep.</div>
-      <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" id="ask-song">It's a song</button><button class="btn primary" id="ask-video">${icon('film', 16)} Make clips</button></div></div>`;
-    $('#ask-song', s.el).onclick = () => asSong(url);
-    $('#ask-video', s.el).onclick = () => { s.close(); openAsVideo(url); };
+      <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn af-song">It's a song</button><button class="btn primary af-video">${icon('film', 16)} Make clips</button></div></div>`;
+    q('.af-song').onclick = () => asSong(url);
+    q('.af-video').onclick = () => { leave(); openAsVideo(url); };
   };
-  $('#go', s.el).onclick = go_;
-  $('#u', s.el).onkeydown = e => { if (e.key === 'Enter') go_(); };
+  goBtn.onclick = run;
+  url_.onkeydown = e => { if (e.key === 'Enter') run(); };
+  return { url: url_, lang: () => lang };
+}
+function addSongSheet() {
+  const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div><p class="muted" style="margin-top:8px">${ADD_DESC}</p>
+    ${addFormHtml()}
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Add</button></div>`);
+  bindAddForm(s.el, $('#go', s.el), { leave: () => s.close(), added: () => { s.close(); loadSongs().then(drawSongGrid); } });
+  $('.af-url', s.el).focus();
 }
 async function openAsVideo(url) {
   const r = await call('source_open', { kind: 'link', ref: url });
