@@ -1,0 +1,180 @@
+"""Everything the app keeps: songs, lyrics lines, known words, decks, notes, cards and reviews.
+One SQLite file in the data folder."""
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS songs(
+    id TEXT PRIMARY KEY, url TEXT, title TEXT, artist TEXT, lang TEXT, duration REAL, thumb TEXT, audio TEXT,
+    status TEXT, step TEXT, error TEXT, lyrics_source TEXT, lyrics_page TEXT, created REAL, opened REAL);
+CREATE TABLE IF NOT EXISTS lines(
+    song_id TEXT, idx INTEGER, start REAL, end REAL, text TEXT, segs TEXT, PRIMARY KEY(song_id, idx));
+CREATE TABLE IF NOT EXISTS transcripts(song_id TEXT PRIMARY KEY, words TEXT, model TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS vocab(lang TEXT, lemma TEXT, status TEXT, updated REAL, PRIMARY KEY(lang, lemma));
+CREATE TABLE IF NOT EXISTS decks(
+    id INTEGER PRIMARY KEY, name TEXT, lang TEXT, kinds TEXT, created REAL, anki_deck TEXT);
+CREATE TABLE IF NOT EXISTS notes(
+    id INTEGER PRIMARY KEY, deck_id INTEGER, lang TEXT, lemma TEXT, reading TEXT, meaning TEXT, pos TEXT,
+    example TEXT, example_reading TEXT, song_id TEXT, line_idx INTEGER, audio TEXT, tags TEXT,
+    created REAL, modified REAL, anki_id INTEGER, anki_mod REAL);
+CREATE INDEX IF NOT EXISTS notes_word ON notes(lang, lemma);
+CREATE TABLE IF NOT EXISTS cards(
+    id INTEGER PRIMARY KEY, note_id INTEGER, kind TEXT, fsrs TEXT, due TEXT, state INTEGER, suspended INTEGER DEFAULT 0,
+    reps INTEGER DEFAULT 0, first_review TEXT, created REAL);
+CREATE INDEX IF NOT EXISTS cards_due ON cards(due);
+CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, card_id INTEGER, rating INTEGER, at TEXT, ms INTEGER);
+"""
+
+
+class Store:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(self.path, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript(SCHEMA)
+        self.migrate()
+
+    def migrate(self):
+        """Columns added after the first version."""
+        add = {"songs": [("kind", "TEXT DEFAULT 'song'"), ("video", "TEXT"), ("source_id", "TEXT"), ("clip_start", "REAL"),
+                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL")],
+               "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT")],
+               "cards": [("buried", "TEXT")]}
+        for table, cols in add.items():
+            have = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}
+            for name, decl in cols:
+                if name not in have:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY, kind TEXT, ref TEXT, title TEXT, duration REAL,
+                preview TEXT, playable INTEGER, subs TEXT, audio TEXT, extra TEXT, status TEXT, step TEXT, error TEXT,
+                created REAL);
+            CREATE TABLE IF NOT EXISTS translations(song_id TEXT PRIMARY KEY, cues TEXT, label TEXT);
+            CREATE TABLE IF NOT EXISTS mt(target TEXT, src TEXT, text TEXT, PRIMARY KEY(target, src));
+            CREATE TABLE IF NOT EXISTS collections(name TEXT PRIMARY KEY, url TEXT, created REAL);
+        """)
+        self.db.commit()
+
+    def q(self, sql, args=()):
+        with self.lock:
+            return [dict(r) for r in self.db.execute(sql, args).fetchall()]
+
+    def one(self, sql, args=()):
+        rows = self.q(sql, args)
+        return rows[0] if rows else None
+
+    def x(self, sql, args=()):
+        with self.lock:
+            cur = self.db.execute(sql, args)
+            self.db.commit()
+            return cur.lastrowid
+
+    def many(self, sql, rows):
+        with self.lock:
+            self.db.executemany(sql, rows)
+            self.db.commit()
+
+    # --- songs ---
+    def song(self, sid):
+        return self.one("SELECT * FROM songs WHERE id = ?", (sid,))
+
+    def save_song(self, sid, **fields):
+        with self.lock:
+            if not self.song(sid):
+                self.x("INSERT INTO songs(id, created, status) VALUES(?, ?, 'new')", (sid, time.time()))
+            if fields:
+                cols = ", ".join(f"{k} = ?" for k in fields)
+                self.x(f"UPDATE songs SET {cols} WHERE id = ?", (*fields.values(), sid))
+        return self.song(sid)
+
+    def delete_song(self, sid):
+        with self.lock:
+            for t in ("lines", "transcripts", "translations"):
+                self.db.execute(f"DELETE FROM {t} WHERE song_id = ?", (sid,))
+            self.db.execute("DELETE FROM songs WHERE id = ?", (sid,))
+            self.db.commit()
+
+    def lines(self, sid):
+        rows = self.q("SELECT * FROM lines WHERE song_id = ? ORDER BY idx", (sid,))
+        for r in rows:
+            r["segs"] = json.loads(r["segs"] or "[]")
+        return rows
+
+    def save_lines(self, sid, lines):
+        with self.lock:
+            self.db.execute("DELETE FROM lines WHERE song_id = ?", (sid,))
+            self.db.executemany("INSERT INTO lines VALUES(?,?,?,?,?,?)", [
+                (sid, i, l.get("start"), l.get("end"), l["text"], json.dumps(l.get("segs", []), ensure_ascii=False))
+                for i, l in enumerate(lines)])
+            self.db.commit()
+
+    def transcript(self, sid):
+        r = self.one("SELECT * FROM transcripts WHERE song_id = ?", (sid,))
+        return json.loads(r["words"]) if r else None
+
+    def save_transcript(self, sid, words, model):
+        self.x("INSERT OR REPLACE INTO transcripts VALUES(?,?,?,?)", (sid, json.dumps(words, ensure_ascii=False), model,
+                                                                     time.time()))
+
+    # --- known words ---
+    def vocab(self, lang):
+        return {r["lemma"]: r["status"] for r in self.q("SELECT lemma, status FROM vocab WHERE lang = ?", (lang,))}
+
+    def set_vocab(self, lang, lemmas, status):
+        with self.lock:
+            if status in ("", None, "new"):
+                self.db.executemany("DELETE FROM vocab WHERE lang = ? AND lemma = ?", [(lang, l) for l in lemmas])
+            else:
+                self.db.executemany("INSERT OR REPLACE INTO vocab VALUES(?,?,?,?)",
+                                    [(lang, l, status, time.time()) for l in lemmas])
+            self.db.commit()
+
+    def in_decks(self, lang):
+        return {r["lemma"] for r in self.q("SELECT DISTINCT lemma FROM notes WHERE lang = ?", (lang,))}
+
+    # --- settings ---
+
+
+class Settings:
+    DEFAULTS = {
+        "theme": "auto", "accent": "blue", "show_readings": True, "show_romanization": False, "readings": {}, "karaoke": False, "lyric_sites": None,
+        "model": "turbo", "gpu": "auto", "new_per_day": 20, "retention": 0.9, "bury_siblings": True,
+        "level": {"ko": "beginner", "ja": "beginner", "zh": "beginner"}, "picks": 12, "include_names": False,
+        "kinds": ["recognition", "cloze"], "anki_url": "http://127.0.0.1:8765", "anki_known_days": 21,
+        "export_folder": "", "check_lrclib": True, "font_size": 100, "parallel": 1,
+        "video_quality": 720, "prefer_subs": True, "show_translation": True, "auto_pause": False,
+        "keep_sources": False, "jellyfin_url": "", "jellyfin_key": "",
+        "deepl_key": "", "deepl_target": "EN-US", "deepl_auto": False, "tr_default": "deepl",
+        "ms_key": "", "ms_region": "", "last_deck": {}, "song_video": True, "song_view": "video", "llm_url": "http://127.0.0.1:11434", "llm_model": "qwen3:8b",
+        "ui_lang": "en", "setup_done": False, "clean_vocals": False, "update_check": True,
+    }
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.lock = threading.Lock()
+        try:
+            self.data = json.loads(self.path.read_text(encoding="utf-8"))
+        except Exception:
+            self.data = {}
+        for k, v in self.DEFAULTS.items():
+            self.data.setdefault(k, v)
+
+    def get(self, k):
+        return self.data.get(k, self.DEFAULTS.get(k))
+
+    def update(self, values):
+        with self.lock:
+            for k, v in values.items():
+                if k in self.DEFAULTS:
+                    self.data[k] = v
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.data, indent=1, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self.path)
+        return self.data

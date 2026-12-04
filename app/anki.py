@@ -1,0 +1,272 @@
+"""Anki: export decks as .apkg, import .apkg files, and sync with a running Anki through the
+AnkiConnect add-on (code 2055492159)."""
+import base64
+import json
+import os
+import re
+import shutil
+import sqlite3
+import tempfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+FIELDS = ["Word", "Reading", "Meaning", "PartOfSpeech", "Example", "ExampleReading", "Cloze", "Audio", "Song",
+          "LyricardsId", "CardRecognition", "CardProduction", "CardListening", "CardCloze", "Image", "Translation",
+          "CardSentence", "CardScene"]
+MODEL_NAME = "Lyricards"
+MODEL_ID = 1795800000017
+CSS = """.card{font-family:"Segoe UI","Malgun Gothic","Yu Gothic UI","Microsoft YaHei UI",sans-serif;font-size:22px;
+text-align:center;color:#1b1b1f;background:#f6f6f9;padding:24px}
+.word{font-size:46px;font-weight:600}.reading{color:#5b6170;font-size:20px;margin-top:6px}
+.meaning{font-size:24px;margin-top:14px}.pos{color:#7a8090;font-size:15px}.ex{margin-top:22px;font-size:22px}
+.exr{color:#7a8090;font-size:16px}.song{color:#9aa0ad;font-size:13px;margin-top:18px}
+.blank{color:#3e6ff4;font-weight:600}.tr{color:#5b6170;font-size:17px;margin-top:6px}
+.img img{max-width:100%;max-height:320px;border-radius:14px;margin-top:14px}.night_mode .card{background:#17181c;color:#eceef3}"""
+BACK = """<hr id=answer><div class=word>{{Word}}</div><div class=reading>{{Reading}}</div>
+<div class=meaning>{{Meaning}}</div><div class=pos>{{PartOfSpeech}}</div>
+<div class=ex>{{Example}}</div><div class=exr>{{ExampleReading}}</div><div class=tr>{{Translation}}</div>
+{{#Image}}<div class=img>{{Image}}</div>{{/Image}}{{Audio}}<div class=song>{{Song}}</div>"""
+TEMPLATES = [
+    ("Word → meaning", "{{#CardRecognition}}<div class=word>{{Word}}</div>{{/CardRecognition}}"),
+    ("Meaning → word", "{{#CardProduction}}<div class=meaning>{{Meaning}}</div><div class=pos>{{PartOfSpeech}}</div>{{/CardProduction}}"),
+    ("Listen → word", "{{#CardListening}}{{#Audio}}{{Audio}}<div class=pos>What word do you hear?</div>{{/Audio}}{{/CardListening}}"),
+    ("Fill in the lyric", "{{#CardCloze}}<div class=ex>{{Cloze}}</div><div class=pos>{{Meaning}}</div>{{/CardCloze}}"),
+    ("Read the line", "{{#CardSentence}}<div class=ex>{{Word}}</div>{{/CardSentence}}"),
+    ("Watch → line", "{{#CardScene}}<div class=img>{{Image}}</div>{{Audio}}<div class=pos>What's being said?</div>{{/CardScene}}"),
+]
+KIND_FIELD = {"recognition": "CardRecognition", "production": "CardProduction", "listening": "CardListening",
+              "cloze": "CardCloze", "sentence": "CardSentence", "scene": "CardScene"}
+
+
+def esc(s):
+    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def cloze_html(example, surface):
+    if surface and surface in (example or ""):
+        return esc(example).replace(esc(surface), "<span class=blank>[ … ]</span>", 1)
+    return esc(example)
+
+
+def note_fields(note, kinds, audio_name="", song="", image_name=""):
+    surface = note.get("surface") or note["lemma"]
+    return {
+        "Word": esc(note["lemma"]), "Reading": esc(note.get("reading")), "Meaning": esc(note.get("meaning")).replace("\n", "<br>"),
+        "PartOfSpeech": esc(note.get("pos")),
+        "Example": esc(note.get("example")).replace(esc(surface), f"<b>{esc(surface)}</b>", 1) if note.get("example") else "",
+        "ExampleReading": esc(note.get("example_reading")), "Cloze": cloze_html(note.get("example"), surface),
+        "Audio": f"[sound:{audio_name}]" if audio_name else "", "Song": esc(song), "LyricardsId": str(note["id"]),
+        "Image": f'<img src="{image_name}">' if image_name else "", "Translation": esc(note.get("translation")),
+        **{KIND_FIELD[k]: ("y" if k in kinds else "") for k in KIND_FIELD},
+    }
+
+
+# ---------- .apkg export ----------
+def export_apkg(deck_name, deck_id, notes, path, media_dir, kinds_of, frames_dir=None):
+    import genanki
+    model = genanki.Model(MODEL_ID, MODEL_NAME, fields=[{"name": f} for f in FIELDS],
+                          templates=[{"name": n, "qfmt": q, "afmt": "{{FrontSide}}" + BACK} for n, q in TEMPLATES],
+                          css=CSS, sort_field_index=0)
+    deck = genanki.Deck(1795800000000 + int(deck_id), deck_name)
+    media = []
+    for n in notes:
+        audio = n.get("audio") or ""
+        if audio and (Path(media_dir) / audio).exists():
+            media.append(str(Path(media_dir) / audio))
+        else:
+            audio = ""
+        image = n.get("image") or ""
+        if image and frames_dir and (Path(frames_dir) / image).exists():
+            media.append(str(Path(frames_dir) / image))
+        else:
+            image = ""
+        f = note_fields(n, kinds_of(n), audio, n.get("song", ""), image)
+        deck.add_note(genanki.Note(model=model, fields=[f[k] for k in FIELDS], guid=genanki.guid_for("lyricards", n["id"]),
+                                   tags=[t for t in (n.get("tags") or "").split() if t]))
+    pkg = genanki.Package(deck)
+    pkg.media_files = media
+    pkg.write_to_file(str(path))
+    return len(notes)
+
+
+# ---------- .apkg import ----------
+def _varint(buf, i):
+    shift = result = 0
+    while True:
+        b = buf[i]
+        i += 1
+        result |= (b & 0x7F) << shift
+        if not b & 0x80:
+            return result, i
+        shift += 7
+
+
+def _media_names(blob):
+    """Newer exports: the 'media' file is a protobuf list of entries whose field 1 is the file name."""
+    names, i = [], 0
+    while i < len(blob):
+        key, i = _varint(blob, i)
+        if key & 7 != 2:
+            return names
+        size, i = _varint(blob, i)
+        entry, i = blob[i:i + size], i + size
+        j, name = 0, ""
+        while j < len(entry):
+            k, j = _varint(entry, j)
+            if k & 7 == 2:
+                n, j = _varint(entry, j)
+                if k >> 3 == 1:
+                    name = entry[j:j + n].decode("utf-8", "replace")
+                j += n
+            elif k & 7 == 0:
+                _, j = _varint(entry, j)
+            else:
+                break
+        names.append(name)
+    return names
+
+
+def _zstd(data):
+    import zstandard
+    return zstandard.ZstdDecompressor().stream_reader(data).read() if data[:4] == b"\x28\xb5\x2f\xfd" else data
+
+
+def read_apkg(path, media_out=None):
+    """-> {"models": {mid: {"name", "fields"}}, "notes": [{mid, fields: [..], tags}], "media": {old_name: saved_name}}"""
+    tmp = Path(tempfile.mkdtemp(prefix="lyricards-apkg-"))
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = set(z.namelist())
+            for cand in ("collection.anki21b", "collection.anki21", "collection.anki2"):
+                if cand in names:
+                    data = z.read(cand)
+                    if cand.endswith("b"):
+                        data = _zstd(data)
+                    (tmp / "col.db").write_bytes(data)
+                    break
+            else:
+                raise ValueError("This file isn't an Anki deck package (.apkg).")
+            media_map = {}
+            if "media" in names:
+                raw = z.read("media")
+                try:
+                    media_map = json.loads(raw.decode("utf-8"))  # older format: {"0": "name.mp3"}
+                except (UnicodeDecodeError, ValueError):
+                    media_map = {str(i): n for i, n in enumerate(_media_names(_zstd(raw)))}
+            saved = {}
+            if media_out:
+                Path(media_out).mkdir(parents=True, exist_ok=True)
+                for num, name in media_map.items():
+                    if num in names and name and re.search(r"\.(mp3|ogg|m4a|wav|opus|webm|flac|jpg|jpeg|png|gif|webp)$", name, re.I):
+                        safe = re.sub(r"[^\w.\-]", "_", name)
+                        dest = Path(media_out) / ("anki_" + safe)
+                        dest.write_bytes(_zstd(z.read(num)))
+                        saved[name] = dest.name
+        db = sqlite3.connect(tmp / "col.db")
+        models = {}
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "notetypes" in tables:
+            for mid, name in db.execute("SELECT id, name FROM notetypes"):
+                fields = [r[0] for r in db.execute("SELECT name FROM fields WHERE ntid = ? ORDER BY ord", (mid,))]
+                models[str(mid)] = {"name": name, "fields": fields}
+        if not models:
+            raw = db.execute("SELECT models FROM col").fetchone()[0]
+            for mid, m in json.loads(raw).items():
+                models[str(mid)] = {"name": m["name"], "fields": [f["name"] for f in sorted(m["flds"], key=lambda f: f["ord"])]}
+        notes = [{"mid": str(mid), "fields": flds.split("\x1f"), "tags": tags.strip()}
+                 for mid, flds, tags in db.execute("SELECT mid, flds, tags FROM notes")]
+        db.close()
+        if notes and all("Please update to the latest Anki" in " ".join(n["fields"]) for n in notes[:3]):
+            raise ValueError("This deck was exported in a format this app can't read. In Anki, export again with "
+                             "'Support older Anki versions' ticked.")
+        return {"models": models, "notes": notes, "media": saved}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def strip_html(s):
+    s = re.sub(r"<br\s*/?>", "; ", s or "", flags=re.I)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = re.sub(r"\[sound:[^\]]+\]", "", s)
+    return re.sub(r"\s+", " ", s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")).strip()
+
+
+def sound_of(s):
+    m = re.search(r"\[sound:([^\]]+)\]", s or "")
+    return m.group(1) if m else ""
+
+
+GUESS = {"word": re.compile(r"^(word|front|expression|vocab|vocabulary|korean|japanese|chinese|hangul|kanji|hanzi|simplified|traditional|term|单词|단어|単語)", re.I),
+         "meaning": re.compile(r"^(meaning|back|english|definition|gloss|translation|뜻|意味|意思)", re.I),
+         "reading": re.compile(r"^(reading|pinyin|furigana|kana|romanization|romaji|pronunciation|발음|読み|拼音)", re.I),
+         "example": re.compile(r"^(example|sentence|context|예문|例文|例句)", re.I)}
+
+
+def guess_mapping(fields):
+    out = {}
+    for role, rx in GUESS.items():
+        for i, f in enumerate(fields):
+            if rx.search(f) and i not in out.values():
+                out[role] = i
+                break
+    out.setdefault("word", 0)
+    if "meaning" not in out and len(fields) > 1:
+        out["meaning"] = 1 if out["word"] != 1 else 0
+    return out
+
+
+# ---------- AnkiConnect ----------
+class AnkiConnect:
+    def __init__(self, url="http://127.0.0.1:8765"):
+        self.url = url
+
+    def __call__(self, action, **params):
+        body = json.dumps({"action": action, "version": 6, "params": params}).encode()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.url, body, {"Content-Type": "application/json"}),
+                                        timeout=30) as r:
+                res = json.loads(r.read())
+        except OSError:
+            raise ConnectionError("Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on "
+                                  "(code 2055492159) is installed.")
+        if res.get("error"):
+            raise RuntimeError(f"Anki said: {res['error']}")
+        return res["result"]
+
+    def ensure_model(self):
+        if MODEL_NAME in self("modelNames"):
+            have = self("modelFieldNames", modelName=MODEL_NAME)
+            for f in FIELDS:
+                if f not in have:
+                    self("modelFieldAdd", modelName=MODEL_NAME, fieldName=f, index=len(have))
+                    have.append(f)
+            self.ensure_templates()
+            return
+        self("createModel", modelName=MODEL_NAME, inOrderFields=FIELDS, css=CSS, isCloze=False,
+             cardTemplates=[{"Name": n, "Front": q, "Back": "{{FrontSide}}" + BACK} for n, q in TEMPLATES])
+        return
+
+    def ensure_templates(self):
+        """Card types added in later versions (sentence and scene cards)."""
+        have = set(self("modelTemplates", modelName=MODEL_NAME))
+        for n, q in TEMPLATES:
+            if n not in have:
+                try:
+                    self("modelTemplateAdd", modelName=MODEL_NAME, template={"Name": n, "Front": q, "Back": "{{FrontSide}}" + BACK})
+                except RuntimeError:
+                    pass
+        try:
+            self("updateModelStyling", model={"name": MODEL_NAME, "css": CSS})
+        except RuntimeError:
+            pass
+
+    def store_media(self, path):
+        name = "lyricards_" + Path(path).name
+        data = base64.b64encode(Path(path).read_bytes()).decode()
+        self("storeMediaFile", filename=name, data=data)
+        return name
+
+
+def anki_deck_name(name):
+    return f"Lyricards::{name}"

@@ -1,0 +1,40 @@
+# Builds build\stage (everything the installer packs) on Windows, then the installer with NSIS.
+# Used by .github/workflows/build.yml; can also be run by hand from the repository root:
+#   powershell -ExecutionPolicy Bypass -File build\make_stage.ps1
+# Needs: Python 3.12 on PATH (a full install, copied into the app), NSIS (makensis) on PATH,
+#        and the dictionaries: build\downloads\lyricards-dicts.zip (ja.db, ko.db, zh.db).
+$ErrorActionPreference = "Stop"
+$root  = Split-Path -Parent $PSScriptRoot
+$stage = Join-Path $PSScriptRoot "stage"
+$dl    = Join-Path $PSScriptRoot "downloads"
+New-Item -ItemType Directory -Force $stage, $dl | Out-Null
+Remove-Item -Recurse -Force "$stage\*" -ErrorAction SilentlyContinue
+
+# 1. Python: a copy of the build machine's Python 3.12, with the app's packages in it
+$py = (Get-Command python).Source | Split-Path -Parent
+Copy-Item -Recurse $py "$stage\python"
+& "$stage\python\python.exe" -m pip install --no-warn-script-location --disable-pip-version-check -r "$root\requirements.txt"
+Get-ChildItem "$stage\python" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+Remove-Item -Recurse -Force "$stage\python\Lib\test", "$stage\python\Doc", "$stage\python\Scripts" -ErrorAction SilentlyContinue
+
+# 2. Tools: yt-dlp, ffmpeg (gyan.dev essentials build, GPLv3), deno (yt-dlp uses it for YouTube)
+New-Item -ItemType Directory -Force "$stage\tools" | Out-Null
+Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "$stage\tools\yt-dlp.exe"
+Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$dl\ffmpeg.zip"
+Expand-Archive -Force "$dl\ffmpeg.zip" "$dl\ffmpeg"
+Copy-Item (Get-ChildItem "$dl\ffmpeg" -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1).FullName "$stage\tools\"
+Invoke-WebRequest "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "$dl\deno.zip"
+Expand-Archive -Force "$dl\deno.zip" "$stage\tools"
+
+# 3. Dictionaries (built with build\build_dicts.py and build\build_freq.py; see README)
+Expand-Archive -Force "$dl\lyricards-dicts.zip" "$stage\dicts"
+
+# 4. The app, its icon, the launcher, the licences
+Copy-Item -Recurse "$root\app" "$stage\app"
+Get-ChildItem "$stage\app" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+Copy-Item "$root\icon.ico" "$stage\"
+Copy-Item "$root\LICENSE", "$root\THIRD_PARTY_NOTICES.md" "$stage\"
+New-Item -ItemType Directory -Force "$stage\models" | Out-Null
+makensis "$PSScriptRoot\installer\launcher.nsi"
+makensis "$PSScriptRoot\installer\setup.nsi"
+Write-Host "Built $PSScriptRoot\Lyricards-Setup.exe"

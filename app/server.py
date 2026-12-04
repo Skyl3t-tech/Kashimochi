@@ -1,0 +1,2568 @@
+"""The app's engine room: a small local web server the window talks to.
+  POST /api/<name>   JSON in, JSON out (methods of Api below)
+  POST /upload       a file from the window (Anki import); returns a token
+  GET  /events       server-sent events: job progress and changes
+  GET  /media/...    audio, clips and covers (with seeking)
+  GET  /...          the window itself (web/)
+"""
+import difflib
+import json
+import mimetypes
+import os
+import queue
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import lang as languages
+import lyrics as lyr
+import media
+import scoring
+import srs
+import video as vid
+from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
+from translators import LocalLLM, Microsoft, TranslateError
+from anki import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
+from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, env, python
+from store import Settings, Store
+
+WEB = APP / "web"
+EXTRA_DICTS = DATA / "dicts"
+PARTIAL = DATA / "partial"
+languages.EXTRA_DIR = EXTRA_DICTS
+VERSION = "1.2.0"
+GITHUB_REPO = "Skyl3t-tech/lyricards"  # "owner/repo" once the project is on GitHub: the app then checks its releases for updates
+
+
+class Events:
+    def __init__(self):
+        self.subs, self.lock = [], threading.Lock()
+
+    def subscribe(self):
+        q = queue.Queue()
+        with self.lock:
+            self.subs.append(q)
+        return q
+
+    def unsubscribe(self, q):
+        with self.lock:
+            if q in self.subs:
+                self.subs.remove(q)
+
+    def emit(self, kind, **data):
+        msg = json.dumps({"type": kind, **data}, ensure_ascii=False)
+        with self.lock:
+            for q in self.subs:
+                q.put(msg)
+
+
+class UserError(Exception):
+    pass
+
+
+
+def link_key(url):
+    """The same song pasted as youtu.be, youtube.com, music.youtube.com or a shorts link gets one key."""
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
+    return f"Youtube-{m.group(1)}" if m else (url or "").split("#")[0].rstrip("/")
+
+
+# Clean vocals: HT-Demucs v4 fine-tuned vocals model (Meta, MIT), ONNX export by StemSplit (fp16 weights)
+VOCAL_MODEL = MODELS / "vocals" / "htdemucs_ft_vocals_fp16weights.onnx"
+VOCAL_MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx/resolve/main/htdemucs_ft_vocals_fp16weights.onnx"
+VOCAL_MODEL_SHA256 = "0cbe651f535415c9d26a7bb614f7d322dd5a080fa0298f2e50f478030a994dce"
+VOCAL_MODEL_SIZE = 165612636
+VOCALS_DIR = DATA / "vocals"
+ORT_GPU = "onnxruntime-gpu==1.24.4"  # the last line of builds made for CUDA 12, like the transcription's libraries
+
+KEEP = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（）「」『』\[\]]")
+
+
+def karaoke_times(lines, words):
+    """When each character of each line is sung, for the karaoke fill:
+    line["kt"] = per seg, a list of [start, end] for each of its characters (spaces and punctuation left out).
+    Each line's text is lined up character by character with what the transcription heard around it, so lyrics
+    from anywhere (pasted, subtitles, sites) get the heard timings; characters that weren't heard the same way
+    (other spellings, kanji written as kana…) share the time between their neighbours. No transcription: the line's
+    time is spread evenly. line["kx"] = share of characters with heard timings."""
+    heard = []  # (char, start, end), in song order
+    for w in words or []:
+        if w.get("s") is None or w.get("e") is None:
+            continue
+        t = [c.lower() for c in w.get("w", "") if KEEP.match(c)]
+        d = max(0.0, w["e"] - w["s"])
+        for k, c in enumerate(t):
+            heard.append((c, w["s"] + d * k / len(t), w["s"] + d * (k + 1) / len(t)))
+    for l in lines:
+        st, en, segs = l.get("start"), l.get("end"), l.get("segs") or []
+        if st is None or en is None or en <= st or not segs:
+            continue
+        chars = [(si, c.lower()) for si, sg in enumerate(segs) for c in sg.get("t", "") if KEEP.match(c)]
+        if not chars:
+            continue
+        near = [h for h in heard if st - 1.0 <= h[1] <= en + 0.5]
+        times = [None] * len(chars)
+        found = 0
+        if near:
+            sm = difflib.SequenceMatcher(None, [c for _, c in chars], [h[0] for h in near], autojunk=False)
+            for a, b, size in sm.get_matching_blocks():
+                for k in range(size):
+                    h = near[b + k]
+                    times[a + k] = [max(st, h[1]), min(en, max(h[2], h[1] + 0.05))]
+        # keep the found times in order, then share the gaps between neighbours (or the line's edges)
+        last = st
+        for k, t in enumerate(times):
+            if t and t[0] < last - 0.05:
+                times[k] = None
+            elif t:
+                last = t[0]
+                found += 1
+        k = 0
+        while k < len(times):
+            if times[k]:
+                k += 1
+                continue
+            j = k
+            while j < len(times) and not times[j]:
+                j += 1
+            a = times[k - 1][1] if k else st
+            b = max(a, times[j][0] if j < len(times) else en)
+            n = j - k
+            d = (b - a) / n
+            if found and d > 0.6:  # next to heard words: don't stretch a few characters over a pause
+                d = 0.6
+                if j >= len(times):  # at the end of the line: they come right after the last heard word
+                    b = a + d * n
+                else:  # before a heard word: they lead into it
+                    a = b - d * n
+            for m in range(n):
+                times[k + m] = [a + d * m, a + d * (m + 1)]
+            k = j
+        per = [[] for _ in segs]
+        for (si, _), t in zip(chars, times):
+            per[si].append([round(t[0], 2), round(max(t[0], t[1]), 2)])
+        l["kt"], l["kx"] = per, round(found / len(chars), 2)
+
+
+class Api:
+    def __init__(self, window_hooks=None):
+        DATA.mkdir(parents=True, exist_ok=True)
+        self.store = Store(DATA / "library.db")
+        self.settings = Settings(DATA / "settings.json")
+        self.events = Events()
+        self.hooks = window_hooks or {}
+        self.jobs = queue.Queue()
+        self.uploads = {}
+        self.active = {}
+        self.live = {}
+        self.local_files, self.local_tokens = {}, {}
+        self.stopped = set()
+        self.closing = False
+        self._first_run()
+        # two lines of work: downloads (light, one after another) and transcriptions (heavy;
+        # how many run together is the "parallel" setting, 1 by default)
+        self.tq, self.tcond, self.running = [], threading.Condition(), set()
+        threading.Thread(target=self._worker, daemon=True).start()
+        for _ in range(3):
+            threading.Thread(target=self._transcriber, daemon=True).start()
+        # songs that were mid-way when the app closed go back in the queue
+        for s in self.store.q("SELECT id, audio FROM songs WHERE status IN ('working', 'queued') ORDER BY created"):
+            if s["audio"]:
+                self._queue_transcription(s["id"], None)
+            else:
+                self.store.save_song(s["id"], status="queued", step="Waiting to download...")
+                self.jobs.put(("song", s["id"], {}))
+
+    # ------------------------------------------------------------------ helpers
+    def lang(self, code):
+        if code not in languages.LANGUAGES:
+            raise UserError("Pick the song's language first.")
+        return languages.get(code, DICTS)
+
+    def progress(self, sid, step, frac=None, eta=None):
+        """Job progress: also kept in memory so a page opened later shows the same bar and time left."""
+        self.store.save_song(sid, step=step)
+        live = self.live.setdefault(sid, {"started": time.time()})
+        live.update(step=step, progress=frac, eta=eta if eta is not None and eta >= 0 else None, at=time.time())
+        self.events.emit("song", id=sid, status="working", **live)
+
+    def song_summary(self, s, vocab_cache=None):
+        out = dict(s)
+        out["cover"] = f"/media/covers/{s['thumb']}" if s.get("thumb") else ""
+        try:
+            out["tags"] = json.loads(s.get("tags") or "[]")
+        except ValueError:
+            out["tags"] = []
+        out["known"] = None
+        if s.get("lang") in languages.LANGUAGES and s.get("status") == "ready":
+            L = self.lang(s["lang"])
+            cache = vocab_cache if vocab_cache is not None else {}
+            if s["lang"] not in cache:
+                cache[s["lang"]] = (self.store.vocab(s["lang"]), self.store.in_decks(s["lang"]))
+            vocab, decks = cache[s["lang"]]
+            out["known"] = scoring.known_share(L, self.store.lines(s["id"]), vocab, decks)
+        if s["id"] in self.live and s.get("status") in ("working", "queued"):
+            out["live"] = self.live[s["id"]]
+        out["cards"] = self.store.one("SELECT COUNT(*) n FROM notes WHERE song_id = ?", (s["id"],))["n"]
+        return out
+
+    # ------------------------------------------------------------------ boot
+    def boot(self):
+        return {"settings": self.settings.data, "languages": languages.choices(), "levels": scoring.LEVELS,
+                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION,
+                "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
+                          for c in languages.LANGUAGES},
+                "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},
+                "gpu": self.gpu_status(), "models": [{"id": k, "size": v} for k, v in
+                                                     __import__("transcribe").SIZES.items()],
+                "summary": self.summary()}
+
+    def settings_update(self, values):
+        out = self.settings.update(values)
+        if "parallel" in values:
+            with self.tcond:
+                self._announce_queue()
+                self.tcond.notify_all()
+        return out
+
+    # ------------------------------------------------------------------ songs
+    def songs(self):
+        cache = {}
+        return [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
+
+    def add_song(self, url, lang="auto", tags=None):
+        url = (url or "").strip()
+        if not re.match(r"^https?://", url):
+            raise UserError("Paste a link that starts with http:// or https://")
+        have = self._library_keys()
+        key = link_key(url)
+        if key in have:
+            sid = have[key]
+            if tags:
+                self._add_tags(sid, tags)
+            return {"id": sid, "existing": True}
+        tmp_id = "pending-" + secrets.token_hex(4)
+        self.store.save_song(tmp_id, url=url, title=url, lang=lang, status="queued", tags=json.dumps(tags or [], ensure_ascii=False),
+                             step="Waiting to download..." if self.active else "Starting...")
+        self.events.emit("songs")
+        self.jobs.put(("song", tmp_id, {}))
+        return {"id": tmp_id}
+
+    # ------------------------------------------------------------------ batches, playlists, tags
+    def _library_keys(self):
+        out = {}
+        for r in self.store.q("SELECT id, url FROM songs WHERE COALESCE(kind, 'song') = 'song'"):
+            out[r["id"]] = r["id"]
+            if r.get("url"):
+                out[link_key(r["url"])] = r["id"]
+        return out
+
+    def check_links(self, text):
+        """Finds every link in the pasted text and looks each one up: a song, a playlist (with its songs),
+        or a link that won't work. Marks what's already in the library."""
+        urls = list(dict.fromkeys(u.rstrip(").,;]>'\"") for u in re.findall(r"https?://[^\s<>\"']+", text or "")))
+        if not urls:
+            raise UserError("No links found. Paste one link per line.")
+        if len(urls) > 300:
+            raise UserError("That's more than 300 links. Add them in a few rounds.")
+        with ThreadPoolExecutor(4) as ex:
+            items = list(ex.map(self._check_link, urls))
+        have = self._library_keys()
+        seen = set()
+        for it in items:
+            for e in ([it] if it["kind"] == "song" else it.get("entries", [])):
+                k = e.get("id") or link_key(e["url"])
+                e["in_library"] = k in have or link_key(e["url"]) in have
+                e["repeat"] = k in seen
+                seen.add(k)
+        return {"items": items}
+
+    def _check_link(self, url):
+        mix = re.search(r"[?&]list=(RD|UL|LL|WL)", url)  # radio mixes and personal lists: just the one song
+        plist = re.search(r"[?&]list=", url) and not mix
+        args = [media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings",
+                "--yes-playlist" if plist else "--no-playlist", url]
+        try:
+            code, out, err = media.run(args, timeout=180)
+        except subprocess.TimeoutExpired:
+            return {"url": url, "kind": "error", "error": "The site took too long to answer."}
+        if code != 0:
+            return {"url": url, "kind": "error", "error": media.friendly(err)}
+        try:
+            info = json.loads(out)
+        except ValueError:
+            return {"url": url, "kind": "error", "error": "The site sent back something unexpected."}
+        if info.get("_type") == "playlist":
+            entries = []
+            for e in info.get("entries") or []:
+                if not e:
+                    continue
+                eurl = e.get("url") or e.get("webpage_url") or ""
+                if e.get("ie_key") == "Youtube" or (e.get("id") and "youtube" in (eurl or url)):
+                    eurl = f"https://www.youtube.com/watch?v={e['id']}"
+                title, artist = media.split_title({**e, "uploader": e.get("uploader") or e.get("channel") or ""})
+                gone = (e.get("title") or "").strip("[]").lower() in ("private video", "deleted video") or \
+                    e.get("availability") in ("private", "needs_auth", "subscriber_only")
+                entries.append({"url": eurl, "id": media.song_id({"extractor_key": e.get("ie_key") or info.get("extractor_key"),
+                                                                   "id": e.get("id")}) if e.get("id") else "",
+                                "title": (e.get("title") or "").strip("[]") if gone else title, "artist": artist, "duration": e.get("duration") or 0, "unavailable": gone})
+            v = re.search(r"[?&]v=([\w-]{11})", url)
+            return {"url": url, "kind": "playlist", "title": info.get("title") or "Playlist",
+                    "uploader": info.get("uploader") or info.get("channel") or "", "entries": entries,
+                    "single": next((e for e in entries if v and e["url"].endswith(v.group(1))), None)}
+        title, artist = media.split_title(info)
+        return {"url": info.get("webpage_url") or url, "kind": "song", "id": media.song_id(info), "title": title,
+                "artist": artist, "duration": info.get("duration") or 0, "lang": info.get("language") or ""}
+
+    def add_batch(self, urls, lang="auto", collection="", collection_url=""):
+        collection = (collection or "").strip()[:80]
+        if collection:
+            self.store.x("INSERT OR IGNORE INTO collections VALUES(?,?,?)", (collection, collection_url or "", time.time()))
+        added, existing = 0, 0
+        for u in urls:
+            r = self.add_song(u, lang, [collection] if collection else None)
+            existing += bool(r.get("existing"))
+            added += not r.get("existing")
+        self.events.emit("songs")
+        return {"added": added, "existing": existing}
+
+    def _tags(self, sid):
+        s = self.store.song(sid) or {}
+        try:
+            return json.loads(s.get("tags") or "[]")
+        except ValueError:
+            return []
+
+    def _add_tags(self, sid, tags):
+        cur = self._tags(sid)
+        self.store.save_song(sid, tags=json.dumps(cur + [t for t in tags if t and t not in cur], ensure_ascii=False))
+        self.events.emit("songs")
+
+    def set_tags(self, id, tags):
+        clean = list(dict.fromkeys(t.strip()[:40] for t in tags if t and t.strip()))
+        self.store.save_song(id, tags=json.dumps(clean, ensure_ascii=False))
+        self.events.emit("songs")
+        return clean
+
+    def tags(self):
+        counts = {}
+        for r in self.store.q("SELECT tags FROM songs WHERE tags IS NOT NULL AND tags != '[]'"):
+            for t in json.loads(r["tags"] or "[]"):
+                counts[t] = counts.get(t, 0) + 1
+        cols = {r["name"]: r["url"] for r in self.store.q("SELECT * FROM collections")}
+        return [{"name": t, "count": n, "playlist": t in cols, "url": cols.get(t, "")}
+                for t, n in sorted(counts.items(), key=lambda kv: kv[0].lower())]
+
+    def rename_tag(self, old, new):
+        new = (new or "").strip()[:40]
+        for r in self.store.q("SELECT id, tags FROM songs WHERE tags LIKE ?", (f"%{json.dumps(old, ensure_ascii=False)[1:-1]}%",)):
+            t = json.loads(r["tags"] or "[]")
+            if old in t:
+                t = [x for x in t if x != old]
+                if new and new not in t:
+                    t.append(new)
+                self.store.save_song(r["id"], tags=json.dumps(t, ensure_ascii=False))
+        if new:
+            self.store.x("UPDATE OR IGNORE collections SET name = ? WHERE name = ?", (new, old))
+        self.store.x("DELETE FROM collections WHERE name = ?", (old,))
+        self.events.emit("songs")
+        return True
+
+    def retry_song(self, id):
+        self.stopped.discard(id)
+        s = self.store.song(id)
+        self.store.save_song(id, status="queued", step="Waiting...", error="")
+        self.events.emit("songs")
+        if s and s.get("kind") == "video" and not s.get("audio"):
+            self.jobs.put(("clip", id, {}))
+        elif s and s.get("kind") == "video":
+            self._queue_transcription(id, None)
+        else:
+            self.jobs.put(("song", id, {}))
+        return True
+
+    def retranscribe(self, id, model=None):
+        self.stopped.discard(id)
+        (PARTIAL / f"{id}.json").unlink(missing_ok=True)  # asked to do it again: start from the beginning
+        s = self.store.song(id)
+        if not s or not s.get("audio"):
+            raise UserError("The song's audio isn't downloaded yet.")
+        self.store.save_song(id, status="queued", step="Waiting to transcribe...")
+        self.events.emit("song", id=id, status="queued", step="Waiting to transcribe...")
+        self._queue_transcription(id, model)
+        return True
+
+    def delete_song(self, id, keep_cards=True):
+        s = self.store.song(id)
+        if not s:
+            return True
+        if s.get("audio"):
+            (AUDIO / s["audio"]).unlink(missing_ok=True)
+        if s.get("video"):
+            (vid.VIDEOS / s["video"]).unlink(missing_ok=True)
+        if s.get("thumb"):
+            (COVERS / s["thumb"]).unlink(missing_ok=True)
+        (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
+        self.store.delete_song(id)
+        self.events.emit("songs")
+        return True
+
+    def song(self, id):
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        self.store.x("UPDATE songs SET opened = ? WHERE id = ?", (time.time(), id))
+        out = {"song": self.song_summary(s), "lines": self.store.lines(id), "words": [],
+               "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
+               "video": f"/media/videos/{urllib.parse.quote(s['video'])}" if s.get("video") else "",
+               "has_transcript": self.store.transcript(id) is not None, "translation": ""}
+        choice, label, trs = self._line_translations(s, out["lines"])
+        for l, t in zip(out["lines"], trs):
+            l["tr"] = t
+        out["translation"], out["tr_choice"] = label, choice
+        out["tr_options"] = self._tr_options(s)
+        if s.get("lang") in languages.LANGUAGES and out["lines"]:
+            out["words"] = self.pick_words(s, out["lines"])
+        try:
+            heard = self.store.transcript(id) or []
+            karaoke_times(out["lines"], heard)
+            if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
+                self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
+        except Exception:
+            traceback.print_exc()
+        out["song"]["sync"] = s.get("sync") or 0
+        return out
+
+    def pick_words(self, s, lines):
+        L = self.lang(s["lang"])
+        lvl = (self.settings.get("level") or {}).get(s["lang"], "beginner")
+        return scoring.pick(L, lines, self.store.vocab(s["lang"]), self.store.in_decks(s["lang"]), lvl,
+                            int(self.settings.get("picks") or 12), bool(self.settings.get("include_names")))
+
+    def reanalyze(self, id):
+        """Splits the lines into words again (with the current dictionaries) and picks the stand-out words again."""
+        s = self.store.song(id)
+        if not s or not self.store.lines(id):
+            raise UserError("There are no lines to analyze yet.")
+        self.analyze(id)
+        return self.song(id)
+
+    def _download_song_video(self, sid, url):
+        """The song's video; "" when it can't be had (the song then carries on with the sound only)."""
+        vid.VIDEOS.mkdir(parents=True, exist_ok=True)
+        dest = vid.VIDEOS / f"{sid}.mp4"
+        height = int(self.settings.get("video_quality") or 720)
+        self.progress(sid, "Downloading the video...", 0.05)
+        try:
+            vid.download_video(url, dest, height, lambda f, eta: self.progress(
+                sid, "Downloading the video...", 0.05 + 0.15 * f, eta), lambda p: self.active.__setitem__(sid, p))
+            return dest.name if dest.exists() else ""
+        except media.MediaError:
+            traceback.print_exc()
+            return ""
+        finally:
+            self.active.pop(sid, None)
+
+    def add_video(self, id):
+        """Downloads the video for a song added with its sound only."""
+        s = self.store.song(id)
+        if not s or not s.get("url") or s.get("kind") == "video":
+            raise UserError("This song has no link to download a video from.")
+
+        def work():
+            self.events.emit("song", id=id, status="video", step="Downloading the video...")
+            name = self._download_song_video(id, s["url"])
+            self.live.pop(id, None)
+            if name:
+                self.store.save_song(id, video=name, view="video")
+                self.events.emit("song", id=id, status="video-ready")
+            else:
+                self.events.emit("song", id=id, status="video-failed")
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def set_view(self, id, view):
+        """Study a song with its video or with the sound only."""
+        self.store.save_song(id, view="audio" if view == "audio" else "video")
+        return True
+
+    def save_position(self, id, t):
+        """Where you were in the song or clip, to pick up from there next time."""
+        self.store.x("UPDATE songs SET position = ? WHERE id = ?", (round(float(t or 0), 2), id))
+        return True
+
+    def set_language(self, id, lang):
+        self.store.save_song(id, lang=lang)
+        self.analyze(id)
+        return self.song(id)
+
+    def update_song(self, id, title=None, artist=None):
+        fields = {k: v for k, v in (("title", title), ("artist", artist)) if v is not None}
+        self.store.save_song(id, **fields)
+        self.events.emit("songs")
+        return True
+
+    # ------------------------------------------------------------------ jobs
+    def _worker(self):
+        while True:
+            kind, sid, opts = self.jobs.get()
+            try:
+                if kind == "song":
+                    self._job_song(sid)
+                elif kind == "transcribe":
+                    self._job_transcribe(sid, opts.get("model"))
+                elif kind == "gpu":
+                    self._job_gpu()
+                elif kind == "source":
+                    self._job_source(sid)
+                elif kind == "proxy":
+                    self._job_proxy(sid)
+                elif kind == "clip":
+                    self._job_clip(sid, opts)
+            except UserError as e:
+                self._fail(sid, str(e))
+            except media.MediaError as e:
+                self._fail(sid, str(e))
+            except Exception as e:
+                traceback.print_exc()
+                self._fail(sid, f"Something went wrong: {e}")
+
+    def _done(self, sid):
+        self.live.pop(sid, None)
+
+    def _queue_transcription(self, sid, model):
+        with self.tcond:
+            if sid not in [x[0] for x in self.tq]:
+                self.tq.append((sid, model))
+            self.store.save_song(sid, status="queued")
+            self._announce_queue()
+            self.tcond.notify_all()
+
+    def _queue_timing(self, sid):
+        with self.tcond:
+            if sid not in [x[0] for x in self.tq] and sid not in self.running:
+                self.tq.append((sid, "timing"))
+                self.tcond.notify_all()
+
+    def set_sync(self, id, sync):
+        """Shifts the karaoke fill of one song earlier (-) or later (+), in seconds."""
+        v = round(max(-3.0, min(3.0, float(sync))), 2)
+        self.store.save_song(id, sync=v)
+        return v
+
+    def _limit(self):
+        try:
+            return max(1, min(3, int(self.settings.get("parallel") or 1)))
+        except (TypeError, ValueError):
+            return 1
+
+    def _announce_queue(self):
+        """Tells each waiting song where it is in line (call with tcond held)."""
+        for i, (sid, model) in enumerate(self.tq):
+            if model == "timing":
+                continue
+            ahead = len(self.running) + i
+            step = f"Waiting to be transcribed ({ahead} song{'s' if ahead != 1 else ''} ahead)"
+            if i == 0 and len(self.running) < self._limit():
+                step = "Starting..."
+            self.store.save_song(sid, step=step)
+            self.live.pop(sid, None)
+            self.events.emit("song", id=sid, status="queued", step=step)
+
+    def _transcriber(self):
+        while True:
+            with self.tcond:
+                while not self.tq or len(self.running) >= self._limit():
+                    self.tcond.wait(2)
+                sid, model = self.tq.pop(0)
+                self.running.add(sid)
+                self._announce_queue()
+            try:
+                if model == "timing":
+                    self._job_timing(sid)
+                elif sid not in self.stopped:
+                    self._job_transcribe(sid, model)
+                    if self.settings.get("check_lrclib"):
+                        threading.Thread(target=self._check_lrclib, args=(sid,), daemon=True).start()
+            except UserError as e:
+                if model == "timing":
+                    print("timing:", e)
+                else:
+                    self._fail(sid, str(e))
+            except Exception as e:
+                traceback.print_exc()
+                if model != "timing":
+                    self._fail(sid, f"Something went wrong: {e}")
+            finally:
+                with self.tcond:
+                    self.running.discard(sid)
+                    self._announce_queue()
+                    self.tcond.notify_all()
+
+    def _fail(self, sid, msg):
+        if self.closing:  # the app is closing: leave the song as it was so it carries on next time
+            return
+        self.live.pop(sid, None)
+        if sid in self.stopped:  # stopped on purpose: cancel() already said so
+            return
+        if sid and self.store.song(sid):
+            self.store.save_song(sid, status="failed", error=msg, step="")
+        self.events.emit("song", id=sid, status="failed", error=msg)
+        self.events.emit("songs")
+
+    def _job_song(self, sid):
+        s = self.store.song(sid)
+        if not s or s.get("status") == "stopped":
+            return
+        self.stopped.discard(sid)
+        self.store.save_song(sid, status="working")
+        if sid.startswith("pending-") or not s.get("audio"):
+            self.progress(sid, "Reading the link...", 0.02)
+            info = media.fetch_info(s["url"])
+            real = info["id"]
+            if real != sid:
+                existing = self.store.song(real)
+                tags = json.loads(s.get("tags") or "[]")
+                if existing and existing.get("status") == "ready":
+                    if tags:
+                        self._add_tags(real, tags)
+                    self.store.delete_song(sid)
+                    self.events.emit("songs")
+                    self.events.emit("song", id=sid, status="duplicate", replaced_by=real)
+                    return
+                self.store.delete_song(sid)
+                self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working",
+                                     tags=json.dumps(tags, ensure_ascii=False))
+                self.events.emit("song", id=sid, status="renamed", replaced_by=real)
+                self.live[real] = self.live.pop(sid, {"started": time.time()})
+                sid = real
+            lang = s.get("lang") or "auto"
+            if lang == "auto":
+                site_lang = info["language"][:2] if info["language"][:2] in languages.LANGUAGES else ""
+                guess = languages.detect(info["full_title"] + " " + info["title"] + " " + info["artist"])
+                if guess == "zh" and site_lang != "zh":
+                    guess = ""  # kanji-only titles are often Japanese: let the transcription hear which it is
+                lang = guess or site_lang or "auto"
+            self.store.save_song(sid, title=info["title"], artist=info["artist"], duration=info["duration"], lang=lang)
+            self.events.emit("songs")
+            video = ""
+            if self.settings.get("song_video"):
+                video = self._download_song_video(sid, info["url"])
+                if sid in self.stopped:
+                    return
+            if video:
+                # the sound for the transcription and the card clips comes from the video file
+                AUDIO.mkdir(parents=True, exist_ok=True)
+                audio = Path(vid.extract_audio(vid.VIDEOS / video, AUDIO / f"{sid}.m4a")).name
+            else:
+                self.progress(sid, "Downloading the audio...", 0.05)
+                try:
+                    audio = media.download_audio(info["url"], sid, lambda f, eta: self.progress(
+                        sid, "Downloading the audio...", 0.05 + 0.15 * f, eta), lambda p: self.active.__setitem__(sid, p))
+                finally:
+                    self.active.pop(sid, None)
+            if sid in self.stopped:
+                return
+            if video:
+                self.store.save_song(sid, video=video)
+            thumb = media.save_cover(info["thumb"], sid)
+            if not thumb and video:
+                COVERS.mkdir(parents=True, exist_ok=True)
+                f = vid.frame(vid.VIDEOS / video, min(30.0, (info.get("duration") or 60) * 0.3), COVERS / f"{sid}.jpg")
+                thumb = Path(f).name if f else ""
+            self.store.save_song(sid, audio=audio, thumb=thumb)
+            self.events.emit("songs")
+            if self._song_subtitles(sid, info):
+                return
+        self._queue_transcription(sid, None)
+
+    def _song_subtitles(self, sid, info):
+        """Lyrics from the video's own subtitles when it has people-made ones in the language being
+        studied (timed already, usually more accurate than a transcription); English subtitles become
+        the line-by-line translation. False when there are none: the song is then transcribed."""
+        choices = vid.link_sub_choices(info)
+        if not choices:
+            return False
+        s = self.store.song(sid)
+        lang = s.get("lang")
+        human = [c for c in choices if not c["auto"] and c["lang"] in languages.LANGUAGES]
+        if lang not in languages.LANGUAGES and len({c["lang"] for c in human}) == 1:
+            lang = human[0]["lang"]
+            self.store.save_song(sid, lang=lang)
+        src = {"id": sid, "kind": "link", "ref": info["url"], "extra": {"url": info["url"]}}
+        try:
+            en = self._choose_sub(choices, lang, "auto", english=True)
+            if en:
+                self.progress(sid, "Getting the English subtitles...", 0.2)
+                cues = self._sub_cues(src, en)
+                if cues:
+                    label = "English subtitles" + (" (machine translation)" if en.get("auto") else "")
+                    self.store.x("INSERT OR REPLACE INTO translations VALUES(?,?,?)",
+                                 (sid, json.dumps(cues, ensure_ascii=False), label))
+            target = self._choose_sub(choices, lang, "auto") if self.settings.get("prefer_subs") and \
+                lang in languages.LANGUAGES else None
+            if not target:
+                return False
+            self.progress(sid, "Reading the subtitles...", 0.22)
+            cues = self._sub_cues(src, target)
+            if len(cues) < 3:
+                return False
+            self.store.save_lines(sid, [{"start": round(c["start"], 2), "end": round(c["end"], 2), "text": c["text"]} for c in cues])
+            self.store.save_song(sid, lyrics_source=f"Subtitles ({target['label']})")
+            self.analyze(sid)
+            self.store.save_song(sid, status="ready", step="", error="")
+            self._done(sid)
+            threading.Thread(target=self._auto_translate, args=(sid,), daemon=True).start()
+            self.events.emit("song", id=sid, status="ready")
+            self.events.emit("songs")
+            return True
+        except Exception:
+            traceback.print_exc()
+            return False
+        finally:
+            for f in vid.SOURCES.glob(f"{sid}.*"):
+                f.unlink(missing_ok=True)
+
+    def _check_lrclib(self, sid):
+        s = self.store.song(sid)
+        try:
+            found = lyr.lrclib_search(s["title"], s.get("artist") or "", s.get("duration"))
+        except Exception:
+            return
+        good = [f for f in found if f["synced"] and (not s.get("duration") or abs((f["duration"] or 0) - s["duration"]) < 8)]
+        if good:
+            self.events.emit("lrclib", id=sid, count=len(good))
+
+    def _job_transcribe(self, sid, model=None):
+        s = self.store.song(sid)
+        if not s or sid in self.stopped:
+            return
+        model = model or self.settings.get("model") or "turbo"
+        self.store.save_song(sid, status="working")
+        self.progress(sid, "Getting the speech model ready...", 0.2)
+        result = self._run_whisper(sid, s, model)
+        words = result["words"]
+        self.store.save_transcript(sid, words, model)
+        lang = s.get("lang")
+        if lang not in languages.LANGUAGES and result.get("language") in languages.LANGUAGES:
+            self.store.save_song(sid, lang=result["language"])
+        lines = lyr.lines_from_transcript(words)
+        if not lines:
+            raise UserError("No singing was found in this song. You can paste the lyrics instead.")
+        self.store.save_lines(sid, lines)
+        self.store.save_song(sid, lyrics_source=f"Transcription ({model})")
+        self.analyze(sid)
+        self.store.save_song(sid, status="ready", step="", error="")
+        self._done(sid)
+        threading.Thread(target=self._auto_translate, args=(sid,), daemon=True).start()
+        self.events.emit("song", id=sid, status="ready")
+        self.events.emit("songs")
+
+    def _job_timing(self, sid):
+        """Listens to a song whose lyrics came from elsewhere, only to learn when each word is sung."""
+        s = self.store.song(sid)
+        if not s or not s.get("audio") or self.store.transcript(sid):
+            return
+        model = self.settings.get("model") or "turbo"
+        result = self._run_whisper(sid, s, model, quiet=True)
+        self.store.save_transcript(sid, result["words"], model)
+        self.events.emit("timing", id=sid)
+
+    def _clean_vocals(self, sid, s, quiet=False):
+        """The song's voice alone (16 kHz FLAC), when "Clean vocals" is on and its model is downloaded.
+        Kept with the song so transcribing again doesn't separate again. None: use the full song."""
+        if not self.settings.get("clean_vocals") or not VOCAL_MODEL.exists():
+            return None
+        src = AUDIO / s["audio"]
+        dst = VOCALS_DIR / f"{sid}.flac"
+        if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
+            return dst
+        VOCALS_DIR.mkdir(parents=True, exist_ok=True)
+        device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
+        args = [python(), str(APP / "separate.py"), str(src), str(dst), str(VOCAL_MODEL), device, str(os.getpid())]
+        try:
+            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                 errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+            self.active[sid] = p
+            tail = []
+            for line in p.stdout:
+                line = line.rstrip()
+                if line.startswith("@@ ") and not quiet:
+                    _, frac, eta, text = line.split(" ", 3)
+                    self.progress(sid, text, 0.2 + 0.25 * float(frac), float(eta))
+                elif line:
+                    tail.append(line)
+            code = p.wait()
+            self.active.pop(sid, None)
+            if sid in self.stopped:
+                raise UserError("Stopped.")
+            if code != 0 or not dst.exists():
+                print("clean vocals failed, using the full song:", "\n".join(tail[-5:]))
+                dst.unlink(missing_ok=True)
+                return None
+            return dst
+        except UserError:
+            raise
+        except Exception:
+            traceback.print_exc()
+            return None
+
+    def _run_whisper(self, sid, s, model, quiet=False):
+        voice = self._clean_vocals(sid, s, quiet)
+        lo, span = (0.45, 0.5) if voice else (0.2, 0.75)
+        out = Path(tempfile.gettempdir()) / f"lyricards-{sid}.json"
+        device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
+        e = env()
+        e["LYRICARDS_THREADS"] = str(max(1, (os.cpu_count() or 4) // self._limit()))
+        PARTIAL.mkdir(parents=True, exist_ok=True)
+        partial = PARTIAL / f"{sid}.json"
+        args = [python(), str(APP / "transcribe.py"), str(voice or AUDIO / s["audio"]), s.get("lang") or "auto", model, device, str(out),
+                str(os.getpid()), str(partial)]
+        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                             errors="replace", env=e, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        self.active[sid] = p
+        tail = []
+        for line in p.stdout:
+            line = line.rstrip()
+            if line.startswith("@@ "):
+                if quiet:
+                    continue
+                _, frac, eta, text = line.split(" ", 3)
+                self.progress(sid, text, lo + span * float(frac), float(eta))
+            elif line:
+                tail.append(line)
+        code = p.wait()
+        self.active.pop(sid, None)
+        if code != 0 or not out.exists():
+            err = next((l[3:] for l in reversed(tail) if l.startswith("!! ")), tail[-1] if tail else "unknown error")
+            raise UserError(f"Couldn't write down the lyrics: {err}")
+        result = json.loads(out.read_text(encoding="utf-8"))
+        out.unlink(missing_ok=True)
+        partial.unlink(missing_ok=True)
+        return result
+
+    def analyze(self, sid):
+        s = self.store.song(sid)
+        if s.get("lang") not in languages.LANGUAGES:
+            text = " ".join(l["text"] for l in self.store.lines(sid))
+            guess = languages.detect(text)
+            if not guess:
+                return
+            self.store.save_song(sid, lang=guess)
+            s["lang"] = guess
+        L = self.lang(s["lang"])
+        lines = self.store.lines(sid)
+        for l in lines:
+            l["segs"] = L.analyze(l["text"])
+        self.store.save_lines(sid, lines)
+
+    def cancel(self, id):
+        """Stop button: ends a running job at once, or takes a waiting song out of the queue."""
+        self.stopped.add(id)
+        threading.Timer(2, lambda: (PARTIAL / f"{id}.json").unlink(missing_ok=True)).start()  # Stop means start over
+        with self.tcond:
+            self.tq = [x for x in self.tq if x[0] != id]
+            self._announce_queue()
+        p = self.active.get(id)
+        if p:
+            try:
+                p.kill()
+            except Exception:
+                pass
+        self.live.pop(id, None)
+        if self.store.song(id):
+            self.store.save_song(id, status="stopped", step="", error="Stopped. Use Try again to start over.")
+        self.events.emit("song", id=id, status="stopped")
+        self.events.emit("songs")
+        return True
+
+    def shutdown(self):
+        self.closing = True
+        for p in list(self.active.values()):
+            try:
+                p.kill()
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------ other lyrics sources
+    def lrclib(self, id):
+        s = self.store.song(id)
+        try:
+            return lyr.lrclib_search(s["title"], s.get("artist") or "", s.get("duration"))
+        except Exception as e:
+            raise UserError(f"Couldn't search LRCLIB ({e}).")
+
+    def search_lrclib(self, title, artist="", duration=None):
+        try:
+            return lyr.lrclib_search(title, artist, duration)
+        except Exception as e:
+            raise UserError(f"Couldn't search LRCLIB ({e}).")
+
+    def page_lyrics(self, id, url):
+        s = self.store.song(id)
+        L = self.lang(s["lang"]) if s.get("lang") in languages.LANGUAGES else None
+        script = L.script if L else re.compile(r"[\uac00-\ud7a3\u3040-\u30ff\u4e00-\u9fff]")
+        try:
+            text = lyr.from_page(url, script)
+        except Exception as e:
+            text = ""
+            err = str(e)
+        else:
+            err = ""
+        if not text and self.hooks.get("render_page"):
+            text = self.hooks["render_page"](url, script.pattern) or ""
+            text = "\n".join(lyr.clean_lines(text))
+        if not text:
+            raise UserError("Couldn't find lyrics on that page" + (f" ({err})" if err else "") +
+                            ". Copy them from the page and paste them instead.")
+        return {"text": text}
+
+    # ------------------------------------------------------------------ lyrics sites
+    def lyric_sites(self):
+        mine = self.settings.get("lyric_sites")
+        return mine if isinstance(mine, list) else [dict(x) for x in lyr.DEFAULT_SITES]
+
+    def save_lyric_sites(self, sites):
+        clean = []
+        for x in sites or []:
+            if not x.get("search") or "{" not in x["search"] or not re.match(r"^https?://", x["search"]):
+                raise UserError(f"The search address for {x.get('name') or 'a site'} needs {{q}} where the song name goes.")
+            clean.append({"name": (x.get("name") or urllib.parse.urlparse(x["search"]).hostname or "Site")[:40],
+                          "langs": [l for l in x.get("langs") or [] if l in languages.LANGUAGES] or list(languages.LANGUAGES),
+                          "search": x["search"], "on": bool(x.get("on", True))})
+        self.settings.update({"lyric_sites": clean})
+        return clean
+
+    def site_template(self, url, words):
+        t = lyr.template_from_example((url or "").strip(), (words or "").strip())
+        if not t:
+            raise UserError("Couldn't find the words you searched in that address. Search the site for a song, copy the "
+                            "address of the results page, and type exactly the words you searched.")
+        return {"search": t, "name": (urllib.parse.urlparse(t).hostname or "").removeprefix("www.")}
+
+    def _get_html(self, url):
+        try:
+            return lyr.fetch_page(url)
+        except Exception as e:
+            render = self.hooks.get("render_html")
+            if render:
+                html_ = render(url)
+                if html_:
+                    return html_
+            raise e
+
+    def site_lyrics(self, id, title=None, artist=None, only=None):
+        """Searches the switched-on lyrics sites for the song's language; returns what each one found."""
+        s = self.store.song(id)
+        title = (title if title is not None else s.get("title") or "").strip()
+        artist = (artist if artist is not None else s.get("artist") or "").strip()
+        lang = s.get("lang")
+        L = self.lang(lang) if lang in languages.LANGUAGES else None
+        script = L.script if L else re.compile(r"[\uac00-\ud7a3\u3040-\u30ff\u4e00-\u9fff]")
+        sites = [x for x in self.lyric_sites() if x.get("on") and (not L or lang in x["langs"]) and (not only or x["name"] == only)]
+        if not sites:
+            raise UserError("No lyrics sites are switched on for this language. Add one in Settings → Lyrics sites.")
+
+        def one(site):
+            try:
+                url = lyr.site_url(site["search"], title, artist)
+                links = lyr.site_links(self._get_html(url), url, title, artist)
+                if not links and artist and "{q}" in site["search"]:
+                    url = lyr.site_url(site["search"], title, "")
+                    links = lyr.site_links(self._get_html(url), url, title, artist)
+                if not links:
+                    return {"site": site["name"], "error": "No match for this song."}
+                for score, link, label in links[:2]:
+                    text = lyr.site_text(self._get_html(link), script)
+                    if len(text) > 30:
+                        return {"site": site["name"], "url": link, "found": label, "text": text, "lines": text.count("\n") + 1}
+                return {"site": site["name"], "error": "Found the song, but couldn't read its lyrics.", "url": links[0][1]}
+            except Exception as e:
+                code = getattr(e, "code", None)
+                why = "The site turned the visit away." if code in (403, 429, 503) else f"Couldn't reach the site ({e})."
+                return {"site": site["name"], "error": why}
+
+        with ThreadPoolExecutor(4) as ex:
+            return list(ex.map(one, sites))
+
+    def use_lyrics(self, id, text, source="Pasted", page=""):
+        t0 = time.time()
+        try:
+            return self._use_lyrics(id, text, source, page)
+        finally:
+            print(f"use_lyrics {id}: {time.time() - t0:.2f}s")  # in the log, to see where saving an edit spends its time
+
+    def _use_lyrics(self, id, text, source, page):
+        lines = lyr.plain_to_lines(text)
+        if not lines:
+            raise UserError("There are no lyrics in that text.")
+        timed = all(l["start"] is not None for l in lines)
+        words = self.store.transcript(id)
+        if not timed and words:
+            lines = lyr.align(lines, words)
+            source += " (timed from the transcription)"
+        elif not timed:
+            s = self.store.song(id)
+            lyr.fill_gaps(lines, s.get("duration"))
+            source += " (no timing)"
+        self.store.save_lines(id, lines)
+        self.store.save_song(id, lyrics_source=source, lyrics_page=page, status="ready", error="", step="")
+        s = self.store.song(id)
+        if s.get("lang") not in languages.LANGUAGES:
+            guess = languages.detect(text)
+            if guess:
+                self.store.save_song(id, lang=guess)
+        self.analyze(id)
+        self.events.emit("songs")
+        return self.song(id)
+
+    def edit_line(self, id, idx, text):
+        s = self.store.song(id)
+        line = self.store.one("SELECT * FROM lines WHERE song_id = ? AND idx = ?", (id, idx))
+        segs = self.lang(s["lang"]).analyze(text)
+        self.store.x("UPDATE lines SET text = ?, segs = ? WHERE song_id = ? AND idx = ?",
+                     (text, json.dumps(segs, ensure_ascii=False), id, idx))
+        return {"idx": idx, "text": text, "segs": segs, "start": line["start"], "end": line["end"]}
+
+    def export_srt(self, id):
+        """The clip's lines as an .srt subtitle file (in the export folder)."""
+        s = self.store.song(id)
+        lines = [l for l in self.store.lines(id) if l["start"] is not None]
+        if not lines:
+            raise UserError("There are no timed lines to save.")
+
+        def ts(t):
+            ms = int(round((t or 0) * 1000))
+            return f"{ms // 3600000:02d}:{ms % 3600000 // 60000:02d}:{ms % 60000 // 1000:02d},{ms % 1000:03d}"
+        body = "\n".join(f"{i}\n{ts(l['start'])} --> {ts(l['end'])}\n{l['text']}\n" for i, l in enumerate(lines, 1))
+        folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / (re.sub(r'[<>:"/\\|?*]', "_", s["title"])[:120] + f".{s.get('lang') or 'xx'}.srt")
+        path.write_text(body, encoding="utf-8")
+        return {"path": str(path)}
+
+    def lyrics_text(self, id, timed=False):
+        lines = self.store.lines(id)
+        if timed:
+            return "\n".join(f"[{int(l['start'] // 60):02d}:{l['start'] % 60:05.2f}]{l['text']}" if l["start"] is not None
+                             else l["text"] for l in lines)
+        return "\n".join(l["text"] for l in lines)
+
+    # ------------------------------------------------------------------ words
+    def word(self, lang, lemma, reading=None):
+        L = self.lang(lang)
+        entries = L.lookup(lemma, 6, reading or None)
+        st = self.store.vocab(lang).get(lemma, "new")
+        notes = self.store.q("SELECT n.*, d.name deck FROM notes n LEFT JOIN decks d ON d.id = n.deck_id "
+                             "WHERE n.lang = ? AND n.lemma = ?", (lang, lemma))
+        if notes:
+            st = "deck"
+        songs = []
+        for s in self.store.q("SELECT id, title, artist FROM songs WHERE lang = ? AND status = 'ready'", (lang,)):
+            hit = self.store.one("SELECT idx, text FROM lines WHERE song_id = ? AND segs LIKE ? LIMIT 1",
+                                 (s["id"], f'%"k": {json.dumps(lemma, ensure_ascii=False)}%'))
+            if hit:
+                songs.append({**s, "line": hit["text"], "idx": hit["idx"]})
+        return {"lemma": lemma, "entries": entries, "status": st, "notes": notes, "songs": songs[:8],
+                "reading": L.word_reading(lemma, entries[0] if entries else None, reading), "zipf": L.zipf(lemma)}
+
+    def set_word_status(self, lang, lemmas, status):
+        self.store.set_vocab(lang, lemmas, status)
+        self.events.emit("vocab", lang=lang)
+        return True
+
+    def known_words(self, lang, status="known"):
+        return self.store.q("SELECT lemma, status, updated FROM vocab WHERE lang = ? AND status = ? ORDER BY updated DESC",
+                            (lang, status))
+
+    # ------------------------------------------------------------------ decks and cards
+    def decks(self):
+        now = srs.iso(srs.now())
+        rows = self.store.q("SELECT * FROM decks ORDER BY name COLLATE NOCASE")
+        for d in rows:
+            d["kinds"] = json.loads(d["kinds"] or "[]")
+            d["notes"] = self.store.one("SELECT COUNT(*) n FROM notes WHERE deck_id = ?", (d["id"],))["n"]
+            d["due"] = self.store.one("SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ? "
+                                      "AND c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps > 0 AND c.due <= ?", (d["id"], now))["n"]
+            d["new"] = self.store.one("SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ? "
+                                      "AND c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps = 0", (d["id"],))["n"]
+        return rows
+
+    def create_deck(self, name, lang, kinds=None):
+        name = (name or "").strip()
+        if not name:
+            raise UserError("Give the deck a name.")
+        if self.store.one("SELECT id FROM decks WHERE name = ? COLLATE NOCASE", (name,)):
+            raise UserError("There's already a deck with that name.")
+        did = self.store.x("INSERT INTO decks(name, lang, kinds, created) VALUES(?,?,?,?)",
+                           (name, lang, json.dumps(kinds or self.settings.get("kinds")), time.time()))
+        self.events.emit("decks")
+        return {"id": did}
+
+    def update_deck(self, id, name=None, kinds=None):
+        if name is not None:
+            self.store.x("UPDATE decks SET name = ? WHERE id = ?", (name.strip(), id))
+        if kinds is not None:
+            self.store.x("UPDATE decks SET kinds = ? WHERE id = ?", (json.dumps(kinds), id))
+            for n in self.store.q("SELECT * FROM notes WHERE deck_id = ?", (id,)):
+                self._sync_cards(n, kinds)
+        self.events.emit("decks")
+        return True
+
+    def delete_deck(self, id):
+        for n in self.store.q("SELECT id FROM notes WHERE deck_id = ?", (id,)):
+            self.store.x("DELETE FROM cards WHERE note_id = ?", (n["id"],))
+        self.store.x("DELETE FROM notes WHERE deck_id = ?", (id,))
+        self.store.x("DELETE FROM decks WHERE id = ?", (id,))
+        self.events.emit("decks")
+        return True
+
+    def deck_for(self, lang):
+        last = (self.settings.get("last_deck") or {}).get(lang)
+        if last and self.store.one("SELECT id FROM decks WHERE id = ?", (last,)):
+            return last
+        d = self.store.one("SELECT id FROM decks WHERE lang = ? ORDER BY id LIMIT 1", (lang,))
+        if d:
+            return d["id"]
+        name = {"ko": "Korean", "ja": "Japanese", "zh": "Chinese"}.get(lang, lang) + " lyrics"
+        return self.create_deck(name, lang)["id"]
+
+    def _sync_cards(self, note, kinds):
+        have = {c["kind"]: c for c in self.store.q("SELECT * FROM cards WHERE note_id = ?", (note["id"],))}
+        if note.get("kind") == "sentence":  # sentence notes: read the line, and (from videos) a scene to listen to
+            kinds = ["sentence"] + (["scene"] if note.get("image") and note.get("audio") else [])
+        else:
+            kinds = [k for k in kinds if k not in ("sentence", "scene")]
+        for k in kinds:
+            if k == "listening" and not note.get("audio"):
+                continue
+            if k == "cloze" and not note.get("example"):
+                continue
+            if k not in have:
+                js, due, state = srs.new_card()
+                self.store.x("INSERT INTO cards(note_id, kind, fsrs, due, state, created) VALUES(?,?,?,?,?,?)",
+                             (note["id"], k, js, due, state, time.time()))
+            elif have[k]["suspended"] == 2:  # turned off earlier, now back on
+                self.store.x("UPDATE cards SET suspended = 0 WHERE id = ?", (have[k]["id"],))
+        for k, c in have.items():
+            if k not in kinds and c["suspended"] == 0:
+                self.store.x("UPDATE cards SET suspended = 2 WHERE id = ?", (c["id"],))
+
+    def add_cards(self, song_id, items, deck_id=None):
+        s = self.store.song(song_id)
+        L = self.lang(s["lang"])
+        deck_id = deck_id or self.deck_for(s["lang"])
+        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (deck_id,))
+        # the deck used last becomes the default next time (per language)
+        self.settings.update({"last_deck": {**(self.settings.get("last_deck") or {}), s["lang"]: deck_id}})
+        kinds = json.loads(deck["kinds"] or "[]") or self.settings.get("kinds")
+        lines = {l["idx"]: l for l in self.store.lines(song_id)}
+        _, _, trs = self._line_translations(s, list(lines.values()))
+        for l, t in zip(lines.values(), trs):
+            l["tr"] = t
+        added, skipped = 0, 0
+        for it in items:
+            if it.get("sentence"):
+                line = lines.get(it.get("line_idx"))
+                if not line:
+                    continue
+                if self.store.one("SELECT id FROM notes WHERE deck_id = ? AND kind = 'sentence' AND song_id = ? AND line_idx = ?",
+                                  (deck_id, song_id, line["idx"])):
+                    skipped += 1
+                    continue
+                clip = ""
+                if line.get("start") is not None and s.get("audio"):
+                    try:
+                        clip = media.cut_clip(AUDIO / s["audio"], line["start"], line["end"], f"{song_id}-{line['idx']}.mp3")
+                    except Exception:
+                        clip = ""
+                image = self.line_frame(song_id, line["idx"])
+                nid = self.store.x(
+                    "INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, song_id, line_idx, "
+                    "audio, tags, created, modified, kind, image, translation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (deck_id, s["lang"], line["text"], L.romanize(line["text"]), it.get("meaning") or line.get("tr", ""),
+                     "sentence", line["text"], L.romanize(line["text"]), song_id, line["idx"], clip, "", time.time(),
+                     time.time(), "sentence", image, line.get("tr", "")))
+                self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
+                added += 1
+                continue
+            lemma = it["lemma"]
+            if self.store.one("SELECT id FROM notes WHERE deck_id = ? AND lemma = ?", (deck_id, lemma)):
+                skipped += 1
+                continue
+            entries = L.lookup(lemma, 3, it.get("hint") or None)
+            meaning = it.get("meaning") or ("; ".join(entries[0]["glosses"][:3]) if entries else "")
+            reading = it.get("reading") if it.get("reading") is not None else L.word_reading(lemma, entries[0] if entries else None, it.get("hint"))
+            line = lines.get(it.get("line_idx"))
+            if line is None:
+                line = next((l for l in lines.values() if any(w["k"] == lemma for sg in l["segs"] for w in sg.get("w", []))), None)
+            surface = it.get("surface") or ""
+            if line and not surface:
+                surface = next((sg["t"] for sg in line["segs"] for w in sg.get("w", []) if w["k"] == lemma), lemma)
+            clip = ""
+            if line and line.get("start") is not None and s.get("audio"):
+                try:
+                    clip = media.cut_clip(AUDIO / s["audio"], line["start"], line["end"], f"{song_id}-{line['idx']}.mp3")
+                except Exception:
+                    clip = ""
+            pos = it.get("pos") or (entries[0]["pos"] if entries else "")
+            image = self.line_frame(song_id, line["idx"]) if line and s.get("video") else ""
+            nid = self.store.x(
+                "INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, song_id, line_idx, "
+                "audio, tags, created, modified, kind, image, translation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (deck_id, s["lang"], lemma, reading, meaning, pos, line["text"] if line else "",
+                 L.romanize(line["text"]) if line else "", song_id, line["idx"] if line else None, clip,
+                 surface_tag(surface), time.time(), time.time(), "word", image, line.get("tr", "") if line else ""))
+            self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
+            added += 1
+        self.events.emit("decks")
+        self.events.emit("vocab", lang=s["lang"])
+        return {"added": added, "skipped": skipped, "deck_id": deck_id}
+
+    def deck_notes(self, id):
+        rows = self.store.q("SELECT n.*, s.title song_title, s.artist song_artist FROM notes n "
+                            "LEFT JOIN songs s ON s.id = n.song_id WHERE n.deck_id = ? ORDER BY n.created DESC", (id,))
+        for n in rows:
+            cards = self.store.q("SELECT id, kind, due, reps, suspended, fsrs FROM cards WHERE note_id = ?", (n["id"],))
+            for c in cards:
+                c["stability"] = round(srs.stability(c.pop("fsrs")), 1)
+            n["cards"] = cards
+            n["surface"] = tag_surface(n.get("tags"))
+        return rows
+
+    def update_note(self, id, **fields):
+        allowed = {k: v for k, v in fields.items() if k in ("lemma", "reading", "meaning", "pos", "example", "example_reading")}
+        if allowed:
+            cols = ", ".join(f"{k} = ?" for k in allowed)
+            self.store.x(f"UPDATE notes SET {cols}, modified = ? WHERE id = ?", (*allowed.values(), time.time(), id))
+        if "deck_id" in fields:
+            self.store.x("UPDATE notes SET deck_id = ?, modified = ? WHERE id = ?", (fields["deck_id"], time.time(), id))
+        self.events.emit("decks")
+        return self.store.one("SELECT * FROM notes WHERE id = ?", (id,))
+
+    def delete_notes(self, ids):
+        for i in ids:
+            self.store.x("DELETE FROM cards WHERE note_id = ?", (i,))
+            self.store.x("DELETE FROM notes WHERE id = ?", (i,))
+        self.events.emit("decks")
+        return True
+
+    def suspend_cards(self, ids, on=True):
+        for i in ids:
+            self.store.x("UPDATE cards SET suspended = ? WHERE id = ?", (1 if on else 0, i))
+        self.events.emit("decks")
+        return True
+
+    def reset_cards(self, note_ids):
+        for nid in note_ids:
+            for c in self.store.q("SELECT id FROM cards WHERE note_id = ?", (nid,)):
+                js, due, state = srs.new_card()
+                self.store.x("UPDATE cards SET fsrs = ?, due = ?, state = ?, reps = 0, first_review = NULL WHERE id = ?",
+                             (js, due, state, c["id"]))
+        self.events.emit("decks")
+        return True
+
+    # ------------------------------------------------------------------ review
+    def _new_today(self):
+        start = srs.iso(srs.today_start_utc())
+        return self.store.one("SELECT COUNT(*) n FROM cards WHERE first_review >= ?", (start,))["n"]
+
+    def queue_counts(self, deck_id=None):
+        now = srs.iso(srs.now())
+        where, args = ("AND n.deck_id = ?", (deck_id,)) if deck_id else ("", ())
+        due = self.store.one(f"SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') "
+                             f"AND c.reps > 0 AND c.due <= ? {where}", (now, *args))["n"]
+        new_left = max(0, int(self.settings.get("new_per_day") or 20) - self._new_today())
+        new = self.store.one(f"SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') "
+                             f"AND c.reps = 0 {where}", args)["n"]
+        return {"due": due, "new": min(new, new_left), "new_total": new}
+
+    def review_next(self, deck_id=None, skip=None):
+        now = srs.iso(srs.now())
+        where, args = ("AND n.deck_id = ?", [deck_id]) if deck_id else ("", [])
+        skip_sql = f"AND c.id NOT IN ({','.join('?' * len(skip))})" if skip else ""
+        skip_args = list(skip or [])
+        cands = self.store.q(f"SELECT c.*, n.lang || ':' || n.lemma wkey FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps > 0 "
+                             f"AND c.due <= ? {where} {skip_sql} ORDER BY c.due LIMIT 8", (now, *args, *skip_args))
+        last = getattr(self, "_last_lemma", None)
+        card = next((x for x in cands if x["wkey"] != last), cands[0] if cands else None)
+        counts = self.queue_counts(deck_id)
+        if not card and counts["new"] > 0:
+            # new cards: one word at a time, in the order they were added (recognition before cloze)
+            order = "CASE c.kind WHEN 'recognition' THEN 0 WHEN 'listening' THEN 1 WHEN 'cloze' THEN 2 ELSE 3 END"
+            card = self.store.one(f"SELECT c.* FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') "
+                                  f"AND c.reps = 0 {where} {skip_sql} ORDER BY n.created, n.id, {order} LIMIT 1",
+                                  (*args, *skip_args))
+        if not card:
+            # learning steps due in the next 20 minutes: show them now rather than end the session
+            soon = srs.iso(srs.now() + timedelta(minutes=20))
+            card = self.store.one(f"SELECT c.* FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND "
+                                  f"c.reps > 0 AND c.state != 2 AND c.due <= ? {where} {skip_sql} ORDER BY c.due LIMIT 1",
+                                  (soon, *args, *skip_args))
+        if not card:
+            return {"card": None, "counts": counts}
+        note = self.store.one("SELECT n.*, s.title song_title, s.artist song_artist FROM notes n LEFT JOIN songs s "
+                              "ON s.id = n.song_id WHERE n.id = ?", (card["note_id"],))
+        note["surface"] = tag_surface(note.get("tags"))
+        note["audio_url"] = f"/media/clips/{urllib.parse.quote(note['audio'])}" if note.get("audio") else ""
+        note["image_url"] = f"/media/frames/{urllib.parse.quote(note['image'])}" if note.get("image") else ""
+        if (note.get("audio") or "").startswith("anki_"):
+            note["audio_url"] = f"/media/clips/{urllib.parse.quote(note['audio'])}"
+        line = None
+        if note.get("song_id") is not None and note.get("line_idx") is not None:
+            line = self.store.one("SELECT segs FROM lines WHERE song_id = ? AND idx = ?", (note["song_id"], note["line_idx"]))
+        note["segs"] = json.loads(line["segs"]) if line else []
+        return {"card": {"id": card["id"], "kind": card["kind"], "new": card["reps"] == 0,
+                         "preview": srs.preview(card["fsrs"], self.settings.get("retention") or 0.9)},
+                "note": note, "counts": counts}
+
+    def answer(self, card_id, rating, ms=None):
+        c = self.store.one("SELECT * FROM cards WHERE id = ?", (card_id,))
+        js, due, state, _ = srs.review(c["fsrs"], rating, self.settings.get("retention") or 0.9, ms)
+        at = srs.iso(srs.now())
+        self.store.x("UPDATE cards SET fsrs = ?, due = ?, state = ?, reps = reps + 1, first_review = COALESCE(first_review, ?) "
+                     "WHERE id = ?", (js, due, state, at, card_id))
+        self.store.x("INSERT INTO reviews(card_id, rating, at, ms) VALUES(?,?,?,?)", (card_id, int(rating), at, ms))
+        if self.settings.get("bury_siblings") is not False:
+            # the same word's other cards (other card types, other lines it was saved from) wait until tomorrow,
+            # so one word doesn't come back several times in a row; cards already being learned aren't touched
+            until = srs.today_start_utc() + timedelta(days=1)
+            self.store.x("UPDATE cards SET buried = ? WHERE id != ? AND (reps = 0 OR state = 2) AND due < ? AND note_id IN "
+                         "(SELECT n2.id FROM notes n1 JOIN notes n2 ON n2.lang = n1.lang AND n2.lemma = n1.lemma "
+                         "WHERE n1.id = ?)", (until.strftime("%Y-%m-%d %H:%M:%S"), card_id, srs.iso(until), c["note_id"]))
+        self._last_lemma = self.store.one("SELECT lang || ':' || lemma k FROM notes WHERE id = ?", (c["note_id"],))["k"]
+        return True
+
+    def undo_answer(self, card_id, card_json, due, state, reps, first_review):
+        c = self.store.one("SELECT note_id FROM cards WHERE id = ?", (card_id,))
+        if c:
+            self.store.x("UPDATE cards SET buried = NULL WHERE buried > datetime('now') AND note_id IN (SELECT n2.id FROM notes n1 "
+                         "JOIN notes n2 ON n2.lang = n1.lang AND n2.lemma = n1.lemma WHERE n1.id = ?)", (c["note_id"],))
+        self.store.x("UPDATE cards SET fsrs = ?, due = ?, state = ?, reps = ?, first_review = ? WHERE id = ?",
+                     (card_json, due, state, reps, first_review, card_id))
+        self.store.x("DELETE FROM reviews WHERE id = (SELECT MAX(id) FROM reviews WHERE card_id = ?)", (card_id,))
+        return True
+
+    def card_state(self, card_id):
+        return self.store.one("SELECT fsrs, due, state, reps, first_review FROM cards WHERE id = ?", (card_id,))
+
+    # ------------------------------------------------------------------ stats
+    def summary(self):
+        counts = self.queue_counts()
+        return {**counts, "songs": self.store.one("SELECT COUNT(*) n FROM songs")["n"],
+                "words": self.store.one("SELECT COUNT(*) n FROM notes")["n"], "streak": self.streak()}
+
+    def streak(self):
+        days = {datetime.fromisoformat(r["at"]).astimezone().date() for r in
+                self.store.q("SELECT at FROM reviews WHERE at >= ?", (srs.iso(srs.now() - timedelta(days=400)),))}
+        d = datetime.now().astimezone().date()
+        if d not in days:
+            d -= timedelta(days=1)
+        n = 0
+        while d in days:
+            n += 1
+            d -= timedelta(days=1)
+        return n
+
+    def stats(self):
+        since = srs.now() - timedelta(days=29)
+        per_day = {}
+        for r in self.store.q("SELECT at, rating FROM reviews WHERE at >= ?", (srs.iso(since),)):
+            day = datetime.fromisoformat(r["at"]).astimezone().date().isoformat()
+            per_day.setdefault(day, [0, 0])
+            per_day[day][0] += 1
+            per_day[day][1] += r["rating"] > 1
+        days = []
+        for i in range(30):
+            d = (datetime.now().astimezone().date() - timedelta(days=29 - i)).isoformat()
+            n, ok = per_day.get(d, [0, 0])
+            days.append({"day": d, "reviews": n, "correct": ok})
+        by_lang = []
+        for c in languages.LANGUAGES:
+            known = self.store.one("SELECT COUNT(*) n FROM vocab WHERE lang = ? AND status = 'known'", (c,))["n"]
+            learning = self.store.one("SELECT COUNT(*) n FROM notes WHERE lang = ?", (c,))["n"]
+            mature = 0
+            for row in self.store.q("SELECT c.fsrs FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.lang = ? "
+                                    "AND c.kind IN ('recognition') AND c.reps > 0", (c,)):
+                if srs.stability(row["fsrs"]) >= 21:
+                    mature += 1
+            songs = self.store.one("SELECT COUNT(*) n FROM songs WHERE lang = ?", (c,))["n"]
+            by_lang.append({"lang": c, "known": known, "learning": learning, "mature": mature, "songs": songs})
+        total = self.store.one("SELECT COUNT(*) n FROM reviews")["n"]
+        right = self.store.one("SELECT COUNT(*) n FROM reviews WHERE rating > 1")["n"]
+        # a calendar of the last 20 weeks, best streak, today
+        all_days = {}
+        for r in self.store.q("SELECT at, ms FROM reviews WHERE at >= ?", (srs.iso(srs.now() - timedelta(days=400)),)):
+            d = datetime.fromisoformat(r["at"]).astimezone().date()
+            v = all_days.setdefault(d, [0, 0])
+            v[0] += 1
+            v[1] += min(r["ms"] or 0, 60000)
+        today = datetime.now().astimezone().date()
+        heat = [{"day": (today - timedelta(days=139 - i)).isoformat(), "n": all_days.get(today - timedelta(days=139 - i), [0])[0]}
+                for i in range(140)]
+        best, run = 0, 0
+        for i in range(400, -1, -1):
+            run = run + 1 if (today - timedelta(days=i)) in all_days else 0
+            best = max(best, run)
+        start = srs.iso(srs.today_start_utc())
+        today_n = self.store.one("SELECT COUNT(*) n, COALESCE(SUM(MIN(COALESCE(ms, 0), 60000)), 0) t FROM reviews WHERE at >= ?", (start,))
+        # words per song: how many of a song's saved words are well learned
+        songs = []
+        for r in self.store.q("SELECT n.song_id, s.title, s.artist, s.thumb, s.lang, COUNT(DISTINCT n.lemma) words FROM notes n "
+                              "JOIN songs s ON s.id = n.song_id GROUP BY n.song_id ORDER BY words DESC LIMIT 12"):
+            mature = 0
+            for c in self.store.q("SELECT n.lemma, MAX(COALESCE(json_extract(c.fsrs, '$.stability'), 0)) st FROM notes n JOIN cards c "
+                                  "ON c.note_id = n.id WHERE n.song_id = ? AND c.reps > 0 GROUP BY n.lemma", (r["song_id"],)):
+                mature += (c["st"] or 0) >= 21
+            songs.append({**r, "mature": mature, "cover": f"/media/covers/{r['thumb']}" if r.get("thumb") else ""})
+        hard = self.store.q("SELECT n.lang, n.lemma, n.reading, n.meaning, COUNT(*) misses FROM reviews r JOIN cards c ON c.id = r.card_id "
+                            "JOIN notes n ON n.id = c.note_id WHERE r.rating = 1 AND r.at >= ? GROUP BY n.lang, n.lemma "
+                            "ORDER BY misses DESC LIMIT 8", (srs.iso(srs.now() - timedelta(days=60)),))
+        return {"days": days, "langs": by_lang, "streak": self.streak(), "best_streak": best, "reviews": total,
+                "accuracy": round(right / total, 3) if total else None, "summary": self.summary(),
+                "forecast": self.forecast(), "heat": heat, "today": {"reviews": today_n["n"], "minutes": round(today_n["t"] / 60000)},
+                "songs": songs, "hard": hard}
+
+    def forecast(self):
+        out = []
+        today = srs.today_start_utc()
+        for i in range(14):
+            a, b = today + timedelta(days=i), today + timedelta(days=i + 1)
+            n = self.store.one("SELECT COUNT(*) n FROM cards WHERE suspended = 0 AND reps > 0 AND due < ? AND due >= ?",
+                               (srs.iso(b), srs.iso(a) if i else "0"))["n"]
+            out.append({"day": a.astimezone().date().isoformat(), "due": n})
+        return out
+
+    # ------------------------------------------------------------------ Anki files
+    def export_deck(self, id, folder=""):
+        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
+        notes = self.deck_notes(id)
+        for n in notes:
+            n["song"] = " — ".join(x for x in (n.get("song_title"), n.get("song_artist")) if x)
+        folder = Path(folder or self.settings.get("export_folder") or Path.home() / "Downloads")
+        folder.mkdir(parents=True, exist_ok=True)
+        safe = re.sub(r'[<>:"/\\|?*]', "_", deck["name"])
+        path = folder / f"{safe}.apkg"
+        kinds = json.loads(deck["kinds"] or "[]")
+        export_apkg(deck["name"], id, notes, path, CLIPS,
+                    lambda n: [c["kind"] for c in n["cards"] if c["suspended"] != 2] or kinds, vid.FRAMES)
+        return {"path": str(path), "count": len(notes)}
+
+    def import_preview(self, token):
+        up = self.uploads.get(token)
+        if not up:
+            raise UserError("The file is gone. Pick it again.")
+        try:
+            data = read_apkg(up["path"], CLIPS)
+        except ValueError as e:
+            raise UserError(str(e))
+        except Exception as e:
+            raise UserError(f"Couldn't read this deck ({e}).")
+        up["data"] = data
+        models = []
+        for mid, m in data["models"].items():
+            notes = [n for n in data["notes"] if n["mid"] == mid]
+            if not notes:
+                continue
+            models.append({"id": mid, "name": m["name"], "fields": m["fields"], "count": len(notes),
+                           "sample": [[strip_html(f)[:80] for f in n["fields"]] for n in notes[:3]],
+                           "mapping": guess_mapping(m["fields"])})
+        text = " ".join(" ".join(n["fields"]) for n in data["notes"][:200])
+        return {"name": up["name"], "models": models, "lang": languages.detect(text)}
+
+    def import_commit(self, token, model_id, mapping, lang, deck_id=None, deck_name="", mark_known=False):
+        up = self.uploads.get(token)
+        if not up or "data" not in up:
+            raise UserError("The file is gone. Pick it again.")
+        if not deck_id:
+            deck_id = self.create_deck(deck_name or Path(up["name"]).stem, lang)["id"]
+        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (deck_id,))
+        kinds = json.loads(deck["kinds"] or "[]")
+        media_map = up["data"]["media"]
+
+        def field(n, role):
+            i = mapping.get(role)
+            return strip_html(n["fields"][int(i)]) if i not in (None, "", -1) and int(i) < len(n["fields"]) else ""
+
+        added, lemmas = 0, []
+        for n in up["data"]["notes"]:
+            if n["mid"] != str(model_id):
+                continue
+            word = field(n, "word")
+            if not word or self.store.one("SELECT id FROM notes WHERE deck_id = ? AND lemma = ?", (deck_id, word)):
+                continue
+            audio = ""
+            for f in n["fields"]:
+                snd = sound_of(f)
+                if snd and snd in media_map:
+                    audio = media_map[snd]
+                    break
+            nid = self.store.x("INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, "
+                               "audio, tags, created, modified) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                               (deck_id, lang, word, field(n, "reading"), field(n, "meaning"), "", field(n, "example"), "",
+                                audio, n["tags"], time.time(), time.time()))
+            self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
+            lemmas.append(word)
+            added += 1
+        if mark_known and lemmas:
+            self.store.set_vocab(lang, lemmas, "known")
+        self.events.emit("decks")
+        return {"added": added, "deck_id": deck_id}
+
+    # ------------------------------------------------------------------ AnkiConnect
+    def anki(self):
+        return AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
+
+    def anki_status(self):
+        try:
+            v = self.anki()("version")
+            return {"ok": True, "version": v, "decks": self.anki()("deckNames")}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def anki_sync(self, id):
+        """Sends new and changed words to Anki, brings back meanings edited in Anki, and marks words
+        Anki already knows well (interval of N days or more) as known here."""
+        a = self.anki()
+        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
+        try:
+            a.ensure_model()
+            target = deck.get("anki_deck") or anki_deck_name(deck["name"])
+            a("createDeck", deck=target)
+            self.store.x("UPDATE decks SET anki_deck = ? WHERE id = ?", (target, id))
+            notes = self.deck_notes(id)
+            sent = updated = pulled = 0
+            # Anki side first: edits made there win when our copy didn't change since the last sync
+            linked = [n for n in notes if n.get("anki_id")]
+            info = {i["noteId"]: i for i in (a("notesInfo", notes=[n["anki_id"] for n in linked]) if linked else []) if i}
+            for n in linked:
+                i = info.get(n["anki_id"])
+                if not i:
+                    self.store.x("UPDATE notes SET anki_id = NULL WHERE id = ?", (n["id"],))
+                    n["anki_id"] = None
+                    continue
+                f = {k: v["value"] for k, v in i["fields"].items()}
+                anki_mod = i.get("mod", 0)
+                if n["modified"] <= (n["anki_mod"] or 0) and anki_mod > (n["anki_mod"] or 0):
+                    self.store.x("UPDATE notes SET meaning = ?, reading = ?, anki_mod = ?, modified = ? WHERE id = ?",
+                                 (strip_html(f.get("Meaning", n["meaning"])), strip_html(f.get("Reading", n["reading"])),
+                                  anki_mod, anki_mod, n["id"]))
+                    pulled += 1
+                elif n["modified"] > (n["anki_mod"] or 0):
+                    audio = a.store_media(CLIPS / n["audio"]) if n.get("audio") and (CLIPS / n["audio"]).exists() else ""
+                    image = a.store_media(vid.FRAMES / n["image"]) if n.get("image") and (vid.FRAMES / n["image"]).exists() else ""
+                    a("updateNoteFields", note={"id": n["anki_id"], "fields": note_fields(
+                        n, [c["kind"] for c in n["cards"] if c["suspended"] != 2], audio, song_label(n), image)})
+                    self.store.x("UPDATE notes SET anki_mod = ? WHERE id = ?", (time.time() + 1, n["id"]))
+                    updated += 1
+            for n in notes:
+                if n.get("anki_id"):
+                    continue
+                audio = a.store_media(CLIPS / n["audio"]) if n.get("audio") and (CLIPS / n["audio"]).exists() else ""
+                image = a.store_media(vid.FRAMES / n["image"]) if n.get("image") and (vid.FRAMES / n["image"]).exists() else ""
+                fields = note_fields(n, [c["kind"] for c in n["cards"] if c["suspended"] != 2], audio, song_label(n), image)
+                try:
+                    nid = a("addNote", note={"deckName": target, "modelName": "Lyricards", "fields": fields,
+                                             "tags": ["lyricards"] + (n.get("tags") or "").split(),
+                                             "options": {"allowDuplicate": False}})
+                except RuntimeError as e:
+                    if "duplicate" not in str(e).lower():
+                        raise
+                    found = a("findNotes", query=f'"deck:{target}" "LyricardsId:{n["id"]}"')
+                    nid = found[0] if found else None
+                if nid:
+                    self.store.x("UPDATE notes SET anki_id = ?, anki_mod = ? WHERE id = ?", (nid, time.time() + 1, n["id"]))
+                    sent += 1
+            known = self._anki_known(a, f'"deck:{target}"', deck["lang"], field="Word")
+            return {"sent": sent, "updated": updated, "pulled": pulled, "known": known, "deck": target}
+        except (ConnectionError, RuntimeError) as e:
+            raise UserError(str(e))
+
+    def _anki_known(self, a, query, lang, field):
+        days = int(self.settings.get("anki_known_days") or 21)
+        cids = a("findCards", query=f"{query} prop:ivl>={days}")
+        if not cids:
+            return 0
+        nids = list({c["note"] for c in a("cardsInfo", cards=cids)})
+        words = []
+        for i in a("notesInfo", notes=nids):
+            f = i.get("fields", {})
+            name = field if field in f else (list(f)[0] if f else None)
+            if name:
+                words.append(strip_html(f[name]["value"]))
+        words = [w for w in words if w]
+        self.store.set_vocab(lang, words, "known")
+        return len(words)
+
+    def anki_deck_fields(self, deck):
+        a = self.anki()
+        try:
+            nids = a("findNotes", query=f'"deck:{deck}"')
+            if not nids:
+                return {"count": 0, "models": []}
+            infos = a("notesInfo", notes=nids[:2000])
+        except (ConnectionError, RuntimeError) as e:
+            raise UserError(str(e))
+        models = {}
+        for i in infos:
+            m = models.setdefault(i["modelName"], {"name": i["modelName"], "fields": list(i["fields"]), "count": 0, "sample": []})
+            m["count"] += 1
+            if len(m["sample"]) < 3:
+                m["sample"].append([strip_html(i["fields"][f]["value"])[:80] for f in m["fields"]])
+        for m in models.values():
+            m["mapping"] = guess_mapping(m["fields"])
+            m["id"] = m["name"]
+        text = " ".join(strip_html(v["value"]) for i in infos[:100] for v in i["fields"].values())
+        return {"count": len(nids), "models": list(models.values()), "lang": languages.detect(text)}
+
+    def anki_import(self, deck, model, mapping, lang, mode="known", target_deck_id=None):
+        """mode 'known': only mark the words as known here. mode 'cards': also copy them into a deck."""
+        a = self.anki()
+        try:
+            nids = a("findNotes", query=f'"deck:{deck}" "note:{model}"')
+            infos = a("notesInfo", notes=nids)
+        except (ConnectionError, RuntimeError) as e:
+            raise UserError(str(e))
+        names = None
+        words, added = [], 0
+        if mode == "cards" and not target_deck_id:
+            target_deck_id = self.create_deck(deck.split("::")[-1], lang)["id"]
+        kinds = json.loads((self.store.one("SELECT kinds FROM decks WHERE id = ?", (target_deck_id,)) or {"kinds": "[]"})["kinds"] or "[]")
+        for i in infos:
+            names = names or list(i["fields"])
+
+            def get(role):
+                idx = mapping.get(role)
+                return strip_html(i["fields"][names[int(idx)]]["value"]) if idx not in (None, "", -1) and int(idx) < len(names) else ""
+            w = get("word")
+            if not w:
+                continue
+            words.append(w)
+            if mode == "cards" and not self.store.one("SELECT id FROM notes WHERE deck_id = ? AND lemma = ?", (target_deck_id, w)):
+                nid = self.store.x("INSERT INTO notes(deck_id, lang, lemma, reading, meaning, example, created, modified) "
+                                   "VALUES(?,?,?,?,?,?,?,?)", (target_deck_id, lang, w, get("reading"), get("meaning"),
+                                                              get("example"), time.time(), time.time()))
+                self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
+                added += 1
+        if mode == "known":
+            self.store.set_vocab(lang, words, "known")
+        self.events.emit("decks")
+        self.events.emit("vocab", lang=lang)
+        return {"words": len(words), "added": added}
+
+    # ------------------------------------------------------------------ extra dictionaries
+    def dict_download(self, lang):
+        """Downloads the Wiktionary dictionary for a language (kaikki-to-yomitan) and builds it."""
+        import yomitan
+        if getattr(self, "_dict_busy", False):
+            raise UserError("A dictionary is already being set up.")
+        self._dict_busy = True
+
+        def work():
+            zpath = Path(tempfile.gettempdir()) / f"lyricards-{lang}-dict.zip"
+            try:
+                rep = lambda f, t: self.events.emit("dict", lang=lang, progress=f, step=t)  # noqa: E731
+                t0 = time.time()
+                def dl(f, t):
+                    spent = time.time() - t0
+                    left = spent * (1 - f) / f if f > 0.03 and spent > 2 else -1
+                    rep(f * 0.6, t + (f" — about {eta_words(left)} left" if left >= 0 else ""))
+                yomitan.download(yomitan.WIKTIONARY.format(code=lang), zpath, dl)
+                EXTRA_DICTS.mkdir(parents=True, exist_ok=True)
+                n = yomitan.build(zpath, EXTRA_DICTS / f"{lang}-extra.db", lambda f, t: rep(0.6 + f * 0.4, t))
+                self.events.emit("dict", lang=lang, done=True, step=f"Wiktionary dictionary ready: {n:,} entries.")
+            except Exception as e:
+                self.events.emit("dict", lang=lang, error=True, step=f"Couldn't set up the dictionary: {e}")
+            finally:
+                zpath.unlink(missing_ok=True)
+                self._dict_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def dict_import(self, token, lang):
+        import yomitan
+        up = self.uploads.get(token)
+        if not up:
+            raise UserError("The file is gone. Pick it again.")
+        EXTRA_DICTS.mkdir(parents=True, exist_ok=True)
+        try:
+            n = yomitan.build(up["path"], EXTRA_DICTS / f"{lang}-extra.db")
+        except (ValueError, KeyError) as e:
+            raise UserError(f"Couldn't read this dictionary: {e}")
+        except Exception as e:
+            raise UserError(f"Couldn't read this dictionary (is it a Yomitan .zip?): {e}")
+        return {"entries": n}
+
+    def dict_remove(self, lang):
+        p = EXTRA_DICTS / f"{lang}-extra.db"
+        L = languages.get(lang, DICTS)
+        ex = getattr(L._local, "extra", None)
+        if ex is not None:
+            ex.close()
+            L._local.extra = None
+            L._local.extra_stamp = None
+        p.unlink(missing_ok=True)
+        return True
+
+    # ------------------------------------------------------------------ video clips
+    def _source(self, sid):
+        r = self.store.one("SELECT * FROM sources WHERE id = ?", (sid,))
+        if not r:
+            raise UserError("This video source is gone. Open it again.")
+        for k in ("subs", "audio", "extra"):
+            r[k] = json.loads(r[k] or "[]" if k != "extra" else r[k] or "{}")
+        return r
+
+    def _save_source(self, sid, **f):
+        for k in ("subs", "audio", "extra"):
+            if k in f and not isinstance(f[k], str):
+                f[k] = json.dumps(f[k], ensure_ascii=False)
+        if not self.store.one("SELECT id FROM sources WHERE id = ?", (sid,)):
+            self.store.x("INSERT INTO sources(id, created) VALUES(?, ?)", (sid, time.time()))
+        cols = ", ".join(f"{k} = ?" for k in f)
+        self.store.x(f"UPDATE sources SET {cols} WHERE id = ?", (*f.values(), sid))
+
+    def _src_progress(self, sid, step, frac=None, eta=None):
+        live = self.live.setdefault("src:" + sid, {"started": time.time()})
+        live.update(step=step, progress=frac, eta=eta if eta is not None and eta >= 0 else None, at=time.time())
+        self._save_source(sid, step=step)
+        self.events.emit("source", id=sid, status="working", **live)
+
+    def source_open(self, kind, ref):
+        """Starts getting a video ready to cut clips from. kind: link, file or jellyfin."""
+        ref = (ref or "").strip().strip('"')
+        if kind == "link" and not re.match(r"^https?://", ref):
+            raise UserError("Paste a link that starts with http:// or https://")
+        if kind == "file" and not Path(ref).is_file():
+            raise UserError("That file doesn't exist.")
+        sid = "src-" + secrets.token_hex(5)
+        self._save_source(sid, kind=kind, ref=ref, title=Path(ref).stem if kind == "file" else ref, status="working",
+                          step="Starting...", subs=[], audio=[], extra={})
+        self.jobs.put(("source", sid, {}))
+        return {"id": sid}
+
+    def source(self, id):
+        r = self._source(id)
+        r["live"] = self.live.get("src:" + id)
+        if r.get("preview"):
+            r["preview_url"] = self._media_url(r["preview"])
+        return r
+
+    def _media_url(self, path):
+        p = Path(path)
+        if p.parent == vid.SOURCES:
+            return f"/media/sources/{urllib.parse.quote(p.name)}"
+        tok = self.local_tokens.get(str(p))
+        if not tok:
+            tok = secrets.token_hex(8)
+            self.local_tokens[str(p)] = tok
+            self.local_files[tok] = str(p)
+        return f"/media/local/{tok}{p.suffix.lower()}"
+
+    def _job_source(self, sid):
+        r = self._source(sid)
+        try:
+            if r["kind"] == "link":
+                self._src_progress(sid, "Reading the link...")
+                info = vid.link_info(r["ref"])
+                subs = vid.link_sub_choices(info)
+                self._save_source(sid, title=info.get("title") or r["ref"], duration=info.get("duration") or 0, subs=subs,
+                                  extra={"url": info.get("webpage_url") or r["ref"], "thumb": info.get("thumbnail", ""),
+                                         "language": info.get("language") or ""})
+                self._src_progress(sid, "Downloading a preview to pick from...", 0)
+                try:
+                    path = vid.download_link_preview(r["ref"], sid, lambda f, eta: self._src_progress(
+                        sid, "Downloading a preview to pick from...", f, eta), lambda p: self.active.__setitem__("src:" + sid, p))
+                finally:
+                    self.active.pop("src:" + sid, None)
+                p = Path(path) if Path(path).is_absolute() else vid.SOURCES / Path(path).name
+                self._save_source(sid, preview=str(p), playable=1)
+            elif r["kind"] == "file":
+                self._src_progress(sid, "Reading the file...")
+                info = vid.probe(r["ref"])
+                subs = vid.sidecar_subs(r["ref"]) + [
+                    {"kind": "embedded", "n": x["n"], "lang": x["lang"], "label": f"Built in: {x['lang'] or 'unknown'} ({x['codec']})",
+                     "auto": False} for x in info["subs"] if x["text"]]
+                ext = Path(r["ref"]).suffix.lower()
+                playable = ext in vid.PLAYABLE and info["video"] and info["video"][0]["codec"] in ("h264", "vp9", "av1", "vp8")
+                self._save_source(sid, duration=info["duration"], subs=subs, audio=info["audio"],
+                                  preview=r["ref"] if playable else "", playable=1 if playable else 0)
+            elif r["kind"] == "jellyfin":
+                self._src_progress(sid, "Asking Jellyfin...")
+                it = self._jf().item(r["ref"])
+                self._save_source(sid, title=it["title"], duration=it["duration"], subs=it["subs"], audio=it["audio"],
+                                  extra={"stream": it["stream"], "media_source": it["media_source"], "thumb": it["image"],
+                                         "container": it["container"]}, playable=0)
+            self._save_source(sid, status="ready", step="")
+            self.live.pop("src:" + sid, None)
+            self.events.emit("source", id=sid, status="ready")
+        except (UserError, media.MediaError) as e:
+            self._save_source(sid, status="failed", error=str(e), step="")
+            self.events.emit("source", id=sid, status="failed", error=str(e))
+        except Exception as e:
+            traceback.print_exc()
+            self._save_source(sid, status="failed", error=f"Something went wrong: {e}", step="")
+            self.events.emit("source", id=sid, status="failed", error=str(e))
+
+    def source_proxy(self, id):
+        """The window can't play this file as it is: make a light copy to pick the parts from."""
+        self._save_source(id, status="working", step="Making a preview...")
+        self.jobs.put(("proxy", id, {}))
+        return True
+
+    def _job_proxy(self, sid):
+        r = self._source(sid)
+        src = r["extra"].get("stream") if r["kind"] == "jellyfin" else r["ref"]
+        vid.SOURCES.mkdir(parents=True, exist_ok=True)
+        dest = vid.SOURCES / f"{sid}-preview.mp4"
+        try:
+            vid.make_preview(src, dest, lambda f, eta: self._src_progress(sid, "Making a preview to pick from...", f, eta),
+                             lambda p: self.active.__setitem__("src:" + sid, p))
+            self._save_source(sid, preview=str(dest), playable=1, status="ready", step="")
+            self.events.emit("source", id=sid, status="ready")
+        except Exception as e:
+            self._save_source(sid, status="failed", error=str(e), step="")
+            self.events.emit("source", id=sid, status="failed", error=str(e))
+        finally:
+            self.active.pop("src:" + sid, None)
+            self.live.pop("src:" + sid, None)
+
+    def source_cancel(self, id):
+        p = self.active.get("src:" + id)
+        if p:
+            p.kill()
+        return True
+
+    def make_clips(self, source_id, clips, lang="auto", target_sub="auto", english_sub="auto", audio_track=0):
+        """One library entry per clip; each is cut, then gets subtitles or a transcription."""
+        r = self._source(source_id)
+        if not clips:
+            raise UserError("Mark at least one part with In and Out first.")
+        ids = []
+        for i, c in enumerate(clips):
+            a, b = float(c["start"]), float(c["end"])
+            if b - a < 1:
+                raise UserError("A clip needs to be at least a second long.")
+            cid = f"clip-{secrets.token_hex(5)}"
+            title = (c.get("title") or "").strip() or f"{r['title']} ({fmt_clock(a)}–{fmt_clock(b)})"
+            self.store.save_song(cid, url=r["ref"] if r["kind"] != "file" else "", title=title, artist=r["title"],
+                                 lang=lang, duration=b - a, status="queued", step="Waiting to be cut...", kind="video",
+                                 source_id=source_id, clip_start=a, clip_end=b, source_title=r["title"])
+            self.jobs.put(("clip", cid, {"target_sub": target_sub, "english_sub": english_sub, "audio_track": audio_track}))
+            ids.append(cid)
+        self.events.emit("songs")
+        return {"ids": ids}
+
+    def _choose_sub(self, subs, lang, choice, english=False):
+        if choice == "none":
+            return None
+        if choice not in (None, "", "auto"):
+            return next((x for i, x in enumerate(subs) if str(i) == str(choice)), None)
+        want = "en" if english else lang
+        found = [x for x in subs if x["lang"] == want]
+        human = [x for x in found if not x.get("auto")]
+        if human:
+            return human[0]
+        # automatic English is the site's translation (useful); automatic target-language captions are skipped
+        return found[0] if found and english else None
+
+    def _sub_cues(self, r, sub):
+        tmp = vid.SOURCES / f"{r['id']}-sub-{secrets.token_hex(3)}.srt"
+        vid.SOURCES.mkdir(parents=True, exist_ok=True)
+        try:
+            if sub["kind"] == "link":
+                got = vid.download_link_subs(r["extra"].get("url") or r["ref"], r["id"], [sub])
+                if not got:
+                    return []
+                return vid.parse_subs(Path(got[0]["path"]).read_text(encoding="utf-8", errors="replace"))
+            if sub["kind"] == "file":
+                raw = Path(sub["path"]).read_bytes()
+                for enc in ("utf-8-sig", "utf-16", "cp949", "shift_jis", "gb18030"):
+                    try:
+                        return vid.parse_subs(raw.decode(enc))
+                    except UnicodeDecodeError:
+                        continue
+                return vid.parse_subs(raw.decode("utf-8", "replace"))
+            if sub["kind"] == "embedded":
+                vid.extract_embedded(r["ref"], sub["n"], tmp)
+                return vid.parse_subs(tmp.read_text(encoding="utf-8", errors="replace"))
+            if sub["kind"] == "jellyfin":
+                self._jf().subtitle(r["ref"], r["extra"]["media_source"], sub["index"], tmp)
+                return vid.parse_subs(tmp.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            traceback.print_exc()
+            return []
+        finally:
+            tmp.unlink(missing_ok=True)
+        return []
+
+    def _job_clip(self, cid, opts):
+        s = self.store.song(cid)
+        if not s or s.get("status") == "stopped":
+            return
+        r = self._source(s["source_id"])
+        a, b = s["clip_start"], s["clip_end"]
+        vid.VIDEOS.mkdir(parents=True, exist_ok=True)
+        AUDIO.mkdir(parents=True, exist_ok=True)
+        dest = vid.VIDEOS / f"{cid}.mp4"
+        height = int(self.settings.get("video_quality") or 720)
+        self.store.save_song(cid, status="working")
+        prog = lambda f, eta: self.progress(cid, "Cutting the clip...", 0.02 + 0.18 * f, eta)  # noqa: E731
+        reg = lambda p: self.active.__setitem__(cid, p)  # noqa: E731
+        self.progress(cid, "Cutting the clip...", 0.02)
+        try:
+            if r["kind"] == "link":
+                vid.cut_link(r["extra"].get("url") or r["ref"], a, b, dest, height, prog, reg)
+            elif r["kind"] == "jellyfin":
+                vid.cut_file(r["extra"]["stream"], a, b, dest, height, prog, reg, int(opts.get("audio_track") or 0))
+            else:
+                vid.cut_file(r["ref"], a, b, dest, height, prog, reg, int(opts.get("audio_track") or 0))
+        finally:
+            self.active.pop(cid, None)
+        if cid in self.stopped:
+            return
+        audio = AUDIO / f"{cid}.m4a"
+        vid.extract_audio(dest, audio)
+        COVERS.mkdir(parents=True, exist_ok=True)
+        thumb = vid.frame(dest, (b - a) * 0.3, COVERS / f"{cid}.jpg")
+        self.store.save_song(cid, video=dest.name, audio=audio.name, thumb=Path(thumb).name if thumb else "")
+        lang = s.get("lang")
+        if lang not in languages.LANGUAGES:
+            lang = vid.norm_lang(r["extra"].get("language", "")) if r["kind"] == "link" else ""
+            if lang not in languages.LANGUAGES:
+                aud = next((x["lang"] for x in r.get("audio") or [] if x["lang"] in languages.LANGUAGES), "")
+                lang = aud or "auto"
+            self.store.save_song(cid, lang=lang)
+        # English line by line (from subtitles), when there are some
+        en = self._choose_sub(r["subs"], lang, opts.get("english_sub"), english=True)
+        if en:
+            self.progress(cid, "Getting the English subtitles...", 0.2)
+            cues = vid.window(self._sub_cues(r, en), a, b)
+            if cues:
+                label = "English subtitles" + (" (machine translation)" if en.get("auto") else "")
+                self.store.x("INSERT OR REPLACE INTO translations VALUES(?,?,?)", (cid, json.dumps(cues, ensure_ascii=False), label))
+        # the words: people-made subtitles in the language if there are some, else Whisper
+        target = self._choose_sub(r["subs"], lang, opts.get("target_sub")) if self.settings.get("prefer_subs") or \
+            opts.get("target_sub") not in (None, "", "auto") else None
+        if target and lang in languages.LANGUAGES:
+            self.progress(cid, "Reading the subtitles...", 0.22)
+            cues = vid.window(self._sub_cues(r, target), a, b)
+            if cues:
+                self.store.save_lines(cid, [{"start": c["start"], "end": c["end"], "text": c["text"]} for c in cues])
+                self.store.save_song(cid, lyrics_source=f"Subtitles ({target['label']})")
+                self.analyze(cid)
+                self.store.save_song(cid, status="ready", step="", error="")
+                self._done(cid)
+                threading.Thread(target=self._auto_translate, args=(cid,), daemon=True).start()
+                self.events.emit("song", id=cid, status="ready")
+                self.events.emit("songs")
+                return
+        self._queue_transcription(cid, None)
+
+    def source_delete(self, id):
+        for f in vid.SOURCES.glob(f"{id}*"):
+            f.unlink(missing_ok=True)
+        self.store.x("DELETE FROM sources WHERE id = ?", (id,))
+        return True
+
+    def recent_sources(self):
+        rows = self.store.q("SELECT id, kind, ref, title, duration, status FROM sources WHERE status = 'ready' "
+                            "ORDER BY created DESC LIMIT 12")
+        return rows
+
+    def pick_file(self):
+        f = self.hooks.get("pick_file")
+        return f() if f else ""
+
+    def _jf(self):
+        return vid.Jellyfin(self.settings.get("jellyfin_url"), self.settings.get("jellyfin_key"))
+
+    def jellyfin_test(self):
+        try:
+            info = self._jf().get("/System/Info")
+            return {"ok": True, "name": info.get("ServerName", "Jellyfin"), "version": info.get("Version", "")}
+        except media.MediaError as e:
+            return {"ok": False, "error": str(e)}
+
+    def jellyfin_browse(self, term="", parent=None):
+        try:
+            return self._jf().search(term, parent)
+        except media.MediaError as e:
+            raise UserError(str(e))
+
+    def line_frame(self, song_id, idx):
+        """Still picture from the middle of a line (for cards)."""
+        s = self.store.song(song_id)
+        line = self.store.one("SELECT start, end FROM lines WHERE song_id = ? AND idx = ?", (song_id, idx))
+        if not s or not s.get("video") or not line or line["start"] is None:
+            return ""
+        name = f"{song_id}-{idx}.jpg"
+        if not (vid.FRAMES / name).exists():
+            vid.frame(vid.VIDEOS / s["video"], (line["start"] + line["end"]) / 2, vid.FRAMES / name)
+        return name if (vid.FRAMES / name).exists() else ""
+
+    # ------------------------------------------------------------------ translations
+    # choices: "subs" (the clip's own English subtitles), "deepl:EN-US|EN-GB|FR", "ms:en|fr", "llm:en|fr", "off"
+    PROVIDERS = {"deepl": "DeepL", "ms": "Microsoft", "llm": "Local AI"}
+
+    def _tr_options(self, s):
+        opts = []
+        if self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (s["id"],)):
+            lab = self.store.one("SELECT label FROM translations WHERE song_id = ?", (s["id"],))["label"]
+            opts.append({"id": "subs", "label": lab})
+        st = self.settings
+        for code, name in DEEPL_TARGETS.items():
+            opts.append({"id": f"deepl:{code}", "label": f"DeepL → {name}", "needs_key": not st.get("deepl_key")})
+        for code, name in (("en", "English"), ("fr", "French")):
+            opts.append({"id": f"ms:{code}", "label": f"Microsoft → {name}", "needs_key": not st.get("ms_key")})
+        for code, name in (("en", "English"), ("fr", "French")):
+            opts.append({"id": f"llm:{code}", "label": f"Local AI ({st.get('llm_model') or 'qwen3:8b'}) → {name}"})
+        opts.append({"id": "off", "label": "No translation"})
+        return opts
+
+    def _mt_key(self, choice):
+        """How a translation is filed in the saved translations (the local AI's model is part of it)."""
+        if choice.startswith("deepl:"):
+            return choice[6:]
+        if choice.startswith("llm:"):
+            return f"{choice}:{self.settings.get('llm_model') or 'qwen3:8b'}"
+        return choice
+
+    def _choice_label(self, choice):
+        if choice.startswith("deepl:"):
+            return f"DeepL → {DEEPL_TARGETS.get(choice[6:], choice[6:])}"
+        p, _, t = choice.partition(":")
+        name = {"en": "English", "fr": "French"}.get(t, t)
+        if p == "llm":
+            return f"Local AI → {name}"
+        return f"{self.PROVIDERS.get(p, p)} → {name}"
+
+    def _default_target(self):
+        prov = self.settings.get("tr_default") or "deepl"
+        t = self.settings.get("deepl_target") or "EN-US"
+        if prov == "deepl":
+            return f"deepl:{t}"
+        return f"{prov}:{'fr' if t == 'FR' else 'en'}"
+
+    def _default_choice(self, s):
+        if self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (s["id"],)):
+            return "subs"
+        texts = [l["text"] for l in self.store.lines(s["id"])]
+        if texts:
+            row = self.store.one("SELECT target FROM mt WHERE src = ? LIMIT 1", (texts[0],))
+            if row:  # translated earlier with some service: show that
+                t = row["target"]
+                return f"deepl:{t}" if t in DEEPL_TARGETS else (t.rsplit(":", 2)[0] if t.startswith("llm:") and t.count(":") >= 2 else t)
+        return "off"
+
+    def _line_translations(self, s, lines):
+        """(choice, label, one translation per line) for the song's chosen translation."""
+        choice = s.get("tr_choice") or self._default_choice(s)
+        if choice == "subs":
+            tr = self.store.one("SELECT cues, label FROM translations WHERE song_id = ?", (s["id"],))
+            if tr:
+                return choice, tr["label"], vid.translations_for(lines, json.loads(tr["cues"]))
+            choice = "off"
+        if choice != "off":
+            key = self._mt_key(choice)
+            got = {r["src"]: r["text"] for r in self.store.q(
+                f"SELECT src, text FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})",
+                (key, *[l["text"] for l in lines]))} if lines else {}
+            return choice, self._choice_label(choice), [got.get(l["text"], "") for l in lines]
+        return "off", "", ["" for _ in lines]
+
+    def set_translation(self, id, choice):
+        """Picks the song's translation; lines not translated yet are translated now."""
+        s = self.store.song(id)
+        if choice not in ("subs", "off"):
+            self._fill(s, choice)
+        self.store.save_song(id, tr_choice=choice)
+        return self.song(id)
+
+    def _fill(self, s, choice):
+        lines = [l["text"] for l in self.store.lines(s["id"])]
+        key = self._mt_key(choice)
+        have = {r["src"] for r in self.store.q(f"SELECT src FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})",
+                                               (key, *lines))} if lines else set()
+        todo = list(dict.fromkeys(t for t in lines if t not in have))
+        if not todo:
+            return 0
+        prov, _, target = choice.partition(":")
+        st = self.settings
+        try:
+            if prov == "deepl":
+                out = DeepL(st.get("deepl_key")).translate(todo, s.get("lang"), target, context="\n".join(lines))
+            elif prov == "ms":
+                out = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(todo, s.get("lang"), target)
+            elif prov == "llm":
+                self.events.emit("song", id=s["id"], status="translating", step="The local AI is translating...")
+                out = LocalLLM(st.get("llm_url"), st.get("llm_model")).translate(
+                    todo, s.get("lang"), target, context="\n".join(lines), kind="video" if s.get("kind") == "video" else "song")
+            else:
+                raise UserError("Unknown translation service.")
+        except (DeepLError, TranslateError) as e:
+            raise UserError(str(e))
+        self.store.many("INSERT OR REPLACE INTO mt VALUES(?,?,?)", [(key, a, b) for a, b in zip(todo, out) if b])
+        return sum(len(t) for t in todo)
+
+    def deepl_usage(self):
+        try:
+            return {"ok": True, **DeepL(self.settings.get("deepl_key")).usage()}
+        except DeepLError as e:
+            return {"ok": False, "error": str(e)}
+
+    def ms_test(self):
+        try:
+            text = Microsoft(self.settings.get("ms_key"), self.settings.get("ms_region")).test()
+            return {"ok": True, "sample": text}
+        except TranslateError as e:
+            return {"ok": False, "error": str(e)}
+
+    def llm_status(self):
+        st = LocalLLM(self.settings.get("llm_url"), self.settings.get("llm_model")).status()
+        st["busy"] = getattr(self, "_llm_busy", False)
+        return st
+
+    def llm_pull(self):
+        if getattr(self, "_llm_busy", False):
+            return True
+        self._llm_busy = True
+
+        def work():
+            try:
+                LocalLLM(self.settings.get("llm_url"), self.settings.get("llm_model")).pull(
+                    lambda f, text, eta: self.events.emit("llm", progress=f, step=text, eta=eta))
+                self.events.emit("llm", done=True, step="The model is ready.")
+            except TranslateError as e:
+                self.events.emit("llm", error=True, step=str(e))
+            except Exception as e:
+                self.events.emit("llm", error=True, step=f"Couldn't download the model: {e}")
+            finally:
+                self._llm_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def _auto_translate(self, sid):
+        """New songs and clips get translated right away when that's turned on."""
+        st = self.settings
+        prov = st.get("tr_default") or "deepl"
+        if not st.get("deepl_auto") or (prov == "deepl" and not st.get("deepl_key")) or (prov == "ms" and not st.get("ms_key")):
+            return
+        s = self.store.song(sid)
+        if not s or self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (sid,)):
+            return
+        choice = self._default_target()
+        try:
+            self._fill(s, choice)
+            self.store.save_song(sid, tr_choice=choice)
+            self.events.emit("song", id=sid, status="translated")
+        except UserError:
+            traceback.print_exc()
+
+    # ------------------------------------------------------------------ graphics card
+    def gpu_status(self):
+        ready = any(GPU_LIBS.glob("nvidia/cublas/bin/*.dll")) and any(GPU_LIBS.glob("nvidia/cudnn/bin/*.dll"))
+        vocals = ready and (GPU_LIBS / "ort" / "onnxruntime").exists() and any(GPU_LIBS.glob("nvidia/cufft/bin/*.dll"))
+        nvidia = bool(shutil.which("nvidia-smi")) or Path(r"C:\Windows\System32\nvidia-smi.exe").exists()
+        return {"nvidia": nvidia, "ready": ready, "vocals_gpu": vocals, "busy": getattr(self, "_gpu_busy", False)}
+
+    def install_gpu(self):
+        if getattr(self, "_gpu_busy", False):
+            return True
+        self._gpu_busy = True
+        threading.Thread(target=self._job_gpu, daemon=True).start()
+        return True
+
+    def _job_gpu(self):
+        try:
+            GPU_LIBS.mkdir(parents=True, exist_ok=True)
+            self.events.emit("gpu", step="Downloading graphics card support (about 1 GB)...")
+            pip = [python(), "-m", "pip", "install", "--no-input", "--disable-pip-version-check"]
+            # transcription (CTranslate2): cuBLAS and cuDNN; clean vocals (onnxruntime, CUDA 12 build) adds the
+            # CUDA runtime and cuFFT, and its own onnxruntime kept apart from the app's
+            for args in (pip + ["--target", str(GPU_LIBS), "--upgrade", "nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*",
+                                "nvidia-cuda-runtime-cu12", "nvidia-cufft-cu12"],
+                         pip + ["--target", str(GPU_LIBS / "ort"), "--upgrade", "--no-deps", ORT_GPU]):
+                p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                     errors="replace", env=env(), creationflags=NO_WINDOW)
+                tail = []
+                for line in p.stdout:
+                    line = line.strip()
+                    if line:
+                        tail.append(line)
+                        if line.startswith(("Collecting", "Downloading", "Installing")):
+                            self.events.emit("gpu", step=line[:120])
+                if p.wait() != 0:
+                    raise RuntimeError(tail[-1] if tail else "pip failed")
+            self.events.emit("gpu", step="Graphics card support is ready.", done=True)
+        except Exception as e:
+            self.events.emit("gpu", step=f"Couldn't set up the graphics card: {e}", error=True)
+        finally:
+            self._gpu_busy = False
+
+    # ------------------------------------------------------------------ first run, updates, problem reports
+    def _first_run(self):
+        """Choices made in the installer (app language, speech model) arrive in data/install.json."""
+        f = DATA / "install.json"
+        if f.exists():
+            try:
+                got = json.loads(f.read_text(encoding="utf-8"))
+                self.settings.update({k: v for k, v in got.items() if k in ("ui_lang", "model") and v})
+            except Exception:
+                traceback.print_exc()
+            f.unlink(missing_ok=True)
+        if not self.settings.get("setup_done") and self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
+            self.settings.update({"setup_done": True})  # someone updating from an older version
+
+    def vocals_status(self):
+        g = self.gpu_status()
+        return {"have": VOCAL_MODEL.exists(), "busy": bool(getattr(self, "_vocals_busy", False)), "on": bool(self.settings.get("clean_vocals")),
+                "size": VOCAL_MODEL_SIZE, "gpu": g["vocals_gpu"], "nvidia": g["nvidia"]}
+
+    def download_vocal_model(self):
+        if VOCAL_MODEL.exists() or getattr(self, "_vocals_busy", False):
+            return True
+        self._vocals_busy = True
+
+        def work():
+            import hashlib
+            part = VOCAL_MODEL.with_suffix(".part")
+            try:
+                VOCAL_MODEL.parent.mkdir(parents=True, exist_ok=True)
+                req = urllib.request.Request(VOCAL_MODEL_URL, headers={"User-Agent": "Lyricards"})
+                h, got, t0 = hashlib.sha256(), 0, time.time()
+                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
+                    total = int(r.headers.get("Content-Length") or VOCAL_MODEL_SIZE)
+                    while True:
+                        b = r.read(1 << 20)
+                        if not b:
+                            break
+                        f.write(b)
+                        h.update(b)
+                        got += len(b)
+                        el = time.time() - t0
+                        self.events.emit("vocals", progress=got / total, eta=el / got * (total - got) if got else -1,
+                                         step=f"Downloading the vocals model: {got >> 20} of {total >> 20} MB")
+                if h.hexdigest() != VOCAL_MODEL_SHA256:
+                    raise RuntimeError("the download was damaged, try again")
+                part.replace(VOCAL_MODEL)
+                self.events.emit("vocals", done=True, step="The vocals model is ready.")
+            except Exception as e:
+                part.unlink(missing_ok=True)
+                self.events.emit("vocals", error=True, step=f"Couldn't download the vocals model: {e}")
+            finally:
+                self._vocals_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def model_status(self):
+        have = {m["id"] for m in self.models_on_disk()}
+        return {"have": sorted(have), "busy": getattr(self, "_model_busy", None), "chosen": self.settings.get("model")}
+
+    def download_model(self, name):
+        import transcribe
+        if name not in transcribe.REPOS:
+            raise UserError("Unknown speech model.")
+        if getattr(self, "_model_busy", None):
+            return True
+        self._model_busy = name
+
+        def work():
+            try:
+                transcribe.model_path(name, lambda f, text, eta=-1: self.events.emit(
+                    "model", name=name, progress=min(1.0, f / 0.3), step=text, eta=eta))
+                self.events.emit("model", name=name, done=True, step="The speech model is ready.")
+            except Exception as e:
+                self.events.emit("model", name=name, error=True, step=f"Couldn't download the speech model: {e}")
+            finally:
+                self._model_busy = None
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def check_update(self):
+        """The newest release on GitHub, compared with this version."""
+        if not GITHUB_REPO:
+            return {"newer": False, "latest": VERSION, "url": ""}
+        try:
+            req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+                                         headers={"User-Agent": "Lyricards", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                rel = json.loads(r.read())
+        except Exception as e:
+            raise UserError(f"Couldn't check for updates ({e}).")
+        latest = (rel.get("tag_name") or "").lstrip("vV")
+        num = lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3])  # noqa: E731
+        return {"newer": bool(latest) and num(latest) > num(VERSION), "latest": latest or VERSION,
+                "url": rel.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases", "notes": (rel.get("body") or "")[:2000]}
+
+    def ytdlp_version(self):
+        try:
+            code, out, err = media.run([media.tool("yt-dlp"), "--version"], timeout=30)
+            return {"version": out.strip() if code == 0 else ""}
+        except Exception:
+            return {"version": ""}
+
+    def update_ytdlp(self):
+        """Sites change often, and the downloader gets fixes for them every few weeks."""
+        try:
+            code, out, err = media.run([media.tool("yt-dlp"), "-U"], timeout=300)
+        except subprocess.TimeoutExpired:
+            raise UserError("The update took too long. Try again later.")
+        text = (out + "\n" + err).strip().splitlines()
+        if code != 0:
+            raise UserError("Couldn't update the downloader: " + (text[-1] if text else "unknown error"))
+        return {"message": text[-1] if text else "Up to date.", **self.ytdlp_version()}
+
+    def problem_report(self):
+        """Text to paste into a bug report: versions and the end of the log, without keys or personal paths."""
+        import platform
+        lines = []
+        for name in ("log.txt",):
+            f = DATA / name
+            if f.exists():
+                lines = f.read_text(encoding="utf-8", errors="replace").splitlines()[-150:]
+        home = str(Path.home())
+        safe = {k: v for k, v in self.settings.data.items() if k in (
+            "model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")}
+        body = "\n".join([f"Lyricards {VERSION}", f"Windows: {platform.platform()}", f"Python: {platform.python_version()}",
+                          f"yt-dlp: {self.ytdlp_version()['version']}", f"Graphics card: {self.gpu_status()}",
+                          f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
+                          "", "--- end of the log ---", *lines])
+        body = body.replace(home, "~")
+        for k in ("deepl_key", "ms_key", "jellyfin_key"):
+            if self.settings.get(k):
+                body = body.replace(self.settings.get(k), "[key]")
+        return {"text": body}
+
+    def notices(self):
+        from paths import ROOT
+        for f in (ROOT / "THIRD_PARTY_NOTICES.md", APP.parent / "THIRD_PARTY_NOTICES.md"):
+            if f.exists():
+                return {"text": f.read_text(encoding="utf-8")}
+        return {"text": ""}
+
+    def open_logs(self):
+        return self.show_in_folder(DATA / "log.txt")
+
+    # ------------------------------------------------------------------ misc
+    def models_on_disk(self):
+        out = []
+        for d in MODELS.glob("*"):
+            if (d / "model.bin").exists():
+                out.append({"id": d.name, "size": sum(f.stat().st_size for f in d.rglob("*") if f.is_file())})
+        return out
+
+    def show_in_folder(self, path):
+        if os.name == "nt":
+            subprocess.Popen(["explorer.exe", "/select,", str(Path(path))])
+        return True
+
+    def open_url(self, url):
+        if re.match(r"^https?://", url or ""):
+            import webbrowser
+            webbrowser.open(url)
+        return True
+
+    def pick_folder(self):
+        f = self.hooks.get("pick_folder")
+        return f() if f else ""
+
+
+def fmt_clock(s):
+    s = int(s or 0)
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
+
+
+def eta_words(sec):
+    if sec < 60:
+        return "less than a minute"
+    m = round(sec / 60)
+    return f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d} min"
+
+
+def surface_tag(surface):
+    return f"surface:{surface}" if surface else ""
+
+
+def tag_surface(tags):
+    for t in (tags or "").split():
+        if t.startswith("surface:"):
+            return t[8:]
+    return ""
+
+
+def song_label(n):
+    return " — ".join(x for x in (n.get("song_title"), n.get("song_artist")) if x)
+
+
+# ====================================================================== HTTP
+class Handler(BaseHTTPRequestHandler):
+    api: Api = None
+    token = ""
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        data = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _authorized(self):
+        return self.headers.get("X-Token") == self.token or \
+            urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] == self.token
+
+    def do_POST(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if not self._authorized():
+            return self._send(403, '{"error":"forbidden"}')
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b""
+        if path == "/upload":
+            name = urllib.parse.unquote(self.headers.get("X-Name") or "upload.apkg")
+            tmp = Path(tempfile.gettempdir()) / f"lyricards-up-{secrets.token_hex(6)}{Path(name).suffix}"
+            tmp.write_bytes(raw)
+            tok = secrets.token_hex(8)
+            self.api.uploads[tok] = {"path": str(tmp), "name": name}
+            return self._send(200, json.dumps({"token": tok}))
+        if not path.startswith("/api/"):
+            return self._send(404, '{"error":"not found"}')
+        name = path[5:]
+        fn = getattr(self.api, name, None)
+        if name.startswith("_") or not callable(fn):
+            return self._send(404, json.dumps({"error": f"no method {name}"}))
+        try:
+            args = json.loads(raw or b"{}")
+            result = fn(**args)
+            self._send(200, json.dumps({"ok": True, "result": result}, ensure_ascii=False, default=str))
+        except UserError as e:
+            self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
+        except Exception as e:
+            traceback.print_exc()
+            self._send(200, json.dumps({"ok": False, "error": f"Something went wrong: {e}"}, ensure_ascii=False))
+
+    def do_GET(self):
+        parts = urllib.parse.urlsplit(self.path)
+        path = urllib.parse.unquote(parts.path)
+        if path == "/events":
+            if not self._authorized():
+                return self._send(403, "forbidden", "text/plain")
+            return self._events()
+        if path.startswith("/media/"):
+            kind, _, name = path[7:].partition("/")
+            if kind == "local":
+                path = self.api.local_files.get(name.split(".")[0])
+                return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
+            base = {"audio": AUDIO, "clips": CLIPS, "covers": COVERS, "videos": vid.VIDEOS, "sources": vid.SOURCES,
+                    "frames": vid.FRAMES}.get(kind)
+            if not base or "/" in name or "\\" in name or name.startswith("."):
+                return self._send(404, "not found", "text/plain")
+            return self._file(base / name)
+        if path in ("", "/"):
+            path = "/index.html"
+        target = (WEB / path.lstrip("/")).resolve()
+        if WEB.resolve() not in target.parents or not target.is_file():
+            return self._send(404, "not found", "text/plain")
+        return self._file(target)
+
+    def _file(self, p):
+        if not p.is_file():
+            return self._send(404, "not found", "text/plain")
+        size = p.stat().st_size
+        ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
+        if p.suffix in (".js", ".css", ".html"):
+            ctype += "; charset=utf-8"
+        if p.suffix == ".webm":
+            ctype = "video/webm" if "/sources/" in self.path or "/local/" in self.path else "audio/webm"
+        if p.suffix.lower() in (".mp4", ".m4v"):
+            ctype = "video/mp4"
+        rng = self.headers.get("Range")
+        start, end = 0, size - 1
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m:
+                if m.group(1):
+                    start = int(m.group(1))
+                    end = int(m.group(2)) if m.group(2) else size - 1
+                else:
+                    start = max(0, size - int(m.group(2)))
+                end = min(end, size - 1)
+        length = max(0, end - start + 1)
+        self.send_response(206 if rng else 200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if rng:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        try:
+            with open(p, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    chunk = f.read(min(1 << 16, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _events(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "keep-alive")
+        self.end_headers()
+        q = self.api.events.subscribe()
+        try:
+            self.wfile.write(b": hi\n\n")
+            self.wfile.flush()
+            while True:
+                try:
+                    msg = q.get(timeout=15)
+                    self.wfile.write(f"data: {msg}\n\n".encode("utf-8"))
+                except queue.Empty:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            self.api.events.unsubscribe(q)
+
+
+def start(port=0, hooks=None, token=None):
+    api = Api(hooks)
+    Handler.api = api
+    Handler.token = token or secrets.token_urlsafe(16)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, api, Handler.token
+
+
+if __name__ == "__main__":  # development: python server.py [port]
+    srv, api, tok = start(int(sys.argv[1]) if len(sys.argv) > 1 else 8790, token="dev")
+    print(f"http://127.0.0.1:{srv.server_address[1]}/?t={tok}", flush=True)
+    while True:
+        time.sleep(3600)

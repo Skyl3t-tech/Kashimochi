@@ -1,0 +1,13 @@
+# Runtime packages bundled in the Windows build (versions known to work together)
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+kiwipiepy==0.25.1
+fugashi==1.5.2
+unidic-lite==1.0.8
+jieba==0.42.1
+pypinyin==0.55.0
+fsrs==6.3.3
+genanki==0.13.1
+pywebview==6.2.1
+zstandard==0.25.0
+numpy

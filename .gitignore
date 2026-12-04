@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+data/
+models/
+dicts/*.db
+gpu/
+tools/
+build/stage/
+build/*.exe
+build/downloads/
+*.part

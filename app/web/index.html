@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyricards</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <nav id="rail">
+    <div class="brand"><div class="logo">歌</div><span>Lyricards</span></div>
+    <button data-page="home" class="nav"><i data-icon="home"></i><span>Home</span></button>
+    <button data-page="library" class="nav"><i data-icon="library"></i><span>Library</span></button>
+    <button data-page="review" class="nav"><i data-icon="cards"></i><span>Review</span><b class="badge" id="badge-review"></b></button>
+    <button data-page="decks" class="nav"><i data-icon="decks"></i><span>Decks</span></button>
+    <button data-page="stats" class="nav"><i data-icon="chart"></i><span>Progress</span></button>
+    <div class="grow"></div>
+    <button data-page="settings" class="nav"><i data-icon="settings"></i><span>Settings</span></button>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="sheet-root"></div>
+<div id="toasts"></div>
+<audio id="player" preload="auto"></audio>
+<audio id="clip" preload="auto"></audio>
+<script src="icons.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="video.js"></script>
+</body>
+</html>

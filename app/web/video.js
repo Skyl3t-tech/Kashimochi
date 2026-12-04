@@ -1,0 +1,499 @@
+// Video clips: the clip maker (pick a source, mark parts, cut) and the video study page.
+
+// ================================================================ CLIP MAKER
+async function pageClipper(params = {}) {
+  const navAt = S.nav;
+  S.clip = { source: null, clips: [], tab: S.clip?.tab || 'link', inAt: null, ...(params.keep ? S.clip : {}) };
+  const recent = await api('recent_sources').catch(() => []);
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><button class="icon-btn" onclick="go('library')" style="align-self:center">${icon('back')}</button>
+      <div><h1>Make video clips</h1><div class="sub">Pick a video, mark the parts you want, and each part becomes a clip to study.</div></div></div>
+    <div id="clip-body"></div></div>`;
+  S.clip.recent = recent;
+  params.source ? openSource(params.source) : drawSourcePicker();
+}
+function drawSourcePicker() {
+  const tab = S.clip.tab;
+  $('#clip-body').innerHTML = `<div class="card">
+    <div class="seg" id="src-tabs">${[['link', 'Link'], ['file', 'File on this PC'], ['jellyfin', 'Jellyfin']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="src-pane" style="margin-top:18px"></div></div>
+    ${S.clip.recent.length ? `<div class="section-title">Recently opened</div><div class="card"><div class="list">${S.clip.recent.map(r => `<div class="list-row click" data-src="${r.id}">
+      ${icon({ link: 'link', file: 'folder', jellyfin: 'film' }[r.kind] || 'film', 20)}<div style="min-width:0"><div class="ellipsis" style="font-weight:600">${esc(r.title)}</div><div class="faint" style="font-size:13px">${fmtTime(r.duration)}</div></div></div>`).join('')}</div></div>` : ''}`;
+  $$('#src-tabs button').forEach(b => b.onclick = () => { S.clip.tab = b.dataset.t; drawSourcePicker(); });
+  $$('[data-src]').forEach(r => r.onclick = () => openSource(r.dataset.src));
+  const pane = $('#src-pane');
+  if (tab === 'link') {
+    pane.innerHTML = `<div class="row"><input class="input" id="src-url" placeholder="https://www.youtube.com/watch?v=…"><button class="btn primary" id="src-go">Open</button></div>
+      <div class="faint" style="font-size:13px;margin:10px 6px 0">A small preview downloads first so you can pick the parts. Only the parts you keep are downloaded in good quality.</div>`;
+    const goLink = async () => { const ref = $('#src-url').value.trim(); if (!ref) return; const r = await call('source_open', { kind: 'link', ref }); openSource(r.id); };
+    $('#src-go').onclick = goLink;
+    $('#src-url').onkeydown = e => { if (e.key === 'Enter') goLink(); };
+    $('#src-url').focus();
+  }
+  if (tab === 'file') {
+    pane.innerHTML = `<div class="row"><button class="btn primary" id="src-pick">${icon('folder', 18)} Choose a video file…</button><span class="faint">or paste its full path:</span></div>
+      <div class="row" style="margin-top:12px"><input class="input" id="src-path" placeholder="D:\\Videos\\Episode 01.mkv"><button class="btn" id="src-path-go">Open</button></div>
+      <div class="faint" style="font-size:13px;margin:10px 6px 0">Subtitle files next to the video (same name, .srt/.ass) and subtitles built into the file are found automatically.</div>`;
+    const goFile = async ref => { if (!ref) return; const r = await call('source_open', { kind: 'file', ref }); openSource(r.id); };
+    $('#src-pick').onclick = async () => goFile(await api('pick_file'));
+    $('#src-path-go').onclick = () => goFile($('#src-path').value.trim());
+  }
+  if (tab === 'jellyfin') drawJellyfin(pane);
+}
+async function drawJellyfin(pane, parent = null, parentName = '') {
+  const st = S.boot.settings;
+  if (!st.jellyfin_url || !st.jellyfin_key) {
+    pane.innerHTML = `<div class="hint">Connect your Jellyfin server in <b>Settings → Video → Jellyfin</b> (its address and an API key from Jellyfin's Dashboard → API Keys).</div>
+      <div style="margin-top:12px"><button class="btn tonal" onclick="go('settings')">Open Settings</button></div>`;
+    return;
+  }
+  pane.innerHTML = `<div class="row">${parent ? `<button class="icon-btn" id="jf-up">${icon('back')}</button><b>${esc(parentName)}</b><span class="spacer"></span>` : `<input class="input" id="jf-q" placeholder="Search your Jellyfin library" value="${esc(S.clip.jfq || '')}">`}</div>
+    <div id="jf-list" style="margin-top:14px"><div class="faint">Loading…</div></div>`;
+  const list = async () => {
+    try {
+      const items = await api('jellyfin_browse', { term: S.clip.jfq || '', parent });
+      $('#jf-list').innerHTML = items.length ? `<div class="jf-grid">${items.map((it, i) => `<div class="jf-item" data-i="${i}">
+        <div class="jf-img" style="background-image:url('${esc(it.image)}')"></div>
+        <div class="ellipsis" style="font-weight:600;font-size:13.5px">${esc(it.name)}</div>
+        <div class="faint ellipsis" style="font-size:12px">${esc(it.type === 'Episode' ? it.series : it.type === 'Series' ? 'Series' : (it.year || ''))}${it.duration ? ' · ' + fmtTime(it.duration) : ''}</div></div>`).join('')}</div>` :
+        '<div class="faint">Nothing found.</div>';
+      $$('.jf-item').forEach(el => el.onclick = async () => {
+        const it = items[+el.dataset.i];
+        if (it.type === 'Series') return drawJellyfin(pane, it.id, it.name);
+        const r = await call('source_open', { kind: 'jellyfin', ref: it.id });
+        openSource(r.id);
+      });
+    } catch (e) { $('#jf-list').innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
+  };
+  if ($('#jf-up')) $('#jf-up').onclick = () => drawJellyfin(pane);
+  if ($('#jf-q')) { let t; $('#jf-q').oninput = e => { S.clip.jfq = e.target.value; clearTimeout(t); t = setTimeout(list, 350); }; }
+  list();
+}
+
+async function openSource(id) {
+  S.clip.sourceId = id;
+  const src = await api('source', { id });
+  S.clip.source = src;
+  if (src.status === 'working') {
+    $('#clip-body').innerHTML = `<div class="card"><div class="row"><b class="step">${esc(src.step || 'Getting the video ready…')}</b><span class="spacer"></span>
+      <span class="live-time muted" data-live="src:${esc(id)}"></span><button class="btn small" id="src-stop">Stop</button></div>
+      <div style="margin-top:14px">${src.live && src.live.progress != null ? `<div class="progress"><div style="width:${src.live.progress * 100}%"></div></div>` : '<div class="progress indet"><div></div></div>'}</div></div>`;
+    if (src.live) S.live['src:' + id] = src.live;
+    $('#src-stop').onclick = async () => { await call('source_cancel', { id }); drawSourcePicker(); };
+    tickLive();
+    return;
+  }
+  if (src.status === 'failed') {
+    $('#clip-body').innerHTML = `<div class="card"><div class="row"><span class="tag bad">Didn't work</span><span>${esc(src.error)}</span><span class="spacer"></span><button class="btn small" id="src-back">Back</button></div></div>`;
+    $('#src-back').onclick = drawSourcePicker;
+    return;
+  }
+  drawClipEditor();
+}
+S.listeners.source = [m => {
+  if (S.page !== 'clipper' || !S.clip || S.clip.sourceId !== m.id) return;
+  if (m.status === 'working') {
+    S.live['src:' + m.id] = m;
+    const st = $('#clip-body .step'); if (st && m.step) st.textContent = m.step;
+    const bar = $('#clip-body .progress'); if (bar && m.progress != null) { bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
+    if (!st) openSource(m.id);
+  } else { delete S.live['src:' + m.id]; openSource(m.id); }
+}];
+
+function clipTime(t) {
+  t = Math.max(0, t || 0);
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = (t % 60).toFixed(1).padStart(4, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+function parseClipTime(str) {
+  const p = String(str).trim().split(':').map(Number);
+  if (p.some(isNaN)) return null;
+  return p.reduce((a, x) => a * 60 + x, 0);
+}
+function drawClipEditor() {
+  const src = S.clip.source, st = S.boot.settings;
+  const subs = src.subs || [];
+  const subOpts = (english) => `<option value="auto">Automatic${english ? ' (English if there is some)' : ' (people-made subtitles if there are some)'}</option>
+    ${subs.map((x, i) => `<option value="${i}">${esc(x.label)}${x.lang ? ' · ' + esc(x.lang) : ''}</option>`).join('')}<option value="none">${english ? 'No English' : 'None: write them down from the sound'}</option>`;
+  $('#clip-body').innerHTML = `<div class="clip-grid">
+    <div class="card" style="padding:16px">
+      <div class="row" style="margin-bottom:12px"><b class="ellipsis" style="font-size:17px">${esc(src.title)}</b><span class="spacer"></span><span class="faint">${fmtTime(src.duration)}</span>
+        <button class="btn small" id="src-change">Another video</button></div>
+      ${src.preview_url ? `<video id="cv" class="clip-video" src="${media(src.preview_url)}" preload="auto"></video>` :
+      `<div class="clip-video empty-video"><div style="text-align:center"><div class="muted" style="max-width:420px;margin:0 auto 14px">${src.kind === 'jellyfin' ? 'Jellyfin videos need a light preview copy to pick the parts from.' : 'The window can\'t play this file as it is, so it needs a light preview copy.'} You can also type the times below without a preview.</div>
+        <button class="btn primary" id="mk-preview">${icon('film', 18)} Make a preview</button></div></div>`}
+      <div class="timeline" id="tl"><div class="tl-marks" id="tl-marks"></div><div class="tl-head" id="tl-head"></div></div>
+      <div class="row wrap" style="margin-top:12px">
+        <button class="icon-btn filled" id="cv-pp">${icon('play', 26)}</button>
+        <button class="icon-btn" id="cv-back5" title="Back 5 s (←)"><b style="font-size:12px">-5</b></button>
+        <button class="icon-btn" id="cv-fwd5" title="Forward 5 s (→)"><b style="font-size:12px">+5</b></button>
+        <span class="mono muted" id="cv-time">0:00.0</span><span class="spacer"></span>
+        <button class="btn tonal" id="mark-in">Start here <span class="kbd">I</span></button>
+        <button class="btn tonal" id="mark-out">End here <span class="kbd">O</span></button>
+      </div>
+      <div class="row" style="margin-top:12px"><div class="field" style="flex:1"><label>Start</label><input class="input" id="in-t" placeholder="0:00.0" value="${S.clip.inAt != null ? clipTime(S.clip.inAt) : ''}"></div>
+        <div class="field" style="flex:1"><label>End</label><input class="input" id="out-t" placeholder="0:30.0"></div>
+        <div class="field" style="flex:2"><label>Name (optional)</label><input class="input" id="clip-name" placeholder="e.g. Café scene"></div>
+        <button class="btn primary" id="add-clip" style="align-self:flex-end">${icon('scissors', 18)} Add clip</button></div>
+    </div>
+    <div class="side"><div class="card">
+      <h2>Clips to make</h2><div class="faint" style="font-size:13px">Short parts work best: up to a few minutes each.</div>
+      <div class="list" id="clip-list" style="margin:10px 0"></div>
+      <div class="field"><label>Language</label>${langChips(S.clip.lang || 'auto', true, 'cl')}</div>
+      <div class="field" style="margin-top:12px"><label>Subtitles in the language</label><select class="input" id="sub-t">${subOpts(false)}</select></div>
+      <div class="field" style="margin-top:12px"><label>English line by line</label><select class="input" id="sub-e">${subOpts(true)}</select></div>
+      ${(src.audio || []).length > 1 ? `<div class="field" style="margin-top:12px"><label>Sound track</label><select class="input" id="aud">${src.audio.map(a => `<option value="${a.n}">${esc(a.label || a.lang || 'Track ' + (a.n + 1))}</option>`).join('')}</select></div>` : ''}
+      <button class="btn primary big" id="make" style="width:100%;margin-top:18px" ${S.clip.clips.length ? '' : 'disabled'}>${icon('film', 20)} Make ${plural(S.clip.clips.length, 'clip')}</button>
+      ${subs.length ? '' : '<div class="faint" style="font-size:12.5px;margin-top:10px">No subtitles came with this video: the words will be written down from the sound.</div>'}
+    </div></div></div>`;
+  hydrate($('#clip-body'));
+  bindChips($('#clip-body'), '.cl .chip', b => S.clip.lang = b.dataset.lang);
+  $('#src-change').onclick = () => { S.clip.clips = []; drawSourcePicker(); };
+  if ($('#mk-preview')) $('#mk-preview').onclick = async () => { await call('source_proxy', { id: src.id }); openSource(src.id); };
+  const v = $('#cv');
+  const dur = () => (v && v.duration) || src.duration || 1;
+  const drawMarks = () => {
+    $('#tl-marks').innerHTML = S.clip.clips.map(c => `<div class="tl-clip" style="left:${c.start / dur() * 100}%;width:${(c.end - c.start) / dur() * 100}%"></div>`).join('') +
+      (S.clip.inAt != null ? `<div class="tl-in" style="left:${S.clip.inAt / dur() * 100}%"></div>` : '');
+    $('#clip-list').innerHTML = S.clip.clips.length ? S.clip.clips.map((c, i) => `<div class="list-row"><div style="min-width:0;flex:1"><input class="cell-edit" data-name="${i}" value="${esc(c.title)}" placeholder="Clip ${i + 1}">
+        <div class="faint mono" style="font-size:12.5px;padding-left:8px">${clipTime(c.start)} – ${clipTime(c.end)} · ${fmtTime(c.end - c.start)}</div></div>
+        ${v ? `<button class="icon-btn" data-play="${i}" title="Play this part">${icon('play', 18)}</button>` : ''}<button class="icon-btn" data-del="${i}">${icon('close', 18)}</button></div>`).join('') :
+      '<div class="faint" style="padding:10px 4px">None yet. Mark a start and an end, then Add clip.</div>';
+    $$('[data-name]').forEach(inp => inp.oninput = () => S.clip.clips[+inp.dataset.name].title = inp.value);
+    $$('[data-del]').forEach(b => b.onclick = () => { S.clip.clips.splice(+b.dataset.del, 1); drawMarks(); });
+    $$('[data-play]').forEach(b => b.onclick = () => { const c = S.clip.clips[+b.dataset.play]; S.clip.playTo = c.end; v.currentTime = c.start; v.play(); });
+    const mk = $('#make'); mk.disabled = !S.clip.clips.length; mk.innerHTML = `${icon('film', 20)} Make ${plural(S.clip.clips.length, 'clip')}`;
+  };
+  const now = () => v ? v.currentTime : 0;
+  $('#mark-in').onclick = () => { S.clip.inAt = now(); $('#in-t').value = clipTime(S.clip.inAt); drawMarks(); };
+  $('#mark-out').onclick = () => { $('#out-t').value = clipTime(now()); };
+  $('#in-t').onchange = e => { const t = parseClipTime(e.target.value); S.clip.inAt = t; drawMarks(); };
+  $('#add-clip').onclick = () => {
+    const a = parseClipTime($('#in-t').value), b = parseClipTime($('#out-t').value);
+    if (a == null || b == null || !(b > a)) return toast('Set a start and an end after it.');
+    if (src.duration && b > src.duration + 1) return toast('The end is after the end of the video.');
+    if (b - a > 600) toast('That clip is long (over 10 min). It will work, but short parts are easier to study.');
+    S.clip.clips.push({ start: a, end: b, title: $('#clip-name').value.trim() });
+    S.clip.clips.sort((x, y) => x.start - y.start);
+    S.clip.inAt = null; $('#in-t').value = ''; $('#out-t').value = ''; $('#clip-name').value = '';
+    drawMarks();
+  };
+  $('#make').onclick = async () => {
+    const r = await call('make_clips', { source_id: src.id, clips: S.clip.clips, lang: S.clip.lang || 'auto', target_sub: $('#sub-t').value, english_sub: $('#sub-e').value, audio_track: $('#aud') ? +$('#aud').value : 0 });
+    toast(`${plural(r.ids.length, 'clip')} on the way. They'll be ready in the library.`);
+    S.clip.clips = [];
+    S.libFilter = { ...(S.libFilter || { lang: 'all', q: '' }), kind: 'video' };
+    go('library');
+  };
+  // player
+  const tl = $('#tl');
+  tl.onclick = e => { if (!v) return; const r = tl.getBoundingClientRect(); v.currentTime = (e.clientX - r.left) / r.width * dur(); };
+  if (v) {
+    const pp = $('#cv-pp');
+    pp.onclick = () => v.paused ? v.play() : v.pause();
+    v.onplay = v.onpause = () => pp.innerHTML = icon(v.paused ? 'play' : 'pause', 26);
+    v.onclick = () => pp.click();
+    v.ontimeupdate = () => {
+      $('#cv-time').textContent = `${clipTime(v.currentTime)} / ${clipTime(dur())}`;
+      $('#tl-head').style.left = (v.currentTime / dur() * 100) + '%';
+      if (S.clip.playTo && v.currentTime >= S.clip.playTo) { v.pause(); S.clip.playTo = null; }
+    };
+    v.onloadedmetadata = drawMarks;
+    v.onerror = () => {
+      if (src.kind === 'link') return toast('The preview didn\'t load.', 'bad');
+      $('#cv').outerHTML = `<div class="clip-video empty-video"><div style="text-align:center"><div class="muted" style="margin-bottom:14px">The window can't play this file as it is.</div><button class="btn primary" id="mk-preview">${icon('film', 18)} Make a preview</button></div></div>`;
+      $('#mk-preview').onclick = async () => { await call('source_proxy', { id: src.id }); openSource(src.id); };
+    };
+    $('#cv-back5').onclick = () => v.currentTime -= 5;
+    $('#cv-fwd5').onclick = () => v.currentTime += 5;
+  } else { $('#cv-pp').disabled = true; }
+  drawMarks();
+}
+document.addEventListener('keydown', e => {
+  if (S.page !== 'clipper' || e.target.closest('input,textarea,select') || $('.scrim')) return;
+  const v = $('#cv');
+  if (e.key === 'i' || e.key === 'I') $('#mark-in')?.click();
+  if (e.key === 'o' || e.key === 'O') $('#mark-out')?.click();
+  if (!v) return;
+  if (e.code === 'Space') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  if (e.key === 'ArrowLeft') v.currentTime -= e.shiftKey ? 0.2 : 5;
+  if (e.key === 'ArrowRight') v.currentTime += e.shiftKey ? 0.2 : 5;
+});
+
+// ================================================================ VIDEO STUDY PAGE
+function pageVideo(data) {
+  const s = data.song, st = S.boot.settings, id = s.id;
+  const busy = ['working', 'queued'].includes(s.status);
+  if (s.live) S.live[s.id] = s.live;
+  S.vid = { autoPause: S.vid?.autoPause ?? !!st.auto_pause, hide: false, tab: S.vid?.tab || 'lines', cur: -1, pausedAt: -1 };
+  const isSong = s.kind !== 'video';
+  $('#main').innerHTML = `<div class="page" style="max-width:1400px">
+    <div class="song-head" style="padding-top:34px;padding-bottom:18px">
+      <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
+      <div style="min-width:0;flex:1">
+        <div class="row" style="margin-bottom:8px">
+          <button class="chip" id="lang-btn" lang="${s.lang}">${LANG_NAME[s.lang] ? LANG_LABEL[s.lang] : 'Pick the language'}</button>
+          ${s.lyrics_source ? `<span class="tag">${esc(s.lyrics_source)}</span>` : ''}
+          ${data.lines.length ? trChip(data) : ''}
+          ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}</div>
+        <h1 id="song-title" style="font-size:28px">${esc(s.title)}</h1>
+        <div class="artist">${esc(isSong ? (s.artist || '') : (s.source_title && s.source_title !== s.title ? s.source_title : ''))}</div>
+      </div>
+      <div class="row">${isSong ? viewSwitch('video') : ''}<button class="btn tonal" id="lyrics-btn" ${data.lines.length || s.audio ? '' : 'disabled'}>${icon('edit', 18)} ${isSong ? 'Lyrics' : 'Subtitles'}</button><button class="icon-btn" id="song-more">${icon('more')}</button></div>
+    </div>
+    ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div></div>` : ''}
+    ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span><button class="btn small" id="retry">Try again</button></div></div>` : ''}
+    ${data.video ? `<div class="video-body">
+      <div>
+        <div class="vbox" id="vbox">
+          <video id="vv" src="${media(data.video)}" preload="auto"></video>
+          <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}"></div>
+        </div>
+        <div class="vcontrols">
+          <button class="icon-btn filled" id="v-pp">${icon('play', 26)}</button>
+          <button class="icon-btn" id="v-prev" title="Previous line (A)">${icon('prev')}</button>
+          <button class="icon-btn" id="v-rep" title="Play this line again (S)">${icon('replay')}</button>
+          <button class="icon-btn" id="v-next" title="Next line (D)">${icon('next')}</button>
+          <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
+          <input type="range" id="v-seek" min="0" max="1000" value="0">
+          <button class="chip speed" id="v-speed">1×</button>
+          <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
+          <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
+          <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
+          ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
+          <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="Romanization"><span style="font-weight:700;font-size:13px">Aa</span></button>
+          <button class="icon-btn" id="v-shadow" title="Shadowing: say the line after it (R)">${icon('mic')}</button>
+          ${syncCtl()}
+        </div>
+      </div>
+      <div class="side" style="top:18px"><div class="card" style="padding:18px">
+        <div class="seg" id="vtabs"><button data-t="lines" class="${S.vid.tab === 'lines' ? 'on' : ''}">Lines</button><button data-t="words" class="${S.vid.tab === 'words' ? 'on' : ''}">Stand-out words</button></div>
+        <div id="vpane" style="margin-top:12px;min-height:0;display:flex;flex-direction:column;flex:1"></div>
+      </div></div>
+    </div>` : ''}
+  </div>`;
+  $('#back').onclick = () => go(S.prevPage && S.prevPage !== 'song' ? S.prevPage : 'library');
+  $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
+  $('#lyrics-btn').onclick = () => lyricsSheet();
+  $('#song-more').onclick = e => menu(e.currentTarget, [
+    { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
+    { icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) },
+    ...(isSong ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
+    { icon: 'download', label: 'Save subtitles as .srt', run: async () => { const r = await call('export_srt', { id }); toast(`Saved to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } },
+    { icon: 'edit', label: 'Rename', run: editSongInfo },
+    '-',
+    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
+    { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => { if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'The video, sound and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
+  ]);
+  bindTrChip(data);
+  bindViewSwitch(id);
+  if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; await call('cancel', { id }); pageSong({ id }); };
+  if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); setTimeout(() => pageSong({ id }), 300); };
+  if (!data.video) return;
+  data.wordMap = Object.fromEntries(data.words.map(w => [w.lemma, w]));
+  setupVideo(data);
+  drawVideoPane();
+  $$('#vtabs button').forEach(b => b.onclick = () => { S.vid.tab = b.dataset.t; $$('#vtabs button').forEach(x => x.classList.toggle('on', x === b)); drawVideoPane(); });
+}
+function drawVideoPane() {
+  const d = S.song, pane = $('#vpane');
+  if (!pane) return;
+  if (S.vid.tab === 'words') {
+    pane.innerHTML = '<div id="words-card" style="display:flex;flex-direction:column;min-height:0"></div>';
+    drawWords();
+    return;
+  }
+  const showTr = S.boot.settings.show_translation;
+  pane.innerHTML = `<div class="vlines ${rdg(d.song.lang, 'ruby') ? '' : 'no-ruby'}" id="vlines" lang="${d.song.lang}">${d.lines.map(l => `<div class="vline" data-idx="${l.idx}" data-start="${l.start ?? ''}" data-end="${l.end ?? ''}">
+      <span class="vt mono">${fmtTime(l.start)}</span>
+      <div style="flex:1;min-width:0"><div class="vtext">${segsHtml(l, d.song.lang)}</div>${rdg(d.song.lang, 'ro') ? `<div class="vro">${esc(roLine(l, d.song.lang))}</div>` : ''}${showTr && l.tr ? `<div class="vtr">${esc(l.tr)}</div>` : ''}</div>
+      <button class="icon-btn vadd" data-add="${l.idx}" title="Make a sentence card">${icon('plus', 18)}</button></div>`).join('')}</div>
+    <div class="faint" style="font-size:12.5px;padding-top:10px">Click a line to play it, a word to look it up, + to make a sentence card.</div>`;
+  $$('.vline', pane).forEach(el => {
+    el.onclick = e => {
+      const w = e.target.closest('.seg-w');
+      if (w) { e.stopPropagation(); $('#vv').pause(); return wordSheet(JSON.parse(w.dataset.ks), +el.dataset.idx, JSON.parse(w.dataset.rs || '[]')); }
+      if (e.target.closest('[data-add]')) return;
+      playLine(+el.dataset.idx);
+    };
+  });
+  $$('[data-add]', pane).forEach(b => b.onclick = () => sentenceCardSheet(+b.dataset.add));
+  highlightVideoLine(true);
+}
+function lineAt(t) {
+  const lines = S.song.lines;
+  let cur = -1;
+  for (const l of lines) { if (l.start != null && l.start <= t + 0.05) cur = l.idx; }
+  const l = lines.find(x => x.idx === cur);
+  if (l && t > l.end + 0.6) return { idx: cur, inside: false };
+  return { idx: cur, inside: !!l };
+}
+function drawVideoSub(idx) {
+  const box = $('#vsub'); if (!box) return;
+  const l = S.song.lines.find(x => x.idx === idx);
+  if (!l) { box.innerHTML = ''; return; }
+  const hidden = S.vid.hide && !S.vid.revealed?.has(idx);
+  box.innerHTML = hidden ? `<span class="vsub-hidden">${icon('eyeoff', 18)} Press H or click to show</span>` :
+    `<div class="vsub-line">${segsHtml(l, S.song.song.lang)}</div>${rdg(S.song.song.lang, 'ro') ? `<div class="vsub-ro">${esc(roLine(l, S.song.song.lang))}</div>` : ''}${S.boot.settings.show_translation && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
+  box.onclick = e => {
+    if (hidden) { (S.vid.revealed ||= new Set()).add(idx); drawVideoSub(idx); return; }
+    const w = e.target.closest('.seg-w');
+    if (w) { $('#vv').pause(); wordSheet(JSON.parse(w.dataset.ks), idx, JSON.parse(w.dataset.rs || '[]')); }
+  };
+}
+function highlightVideoLine(force) {
+  const v = $('#vv'); if (!v) return;
+  const { idx, inside } = lineAt(v.currentTime);
+  const shown = inside ? idx : -1;
+  if (shown !== S.vid.shown || force) { S.vid.shown = shown; drawVideoSub(shown); }
+  if (idx !== S.vid.cur || force) {
+    S.vid.cur = idx;
+    $$('#vlines .vline').forEach(el => el.classList.toggle('now', +el.dataset.idx === idx));
+    const el = $(`#vlines .vline[data-idx="${idx}"]`);
+    if (el && !v.paused) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+function playLine(idx) {
+  const v = $('#vv'), l = S.song.lines.find(x => x.idx === idx);
+  if (!v || !l || l.start == null) return;
+  S.vid.stopAt = S.vid.autoPause ? l.end + 0.15 : null;
+  v.currentTime = Math.max(0, l.start - 0.05);
+  v.play();
+}
+function setupVideo(d) {
+  const v = $('#vv'), seek = $('#v-seek'), pp = $('#v-pp');
+  player().pause();
+  resumeAt(v, d, () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  pp.onclick = () => v.paused ? v.play() : v.pause();
+  v.onclick = () => pp.click();
+  v.onplay = v.onpause = () => { pp.innerHTML = icon(v.paused ? 'play' : 'pause', 26); if (v.paused) savePosition(true); };
+  v.ontimeupdate = () => {
+    const dur = v.duration || d.song.duration || 1;
+    if (!seek.matches(':active')) { seek.value = v.currentTime / dur * 1000; fillRange(seek); }
+    $('#v-time').textContent = `${fmtTime(v.currentTime)} / ${fmtTime(dur)}`;
+    if (S.vid.stopAt != null && v.currentTime >= S.vid.stopAt) { v.pause(); S.vid.stopAt = null; }
+    else if (S.vid.autoPause && !v.paused && S.vid.stopAt == null) {
+      // pause at the end of the line being played
+      const l = d.lines.find(x => x.start != null && x.start <= v.currentTime && v.currentTime < x.end);
+      if (l && S.vid.pausedAt !== l.idx) S.vid.stopAt = l.end + 0.15, S.vid.pausedAt = l.idx;
+    }
+    highlightVideoLine();
+    savePosition();
+  };
+  seek.oninput = () => { v.currentTime = seek.value / 1000 * (v.duration || d.song.duration); S.vid.stopAt = null; };
+  const speeds = [1, 0.85, 0.7];
+  $('#v-speed').onclick = () => { const i = (speeds.indexOf(v.playbackRate) + 1) % speeds.length; v.playbackRate = speeds[i]; $('#v-speed').textContent = speeds[i] + '×'; };
+  const step = dir => {
+    const { idx } = lineAt(v.currentTime);
+    const pos = d.lines.findIndex(x => x.idx === idx);
+    const target = d.lines[Math.max(0, Math.min(d.lines.length - 1, (pos < 0 ? 0 : pos) + dir))];
+    if (target) playLine(target.idx);
+  };
+  $('#v-prev').onclick = () => step(-1);
+  $('#v-next').onclick = () => step(1);
+  $('#v-rep').onclick = () => { const { idx } = lineAt(v.currentTime); playLine(idx >= 0 ? idx : d.lines[0]?.idx); };
+  $('#v-auto').onclick = async () => { S.vid.autoPause = !S.vid.autoPause; $('#v-auto').classList.toggle('on', S.vid.autoPause); S.vid.stopAt = null; S.vid.pausedAt = -1; S.boot.settings = await api('settings_update', { values: { auto_pause: S.vid.autoPause } }); };
+  $('#v-hide').onclick = () => { S.vid.hide = !S.vid.hide; S.vid.revealed = new Set(); $('#v-hide').classList.toggle('on', S.vid.hide); highlightVideoLine(true); };
+  $('#v-tr').onclick = async () => { S.boot.settings = await api('settings_update', { values: { show_translation: !S.boot.settings.show_translation } }); $('#v-tr').classList.toggle('on', S.boot.settings.show_translation); drawVideoPane(); highlightVideoLine(true); };
+  const lang = d.song.lang;
+  if ($('#v-ruby')) $('#v-ruby').onclick = async () => { await setRdg(lang, 'ruby', !rdg(lang, 'ruby')); const on = rdg(lang, 'ruby'); $('#v-ruby').classList.toggle('on', on); $('#vsub').classList.toggle('no-ruby', !on); $('#vlines')?.classList.toggle('no-ruby', !on); };
+  bindSync();
+  $('#v-ro').onclick = async () => { await setRdg(lang, 'ro', !rdg(lang, 'ro')); $('#v-ro').classList.toggle('on', rdg(lang, 'ro')); drawVideoPane(); highlightVideoLine(true); };
+  $('#v-shadow').onclick = shadowLine;
+  highlightVideoLine(true);
+}
+document.addEventListener('keydown', e => {
+  if (S.page !== 'song' || !$('#vv') || e.target.closest('input,textarea,select') || $('.scrim')) return;
+  const v = $('#vv'), k = e.key.toLowerCase();
+  if (e.code === 'Space') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  else if (k === 'a') $('#v-prev').click();
+  else if (k === 'd') $('#v-next').click();
+  else if (k === 's') $('#v-rep').click();
+  else if (k === 'p') $('#v-auto').click();
+  else if (k === 'h') { if (S.vid.hide && S.vid.shown >= 0 && !S.vid.revealed?.has(S.vid.shown)) { S.vid.revealed.add(S.vid.shown); drawVideoSub(S.vid.shown); } else $('#v-hide').click(); }
+  else if (k === 't') $('#v-tr').click();
+  else if (k === 'r') shadowLine();
+  else if (e.key === 'ArrowLeft') v.currentTime -= 3;
+  else if (e.key === 'ArrowRight') v.currentTime += 3;
+  else return;
+  e.stopImmediatePropagation();
+}, true);
+
+// shadowing: hear the line, say it, hear both
+async function shadowLine() {
+  const v = $('#vv'); if (!v) return;
+  let { idx } = lineAt(v.currentTime);
+  const l = S.song.lines.find(x => x.idx === idx) || S.song.lines[0];
+  if (!l) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { return toast('No microphone available (or it was not allowed).', 'bad'); }
+  const len = Math.max(1.2, l.end - l.start + 0.8);
+  const sh = sheet(`<h2>Shadowing</h2><div class="hint" lang="${S.song.song.lang}" style="font-size:20px">${esc(l.text)}</div>
+    <div class="row" style="margin-top:18px"><b id="sh-step">Listen…</b><span class="spacer"></span></div>
+    <div class="progress" style="margin-top:12px"><div id="sh-bar" style="width:0"></div></div>
+    <div class="actions"><button class="btn" id="sh-again" disabled>Again</button><button class="btn primary" data-close>Done</button></div>`,
+    { onClose: () => { stream.getTracks().forEach(t => t.stop()); v.pause(); } });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const playOriginal = () => new Promise(res => { S.vid.stopAt = l.end + 0.1; v.currentTime = l.start; v.play(); const t = setInterval(() => { if (v.paused) { clearInterval(t); res(); } }, 100); });
+  const run = async () => {
+    $('#sh-again', sh.el).disabled = true;
+    $('#sh-step', sh.el).textContent = 'Listen…'; await playOriginal();
+    $('#sh-step', sh.el).innerHTML = `<span style="color:var(--bad)">●</span> Your turn: say it now`;
+    const rec = new MediaRecorder(stream), chunks = [];
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.start();
+    const t0 = Date.now(); const bar = setInterval(() => $('#sh-bar', sh.el).style.width = Math.min(100, (Date.now() - t0) / (len * 10)) + '%', 50);
+    await wait(len * 1000); rec.stop(); clearInterval(bar);
+    await new Promise(r => rec.onstop = r);
+    const mine = new Audio(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })));
+    $('#sh-step', sh.el).textContent = 'The original…'; await playOriginal();
+    $('#sh-step', sh.el).textContent = 'You…'; await new Promise(r => { mine.onended = r; mine.play(); });
+    $('#sh-step', sh.el).textContent = 'How close was it?';
+    $('#sh-again', sh.el).disabled = false;
+  };
+  $('#sh-again', sh.el).onclick = run;
+  run();
+}
+
+async function sentenceCardSheet(idx) {
+  const d = S.song, l = d.lines.find(x => x.idx === idx), lang = d.song.lang;
+  const decks = (await api('decks')).filter(x => x.lang === lang);
+  const sh = sheet(`<h2>Sentence card</h2><p class="muted">You'll get the line to read, and a still from the scene with its sound to recall what was said.</p>
+    <div class="hint" lang="${lang}" style="font-size:20px;margin-top:14px">${esc(l.text)}</div>
+    <div class="field" style="margin-top:14px"><label>Meaning</label><input class="input" id="sc-m" value="${esc(l.tr || '')}" placeholder="What it means (optional)"></div>
+    <div class="field" style="margin-top:12px"><label>Deck</label><select class="input" id="sc-d">${decks.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="">A new deck: ${esc(LANG_NAME[lang] || '')} lyrics</option></select></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sc-ok">${icon('plus', 18)} Add</button></div>`);
+  const last = (S.boot.settings.last_deck || {})[lang];
+  if (decks.some(x => x.id === last)) $('#sc-d', sh.el).value = String(last);
+  $('#sc-ok', sh.el).onclick = async () => {
+    const deck = $('#sc-d', sh.el).value;
+    const r = await call('add_cards', { song_id: d.song.id, items: [{ sentence: true, line_idx: idx, meaning: $('#sc-m', sh.el).value }], deck_id: deck ? +deck : null });
+    S.boot.settings.last_deck = { ...(S.boot.settings.last_deck || {}), [lang]: r.deck_id };
+    sh.close();
+    toast(r.added ? 'Sentence card added.' : 'That line is already a card in this deck.', '', r.added ? { label: 'Review now', run: () => go('review') } : null);
+    refreshBadge();
+  };
+}
+
+// ---------------------------------------------------------------- songs: video or sound only
+function viewSwitch(current) {
+  return `<div class="seg" id="view-sw"><button data-v="video" class="${current === 'video' ? 'on' : ''}">${icon('film', 15)} Video</button><button data-v="audio" class="${current === 'audio' ? 'on' : ''}">${icon('music', 15)} Audio</button></div>`;
+}
+function bindViewSwitch(id) {
+  $$('#view-sw button').forEach(b => b.onclick = async () => {
+    if (b.classList.contains('on')) return;
+    const el = $('#vv') || player();
+    const t = el && !isNaN(el.currentTime) ? el.currentTime : 0;
+    el?.pause?.();
+    await api('save_position', { id, t });
+    await api('set_view', { id, view: b.dataset.v });
+    player().dataset.song = '';  // the player reloads and picks up at the saved spot
+    pageSong({ id });
+  });
+}
+S.listeners.song = [m => {
+  if (m.status === 'video-ready') { toast('The video is ready.'); if (S.page === 'song' && S.params.id === m.id) pageSong({ id: m.id }); }
+  if (m.status === 'video-failed') toast('Couldn\'t download the video for this song.', 'bad');
+}];

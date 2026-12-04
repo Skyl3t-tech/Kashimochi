@@ -1,0 +1,357 @@
+"""Where lyrics come from besides the transcription: LRCLIB (synced lyrics), a lyrics page you
+link, or text you paste. Untimed lyrics get their timing from the transcription when there is one."""
+import difflib
+import html
+import json
+import re
+import urllib.parse
+import urllib.request
+from html.parser import HTMLParser
+
+AGENT = "Lyricards/1.0 (personal language-learning app)"
+BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+           "Chrome/131.0 Safari/537.36")
+TIME = re.compile(r"\[(\d+):(\d+(?:[.:]\d+)?)\]")
+JUNK_LINE = re.compile(r"^\s*(?:\[[^\]]*\]|\([^)]*\)|\d+ Contributors?.*|.*Lyrics$|Embed|You might also like)\s*$", re.I)
+
+
+# ---------- text ----------
+def clean_lines(text):
+    out = []
+    for raw in (text or "").replace("\r", "").split("\n"):
+        line = html.unescape(raw).strip()
+        if not line:
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        if JUNK_LINE.match(line):
+            continue
+        out.append(re.sub(r"\s+", " ", line))
+    while out and out[-1] == "":
+        out.pop()
+    return [l for l in out if l]
+
+
+def parse_lrc(text):
+    """Synced lyrics ([mm:ss.xx] line) -> [{start, end, text}]; None if there are no time tags."""
+    rows = []
+    for raw in (text or "").splitlines():
+        tags = TIME.findall(raw)
+        body = TIME.sub("", raw).strip()
+        for m, s in tags:
+            rows.append((int(m) * 60 + float(s.replace(":", ".")), body))
+    if not rows:
+        return None
+    rows.sort()
+    lines = []
+    for i, (t, body) in enumerate(rows):
+        if not body:
+            continue
+        end = rows[i + 1][0] if i + 1 < len(rows) else t + 5
+        lines.append({"start": round(t, 2), "end": round(end, 2), "text": body})
+    return lines
+
+
+def plain_to_lines(text):
+    timed = parse_lrc(text)
+    if timed:
+        return timed
+    return [{"start": None, "end": None, "text": l} for l in clean_lines(text)]
+
+
+# ---------- LRCLIB ----------
+def get_json(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def lrclib_search(title, artist="", duration=None):
+    """Candidates from lrclib.net, best first (synced, and closest to the song's length)."""
+    params = {"track_name": title}
+    if artist:
+        params["artist_name"] = artist
+    results = get_json("https://lrclib.net/api/search?" + urllib.parse.urlencode(params))
+    if not results and artist:
+        results = get_json("https://lrclib.net/api/search?" + urllib.parse.urlencode({"q": f"{artist} {title}"}))
+
+    def rank(r):
+        dur = abs((r.get("duration") or 0) - duration) if duration else 0
+        return (0 if r.get("syncedLyrics") else 1, dur > 8, dur)
+
+    out = [r for r in results or [] if not r.get("instrumental") and (r.get("syncedLyrics") or r.get("plainLyrics"))]
+    out.sort(key=rank)
+    return [{"id": r["id"], "title": r.get("trackName"), "artist": r.get("artistName"), "album": r.get("albumName"),
+             "duration": r.get("duration"), "synced": bool(r.get("syncedLyrics")),
+             "text": r.get("syncedLyrics") or r.get("plainLyrics")} for r in out[:8]]
+
+
+# ---------- lyrics page ----------
+BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "section", "article", "td", "pre", "table", "ul"}
+SKIP = {"script", "style", "noscript", "head", "nav", "footer", "header", "form", "button", "select", "svg", "iframe"}
+VOID = {"br", "img", "meta", "link", "input", "hr", "source", "wbr", "area", "base", "col", "embed", "param", "track"}
+
+
+class Node:
+    __slots__ = ("tag", "attrs", "kids", "parent")
+
+    def __init__(self, tag, attrs, parent):
+        self.tag, self.attrs, self.kids, self.parent = tag, dict(attrs), [], parent
+
+    def text(self):
+        out = []
+        self._text(out)
+        return "".join(out)
+
+    def _text(self, out):
+        for k in self.kids:
+            if isinstance(k, str):
+                out.append(k)
+            elif k.tag not in SKIP:
+                if k.tag in BLOCK:
+                    out.append("\n")
+                k._text(out)
+                if k.tag in BLOCK and k.tag != "br":
+                    out.append("\n")
+
+    def walk(self):
+        yield self
+        for k in self.kids:
+            if isinstance(k, Node):
+                yield from k.walk()
+
+
+class Tree(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = Node("root", [], None)
+        self.cur = self.root
+
+    def handle_starttag(self, tag, attrs):
+        node = Node(tag, attrs, self.cur)
+        self.cur.kids.append(node)
+        if tag not in VOID:
+            self.cur = node
+
+    def handle_endtag(self, tag):
+        n = self.cur
+        while n is not None and n.tag != tag:
+            n = n.parent
+        if n is not None and n.parent is not None:
+            self.cur = n.parent
+
+    def handle_data(self, data):
+        self.cur.kids.append(data)
+
+
+def fetch_page(url, timeout=25):
+    req = urllib.request.Request(url, headers={"User-Agent": BROWSER, "Accept-Language": "ko,ja,zh,en;q=0.8"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+        charset = r.headers.get_content_charset() or ""
+    if not charset:
+        m = re.search(rb'charset=["\']?([\w-]+)', raw[:4000])
+        charset = m.group(1).decode() if m else "utf-8"
+    return raw.decode(charset, errors="replace")
+
+
+def extract_lyrics(page_html, script):
+    """The lyrics block of a page: the smallest element holding most of the page's text in the
+    song's script. Lyrics sites with split containers (Genius) are joined first."""
+    tree = Tree()
+    tree.feed(page_html)
+    tree.close()
+    count = lambda s: len(script.findall(s))  # noqa: E731
+    genius = [n for n in tree.root.walk() if "data-lyrics-container" in n.attrs]
+    if genius:
+        return "\n".join(n.text() for n in genius)
+    nodes = [n for n in tree.root.walk() if n.tag not in SKIP and n.tag not in ("root", "html", "body")]
+    scored = []
+    for n in nodes:
+        t = n.text()
+        c = count(t)
+        if c >= 20:
+            scored.append((n, c, t))
+    if not scored:
+        return ""
+    best = max(c for _, c, _ in scored)
+    # deepest element still holding 75% of the densest block
+    deep = [(n, c, t) for n, c, t in scored if c >= 0.75 * best]
+
+    def depth(n):
+        d = 0
+        while n.parent is not None:
+            d, n = d + 1, n.parent
+        return d
+
+    n, c, t = max(deep, key=lambda x: (depth(x[0]), -len(x[2])))
+    return t
+
+
+def from_page(url, script):
+    text = extract_lyrics(fetch_page(url), script)
+    return "\n".join(clean_lines(text))
+
+
+# ---------- lyrics sites: search a site for the song, open the best match, read its lyrics ----------
+# Suggestions only: lyrics sites change their pages and some turn away automatic visits, so each one can be
+# switched off, and people can add the sites they use. A site is its search address, with {q} (title and
+# artist), {title} or {artist} where the search words go.
+DEFAULT_SITES = [
+    {"name": "Bugs", "langs": ["ko"], "search": "https://music.bugs.co.kr/search/track?q={q}", "on": True},
+    {"name": "Uta-Net", "langs": ["ja"], "search": "https://www.uta-net.com/search/?Keyword={title}&Aselect=2&Bselect=3", "on": True},
+    {"name": "Mojim", "langs": ["zh", "ja"], "search": "https://mojim.com/{title}.html?t3", "on": True},
+]
+SITE_JUNK = re.compile(r"(?i)(mojim|魔鏡歌詞|歌詞網|www\.|https?://|\.com\b|\.net\b|\.co\.kr\b|copyright|©|作詞|作曲|編曲|작사|작곡|편곡)")
+
+
+def _n(t):
+    return "".join(c.lower() for c in (t or "") if c.isalnum())
+
+
+def site_url(template, title, artist):
+    q = urllib.parse.quote
+    return (template.replace("{q}", q(f"{title} {artist}".strip())).replace("{title}", q(title or ""))
+            .replace("{artist}", q(artist or "")))
+
+
+def template_from_example(url, words):
+    """'https://site/search?q=night+song' + 'night song' -> 'https://site/search?q={q}'."""
+    for enc in (urllib.parse.quote(words), urllib.parse.quote_plus(words), urllib.parse.quote(words, safe=""), words):
+        if enc and enc in url:
+            return url.replace(enc, "{q}", 1)
+    dec = urllib.parse.unquote_plus(url)
+    if words and words in dec:
+        return dec.replace(words, "{q}", 1)
+    return ""
+
+
+def site_links(page_html, base_url, title, artist):
+    """Links on a search results page that look like the song, best first: [(score, url, text)]."""
+    tree = Tree()
+    tree.feed(page_html)
+    tree.close()
+    host = urllib.parse.urlparse(base_url).hostname or ""
+    root_dom = ".".join(host.split(".")[-2:])
+    nt, na = _n(title), _n(artist)
+    found = {}
+    for a in tree.root.walk():
+        href = a.attrs.get("href") if a.tag == "a" else None
+        if not href or href.startswith(("javascript:", "#", "mailto:")):
+            continue
+        url = urllib.parse.urljoin(base_url, href)
+        h = urllib.parse.urlparse(url).hostname or ""
+        if not h.endswith(root_dom) or url.split("#")[0] == base_url:
+            continue
+        text = _n(a.text()) or _n(a.attrs.get("title", ""))
+        if not text or not nt:
+            continue
+        score = difflib.SequenceMatcher(None, nt, text).ratio()
+        if nt in text or text in nt and len(text) >= max(2, len(nt) * 0.6):
+            score = max(score, 0.85)
+        row = a.parent.parent if a.parent is not None and a.parent.parent is not None else a.parent
+        ctx = _n(row.text()) if row is not None else ""
+        if na and na in ctx:
+            score += 0.25
+        if score >= 0.6 and score > found.get(url, (0,))[0]:
+            found[url] = (score, a.text().strip())
+    return sorted(((v[0], u, v[1]) for u, v in found.items()), reverse=True)[:3]
+
+
+def site_text(page_html, script):
+    lines = [l for l in clean_lines(extract_lyrics(page_html, script)) if not SITE_JUNK.search(l)]
+    return "\n".join(lines)
+
+
+# ---------- timing from the transcription ----------
+def norm(text):
+    return [c.lower() for c in text if c.isalnum()]
+
+
+def align(lines, words):
+    """Gives untimed lines start and end times by matching their characters against the
+    transcription's (words: [{w, s, e}]). Lines that can't be matched sit between their neighbours."""
+    if not words:
+        return lines
+    t_chars, t_times = [], []
+    for w in words:
+        cs = norm(w["w"])
+        for i, c in enumerate(cs):
+            frac = i / max(len(cs), 1)
+            t_chars.append(c)
+            t_times.append(w["s"] + (w["e"] - w["s"]) * frac)
+    l_chars, owner = [], []
+    for li, line in enumerate(lines):
+        for c in norm(line["text"]):
+            l_chars.append(c)
+            owner.append(li)
+    sm = difflib.SequenceMatcher(None, l_chars, t_chars, autojunk=False)
+    hits = {}
+    for a, b, size in sm.get_matching_blocks():
+        for k in range(size):
+            hits.setdefault(owner[a + k], []).append(t_times[b + k])
+    out = []
+    for li, line in enumerate(lines):
+        line = dict(line)
+        times = hits.get(li, [])
+        n_chars = sum(1 for o in owner if o == li)
+        if times and len(times) >= max(1, n_chars * 0.25):
+            line["start"], line["end"] = round(min(times), 2), round(max(times) + 0.4, 2)
+        else:
+            line["start"] = line["end"] = None
+        out.append(line)
+    # keep the order: drop matches that jump backwards, then fill the gaps
+    last = -1.0
+    for line in out:
+        if line["start"] is not None and line["start"] < last - 1:
+            line["start"] = line["end"] = None
+        elif line["start"] is not None:
+            last = line["start"]
+    fill_gaps(out, words[-1]["e"] if words else None)
+    return out
+
+
+def fill_gaps(lines, total=None):
+    i = 0
+    while i < len(lines):
+        if lines[i]["start"] is not None:
+            i += 1
+            continue
+        j = i
+        while j < len(lines) and lines[j]["start"] is None:
+            j += 1
+        a = lines[i - 1]["end"] if i > 0 else 0.0
+        b = lines[j]["start"] if j < len(lines) else (total or a + 4 * (j - i))
+        step = (b - a) / (j - i) if b > a else 2.0
+        for k in range(i, j):
+            lines[k]["start"] = round(a + step * (k - i), 2)
+            lines[k]["end"] = round(a + step * (k - i + 1), 2)
+        i = j
+    for k, line in enumerate(lines):
+        if k + 1 < len(lines) and lines[k + 1]["start"] is not None and line["end"] > lines[k + 1]["start"]:
+            line["end"] = lines[k + 1]["start"]
+    return lines
+
+
+def lines_from_transcript(words, max_chars=28, gap=0.8):
+    """Whisper words -> lyric lines, broken at pauses, punctuation, or when a line gets long."""
+    lines, cur = [], []
+
+    def flush():
+        if cur:
+            text = "".join(w["w"] for w in cur).strip()
+            if text:
+                lines.append({"start": round(cur[0]["s"], 2), "end": round(cur[-1]["e"], 2), "text": text})
+        cur.clear()
+
+    for w in words:
+        if cur:
+            pause = w["s"] - cur[-1]["e"]
+            length = len("".join(x["w"] for x in cur).strip())
+            if pause > gap or length >= max_chars or w.get("seg_start") or (length > 8 and cur[-1]["w"].strip()[-1:] in ",.!?、。！？"):
+                flush()
+        cur.append(w)
+    flush()
+    for l in lines:
+        l["text"] = re.sub(r"[,.、。]+$", "", l["text"]).strip()
+    return [l for l in lines if l["text"]]

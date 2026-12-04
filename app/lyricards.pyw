@@ -1,0 +1,152 @@
+"""Lyricards: learn Korean, Japanese and Chinese from the songs you love.
+Opens the window (Windows' WebView2) on the local engine in server.py."""
+import os
+import sys
+import threading
+import traceback
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+os.chdir(HERE)
+
+import webview  # noqa: E402
+
+import server  # noqa: E402
+from paths import DATA, ROOT  # noqa: E402
+
+EXTRACT_JS = r"""
+(function(rx){
+  const re = new RegExp(rx, 'g');
+  const count = s => (s.match(re) || []).length;
+  const g = document.querySelectorAll('[data-lyrics-container]');
+  if (g.length) return Array.from(g).map(e => e.innerText).join('\n');
+  let best = null, bestN = 0;
+  document.querySelectorAll('body *').forEach(e => {
+    if (['SCRIPT','STYLE','NAV','FOOTER','HEADER','FORM','BUTTON'].includes(e.tagName)) return;
+    const n = count(e.innerText || '');
+    if (n > bestN) { bestN = n; best = e; }
+  });
+  if (!best) return '';
+  // deepest element still holding 75% of it
+  let cur = best, moved = true;
+  while (moved) {
+    moved = false;
+    for (const k of cur.children) {
+      if (count(k.innerText || '') >= 0.75 * bestN) { cur = k; moved = true; break; }
+    }
+  }
+  return cur.innerText;
+})(%s)
+"""
+
+
+class Window:
+    def __init__(self):
+        self.main = None
+
+    def render_page(self, url, pattern):
+        """Opens a lyrics page in a hidden browser window (for sites that build the page with
+        scripts or turn away simple downloads) and reads the lyrics block."""
+        import json
+        done = threading.Event()
+        result = {"text": ""}
+        w = webview.create_window("lyrics", url, hidden=True)
+
+        def loaded():
+            try:
+                import time
+                time.sleep(1.5)
+                result["text"] = w.evaluate_js(EXTRACT_JS % json.dumps(pattern)) or ""
+            except Exception:
+                traceback.print_exc()
+            finally:
+                done.set()
+
+        w.events.loaded += loaded
+        done.wait(40)
+        try:
+            w.destroy()
+        except Exception:
+            pass
+        return result["text"]
+
+    def render_html(self, url):
+        """The page's HTML as a browser sees it (for sites that turn away simple downloads)."""
+        done = threading.Event()
+        result = {"html": ""}
+        w = webview.create_window("page", url, hidden=True)
+
+        def loaded():
+            try:
+                import time
+                time.sleep(2)
+                result["html"] = w.evaluate_js("document.documentElement.outerHTML") or ""
+            except Exception:
+                traceback.print_exc()
+            finally:
+                done.set()
+
+        w.events.loaded += loaded
+        done.wait(40)
+        try:
+            w.destroy()
+        except Exception:
+            pass
+        return result["html"]
+
+    def pick_file(self):
+        kind = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+        r = self.main.create_file_dialog(kind, file_types=("Videos (*.mp4;*.mkv;*.webm;*.mov;*.m4v;*.avi;*.ts;*.wmv)",
+                                                           "All files (*.*)"))
+        return r[0] if r else ""
+
+    def pick_folder(self):
+        kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
+        r = self.main.create_file_dialog(kind)
+        return r[0] if r else ""
+
+
+def kill_leftovers():
+    """Transcriptions left running by an earlier version that didn't stop them on close."""
+    if os.name != "nt":
+        return
+    import subprocess
+    folder = str(ROOT).replace("'", "''")
+    cmd = ("Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*transcribe.py*' "
+           f"-and $_.ExecutablePath -like '{folder}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd], timeout=20,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception:
+        pass
+
+
+def main():
+    DATA.mkdir(parents=True, exist_ok=True)
+    lf = DATA / "log.txt"
+    try:
+        if lf.exists() and lf.stat().st_size > 2_000_000:  # keep the log small: the previous one is kept beside it
+            lf.replace(DATA / "log-previous.txt")
+    except OSError:
+        pass
+    log = open(lf, "a", encoding="utf-8", buffering=1)
+    print(f"\n===== Lyricards started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
+    sys.stdout = sys.stderr = log
+    kill_leftovers()
+    win = Window()
+    srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "pick_folder": win.pick_folder,
+                                                 "pick_file": win.pick_file})
+    url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
+    win.main = webview.create_window("Lyricards", url, width=1360, height=880, min_size=(980, 640),
+                                     background_color="#F4F5F9", text_select=True)
+    storage = DATA / "webview"
+    try:
+        webview.start(private_mode=False, storage_path=str(storage), icon=str(ROOT / "icon.ico"))
+    finally:
+        api.shutdown()  # a transcription in progress stops with the window
+        os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

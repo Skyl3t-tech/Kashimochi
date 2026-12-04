@@ -1,0 +1,64 @@
+# Lyricards
+
+Learn **Korean, Japanese and Chinese** from the songs and videos you love.
+
+Paste a link, and Lyricards downloads the song, writes down its lyrics on your computer, underlines the words worth learning at your level, and turns anything you click into review cards, with the lyric line and its audio as the example.
+
+<!-- Screenshots: add a few to docs/ and link them here, e.g. ![Song page](docs/song.png) -->
+
+## Features
+
+- **Songs from a link**: YouTube, YouTube Music, SoundCloud, Bilibili, Niconico and most video sites. You can paste several links or a whole playlist at once, and a playlist is kept together as a collection.
+- **Lyrics written down offline**: Whisper (faster-whisper) runs on your PC, on the processor or an NVIDIA graphics card. When a video has people-made subtitles in the language, those are used instead, and English subtitles become the line-by-line translation.
+- **Other lyrics sources**: synced lyrics from LRCLIB, lyrics sites you choose, a page you link, or pasted text. Lyrics without timing are timed to the song automatically.
+- **Video or audio**: watch the music video with subtitles, or focus on the lyrics. Karaoke-style highlighting is optional.
+- **Readings**: furigana, pinyin and romanization, switched on or off per language.
+- **Stand-out words**: picked for your level from word-frequency data, with offline dictionaries (JMdict, CC-CEDICT, Kengdic, plus optional Wiktionary).
+- **Review**: spaced repetition with FSRS, with word, listening, fill-in-the-lyric, sentence and scene cards. Cards of the same word are spaced out.
+- **Anki**: export and import `.apkg` files, and sync through AnkiConnect.
+- **Video clips**: cut clips from links, local files or a Jellyfin server, with shadowing practice.
+- **Translations**: a local AI through Ollama (free and private), DeepL or Microsoft Translator, switchable per song.
+- **App languages**: English, Français, 日本語, 한국어, 简体中文, 繁體中文, Español.
+
+## Install
+
+1. Download **Lyricards-Setup.exe** from the [latest release](../../releases/latest).
+2. Run it. It installs for your Windows account, with no administrator rights needed. You can pick the app language, and download the speech model during installation.
+3. Open Lyricards, follow the short welcome tour, and add a song.
+
+**"Windows protected your PC"?** New apps that aren't signed with a paid certificate get this warning from SmartScreen. Click **More info → Run anyway**. The installer is built automatically from this repository's source on GitHub (see the Actions tab).
+
+**Space needed:** about 1.2 GB for the app, 0.5–3 GB for the speech model (Turbo, the default, is about 1.6 GB), plus your songs.
+
+**Requirements:** Windows 10 or 11, 64-bit. An NVIDIA graphics card is optional and makes transcription several times faster.
+
+## Using your own data responsibly
+
+Lyricards downloads media and fetches lyrics only on your request, for your own study. Respect the terms of the sites you use and the rights of artists and publishers. Don't share downloaded songs or lyrics.
+
+## Building from source
+
+The app is Python (a small local server in `app/server.py`) with a web interface (`app/web`) shown in a window by pywebview.
+
+**Run it for development** (Python 3.12):
+
+```
+pip install -r requirements.txt
+python app/lyricards.pyw
+```
+
+Put `ffmpeg.exe`, `yt-dlp.exe` and `deno.exe` in a `tools/` folder next to `app/`, and the dictionaries in `dicts/` (see below).
+
+**Dictionaries:** `build/build_dicts.py` builds `ja.db`, `ko.db` and `zh.db` from JMdict (jmdict-simplified JSON), CC-CEDICT and Kengdic. `build/build_freq.py` adds the wordfreq frequency tables. The installer build takes them from a release tagged `dicts` (asset `lyricards-dicts.zip`).
+
+**Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` does this on every `v*` tag and attaches the installer to the release.
+
+## Translating the app
+
+The interface text lives in `app/web/i18n/<language>.json` as `"English": "translation"` pairs. The current translations were machine-assisted, so corrections from native speakers are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+Lyricards is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License v3.0** (see [LICENSE](LICENSE)). Copyright © 2026 Skyl3t-tech.
+
+Lyricards bundles third-party programs and data under their own licences, including FFmpeg (GPL-3.0) and dictionaries under CC BY-SA 4.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

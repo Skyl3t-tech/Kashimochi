@@ -1,0 +1,1648 @@
+// Lyricards window. Talks to server.py over /api, /upload and /events.
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LANG_LABEL = { ko: '한국어', ja: '日本語', zh: '中文', auto: 'Auto' };
+const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese' };
+// readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
+function rdg(lang, k) { const st = S.boot.settings, r = st.readings?.[lang]; return r && r[k] != null ? !!r[k] : !!(k === 'ruby' ? st.show_readings : st.show_romanization); }
+async function setRdg(lang, k, v) { const all = { ...(S.boot.settings.readings || {}) }; all[lang] = { ...(all[lang] || {}), [k]: v }; S.boot.settings = await api('settings_update', { values: { readings: all } }); }
+const hasRuby = lang => lang === 'ja' || lang === 'zh';
+const rubyGlyph = lang => lang === 'zh' ? '<span style="font-weight:700;font-size:12px">pīn</span>' : '<span style="font-weight:700;font-size:13px" lang="ja">あ</span>';
+function segsHtml(l, lang) {
+  const kt = S.boot.settings.karaoke && l.kt;
+  if (!kt) return l.segs.map(sg => segHtml(sg, lang)).join('');
+  // each piece carries when each of its characters is sung ("start-end,start-end"); spaces and punctuation
+  // fill together with what comes before them
+  let last = l.start ?? 0;
+  return l.segs.map((sg, i) => {
+    const cs = kt[i] || [];
+    if (cs.length) last = cs[cs.length - 1][1];
+    const k = cs.length ? cs.map(c => c.join('-')).join(',') : `${last}-${last}`;
+    return `<span class="ks" data-k="${k}">${segHtml(sg, lang)}</span>`;
+  }).join('');
+}
+function roLine(l, lang) { return l.segs.map(sg => sg.ro || (sg.t.trim() ? sg.t : ' ')).join(lang === 'ko' ? '' : ' ').replace(/\s+/g, ' ').trim(); }
+// word-by-word highlighting while a song plays
+function karaokeLoop() {
+  requestAnimationFrame(karaokeLoop);
+  if (!S.boot?.settings.karaoke || S.page !== 'song') return;
+  const m = document.getElementById('vv') || document.getElementById('player'); if (!m) return;
+  const t = m.currentTime - (S.song?.song?.sync || 0);
+  for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) {
+    if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
+    let p = 0; // each character fills over the time it's sung, so the fill follows the syllables and stops in pauses
+    for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
+    const v = (p / k._k.length * 100).toFixed(1) + '%';
+    if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
+  }
+}
+requestAnimationFrame(karaokeLoop);
+const S = { live: {}, boot: null, page: 'home', params: {}, songs: [], decks: [], song: null, review: null, listeners: {} };
+
+async function api(name, args = {}) {
+  const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Something went wrong');
+  return j.result;
+}
+async function call(name, args, okMsg) {
+  try { const r = await api(name, args); if (okMsg) toast(okMsg); return r; }
+  catch (e) { toast(e.message, 'bad'); throw e; }
+}
+async function upload(file) {
+  const r = await fetch('/upload', { method: 'POST', headers: { 'X-Token': TOKEN, 'X-Name': encodeURIComponent(file.name) }, body: file });
+  return (await r.json()).token;
+}
+function media(url) { return url ? url + (url.includes('?') ? '&' : '?') + 't=' + TOKEN : ''; }
+
+// ---------------------------------------------------------------- ui helpers
+function toast(msg, kind = '', action = null, ms = 4200) {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind;
+  t.innerHTML = `<span>${esc(msg)}</span>`;
+  if (action) {
+    const b = document.createElement('button'); b.textContent = action.label;
+    b.onclick = () => { action.run(); t.remove(); }; t.appendChild(b);
+  }
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), action ? ms * 2 : ms);
+}
+function sheet(html, { wide = false, onClose } = {}) {
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  scrim.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}">${html}</div>`;
+  const close = () => { scrim.remove(); document.removeEventListener('keydown', onKey); onClose && onClose(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  scrim.addEventListener('mousedown', e => { if (e.target === scrim) close(); });
+  document.addEventListener('keydown', onKey);
+  $('#sheet-root').appendChild(scrim);
+  const el = $('.sheet', scrim);
+  $$('[data-close]', el).forEach(b => b.onclick = close);
+  hydrate(el);
+  return { el, close };
+}
+function confirmSheet(title, text, okLabel = 'OK', danger = false) {
+  return new Promise(res => {
+    const s = sheet(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="ok">${esc(okLabel)}</button></div>`,
+      { onClose: () => res(false) });
+    $('#ok', s.el).onclick = () => { res(true); s.close(); };
+  });
+}
+function menu(anchor, items) {
+  $$('.menu').forEach(m => m.remove());
+  const m = document.createElement('div');
+  m.className = 'menu';
+  for (const it of items) {
+    if (it === '-') { m.appendChild(document.createElement('hr')); continue; }
+    const b = document.createElement('button');
+    if (it.danger) b.className = 'danger';
+    b.innerHTML = (it.icon ? icon(it.icon, 20) : '') + `<span>${esc(it.label)}</span>`;
+    b.onclick = () => { m.remove(); it.run(); };
+    m.appendChild(b);
+  }
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(10, Math.min(r.right - w, innerWidth - w - 10)) + 'px';
+  m.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', function off(e) {
+    if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', off); }
+  }), 0);
+}
+function hydrate(root = document) {
+  $$('[data-icon]', root).forEach(i => { i.outerHTML = icon(i.dataset.icon, +(i.dataset.size || 22)); });
+  $$('input[type=range]', root).forEach(fillRange);
+}
+function fillRange(r) {
+  const p = ((r.value - (r.min || 0)) / ((r.max || 100) - (r.min || 0))) * 100;
+  r.style.setProperty('--fill', p + '%');
+}
+document.addEventListener('input', e => { if (e.target.type === 'range') fillRange(e.target); });
+const fmtTime = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
+function greeting() { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
+function langChips(selected, withAuto = true, cls = '') {
+  const codes = (withAuto ? ['auto'] : []).concat(S.boot.languages.map(l => l.code));
+  return `<div class="chips ${cls}">${codes.map(c => `<button class="chip ${c === selected ? 'on' : ''}" data-lang="${c}">${LANG_LABEL[c] || c}</button>`).join('')}</div>`;
+}
+function bindChips(root, sel, cb) {
+  $$(sel, root).forEach(b => b.onclick = () => { $$(sel, root).forEach(x => x.classList.toggle('on', x === b)); cb(b); });
+}
+
+// ---------------------------------------------------------------- theme
+function applyTheme() {
+  const st = S.boot.settings;
+  const dark = st.theme === 'dark' || (st.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.accent = st.accent || 'blue';
+  document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.boot && applyTheme());
+
+// ---------------------------------------------------------------- navigation
+function go(page, params = {}) {
+  if (S.page === 'song' && page !== 'song') stopPlayer();
+  S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
+  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks')));
+  $('#main').scrollTop = 0;
+  render();
+}
+function render() {
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper }[S.page];
+  fn(S.params);
+}
+$$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
+
+async function refreshBadge() {
+  try {
+    const sum = await api('queue_counts');
+    const n = sum.due + sum.new;
+    const b = $('#badge-review'); b.textContent = n; b.classList.toggle('show', n > 0);
+  } catch (e) { }
+}
+
+// ---------------------------------------------------------------- events from the engine
+function connectEvents() {
+  const es = new EventSource('/events?t=' + TOKEN);
+  es.onmessage = e => {
+    const m = JSON.parse(e.data);
+    (S.listeners[m.type] || []).forEach(f => f(m));
+    if (m.type === 'song') onSongEvent(m);
+    if (m.type === 'songs' && S.page === 'library') loadSongs().then(drawSongGrid);
+    if (m.type === 'songs' && S.page === 'home') pageHome();
+    if (m.type === 'decks') refreshBadge();
+    if (m.type === 'lrclib' && S.song && S.song.song.id === m.id)
+      toast('Synced lyrics for this song were found on LRCLIB.', '', { label: 'Have a look', run: () => lyricsSheet('lrclib') });
+    if (m.type === 'dict') { const el = $('#dict-step-' + m.lang); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
+    if (m.type === 'gpu') { const el = $('#gpu-step'); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
+  };
+  es.onerror = () => { es.close(); setTimeout(connectEvents, 2000); };
+}
+function onSongEvent(m) {
+  if (m.status === 'working' && m.started) S.live[m.id] = m; else if (m.status !== 'working') delete S.live[m.id];
+  const tile = $(`.song-tile[data-id="${CSS.escape(m.id)}"]`);
+  if (tile) {
+    const bar = $('.progress', tile), step = $('.step', tile);
+    if (step && m.step) step.textContent = m.step;
+    if (bar && m.progress != null) { bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
+    tickLive();
+    if (['ready', 'failed', 'stopped'].includes(m.status)) loadSongs().then(drawSongGrid);
+  }
+  if (S.page === 'song' && S.params.id === m.id) {
+    if (m.status === 'renamed' || m.status === 'duplicate') { go('song', { id: m.replaced_by }); return; }
+    if (['ready', 'failed', 'stopped', 'translated'].includes(m.status)) { pageSong(S.params); return; }
+    const st = $('#song-status');
+    if (st) {
+      if (m.step) $('.step', st).textContent = m.step;
+      if (m.progress != null) { const bar = $('.progress', st); bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
+    }
+  }
+  if (S.page === 'song' && S.params.id && m.status === 'renamed' && S.params.id === m.id) go('song', { id: m.replaced_by });
+}
+
+// ================================================================ HOME
+async function pageHome() {
+  const navAt = S.nav;
+  const [sum, songs] = await Promise.all([api('summary'), loadSongs()]);
+  const recent = songs.filter(s => s.status === 'ready').slice(0, 4);
+  const working = songs.filter(s => ['working', 'queued'].includes(s.status));
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><div><h1>${greeting()}</h1><div class="sub">${sum.streak ? `${icon('flame', 16).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-3px;color:var(--warn)"')} ${plural(sum.streak, 'day')} in a row. Keep it going!` : 'Learn a language one song at a time.'}</div></div></div>
+    <div class="grid cols-2">
+      <div class="add-card">
+        <h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div>
+        <div class="muted" style="margin-top:8px">Paste a YouTube (or other) link. The app downloads the audio, writes down the lyrics and picks out words for you.</div>
+        <div class="stack" style="margin-top:18px">
+          <input class="input" id="add-url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+          <div class="row wrap">${langChips('auto', true, 'add-lang')}<div class="spacer"></div><span class="row" style="gap:8px;flex:none;margin-left:auto"><button class="btn tonal" id="add-batch">${icon('paste', 18)} Batch links</button><button class="btn" id="add-go">${icon('plus', 18)} Add</button></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Today's review</h2>
+        <div class="kpis">
+          <div><div class="stat-big">${sum.due}</div><div class="stat-label">cards due</div></div>
+          <div><div class="stat-big">${sum.new}</div><div class="stat-label">new cards</div></div>
+          <div><div class="stat-big">${sum.words}</div><div class="stat-label">words in decks</div></div>
+        </div>
+        <button class="btn primary big" id="start-review" ${sum.due + sum.new ? '' : 'disabled'}>${icon('cards', 20)} ${sum.due + sum.new ? 'Start review' : 'All done for today'}</button>
+      </div>
+    </div>
+    ${working.length ? `<div class="section-title">Working on</div><div class="songs">${working.map(songTile).join('')}</div>` : ''}
+    <div class="section-title">Continue</div>
+    ${recent.length ? `<div class="songs">${recent.map(songTile).join('')}</div>` :
+      `<div class="card empty"><div class="big">🎧</div>Your songs will show up here. Add one above to start.</div>`}
+  </div>`;
+  let lang = 'auto';
+  bindChips($('#main'), '.add-lang .chip', b => lang = b.dataset.lang);
+  const add = async () => {
+    const url = $('#add-url').value.trim();
+    if (!url) return $('#add-url').focus();
+    if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { $('#add-url').value = ''; return batchSheet(url, lang); }
+    const r = await call('add_song', { url, lang });
+    if (!r) return;
+    if (r.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
+    else toast('Added. It will be ready in a few minutes.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
+    $('#add-url').value = '';
+    pageHome();
+  };
+  $('#add-go').onclick = add;
+  $('#add-batch').onclick = () => batchSheet($('#add-url').value, lang);
+  $('#add-url').onkeydown = e => { if (e.key === 'Enter') add(); };
+  $('#start-review').onclick = () => go('review');
+  bindTiles();
+  refreshBadge();
+}
+
+// ================================================================ LIBRARY
+async function loadSongs() { S.songs = await api('songs'); S.songs.forEach(x => { if (x.live) S.live[x.id] = x.live; }); return S.songs; }
+function songTile(s) {
+  const busy = ['working', 'queued'].includes(s.status);
+  const known = s.known != null ? Math.round(s.known * 100) : null;
+  return `<div class="song-tile" data-id="${esc(s.id)}">
+    <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}
+      ${s.lang && LANG_LABEL[s.lang] && s.lang !== 'auto' ? `<span class="lang-pill" lang="${s.lang}">${LANG_LABEL[s.lang]}</span>` : ''}
+      ${s.kind === 'video' ? `<span class="lang-pill" style="left:auto;right:12px">${icon('film', 13).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-2px"')} ${fmtTime(s.duration)}</span>` : ''}</div>
+    <div class="meta">
+      <div class="title notr">${esc(s.title || s.url)}</div>
+      <div class="artist notr">${esc(s.artist || '')}</div>
+      ${busy ? `<div class="foot" style="flex-direction:column;align-items:stretch;gap:8px"><span class="step ellipsis">${esc(s.step || 'Waiting…')}</span>${progressBar(s)}<span class="live-time faint" data-live="${esc(s.id)}"></span></div>` :
+      ['failed', 'stopped'].includes(s.status) ? `<div class="foot"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span class="ellipsis">${esc(s.error || '')}</span></div>` :
+        `<div class="foot">${known != null ? `<div class="ring-wrap"><div class="ring" style="--p:${known}"></div><b>${known}</b></div><span>% of words known</span>` : ''}
+         <span class="spacer"></span>${s.cards ? `<span class="tag accent">${plural(s.cards, 'card')}</span>` : ''}</div>`}
+    </div></div>`;
+}
+function progressBar(s) {
+  if (s.status === 'queued') return '<div class="progress"><div style="width:0"></div></div>';
+  const l = S.live[s.id] || s.live;
+  if (l && l.progress != null) return `<div class="progress"><div style="width:${l.progress * 100}%"></div></div>`;
+  return '<div class="progress indet"><div></div></div>';
+}
+function etaWords(sec) {
+  if (sec < 45) return 'less than a minute left';
+  const m = Math.round(sec / 60);
+  return m < 60 ? `about ${m} min left` : `about ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min left`;
+}
+// elapsed time and time left, refreshed every second, so a slow step visibly keeps going
+function tickLive() {
+  const now = Date.now() / 1000;
+  $$('[data-live]').forEach(el => {
+    const l = S.live[el.dataset.live];
+    if (!l || !l.started) { el.textContent = ''; return; }
+    const parts = [`${fmtTime(now - l.started)} so far`];
+    if (l.eta != null) parts.push(etaWords(Math.max(0, l.eta - (now - l.at))));
+    else if (/Listening|Downloading/.test(l.step || '')) parts.push('working out the time left…');
+    el.textContent = parts.join(' · ');
+  });
+}
+setInterval(tickLive, 1000);
+function bindTiles(root = document) { $$('.song-tile', root).forEach(t => t.onclick = () => go('song', { id: t.dataset.id })); }
+async function pageLibrary() {
+  const navAt = S.nav;
+  const [, tags] = await Promise.all([loadSongs(), api('tags')]);
+  S.tags = tags;
+  S.libFilter = Object.assign({ lang: 'all', q: '', kind: 'all', tag: '', sort: 'recent', status: 'all' }, S.libFilter || {});
+  if (S.libFilter.tag && !tags.some(t => t.name === S.libFilter.tag)) S.libFilter.tag = '';
+  if (navAt !== S.nav) return;
+  const f = S.libFilter;
+  const attention = S.songs.filter(x => ['failed', 'stopped'].includes(x.status)).length;
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><div><h1>Library</h1><div class="sub">${plural(S.songs.filter(x => x.kind !== 'video').length, 'song')} · ${plural(S.songs.filter(x => x.kind === 'video').length, 'clip')}</div></div>
+      <div class="end"><button class="btn tonal" id="lib-clip">${icon('film', 18)} Make video clips</button><button class="btn tonal" id="lib-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="lib-add">${icon('plus', 18)} ${addLabel()}</button></div></div>
+    <div class="row wrap" style="margin:0 6px 14px">
+      <div class="seg" id="lib-kind">${[['all', 'Everything'], ['song', 'Songs'], ['video', 'Videos']].map(([k, l]) => `<button data-k="${k}" class="${f.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="chips" id="lib-langs">${['all', ...S.boot.languages.map(l => l.code)].map(c => `<button class="chip ${f.lang === c ? 'on' : ''}" data-lang="${c}">${c === 'all' ? 'All' : LANG_LABEL[c]}</button>`).join('')}</div>
+      <div class="spacer"></div>
+      <select class="input" id="lib-sort" style="width:auto">${[['recent', 'Recently opened'], ['added', 'Recently added'], ['title', 'Title'], ['artist', 'Artist'], ['known', 'Most words known'], ['unknown', 'Fewest words known']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div style="width:280px;position:relative"><input class="input" id="lib-q" placeholder="Search titles, artists, tags" value="${esc(f.q)}" style="padding-left:46px">
+        <span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span></div>
+    </div>
+    ${tags.length || attention ? `<div class="chips" id="lib-tags" style="margin:0 6px 20px">
+      <button class="chip ${!f.tag && f.status === 'all' ? 'on' : ''}" data-tag="">All</button>
+      ${attention ? `<button class="chip ${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
+      ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} ${esc(t.name)} <span class="faint">${t.count}</span></button>`).join('')}
+      ${f.tag ? `<button class="chip" id="tag-edit">${icon('edit', 14)} Rename or remove</button>` : ''}</div>` : ''}
+    <div id="song-grid"></div></div>`;
+  bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });
+  $('#lib-q').oninput = e => { f.q = e.target.value; drawSongGrid(); };
+  $('#lib-sort').onchange = e => { f.sort = e.target.value; drawSongGrid(); };
+  $$('#lib-tags .chip[data-tag], #lib-tags .chip[data-status]').forEach(b => b.onclick = () => {
+    if (b.dataset.status) { f.status = f.status === 'attention' ? 'all' : 'attention'; f.tag = ''; }
+    else { f.tag = f.tag === b.dataset.tag ? '' : b.dataset.tag; f.status = 'all'; }
+    pageLibrary();
+  });
+  if ($('#tag-edit')) $('#tag-edit').onclick = () => renameTagSheet(f.tag);
+  $('#lib-add').onclick = addSongSheet;
+  $('#lib-batch').onclick = () => batchSheet();
+  $('#lib-clip').onclick = () => go('clipper');
+  $$('#lib-kind button').forEach(b => b.onclick = () => { f.kind = b.dataset.k; $$('#lib-kind button').forEach(x => x.classList.toggle('on', x === b)); drawSongGrid(); });
+  drawSongGrid();
+}
+function drawSongGrid() {
+  const g = $('#song-grid');
+  if (!g) return;
+  const f = S.libFilter || { lang: 'all', q: '' };
+  const q = (f.q || '').toLowerCase();
+  let list = S.songs.filter(s => (f.lang === 'all' || s.lang === f.lang) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
+    && (!f.tag || (s.tags || []).includes(f.tag)) && (f.status !== 'attention' || ['failed', 'stopped'].includes(s.status))
+    && (!q || [s.title, s.artist, s.source_title, ...(s.tags || [])].join(' ').toLowerCase().includes(q)));
+  const by = { title: (a, b) => (a.title || '').localeCompare(b.title || ''), artist: (a, b) => (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || ''),
+    added: (a, b) => (b.created || 0) - (a.created || 0), known: (a, b) => (b.known ?? -1) - (a.known ?? -1), unknown: (a, b) => (a.known ?? 2) - (b.known ?? 2) }[f.sort];
+  if (by) list = [...list].sort(by);
+  g.innerHTML = list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` :
+    `<div class="card empty"><div class="big">🎵</div>${S.songs.length ? 'No songs match.' : 'No songs yet. Add one with its link, or paste several with Batch links.'}</div>`;
+  bindTiles(g);
+}
+function addSongSheet() {
+  let lang = 'auto';
+  const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div><p class="muted" style="margin-top:8px">Paste the song's link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.</p>
+    <div class="stack" style="margin-top:16px"><input class="input" id="u" placeholder="https://…" autocomplete="off">
+    <div class="field"><label>Language</label>${langChips('auto', true, 'sl')}</div></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Add</button></div>`);
+  bindChips(s.el, '.sl .chip', b => lang = b.dataset.lang);
+  $('#u', s.el).focus();
+  const go_ = async () => {
+    const url = $('#u', s.el).value.trim(); if (!url) return;
+    if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { s.close(); return batchSheet(url, lang); }
+    const r = await call('add_song', { url, lang }); s.close();
+    if (r?.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
+    else toast('Added. It will be ready in a few minutes.');
+    loadSongs().then(drawSongGrid);
+  };
+  $('#go', s.el).onclick = go_;
+  $('#u', s.el).onkeydown = e => { if (e.key === 'Enter') go_(); };
+}
+function batchSheet(text = '', lang = 'auto') {
+  const s = sheet(`<h2>Batch links</h2><p class="muted">Paste song or playlist links — one per line, or any text that has links in it. They're checked before anything is added.</p>
+    <div class="stack" style="margin-top:16px"><textarea class="input" id="bt" style="min-height:180px" placeholder="https://youtu.be/…&#10;https://www.youtube.com/playlist?list=…">${esc(text)}</textarea>
+    <div class="field"><label>Language</label>${langChips(lang, true, 'bl')}</div></div>
+    <div id="bres"></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn tonal" id="bcheck">${icon('search', 18)} Check links</button><button class="btn primary" id="badd" disabled>Add</button></div>`, { wide: true });
+  bindChips(s.el, '.bl .chip', b => lang = b.dataset.lang);
+  let res = null;
+  const picked = () => {
+    const out = []; let col = null;
+    (res?.items || []).forEach((it, i) => {
+      if (it.kind === 'song') { if ($(`#bi-${i}`, s.el)?.classList.contains('on')) out.push({ url: it.url }); }
+      else if (it.kind === 'playlist') {
+        const mode = $(`#bm-${i} .on`, s.el)?.dataset.m || 'all';
+        if (mode === 'one' && it.single) out.push({ url: it.single.url });
+        else it.entries.forEach((e, k) => { if ($(`#be-${i}-${k}`, s.el)?.classList.contains('on')) out.push({ url: e.url, col: i }); else if (e.in_library && !e.unavailable) out.push({ url: e.url, col: i, have: true }); });
+      }
+    });
+    return out;
+  };
+  const count = () => { const n = picked().filter(o => !o.have).length; const b = $('#badd', s.el); b.disabled = !n; b.textContent = n ? `Add ${plural(n, 'song')}` : 'Add'; };
+  const row = (id, e, extra = '') => {
+    const bad = e.unavailable || e.repeat;
+    const state = e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : '';
+    return `<div class="list-row ${bad ? '' : 'click'}" data-row="${id}"><span class="check ${!bad && !e.in_library ? 'on' : ''}" id="${id}" ${bad ? 'style="opacity:.3"' : ''}>${icon('check', 14)}</span>
+      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${esc(e.artist || '')}${e.duration ? ' · ' + fmtTime(e.duration) : ''}${extra}</div></div>${state}</div>`;
+  };
+  const draw = () => {
+    const items = res.items;
+    const songs = items.filter(x => x.kind === 'song').length, lists = items.filter(x => x.kind === 'playlist'), bad = items.filter(x => x.kind === 'error');
+    $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px 6px">${[songs && plural(songs, 'song'), lists.length && plural(lists.length, 'playlist'), bad.length && `${bad.length} not working`].filter(Boolean).join(' · ')}</div>
+      <div class="card" style="max-height:34vh;overflow:auto;padding:6px 14px">${items.map((it, i) => it.kind === 'error' ?
+        `<div class="list-row"><span class="tag bad">Won't work</span><div style="flex:1;min-width:0"><div class="ellipsis">${esc(it.url)}</div><div class="faint">${esc(it.error)}</div></div></div>` :
+        it.kind === 'song' ? row(`bi-${i}`, it) :
+        `<div style="padding:12px 6px 4px"><div class="row">${icon('folder', 18)}<b class="ellipsis" style="flex:1">${esc(it.title)}</b><span class="faint">${plural(it.entries.length, 'song')}</span></div>
+          ${it.single ? `<div class="seg" id="bm-${i}" style="margin:10px 0"><button data-m="one">Just this video</button><button data-m="all" class="on">Whole playlist</button></div>` : ''}
+          <div class="row" style="margin:8px 0"><label class="row faint" style="gap:8px"><input type="checkbox" id="bc-${i}" checked> Keep together as a collection named</label>
+            <input class="input" id="bn-${i}" value="${esc(it.title)}" style="flex:1;padding:8px 14px"></div>
+          <div id="bl-${i}">${it.entries.map((e, k) => row(`be-${i}-${k}`, e)).join('')}</div></div>`).join('')}</div>`;
+    $$('[data-row]', s.el).forEach(r => { if (r.classList.contains('click')) r.onclick = () => { $('#' + r.dataset.row, s.el).classList.toggle('on'); count(); }; });
+    $$('[id^="bm-"] button', s.el).forEach(b => b.onclick = () => {
+      $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b));
+      $('#bl-' + b.parentNode.id.slice(3), s.el).style.display = b.dataset.m === 'one' ? 'none' : ''; count();
+    });
+    count();
+  };
+  $('#bcheck', s.el).onclick = async () => {
+    const t = $('#bt', s.el).value; if (!t.trim()) return;
+    const b = $('#bcheck', s.el); b.disabled = true; b.innerHTML = `${icon('search', 18)} Checking…`;
+    $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px">Looking up the links — playlists can take a little while.</div>`;
+    try { res = await api('check_links', { text: t }); draw(); } catch (e) { $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px;color:var(--bad)">${esc(e.message)}</div>`; }
+    b.disabled = false; b.innerHTML = `${icon('search', 18)} Check again`;
+  };
+  $('#badd', s.el).onclick = async () => {
+    const out = picked(); if (!out.some(o => !o.have)) return;
+    let added = 0, existing = 0;
+    const groups = {};
+    out.forEach(o => (groups[o.col ?? ''] = groups[o.col ?? ''] || []).push(o.url));
+    for (const [col, urls] of Object.entries(groups)) {
+      const it = col !== '' ? res.items[+col] : null;
+      const named = it && $(`#bc-${col}`, s.el)?.checked ? $(`#bn-${col}`, s.el).value.trim() : '';
+      const r = await call('add_batch', { urls, lang, collection: named, collection_url: it ? it.url : '' });
+      if (!r) return;
+      added += r.added; existing += r.existing;
+    }
+    s.close();
+    toast(`${plural(added, 'song')} added to the queue${existing ? ` · ${existing} already in your library` : ''}.`);
+    go('library');
+  };
+  if (text.trim()) $('#bcheck', s.el).click(); else $('#bt', s.el).focus();
+}
+function tagsSheet(id) {
+  const song = S.songs.find(x => x.id === id) || S.song?.song || {};
+  let tags = [...(song.tags || [])];
+  const s = sheet(`<h2>Tags</h2><p class="muted">Group songs any way you like — an album, a drama, a playlist, "to study this week"…</p>
+    <div class="chips" id="tg" style="margin:16px 0"></div>
+    <div class="row"><input class="input" id="tn" placeholder="New tag" list="tl"><datalist id="tl">${(S.tags || []).map(t => `<option value="${esc(t.name)}">`).join('')}</datalist>
+    <button class="btn tonal" id="ta">${icon('plus', 18)} Add</button></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ts">Save</button></div>`);
+  const draw = () => { $('#tg', s.el).innerHTML = tags.length ? tags.map((t, i) => `<button class="chip on" data-i="${i}">${esc(t)} ${icon('close', 12)}</button>`).join('') : '<span class="faint">No tags yet.</span>';
+    $$('#tg .chip', s.el).forEach(b => b.onclick = () => { tags.splice(+b.dataset.i, 1); draw(); }); };
+  const add = () => { const v = $('#tn', s.el).value.trim(); if (v && !tags.includes(v)) tags.push(v); $('#tn', s.el).value = ''; draw(); };
+  $('#ta', s.el).onclick = add; $('#tn', s.el).onkeydown = e => { if (e.key === 'Enter') add(); };
+  $('#ts', s.el).onclick = async () => { add(); await call('set_tags', { id, tags }); s.close(); toast('Tags saved.'); loadSongs(); };
+  draw(); api('tags').then(t => S.tags = t);
+}
+function renameTagSheet(name) {
+  const s = sheet(`<h2>Rename or remove "${esc(name)}"</h2><p class="muted">Removing it only takes the tag off the songs — the songs stay.</p>
+    <input class="input" id="rn" value="${esc(name)}" style="margin-top:16px">
+    <div class="actions"><button class="btn danger" id="rd">Remove tag</button><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rs">Rename</button></div>`);
+  $('#rs', s.el).onclick = async () => { const v = $('#rn', s.el).value.trim(); if (!v) return; await call('rename_tag', { old: name, new: v }); S.libFilter.tag = v; s.close(); pageLibrary(); };
+  $('#rd', s.el).onclick = async () => { await call('rename_tag', { old: name, new: '' }); S.libFilter.tag = ''; s.close(); pageLibrary(); };
+}
+
+// ================================================================ SONG
+const player = () => $('#player');
+function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePosition(true); }
+// remembers where you were in a song or clip (saved every few seconds, on pause and when leaving)
+function savePosition(now) {
+  const el = $('#vv') || (player().dataset.song && player());
+  const id = $('#vv') ? S.song?.song.id : player().dataset.song;
+  if (!el || !id || isNaN(el.currentTime)) return;
+  const t = el.currentTime;
+  if (!now && S.lastSaved && S.lastSaved.id === id && Math.abs(S.lastSaved.t - t) < 4) return;
+  S.lastSaved = { id, t };
+  api('save_position', { id, t }).catch(() => { });
+  if (S.song && S.song.song.id === id) S.song.song.position = t;
+}
+// where to pick up: the saved spot, unless it's in the last few seconds (then from the start)
+function resumeAt(el, d, scrollFn) {
+  const pos = d.song.position;
+  const apply = () => {
+    const dur = el.duration || d.song.duration || 0;
+    if (pos > 2 && (!dur || pos < dur - 3)) {
+      el.currentTime = pos;
+      scrollFn && setTimeout(scrollFn, 50);
+      toast(`Picked up where you left off (${fmtTime(pos)}).`, '', { label: 'From the start', run: () => { el.currentTime = 0; scrollFn && scrollFn(); } });
+    }
+  };
+  if (el.readyState >= 1) apply(); else el.addEventListener('loadedmetadata', apply, { once: true });
+}
+window.addEventListener('beforeunload', () => savePosition(true));
+async function pageSong({ id, preload }) {
+  const navAt = S.nav;
+  let data = preload && preload.song?.id === id ? preload : null;
+  if (!data) try { data = await api('song', { id }); } catch (e) { toast(e.message, 'bad'); return go('library'); }
+  if (navAt !== S.nav) return;
+  S.song = data;
+  if (data.song.kind === 'video') return pageVideo(data);
+  if (data.video && (data.song.view || S.boot.settings.song_view || 'video') === 'video') return pageVideo(data);
+  const s = data.song, st = S.boot.settings;
+  const busy = ['working', 'queued'].includes(s.status);
+  if (s.live) S.live[s.id] = s.live;
+  const langKnown = !!LANG_NAME[s.lang];
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page">
+    <div class="song-head">
+      <button class="icon-btn" id="back" style="align-self:flex-start;margin-top:-20px">${icon('back')}</button>
+      <div class="art" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
+      <div style="min-width:0;flex:1">
+        <div class="row" style="margin-bottom:10px">
+          <button class="chip" id="lang-btn" lang="${s.lang}">${langKnown ? LANG_LABEL[s.lang] : 'Pick the language'}</button>
+          ${s.lyrics_source ? `<span class="tag">${esc(s.lyrics_source)}</span>` : ''}
+          ${data.lines.length ? trChip(data) : ''}
+          ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}
+        </div>
+        <h1 id="song-title">${esc(s.title)}</h1>
+        <div class="artist" id="song-artist">${esc(s.artist || '')}</div>
+      </div>
+      <div class="row">
+        ${data.video ? viewSwitch('audio') : ''}
+        <button class="btn tonal" id="lyrics-btn" ${!s.audio && !data.lines.length ? 'disabled' : ''}>${icon('edit', 18)} Lyrics</button>
+        <button class="icon-btn" id="song-more">${icon('more')}</button>
+      </div>
+    </div>
+    ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(s.id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div>
+      <div class="hint" style="margin-top:16px">The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
+    ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span>
+      <button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
+    ${data.lines.length ? `<div class="song-body">
+      <div>
+        <div class="card lyrics ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="lyrics" lang="${s.lang}"></div>
+        ${data.audio ? `<div class="player">
+          <button class="icon-btn filled" id="pp">${icon('play', 26)}</button>
+          <span class="time" id="ptime">0:00 / ${fmtTime(s.duration)}</span>
+          <input type="range" id="seek" min="0" max="1000" value="0">
+          <button class="chip speed" id="speed">1×</button>
+          <button class="icon-btn" id="loop" title="Repeat the current line">${icon('loop')}</button>
+          ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'} above the words">${rubyGlyph(s.lang)}</button>` : ''}
+          ${syncCtl()}
+          <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="roman" title="Romanization under each line"><span style="font-weight:700;font-size:13px">Aa</span></button>
+        </div>` : ''}
+      </div>
+      <div class="side"><div class="card" id="words-card"></div></div>
+    </div>` : (!busy && !['failed', 'stopped'].includes(s.status) ? `<div class="card empty"><div class="big">📝</div>No lyrics yet.<div style="margin-top:16px"><button class="btn primary" id="add-lyrics">Add lyrics</button></div></div>` : '')}
+  </div>`;
+  $('#back').onclick = () => history.length && S.prevPage ? go(S.prevPage) : go('library');
+  $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
+  $('#lyrics-btn').onclick = () => lyricsSheet();
+  $('#song-more').onclick = e => menu(e.currentTarget, [
+    { icon: 'edit', label: 'Edit title and artist', run: editSongInfo },
+    { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
+    { icon: 'mic', label: 'Transcribe again', run: () => retranscribeSheet(id) },
+    ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); toast('Downloading the video. The song switches to it when it\'s ready.'); } }] : []),
+    { icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) },
+    { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
+    '-',
+    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
+    { icon: 'trash', label: 'Delete song', danger: true, run: async () => { if (await confirmSheet('Delete this song?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
+  ]);
+  if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
+  if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
+  if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
+  if ($('#add-lyrics')) $('#add-lyrics').onclick = () => lyricsSheet('paste');
+  bindTrChip(data);
+  bindViewSwitch(id);
+  if (!data.lines.length) return;
+  drawLyrics();
+  drawWords();
+  if (data.audio) setupPlayer(data);
+}
+function wordClass(k) {
+  const w = S.song.wordMap?.[k];
+  if (!w) return '';
+  return w.status === 'deck' ? 'deck' : w.picked ? 'pick' : w.status === 'new' ? 'new' : '';
+}
+function segHtml(sg, lang) {
+  const text = sg.rb ? `<ruby>${sg.rb.map(([t, r]) => r ? `${esc(t)}<rt>${esc(r)}</rt>` : `${esc(t)}<rt></rt>`).join('')}</ruby>` : esc(sg.t);
+  if (!sg.w || !sg.w.length) return text;
+  const k = sg.w[0].k;
+  return `<span class="seg-w ${sg.w.map(w => wordClass(w.k)).join(' ')}" data-k="${esc(k)}" data-ks="${esc(JSON.stringify(sg.w.map(w => w.k)))}" data-rs="${esc(JSON.stringify(sg.w.map(w => w.r || '')))}">${text}</span>`;
+}
+function drawLyrics() {
+  const d = S.song, el = $('#lyrics'), st = S.boot.settings;
+  d.wordMap = Object.fromEntries(d.words.map(w => [w.lemma, w]));
+  if (!el) return;
+  el.innerHTML = d.lines.map(l => `<div class="line" data-idx="${l.idx}" data-start="${l.start ?? ''}" data-end="${l.end ?? ''}">${segsHtml(l, d.song.lang)}
+    ${l.tr ? `<span class="ltr">${esc(l.tr)}</span>` : ''}
+    ${rdg(d.song.lang, 'ro') ? `<span class="ro">${esc(roLine(l, d.song.lang))}</span>` : ''}</div>`).join('');
+  $$('.line', el).forEach(line => {
+    line.onclick = e => {
+      const w = e.target.closest('.seg-w');
+      if (w) { e.stopPropagation(); return wordSheet(JSON.parse(w.dataset.ks), +line.dataset.idx, JSON.parse(w.dataset.rs || '[]')); }
+      const t = parseFloat(line.dataset.start);
+      if (!isNaN(t) && player().src) { player().currentTime = t; player().play(); }
+    };
+    line.ondblclick = e => { if (!e.target.closest('.seg-w')) editLine(line); };
+  });
+}
+function editLine(line) {
+  const idx = +line.dataset.idx, l = S.song.lines.find(x => x.idx === idx);
+  line.classList.add('editing');
+  line.innerHTML = `<input class="input" value="${esc(l.text)}" style="font-size:inherit">`;
+  const inp = $('input', line); inp.focus();
+  const done = async save => {
+    if (save && inp.value.trim() && inp.value !== l.text) {
+      const stop = busyNote();
+      try {
+        const r = await call('edit_line', { id: S.song.song.id, idx, text: inp.value.trim() });
+        Object.assign(l, r);
+        const fresh = await api('song', { id: S.song.song.id }); S.song.words = fresh.words; drawWords();
+      } finally { stop(); }
+    }
+    drawLyrics();
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+  inp.onblur = () => done(true);
+}
+function shortGloss(w) { return w._gloss ?? ''; }
+async function drawWords() {
+  const d = S.song, card = $('#words-card');
+  const picked = d.words.filter(w => w.picked);
+  const rest = d.words.filter(w => !w.picked && w.status === 'new' && !w.name);
+  const tab = S.wordTab || 'picks';
+  const list = tab === 'picks' ? picked.concat(rest) : tab === 'deck' ? d.words.filter(w => w.status === 'deck') : d.words.filter(w => ['known', 'ignored'].includes(w.status));
+  S.selected = S.selected || new Set(picked.map(w => w.lemma));
+  if (S.selectedSong !== d.song.id) { S.selected = new Set(picked.map(w => w.lemma)); S.selectedSong = d.song.id; }
+  card.innerHTML = `<div class="row"><h2>Stand-out words</h2><span class="spacer"></span>
+      <button class="icon-btn" id="lvl" title="Level">${icon('settings', 20)}</button></div>
+    <div class="faint" style="font-size:13px">${esc(levelName(d.song.lang))} · tick the ones you want as cards</div>
+    <div class="seg" style="margin-top:14px" id="wtabs">
+      <button data-t="picks" class="${tab === 'picks' ? 'on' : ''}">New (${picked.length + rest.length})</button>
+      <button data-t="deck" class="${tab === 'deck' ? 'on' : ''}">In decks (${d.words.filter(w => w.status === 'deck').length})</button>
+      <button data-t="known" class="${tab === 'known' ? 'on' : ''}">Known (${d.words.filter(w => ['known', 'ignored'].includes(w.status)).length})</button></div>
+    <div class="word-list">${list.length ? list.map((w, i) => `${tab === 'picks' && i === picked.length && rest.length ? '<div class="section-title" style="margin:14px 8px 4px">More words from the song</div>' : ''}
+      <div class="word-row" data-k="${esc(w.lemma)}">
+        ${tab === 'picks' ? `<button class="check ${S.selected.has(w.lemma) ? 'on' : ''}">${icon('check', 15)}</button>` : ''}
+        <div style="min-width:0"><div class="w" lang="${d.song.lang}">${esc(w.lemma)}</div><div class="g notr" data-g="${esc(w.lemma)}"></div></div>
+        <span class="n">${w.count > 1 ? `×${w.count}` : ''} ${w.status === 'ignored' ? '<span class="tag">ignored</span>' : ''}</span></div>`).join('') :
+      `<div class="empty" style="padding:30px 10px">${tab === 'picks' ? 'You know every word here! 🎉' : 'None yet.'}</div>`}</div>
+    ${tab === 'picks' && list.length ? `<div class="side-actions">
+      <button class="btn primary" id="add-sel" style="flex:1">${icon('plus', 18)} Add ${S.selected.size} to deck</button>
+      <button class="btn" id="known-sel" title="Mark the ticked words as known">Known</button>
+      <button class="icon-btn" id="sel-more">${icon('more')}</button></div>` : ''}`;
+  hydrate(card);
+  $$('#wtabs button', card).forEach(b => b.onclick = () => { S.wordTab = b.dataset.t; drawWords(); });
+  $('#lvl', card).onclick = e => menu(e.currentTarget, S.boot.levels.map(([k, label]) => ({ label: (S.boot.settings.level[d.song.lang] === k ? '✓ ' : '') + label, run: async () => {
+    const level = { ...S.boot.settings.level, [d.song.lang]: k }; S.boot.settings = await api('settings_update', { values: { level } });
+    const fresh = await api('song', { id: d.song.id }); S.song.words = fresh.words; S.selectedSong = null; if (d.song.kind === 'video') { S.song.wordMap = Object.fromEntries(fresh.words.map(w => [w.lemma, w])); drawWords(); highlightVideoLine(true); } else { drawLyrics(); drawWords(); } } })));
+  $$('.word-row', card).forEach(r => {
+    const k = r.dataset.k;
+    const chk = $('.check', r);
+    if (chk) chk.onclick = e => { e.stopPropagation(); S.selected.has(k) ? S.selected.delete(k) : S.selected.add(k); chk.classList.toggle('on'); const b = $('#add-sel'); if (b) b.innerHTML = `${icon('plus', 18)} Add ${S.selected.size} to deck`; };
+    r.onclick = () => { const w = d.words.find(x => x.lemma === k); wordSheet([k], w?.lines[0], [w?.r || '']); };
+  });
+  if ($('#add-sel', card)) {
+    $('#add-sel', card).onclick = () => addCardsSheet([...S.selected]);
+    $('#known-sel', card).onclick = async () => { if (!S.selected.size) return; await call('set_word_status', { lang: d.song.lang, lemmas: [...S.selected], status: 'known' }, `${plural(S.selected.size, 'word')} marked as known.`); refreshWords(); };
+    $('#sel-more', card).onclick = e => menu(e.currentTarget, [
+      { label: 'Tick all', run: () => { list.forEach(w => S.selected.add(w.lemma)); drawWords(); } },
+      { label: 'Untick all', run: () => { S.selected.clear(); drawWords(); } },
+      { icon: 'ban', label: 'Ignore the ticked words', run: async () => { await call('set_word_status', { lang: d.song.lang, lemmas: [...S.selected], status: 'ignored' }, 'Ignored. They won\'t be suggested again.'); refreshWords(); } },
+    ]);
+  }
+  // meanings load after the list shows
+  const need = list.slice(0, 60);
+  for (const w of need) {
+    if (w._gloss === undefined) {
+      api('word', { lang: d.song.lang, lemma: w.lemma, reading: w.r || null }).then(r => {
+        w._gloss = r.entries[0] ? r.entries[0].glosses.slice(0, 2).join('; ') : '';
+        w._reading = r.reading;
+        const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = (w._reading && d.song.lang !== 'ko' ? w._reading + ' · ' : '') + w._gloss;
+      }).catch(() => { });
+    } else {
+      const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = (w._reading && d.song.lang !== 'ko' ? w._reading + ' · ' : '') + w._gloss;
+    }
+  }
+}
+function levelName(lang) { const k = S.boot.settings.level?.[lang] || 'beginner'; return (S.boot.levels.find(l => l[0] === k) || ['', 'Beginner'])[1].split(' — ')[0]; }
+async function refreshWords() {
+  const fresh = await api('song', { id: S.song.song.id });
+  const glosses = Object.fromEntries(S.song.words.map(w => [w.lemma, [w._gloss, w._reading]]));
+  fresh.words.forEach(w => { if (glosses[w.lemma]) [w._gloss, w._reading] = glosses[w.lemma]; });
+  S.song.words = fresh.words; S.song.song = fresh.song;
+  S.selected = new Set([...S.selected].filter(k => fresh.words.find(w => w.lemma === k && w.status === 'new')));
+  if (S.song.song.kind === 'video') { S.song.wordMap = Object.fromEntries(S.song.words.map(w => [w.lemma, w])); drawVideoPane(); highlightVideoLine(true); return; }
+  drawLyrics(); drawWords(); highlightNow(true);
+}
+function setupPlayer(d) {
+  const p = player(), seek = $('#seek');
+  if (p.dataset.song !== d.song.id) {
+    p.src = media(d.audio); p.dataset.song = d.song.id; p.playbackRate = 1;
+    resumeAt(p, d, () => { highlightNow(true); $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  }
+  const lines = $$('#lyrics .line');
+  const pp = $('#pp');
+  const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
+  pp.onclick = () => p.paused ? p.play() : p.pause();
+  p.onplay = p.onpause = () => { setIcon(); $('#lyrics')?.classList.toggle('playing', !p.paused || p.currentTime > 0); if (p.paused) savePosition(true); };
+  p.ontimeupdate = () => {
+    const dur = p.duration || d.song.duration || 1;
+    if (!seek.matches(':active')) { seek.value = (p.currentTime / dur) * 1000; fillRange(seek); }
+    $('#ptime').textContent = `${fmtTime(p.currentTime)} / ${fmtTime(dur)}`;
+    if (S.loopLine && p.currentTime >= S.loopLine.end) p.currentTime = S.loopLine.start;
+    highlightNow();
+    savePosition();
+  };
+  seek.oninput = () => { p.currentTime = (seek.value / 1000) * (p.duration || d.song.duration); };
+  const speeds = [1, 0.85, 0.7];
+  $('#speed').textContent = p.playbackRate + '×';
+  $('#speed').onclick = () => { const i = (speeds.indexOf(p.playbackRate) + 1) % speeds.length; p.playbackRate = speeds[i]; p.preservesPitch = true; $('#speed').textContent = speeds[i] + '×'; };
+  $('#loop').onclick = () => {
+    if (S.loopLine) { S.loopLine = null; $('#loop').classList.remove('on'); return; }
+    const now = $('#lyrics .line.now') || lines[0];
+    const s = parseFloat(now.dataset.start), e = parseFloat(now.dataset.end);
+    if (isNaN(s)) return toast('This line has no timing.');
+    S.loopLine = { start: Math.max(0, s - 0.2), end: e + 0.3 }; $('#loop').classList.add('on');
+    if (p.paused) { p.currentTime = S.loopLine.start; p.play(); }
+  };
+  const lang = d.song.lang;
+  const toggle = async (k, btn) => { await setRdg(lang, k, !rdg(lang, k)); btn.classList.toggle('on', rdg(lang, k)); $('#lyrics').classList.toggle('no-ruby', !rdg(lang, 'ruby')); if (k === 'ro') { drawLyrics(); highlightNow(true); } };
+  if ($('#ruby')) $('#ruby').onclick = e => toggle('ruby', e.currentTarget);
+  bindSync();
+  $('#roman').onclick = e => toggle('ro', e.currentTarget);
+  setIcon();
+}
+function highlightNow(force) {
+  const p = player(), t = p.currentTime;
+  const lines = $$('#lyrics .line');
+  let cur = null;
+  for (const l of lines) { const s = parseFloat(l.dataset.start); if (!isNaN(s) && s <= t + 0.15) cur = l; }
+  if (cur && parseFloat(cur.dataset.end) + 1.2 < t) { const next = cur.nextElementSibling; if (!next || parseFloat(next.dataset.start) > t + 1.5) cur = cur; }
+  const prev = $('#lyrics .line.now');
+  if (prev !== cur || force) {
+    prev?.classList.remove('now');
+    if (cur) { cur.classList.add('now'); if (!p.paused) cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+}
+document.addEventListener('keydown', e => {
+  if (S.page !== 'song' || e.target.closest('input,textarea,select') || $('.scrim')) return;
+  const p = player();
+  if (e.code === 'Space' && p.src) { e.preventDefault(); p.paused ? p.play() : p.pause(); }
+  if (e.key === 'ArrowLeft') p.currentTime -= 5;
+  if (e.key === 'ArrowRight') p.currentTime += 5;
+});
+async function drawLlm() {
+  const box = $('#llm-actions'); if (!box) return;
+  const r = await api('llm_status');
+  const model = S.boot.settings.llm_model || 'qwen3:8b';
+  if (!r.running) {
+    $('#llm-state').textContent = 'Not running. Install Ollama (free), open it, then press Check again.';
+    box.innerHTML = `<button class="btn tonal" id="llm-get">${icon('download', 18)} Get Ollama</button><button class="btn" id="llm-check">Check again</button>`;
+    $('#llm-get').onclick = () => api('open_url', { url: 'https://ollama.com/download' });
+    $('#llm-check').onclick = drawLlm;
+    return;
+  }
+  $('#llm-state').textContent = r.has_model ? `Running, with ${model} ready.` : `Running. ${model} isn't downloaded yet.`;
+  box.innerHTML = r.has_model ? `<span class="tag good">Ready</span>` : `<button class="btn primary" id="llm-pull" ${r.busy ? 'disabled' : ''}>${icon('download', 18)} Download ${esc(model)}</button>`;
+  if ($('#llm-pull')) $('#llm-pull').onclick = async () => { await call('llm_pull'); $('#llm-pull').disabled = true; $('#llm-step').textContent = 'Starting…'; };
+}
+S.listeners.llm = [m => {
+  const el = $('#llm-step'); if (!el) return;
+  const left = m.eta != null && m.eta >= 0 ? ' · ' + etaWords(m.eta) : '';
+  el.textContent = m.step + left;
+  if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); drawLlm(); }
+}];
+function trChip(data) {
+  return `<button class="chip ${data.tr_choice && data.tr_choice !== 'off' ? 'on' : ''}" id="tr-btn">${icon('translate', 15)} ${esc(data.translation || 'Translation')}</button>`;
+}
+function bindTrChip(data) {
+  const b = $('#tr-btn'); if (!b) return;
+  b.onclick = e => menu(e.currentTarget, data.tr_options.map(o => ({
+    label: (o.id === data.tr_choice ? '✓ ' : '') + o.label + (o.needs_key ? ' (add a key in Settings)' : ''),
+    run: async () => {
+      if (o.needs_key) { toast('Add your DeepL API key in Settings first.', '', { label: 'Settings', run: () => go('settings') }); return; }
+      if (o.id.startsWith('llm:')) toast('The local AI is translating. This can take a minute…', '', null, 9000);
+      else if (o.id !== 'off' && o.id !== 'subs') toast('Translating…');
+      await call('set_translation', { id: data.song.id, choice: o.id });
+      if (o.id !== 'off' && !S.boot.settings.show_translation) S.boot.settings = await api('settings_update', { values: { show_translation: true } });
+      pageSong({ id: data.song.id });
+    },
+  })));
+}
+async function reanalyze(id) {
+  toast('Analyzing the words again…');
+  const fresh = await call('reanalyze', { id });
+  S.song.lines = fresh.lines; S.song.words = fresh.words; S.song.song = fresh.song;
+  S.selectedSong = null;
+  if (S.song.song.kind === 'video') { pageVideo(fresh); } else { drawLyrics(); drawWords(); highlightNow(true); }
+  toast(`Done: ${plural(fresh.words.filter(w => w.picked).length, 'word')} picked for ${levelName(fresh.song.lang)}.`);
+}
+function editSongInfo() {
+  const s = S.song.song;
+  const sh = sheet(`<h2>Song details</h2><div class="stack" style="margin-top:14px">
+    <div class="field"><label>Title</label><input class="input" id="t" value="${esc(s.title)}"></div>
+    <div class="field"><label>Artist</label><input class="input" id="a" value="${esc(s.artist || '')}"></div></div>
+    <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online.</div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
+  $('#ok', sh.el).onclick = async () => { await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); sh.close(); pageSong({ id: s.id }); };
+}
+function retranscribeSheet(id) {
+  const models = S.boot.models;
+  const sh = sheet(`<h2>Transcribe again</h2><p class="muted">Writes the lyrics down again from the audio. Your cards stay as they are.</p>
+    <div class="field" style="margin-top:14px"><label>Speech model</label><select class="input" id="m">${models.map(m => `<option value="${m.id}" ${m.id === S.boot.settings.model ? 'selected' : ''}>${modelLabel(m)}</option>`).join('')}</select></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Start</button></div>`);
+  $('#ok', sh.el).onclick = async () => { await call('retranscribe', { id, model: $('#m', sh.el).value }); sh.close(); pageSong({ id }); };
+}
+function modelLabel(m) { return ({ turbo: 'Turbo — accurate and fast (recommended)', small: 'Small — quickest, less accurate', medium: 'Medium', 'large-v3': 'Large — most accurate, slowest' }[m.id] || m.id) + ` · ${m.size}`; }
+
+// ---------- lyrics sources ----------
+function lyricsSheet(tab = 'paste') {
+  const s = S.song.song, id = s.id;
+  const sh = sheet(`<h2>Lyrics</h2><p class="muted">If the transcription isn&#39;t right, search lyrics sites, use a page you found, synced lyrics from LRCLIB, or paste them. They're timed to the song automatically.</p>
+    <div class="seg" style="margin-top:14px" id="ltabs">
+      <button data-t="paste">${'Paste or edit'}</button><button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button><button data-t="lrclib">LRCLIB</button></div>
+    <div id="lbody" style="margin-top:16px"></div>
+    <div class="field" style="margin-top:16px"><label>Lyrics (one line per line; [mm:ss] time tags are kept)</label><textarea class="input" id="ltext" lang="${s.lang}" placeholder="Lyrics…"></textarea></div>
+    <div class="actions"><span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true });
+  let source = 'Pasted', page = '';
+  api('lyrics_text', { id }).then(t => { if (!$('#ltext', sh.el).value) $('#ltext', sh.el).value = t; });
+  const showTab = t => {
+    $$('#ltabs button', sh.el).forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    const body = $('#lbody', sh.el);
+    if (t === 'paste') { body.innerHTML = `<div class="hint">Paste the lyrics, or fix the ones below. Lines without time tags get their timing from the transcription.</div>`; source = 'Pasted'; }
+    if (t === 'page') {
+      body.innerHTML = `<div class="row"><input class="input" id="purl" placeholder="Link to the lyrics page you found (e.g. on Genius, Bugs, Uta-Net, Mojim…)" value="${esc(s.lyrics_page || '')}"><button class="btn tonal" id="pget">${icon('download', 18)} Get</button></div>
+        <div class="faint" style="font-size:13px;margin:8px 6px 0">The lyrics block is found on the page and put below so you can check it.</div>`;
+      $('#pget', sh.el).onclick = async () => {
+        const url = $('#purl', sh.el).value.trim(); if (!url) return;
+        $('#pget', sh.el).disabled = true; $('#pget', sh.el).textContent = 'Reading the page…';
+        try { const r = await call('page_lyrics', { id, url }); $('#ltext', sh.el).value = r.text; source = 'Lyrics page'; page = url; $('#lsrc', sh.el).textContent = 'From ' + new URL(url).hostname; }
+        finally { $('#pget', sh.el).disabled = false; $('#pget', sh.el).innerHTML = `${icon('download', 18)} Get`; }
+      };
+      $('#purl', sh.el).onkeydown = e => { if (e.key === 'Enter') $('#pget', sh.el).click(); };
+    }
+    if (t === 'sites') {
+      body.innerHTML = `<div class="row"><input class="input" id="st" value="${esc(s.title)}" placeholder="Title"><input class="input" id="sa" value="${esc(s.artist || '')}" placeholder="Artist"><button class="btn tonal" id="sgo">${icon('search', 18)} Search</button></div>
+        <div class="faint" style="font-size:13px;margin:8px 6px 0">Searches the lyrics sites switched on for ${LANG_NAME[s.lang] || 'this language'} (Settings → Lyrics sites). The title in its original script finds more.</div><div id="sres" class="list" style="margin-top:10px"></div>`;
+      const search = async () => {
+        $('#sres', sh.el).innerHTML = '<div class="faint" style="padding:10px">Searching the sites…</div>';
+        try {
+          const res = await api('site_lyrics', { id, title: $('#st', sh.el).value, artist: $('#sa', sh.el).value });
+          $('#sres', sh.el).innerHTML = res.map((r, i) => r.text ? `<div class="list-row click" data-i="${i}"><div style="min-width:0;flex:1"><div style="font-weight:600">${esc(r.site)} <span class="faint">· ${esc(r.found || '')}</span></div>
+            <div class="faint ellipsis" style="font-size:13px" lang="${s.lang}">${esc(r.text.split('\n').slice(0, 2).join(' / '))}</div></div><span class="tag good">${plural(r.lines, 'line')}</span></div>` :
+            `<div class="list-row"><div style="flex:1"><b>${esc(r.site)}</b> <span class="faint">· ${esc(r.error)}</span></div>${r.url ? `<button class="btn small" data-open="${esc(r.url)}">Use the page</button>` : ''}</div>`).join('');
+          $$('#sres .list-row.click', sh.el).forEach(row => row.onclick = () => { const r = res[+row.dataset.i]; $('#ltext', sh.el).value = r.text; source = 'Lyrics site: ' + r.site; page = r.url; $('#lsrc', sh.el).textContent = `${r.site}: ${new URL(r.url).hostname}`; $$('#sres .list-row', sh.el).forEach(x => x.style.background = x === row ? 'var(--accent-2)' : ''); });
+          $$('[data-open]', sh.el).forEach(b => b.onclick = () => { s.lyrics_page = b.dataset.open; showTab('page'); });
+        } catch (e) { $('#sres', sh.el).innerHTML = `<div class="faint" style="padding:10px">${esc(e.message)}</div>`; }
+      };
+      $('#sgo', sh.el).onclick = search; search();
+    }
+    if (t === 'lrclib') {
+      body.innerHTML = `<div class="row"><input class="input" id="lt" value="${esc(s.title)}" placeholder="Title"><input class="input" id="la" value="${esc(s.artist || '')}" placeholder="Artist"><button class="btn tonal" id="lgo">${icon('search', 18)} Search</button></div><div id="lres" class="list" style="margin-top:10px"><div class="faint" style="padding:10px">Searching…</div></div>`;
+      const search = async () => {
+        $('#lres', sh.el).innerHTML = '<div class="faint" style="padding:10px">Searching…</div>';
+        try {
+          const res = await api('search_lrclib', { title: $('#lt', sh.el).value, artist: $('#la', sh.el).value, duration: s.duration });
+          $('#lres', sh.el).innerHTML = res.length ? res.map((r, i) => `<div class="list-row click" data-i="${i}"><div style="min-width:0"><div style="font-weight:600">${esc(r.title)} <span class="faint">· ${esc(r.artist)}</span></div><div class="faint" style="font-size:13px">${esc(r.album || '')} ${r.duration ? '· ' + fmtTime(r.duration) : ''}</div></div><span class="spacer"></span>${r.synced ? '<span class="tag good">Synced</span>' : '<span class="tag">Plain</span>'}${s.duration && r.duration && Math.abs(r.duration - s.duration) > 8 ? '<span class="tag warn">Length differs</span>' : ''}</div>`).join('') : '<div class="faint" style="padding:10px">Nothing found. Try the title in its original script.</div>';
+          $$('#lres .list-row', sh.el).forEach(row => row.onclick = () => { const r = res[+row.dataset.i]; $('#ltext', sh.el).value = r.text; source = 'LRCLIB' + (r.synced ? ' (synced)' : ''); page = ''; $('#lsrc', sh.el).textContent = `LRCLIB: ${r.title} · ${r.artist}`; $$('#lres .list-row', sh.el).forEach(x => x.style.background = x === row ? 'var(--accent-2)' : ''); });
+        } catch (e) { $('#lres', sh.el).innerHTML = `<div class="faint" style="padding:10px">${esc(e.message)}</div>`; }
+      };
+      $('#lgo', sh.el).onclick = search; search();
+    }
+  };
+  $$('#ltabs button', sh.el).forEach(b => b.onclick = () => showTab(b.dataset.t));
+  showTab(tab);
+  $('#lsave', sh.el).onclick = async () => {
+    const text = $('#ltext', sh.el).value.trim(); if (!text) return;
+    $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing…';
+    const stop = busyNote();
+    try {
+      const fresh = await call('use_lyrics', { id, text, source, page });
+      if (!fresh) throw new Error('not saved');
+      sh.close(); S.selectedSong = null; await pageSong({ id, preload: fresh }); toast('Lyrics updated.');
+    } catch (e) { $('#lsave', sh.el).disabled = false; $('#lsave', sh.el).textContent = 'Use these lyrics'; }
+    finally { stop(); }
+  };
+}
+
+// ---------- word sheet ----------
+async function wordSheet(lemmas, lineIdx, readings = []) {
+  const lang = S.song?.song.lang || S.params.lang;
+  let i = 0;
+  const sh = sheet('<div class="faint">Looking it up…</div>');
+  const draw = async () => {
+    const k = lemmas[i];
+    const r = await api('word', { lang, lemma: k, reading: readings[i] || null });
+    const line = S.song?.lines.find(l => l.idx === lineIdx);
+    sh.el.innerHTML = `
+      ${lemmas.length > 1 ? `<div class="chips" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="chip ${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
+      <div class="dict-head"><span class="w" lang="${lang}">${esc(k)}</span><span class="r">${esc(r.reading || '')}</span>
+        <span class="spacer"></span>${statusTag(r.status)}</div>
+      ${r.entries.length ? r.entries.map(e => `<div class="entry notr">${e.head !== k || e.reading ? `<div class="faint" lang="${lang}">${esc(e.head)}${e.reading && lang !== 'ko' ? ' · ' + esc(e.reading) : e.reading ? ' · ' + esc(e.reading) : ''}${e.pos ? ' · ' + esc(e.pos) : ''}</div>` : ''}
+        <ol>${e.glosses.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>`).join('') :
+        `<div class="entry muted">Not in the dictionary. You can still add it and write the meaning yourself.</div>`}
+      ${line ? `<div class="hint" style="margin-top:6px" lang="${lang}">${esc(line.text)}</div>` : ''}
+      ${r.songs.length > 1 ? `<div class="section-title" style="margin-left:0">Also in</div><div class="faint">${r.songs.filter(x => x.id !== S.song?.song.id).slice(0, 4).map(x => esc(x.title)).join(' · ')}</div>` : ''}
+      <div class="actions" style="flex-wrap:wrap">
+        ${r.status !== 'known' ? `<button class="btn" id="w-known">${icon('check', 18)} I know it</button>` : `<button class="btn" id="w-unknown">Not known</button>`}
+        ${r.status !== 'ignored' ? `<button class="btn" id="w-ignore">${icon('ban', 18)} Ignore</button>` : ''}
+        ${r.status === 'deck' ? `<button class="btn tonal" data-close>In ${esc(r.notes[0]?.deck || 'a deck')}</button>` : `<button class="btn primary" id="w-add">${icon('plus', 18)} Add card</button>`}
+      </div>`;
+    hydrate(sh.el);
+    $$('[data-j]', sh.el).forEach(b => b.onclick = () => { i = +b.dataset.j; draw(); });
+    $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
+    const set = async st => { await call('set_word_status', { lang, lemmas: [k], status: st }); if (S.page === 'song') refreshWords(); draw(); };
+    $('#w-known', sh.el) && ($('#w-known', sh.el).onclick = () => set('known'));
+    $('#w-unknown', sh.el) && ($('#w-unknown', sh.el).onclick = () => set('new'));
+    $('#w-ignore', sh.el) && ($('#w-ignore', sh.el).onclick = () => set('ignored'));
+    $('#w-add', sh.el) && ($('#w-add', sh.el).onclick = () => { sh.close(); addCardsSheet([k], lineIdx, { [k]: readings[i] || '' }); });
+  };
+  draw();
+}
+function statusTag(st) { return { known: '<span class="tag good">Known</span>', ignored: '<span class="tag">Ignored</span>', deck: '<span class="tag accent">In a deck</span>' }[st] || '<span class="tag warn">New</span>'; }
+
+// ---------- add cards ----------
+async function addCardsSheet(lemmas, lineIdx, hints = {}) {
+  if (!lemmas.length) return toast('Tick some words first.');
+  const d = S.song, lang = d.song.lang;
+  const decks = (await api('decks')).filter(x => x.lang === lang);
+  const rows = await Promise.all(lemmas.map(async k => {
+    const w = d.words.find(x => x.lemma === k);
+    const hint = hints[k] || w?.r || '';
+    const r = await api('word', { lang, lemma: k, reading: hint || null });
+    return { lemma: k, hint, reading: r.reading, meaning: r.entries[0] ? r.entries[0].glosses.slice(0, 3).join('; ') : '', line_idx: lineIdx ?? w?.lines[0], pos: w?.pos || '', options: r.entries.slice(0, 8), picked: r.entries.length ? [0] : [] };
+  }));
+  const sh = sheet(`<h2>Add ${plural(rows.length, 'card')}</h2><p class="muted">Check the meanings. Each word gets the lyric line and its audio as an example.</p>
+    <div class="row" style="margin:16px 0 6px"><div class="field" style="flex:1"><label>Deck</label><select class="input" id="deck">
+      ${decks.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
+    <div class="list" style="max-height:46vh;overflow-y:auto">${rows.map((r, i) => `<div class="list-row" style="align-items:flex-start">
+      <div style="width:150px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.lemma)}</div><div class="faint" style="font-size:13px">${esc(r.reading)}</div></div>
+      <div style="flex:1" class="stack">
+      ${r.options.length > 1 ? `<div class="faint" style="font-size:13px">${r.options.length} meanings — click to add or remove them:</div><div class="defs notr">${r.options.map((o, j) => `<button class="def ${r.picked.includes(j) ? 'on' : ''}" data-i="${i}" data-o="${j}"><span class="n">${j + 1}</span><span class="t">${esc(o.glosses.slice(0, 3).join('; '))}${o.pos ? ` <span class="faint">${esc(o.pos)}</span>` : ''}</span><span class="ck">${icon('check', 14)}</span></button>`).join('')}</div>` : ''}
+      <textarea class="input notr" data-i="${i}" data-f="meaning" rows="${Math.max(1, r.picked.length)}" placeholder="Meaning" style="min-height:0;resize:vertical">${esc(r.meaning)}</textarea></div></div>`).join('')}</div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${icon('plus', 18)} Add</button></div>`, { wide: true });
+  const last = (S.boot.settings.last_deck || {})[lang];
+  if (!decks.length) $('#deck', sh.el).value = 'new';
+  else if (decks.some(x => x.id === last)) $('#deck', sh.el).value = String(last);
+  // several meanings can go on one card: picked ones are numbered in the order of the dictionary
+  $$('[data-o]', sh.el).forEach(b => b.onclick = () => {
+    const r = rows[+b.dataset.i], j = +b.dataset.o;
+    r.picked = r.picked.includes(j) ? r.picked.filter(x => x !== j) : [...r.picked, j].sort((a, c) => a - c);
+    b.classList.toggle('on', r.picked.includes(j));
+    const g = o => o.glosses.slice(0, 3).join('; ');
+    const ta = $(`textarea[data-i="${b.dataset.i}"]`, sh.el);
+    ta.value = r.picked.length === 1 ? g(r.options[r.picked[0]]) : r.picked.map((x, n) => `${n + 1}. ${g(r.options[x])}`).join('\n');
+    fit(ta);
+  });
+  const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 4 + 'px'; };
+  $$('textarea[data-f]', sh.el).forEach(ta => { fit(ta); ta.oninput = () => fit(ta); });
+  $('#ok', sh.el).onclick = async () => {
+    let deck = $('#deck', sh.el).value;
+    if (deck === 'new') {
+      const name = prompt('Name of the new deck', `${LANG_NAME[lang]} lyrics`);
+      if (!name) return;
+      deck = (await call('create_deck', { name, lang })).id;
+    }
+    $$('[data-f]', sh.el).forEach(inp => rows[+inp.dataset.i].meaning = inp.value.trim());
+    $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding…';
+    try {
+      const r = await call('add_cards', { song_id: d.song.id, items: rows.map(({ options, picked, ...x }) => x), deck_id: +deck });
+      S.boot.settings.last_deck = { ...(S.boot.settings.last_deck || {}), [lang]: r.deck_id };
+      sh.close();
+      toast(`${plural(r.added, 'word')} added${r.skipped ? `, ${r.skipped} already in the deck` : ''}.`, '', { label: 'Review now', run: () => go('review') });
+      refreshWords(); refreshBadge();
+    } catch (e) { $('#ok', sh.el).disabled = false; $('#ok', sh.el).textContent = 'Add'; }
+  };
+}
+
+// ================================================================ REVIEW
+async function pageReview(params = {}) {
+  const navAt = S.nav;
+  const decks = await api('decks');
+  S.review = { deck: params.deck ?? S.review?.deck ?? null, shown: false, history: [], start: 0 };
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Review</h1><div class="sub" id="rv-counts"></div></div>
+    <div class="end"><button class="icon-btn" id="rv-undo" title="Undo (Ctrl+Z)" disabled>${icon('undo')}</button></div></div>
+    <div class="review-wrap">
+      <div class="chips" style="margin-bottom:18px" id="rv-decks"><button class="chip ${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
+        ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}">${esc(d.name)} <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
+      <div id="rv-card"></div></div></div>`;
+  bindChips($('#main'), '#rv-decks .chip', b => { S.review.deck = b.dataset.d ? +b.dataset.d : null; nextCard(); });
+  $('#rv-undo').onclick = undo;
+  nextCard();
+}
+async function nextCard() {
+  const r = await api('review_next', { deck_id: S.review.deck });
+  S.review.cur = r; S.review.shown = false; S.review.start = Date.now();
+  $('#rv-counts').innerHTML = `<span class="tag accent">${r.counts.new} new</span> <span class="tag good">${r.counts.due} to review</span>`;
+  $('#rv-undo').disabled = !S.review.history.length;
+  refreshBadge();
+  if (!r.card) {
+    $('#rv-card').innerHTML = `<div class="flash"><div style="font-size:54px">🎉</div><div class="big-word" style="font-size:30px">All done</div>
+      <div class="muted">${r.counts.new_total > r.counts.new ? `You've seen today's new cards. ${plural(r.counts.new_total, 'new card')} wait for tomorrow.` : 'Add words from a song to get more cards.'}</div>
+      <div class="row" style="margin-top:18px"><button class="btn tonal" onclick="go('library')">Go to the library</button></div></div>`;
+    return;
+  }
+  drawCard();
+}
+function exampleHtml(note, blank) {
+  const lang = note.lang, surf = note.surface || note.lemma;
+  if (note.segs && note.segs.length) {
+    return note.segs.map(sg => {
+      const hit = (sg.w || []).some(w => w.k === note.lemma);
+      if (hit && blank) return `<span class="blank">${'　'.repeat(Math.min(3, Math.max(1, sg.t.length)))}</span>`;
+      const inner = segHtml({ ...sg, w: null }, lang);
+      return hit ? `<span class="hl">${inner}</span>` : inner;
+    }).join('');
+  }
+  const ex = esc(note.example || '');
+  if (!surf || !ex.includes(esc(surf))) return ex;
+  return ex.replace(esc(surf), blank ? '<span class="blank">　　</span>' : `<span class="hl">${esc(surf)}</span>`);
+}
+function drawCard() {
+  const { card, note } = S.review.cur, shown = S.review.shown, lang = note.lang;
+  const kind = card.kind;
+  const kindLabel = S.boot.kinds[kind];
+  const ruby = rdg(lang, 'ruby') ? '' : 'no-ruby';
+  let front = '';
+  if (kind === 'recognition') front = `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;
+  if (kind === 'production') front = `<div class="meaning notr">${esc(note.meaning)}</div><div class="faint">${esc(note.pos || '')}</div>`;
+  if (kind === 'listening') front = `<button class="icon-btn filled" id="rv-play" style="width:84px;height:84px">${icon('speaker', 34)}</button><div class="muted" style="margin-top:12px">What word do you hear?</div>`;
+  if (kind === 'cloze') front = `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, !shown)}</div><div class="muted" style="margin-top:8px">${esc(note.meaning)}</div>`;
+  if (kind === 'sentence') front = `<div class="example ${ruby}" lang="${lang}" style="font-size:calc(30px * var(--scale))">${note.segs && note.segs.length ? note.segs.map(sg => segHtml({ ...sg, w: null }, lang)).join('') : esc(note.lemma)}</div>`;
+  if (kind === 'scene') front = `${note.image_url ? `<img class="card-img" src="${media(note.image_url)}">` : ''}<button class="icon-btn filled" id="rv-play" style="width:64px;height:64px">${icon('speaker', 28)}</button><div class="muted" style="margin-top:10px">What's being said?</div>`;
+  const back = note.kind === 'sentence' ? `<hr>${kind === 'scene' ? `<div class="example ${ruby}" lang="${lang}">${note.segs && note.segs.length ? note.segs.map(sg => segHtml({ ...sg, w: null }, lang)).join('') : esc(note.lemma)}</div>` : ''}
+    <div class="example-ro">${esc(note.reading || '')}</div><div class="meaning notr">${esc(note.meaning || note.translation || '')}</div>
+    ${kind === 'sentence' && note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:220px">` : ''}
+    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}` :
+    `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.lemma)}</div>`}<div class="reading">${esc(note.reading || '')}</div>
+    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:14px">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
+    ${kind !== 'cloze' && note.example ? `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, false)}</div><div class="example-ro">${esc(note.example_reading || '')}</div>` : ''}
+    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}`;
+  $('#rv-card').innerHTML = `<div class="flash">
+      <span class="kind tag ${card.new ? 'accent' : ''}">${card.new ? 'New · ' : ''}${esc(kindLabel)}</span>
+      ${front}${shown ? back : ''}
+      ${note.song_title ? `<div class="song-ref">${icon('music', 14).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-2px"')} ${esc(note.song_title)}${note.song_artist ? ' · ' + esc(note.song_artist) : ''}</div>` : ''}
+    </div>
+    ${shown ? `<div class="answer-row">
+      ${[[1, 'again', 'Again'], [2, 'hard', 'Hard'], [3, 'good', 'Good'], [4, 'easy', 'Easy']].map(([n, c, l]) => `<button class="btn ${c}" data-r="${n}"><span>${l}</span><small>${card.preview[n]}</small><span class="kbd">${n}</span></button>`).join('')}</div>`
+      : `<div style="display:flex;justify-content:center;margin-top:18px"><button class="btn primary big" id="rv-show" style="min-width:280px">Show answer <span class="kbd" style="margin-left:6px">Space</span></button></div>`}`;
+  const clip = $('#clip');
+  if (note.audio_url) { clip.src = media(note.audio_url); }
+  $('#rv-play') && ($('#rv-play').onclick = () => clip.play());
+  $('#rv-clip') && ($('#rv-clip').onclick = () => { clip.currentTime = 0; clip.play(); });
+  if ((kind === 'listening' || kind === 'scene') && !shown) setTimeout(() => clip.play().catch(() => { }), 150);
+  if (shown && note.audio_url && kind !== 'listening' && kind !== 'scene') { clip.currentTime = 0; clip.play().catch(() => { }); }
+  $('#rv-show') && ($('#rv-show').onclick = reveal);
+  $$('[data-r]').forEach(b => b.onclick = () => rate(+b.dataset.r));
+}
+function reveal() { S.review.shown = true; drawCard(); }
+async function rate(n) {
+  const { card } = S.review.cur;
+  const before = await api('card_state', { card_id: card.id });
+  await api('answer', { card_id: card.id, rating: n, ms: Date.now() - S.review.start });
+  S.review.history.push({ card_id: card.id, ...before });
+  nextCard();
+}
+async function undo() {
+  const h = S.review.history.pop(); if (!h) return;
+  await api('undo_answer', { card_id: h.card_id, card_json: h.fsrs, due: h.due, state: h.state, reps: h.reps, first_review: h.first_review });
+  toast('Answer undone.');
+  nextCard();
+}
+document.addEventListener('keydown', e => {
+  if (S.page !== 'review' || !S.review?.cur?.card || e.target.closest('input,textarea') || $('.scrim')) return;
+  if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); if (!S.review.shown) reveal(); else rate(3); }
+  if (S.review.shown && ['1', '2', '3', '4'].includes(e.key)) rate(+e.key);
+  if (e.key === 'r') $('#clip').play();
+  if (e.key === 'z' && e.ctrlKey) undo();
+});
+
+// ================================================================ DECKS
+async function pageDecks() {
+  const navAt = S.nav;
+  const [decks, anki] = await Promise.all([api('decks'), api('anki_status')]);
+  S.decks = decks;
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
+    <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd">${icon('plus', 18)} New deck</button></div></div>
+    ${decks.length ? `<div class="grid cols-3">${decks.map(d => `<div class="card" style="cursor:pointer" data-d="${d.id}">
+      <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span><span class="spacer"></span>${d.anki_deck ? `<span class="tag accent">${icon('sync', 13)} Anki</span>` : ''}</div>
+      <h2 style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
+      <div class="row" style="margin-top:18px"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
+      <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
+      `<div class="card empty"><div class="big">🗂️</div>No decks yet. Add words from a song, or import an Anki deck.</div>`}
+    <div class="section-title">Anki</div>
+    <div class="card"><div class="row"><div><h2>${anki.ok ? 'Connected to Anki' : 'Anki isn\'t connected'}</h2>
+      <div class="muted">${anki.ok ? `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.` : 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.'}</div></div>
+      <span class="spacer"></span>${anki.ok ? `<button class="btn tonal" id="from-anki">${icon('download', 18)} Bring words from Anki</button>` : `<button class="btn" id="anki-retry">${icon('sync', 18)} Check again</button>`}</div></div>
+  </div>`;
+  $$('[data-d]').forEach(c => c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); });
+  $$('[data-review]').forEach(b => b.onclick = () => go('review', { deck: +b.dataset.review }));
+  $('#nd').onclick = newDeckSheet;
+  $('#imp').onclick = importApkg;
+  $('#anki-retry') && ($('#anki-retry').onclick = pageDecks);
+  $('#from-anki') && ($('#from-anki').onclick = () => fromAnkiSheet(anki.decks));
+}
+function newDeckSheet() {
+  let lang = S.boot.languages[0].code;
+  const sh = sheet(`<h2>New deck</h2><div class="stack" style="margin-top:14px"><div class="field"><label>Name</label><input class="input" id="n" placeholder="e.g. K-pop words"></div>
+    <div class="field"><label>Language</label>${langChips(lang, false, 'nl')}</div></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`);
+  bindChips(sh.el, '.nl .chip', b => lang = b.dataset.lang);
+  $('#n', sh.el).focus();
+  $('#ok', sh.el).onclick = async () => { const r = await call('create_deck', { name: $('#n', sh.el).value, lang }); sh.close(); go('deck', { id: r.id }); };
+}
+function mappingForm(model, root) {
+  const roles = [['word', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['example', 'Example sentence']];
+  root.innerHTML = `<div class="grid cols-2" style="margin-top:12px">${roles.map(([k, l]) => `<div class="field"><label>${l}</label><select class="input" data-role="${k}">
+      <option value="">—</option>${model.fields.map((f, i) => `<option value="${i}" ${model.mapping[k] === i ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="hint" style="margin-top:12px">Example: ${model.sample[0] ? esc(model.sample[0].slice(0, 4).filter(Boolean).join('  ·  ')) : ''}</div>`;
+  return () => Object.fromEntries($$('select[data-role]', root).map(s => [s.dataset.role, s.value === '' ? null : +s.value]));
+}
+function importApkg() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.apkg,.colpkg';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    toast('Reading the deck…');
+    const tok = await upload(f);
+    let p; try { p = await call('import_preview', { token: tok }); } catch (e) { return; }
+    if (!p.models.length) return toast('This deck has no notes.', 'bad');
+    let lang = p.lang || 'ko', model = p.models[0], getMap;
+    const decks = await api('decks');
+    const sh = sheet(`<h2>Import ${esc(p.name)}</h2><p class="muted">${plural(p.models.reduce((a, m) => a + m.count, 0), 'note')}. Pick which fields hold the word and its meaning.</p>
+      ${p.models.length > 1 ? `<div class="field" style="margin-top:12px"><label>Note type</label><select class="input" id="mdl">${p.models.map((m, i) => `<option value="${i}">${esc(m.name)} (${m.count})</option>`).join('')}</select></div>` : ''}
+      <div id="map"></div>
+      <div class="grid cols-2" style="margin-top:14px"><div class="field"><label>Language</label>${langChips(lang, false, 'il')}</div>
+      <div class="field"><label>Into</label><select class="input" id="tgt"><option value="">A new deck: ${esc(p.name.replace(/\.apkg$/i, ''))}</option>${decks.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div></div>
+      <div class="setting" style="margin-top:6px"><div><div class="t">Mark these words as known</div><div class="d">They won't be suggested as stand-out words in songs.</div></div><div class="c"><label class="switch"><input type="checkbox" id="mk" checked><span></span></label></div></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Import</button></div>`, { wide: true });
+    bindChips(sh.el, '.il .chip', b => lang = b.dataset.lang);
+    getMap = mappingForm(model, $('#map', sh.el));
+    $('#mdl', sh.el) && ($('#mdl', sh.el).onchange = e => { model = p.models[+e.target.value]; getMap = mappingForm(model, $('#map', sh.el)); });
+    $('#ok', sh.el).onclick = async () => {
+      const tgt = $('#tgt', sh.el).value;
+      const r = await call('import_commit', { token: tok, model_id: model.id, mapping: getMap(), lang, deck_id: tgt ? +tgt : null, deck_name: p.name.replace(/\.apkg$/i, ''), mark_known: $('#mk', sh.el).checked });
+      sh.close(); toast(`${plural(r.added, 'word')} imported.`); go('deck', { id: r.deck_id });
+    };
+  };
+  inp.click();
+}
+function fromAnkiSheet(ankiDecks) {
+  let lang = 'ko', info = null, getMap, model;
+  const sh = sheet(`<h2>Bring words from Anki</h2><p class="muted">Use a deck you already study in Anki, so the app knows which words you've learned.</p>
+    <div class="field" style="margin-top:14px"><label>Anki deck</label><select class="input" id="ad"><option value="">Pick a deck…</option>${ankiDecks.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+    <div id="ab"></div>`, { wide: true });
+  $('#ad', sh.el).onchange = async e => {
+    const deck = e.target.value; if (!deck) return;
+    $('#ab', sh.el).innerHTML = '<div class="faint" style="padding:14px">Reading the deck…</div>';
+    info = await call('anki_deck_fields', { deck });
+    if (!info.models.length) { $('#ab', sh.el).innerHTML = '<div class="faint" style="padding:14px">This deck is empty.</div>'; return; }
+    lang = info.lang || 'ko'; model = info.models[0];
+    $('#ab', sh.el).innerHTML = `${info.models.length > 1 ? `<div class="field" style="margin-top:12px"><label>Note type</label><select class="input" id="mdl">${info.models.map((m, i) => `<option value="${i}">${esc(m.name)} (${m.count})</option>`).join('')}</select></div>` : ''}
+      <div id="map"></div><div class="field" style="margin-top:14px"><label>Language</label>${langChips(lang, false, 'al')}</div>
+      <div class="field" style="margin-top:14px"><label>What to do</label><div class="seg" id="mode"><button class="on" data-m="known">Mark as known only</button><button data-m="cards">Copy into a deck here</button></div></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Go</button></div>`;
+    hydrate($('#ab', sh.el));
+    $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
+    bindChips(sh.el, '.al .chip', b => lang = b.dataset.lang);
+    $$('#mode button', sh.el).forEach(b => b.onclick = () => $$('#mode button', sh.el).forEach(x => x.classList.toggle('on', x === b)));
+    getMap = mappingForm(model, $('#map', sh.el));
+    $('#mdl', sh.el) && ($('#mdl', sh.el).onchange = ev => { model = info.models[+ev.target.value]; getMap = mappingForm(model, $('#map', sh.el)); });
+    $('#ok', sh.el).onclick = async () => {
+      const mode = $('#mode .on', sh.el).dataset.m;
+      const r = await call('anki_import', { deck, model: model.name, mapping: getMap(), lang, mode });
+      sh.close(); toast(mode === 'known' ? `${plural(r.words, 'word')} marked as known.` : `${plural(r.added, 'word')} copied.`); pageDecks();
+    };
+  };
+}
+
+async function pageDeck({ id }) {
+  const navAt = S.nav;
+  const decks = await api('decks');
+  const d = decks.find(x => x.id === id);
+  if (!d) return go('decks');
+  const notes = await api('deck_notes', { id });
+  S.deckNotes = notes; S.deckQ = S.deckQ || '';
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page"><div class="hero">
+      <button class="icon-btn" onclick="go('decks')" style="align-self:center">${icon('back')}</button>
+      <div><h1>${esc(d.name)}</h1><div class="sub"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang]}</span> ${plural(d.notes, 'word')} · ${d.new} new · ${d.due} due</div></div>
+      <div class="end"><button class="btn" id="sync">${icon('sync', 18)} Sync with Anki</button><button class="btn" id="exp">${icon('download', 18)} Export .apkg</button>
+      <button class="btn primary" id="rev" ${d.new + d.due ? '' : 'disabled'}>Review</button><button class="icon-btn" id="dmore">${icon('more')}</button></div></div>
+    <div class="card"><div class="row wrap"><div><h2>Card types</h2><div class="muted">Which cards each word gets.</div></div><span class="spacer"></span>
+      <div class="chips" id="kinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${d.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
+    <div class="card"><div class="row" style="margin-bottom:8px"><h2>Words</h2><span class="spacer"></span>
+      <div style="width:280px;position:relative"><input class="input" id="dq" placeholder="Search" value="${esc(S.deckQ)}" style="padding-left:46px"><span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span></div></div>
+      <div id="ntable"></div></div></div>`;
+  $('#rev').onclick = () => go('review', { deck: id });
+  $('#exp').onclick = async () => { const r = await call('export_deck', { id }); toast(`Saved ${plural(r.count, 'word')} to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); };
+  $('#sync').onclick = async () => {
+    $('#sync').disabled = true; $('#sync').innerHTML = `${icon('sync', 18)} Syncing…`;
+    try { const r = await call('anki_sync', { id }); toast(`Synced with "${r.deck}": ${r.sent} sent, ${r.updated} updated, ${r.pulled} brought back, ${r.known} known in Anki.`); pageDeck({ id }); }
+    catch (e) { $('#sync').disabled = false; $('#sync').innerHTML = `${icon('sync', 18)} Sync with Anki`; }
+  };
+  $('#dmore').onclick = e => menu(e.currentTarget, [
+    { icon: 'edit', label: 'Rename', run: async () => { const n = prompt('Deck name', d.name); if (n) { await call('update_deck', { id, name: n }); pageDeck({ id }); } } },
+    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: async () => { if (await confirmSheet('Delete this deck?', `${plural(d.notes, 'word')} and their review history are removed. This can't be undone.`, 'Delete', true)) { await call('delete_deck', { id }); go('decks'); } } }]);
+  $$('#kinds .chip').forEach(c => c.onclick = async () => {
+    c.classList.toggle('on');
+    const kinds = $$('#kinds .chip.on').map(x => x.dataset.k);
+    if (!kinds.length) { c.classList.add('on'); return toast('Keep at least one card type.'); }
+    await call('update_deck', { id, kinds });
+  });
+  $('#dq').oninput = e => { S.deckQ = e.target.value; drawNotes(d); };
+  drawNotes(d);
+}
+function strength(cards) {
+  const s = Math.max(0, ...cards.filter(c => c.reps).map(c => c.stability));
+  const lv = s >= 90 ? 5 : s >= 21 ? 4 : s >= 7 ? 3 : s >= 2 ? 2 : cards.some(c => c.reps) ? 1 : 0;
+  return `<span class="strength" title="${cards.some(c => c.reps) ? 'Remembered for about ' + Math.round(s) + ' days' : 'Not studied yet'}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+function drawNotes(d) {
+  const q = (S.deckQ || '').toLowerCase();
+  const list = S.deckNotes.filter(n => !q || (n.lemma + n.meaning + (n.reading || '')).toLowerCase().includes(q));
+  $('#ntable').innerHTML = list.length ? `<table class="table"><thead><tr><th>Word</th><th>Meaning</th><th>From</th><th>Strength</th><th></th></tr></thead><tbody>
+    ${list.map(n => `<tr data-n="${n.id}"><td style="width:22%"><div class="word" lang="${d.lang}">${esc(n.lemma)}</div><div class="faint" style="font-size:13px">${esc(n.reading || '')}</div></td>
+      <td><input class="cell-edit" data-f="meaning" value="${esc(n.meaning)}"></td>
+      <td style="width:22%" class="faint ellipsis">${esc(n.song_title || '')}</td>
+      <td style="width:90px">${strength(n.cards)}${n.cards.some(c => c.suspended === 1) ? ' <span class="tag">paused</span>' : ''}</td>
+      <td style="width:50px"><button class="icon-btn" data-more="${n.id}">${icon('more', 20)}</button></td></tr>`).join('')}</tbody></table>` :
+    `<div class="empty">${S.deckNotes.length ? 'No words match.' : 'No words yet. Open a song and add some.'}</div>`;
+  $$('.cell-edit').forEach(inp => inp.onchange = async () => { const id = +inp.closest('tr').dataset.n; await call('update_note', { id, [inp.dataset.f]: inp.value }); toast('Saved.'); });
+  $$('[data-more]').forEach(b => b.onclick = e => {
+    const n = S.deckNotes.find(x => x.id === +b.dataset.more);
+    const paused = n.cards.some(c => c.suspended === 1);
+    menu(e.currentTarget, [
+      { icon: 'edit', label: 'Edit', run: () => editNoteSheet(n, d) },
+      { icon: paused ? 'play' : 'pause', label: paused ? 'Resume' : 'Pause (skip in reviews)', run: async () => { await call('suspend_cards', { ids: n.cards.filter(c => c.suspended !== 2).map(c => c.id), on: !paused }); pageDeck({ id: d.id }); } },
+      { icon: 'undo', label: 'Start over (forget progress)', run: async () => { await call('reset_cards', { note_ids: [n.id] }); pageDeck({ id: d.id }); } },
+      ...(n.song_id ? [{ icon: 'music', label: 'Open the song', run: () => go('song', { id: n.song_id }) }] : []),
+      '-', { icon: 'trash', label: 'Delete', danger: true, run: async () => { await call('delete_notes', { ids: [n.id] }); pageDeck({ id: d.id }); } }]);
+  });
+}
+function editNoteSheet(n, d) {
+  const f = [['lemma', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['pos', 'Part of speech'], ['example', 'Example (lyric line)'], ['example_reading', 'Example reading']];
+  const sh = sheet(`<h2>Edit word</h2><div class="stack" style="margin-top:14px">${f.map(([k, l]) => `<div class="field"><label>${l}</label><input class="input" data-f="${k}" value="${esc(n[k] || '')}" ${['lemma', 'example'].includes(k) ? `lang="${d.lang}"` : ''}></div>`).join('')}</div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
+  $('#ok', sh.el).onclick = async () => { const v = Object.fromEntries($$('[data-f]', sh.el).map(i => [i.dataset.f, i.value])); await call('update_note', { id: n.id, ...v }); sh.close(); pageDeck({ id: d.id }); };
+}
+
+// ================================================================ STATS
+async function pageStats() {
+  const navAt = S.nav;
+  const st = await api('stats');
+  const max = Math.max(1, ...st.days.map(d => d.reviews));
+  const fmax = Math.max(1, ...st.forecast.map(d => d.due));
+  const hmax = Math.max(1, ...st.heat.map(d => d.n));
+  const dayName = iso => new Date(iso + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' });
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Progress</h1><div class="sub">Every word you learn from a song counts.</div></div></div>
+    <div class="grid cols-3">
+      <div class="card"><div class="stat-big">${st.streak}</div><div class="stat-label">${st.streak === 1 ? 'day' : 'days'} in a row · best ${st.best_streak}</div></div>
+      <div class="card"><div class="stat-big">${st.today.reviews}</div><div class="stat-label">reviews today · ${st.today.minutes} min · ${st.reviews} in total</div></div>
+      <div class="card"><div class="stat-big">${st.accuracy == null ? '—' : Math.round(st.accuracy * 100) + '%'}</div><div class="stat-label">answers remembered</div></div>
+    </div>
+    <div class="section-title">Languages</div>
+    <div class="grid cols-3">${st.langs.map(l => `<div class="card"><div class="row"><h2 lang="${l.lang}">${LANG_LABEL[l.lang]}</h2><span class="faint">${LANG_NAME[l.lang]}</span><span class="spacer"></span>
+      <button class="btn small" data-known="${l.lang}">Known words</button></div>
+      <div class="kpis" style="gap:24px;margin-bottom:4px"><div><div class="stat-big" style="font-size:30px">${l.learning}</div><div class="stat-label">learning</div></div>
+      <div><div class="stat-big" style="font-size:30px">${l.mature}</div><div class="stat-label">well learned</div></div>
+      <div><div class="stat-big" style="font-size:30px">${l.known}</div><div class="stat-label">known</div></div>
+      <div><div class="stat-big" style="font-size:30px">${l.songs}</div><div class="stat-label">songs</div></div></div></div>`).join('')}</div>
+    <div class="grid cols-2" style="margin-top:14px">
+      <div class="card"><h2>Last 30 days</h2><div class="muted">Reviews per day</div>
+        <div class="bars">${st.days.map(d => `<div class="b ${d.reviews ? '' : 'zero'}" style="height:${(d.reviews / max) * 100}%" data-tip="${d.day}: ${d.reviews} reviews"></div>`).join('')}</div></div>
+      <div class="card"><h2>Coming up</h2><div class="muted">Cards due in the next 2 weeks</div>
+        <div class="bars">${st.forecast.map(d => `<div class="b ${d.due ? '' : 'zero'}" style="height:${(d.due / fmax) * 100}%" data-tip="${d.day}: ${d.due} due"></div>`).join('')}</div>
+        <div class="row faint" style="font-size:12px;margin-top:6px">${st.forecast.map((d, i) => `<span style="flex:1;text-align:center">${i % 2 ? '' : dayName(d.day)}</span>`).join('')}</div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>Study calendar</h2><div class="muted">The last 20 weeks — darker days had more reviews</div>
+      <div class="heat">${st.heat.map(d => `<i style="--a:${d.n ? Math.min(1, .25 + d.n / hmax * .75) : 0}" data-tip="${d.day}: ${d.n} reviews"></i>`).join('')}</div></div>
+    <div class="grid cols-2" style="margin-top:14px">
+      <div class="card"><h2>Words per song</h2><div class="muted">Saved words, and how many are well learned</div>
+        ${st.songs.length ? st.songs.map(x => `<div class="list-row click" data-song="${esc(x.song_id)}"><div class="mini-cover" style="${x.cover ? `background-image:url('${media(x.cover)}')` : ''}"></div>
+          <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(x.title)}</b> <span class="faint">${esc(x.artist || '')}</span></div>
+          <div class="meter"><span style="width:${x.words ? x.mature / x.words * 100 : 0}%"></span></div></div><span class="faint mono">${x.mature}/${x.words}</span></div>`).join('') : '<div class="faint" style="margin-top:12px">Words you save from songs show up here.</div>'}</div>
+      <div class="card"><h2>Tricky words</h2><div class="muted">Forgotten most often in the last 2 months</div>
+        ${st.hard.length ? st.hard.map(h => `<div class="list-row"><b lang="${h.lang}" style="font-size:18px">${esc(h.lemma)}</b><span class="faint">${esc(h.reading || '')}</span>
+          <span class="ellipsis" style="flex:1">${esc(h.meaning || '')}</span><span class="tag warn">${plural(h.misses, 'miss', 'misses')}</span></div>`).join('') : '<div class="faint" style="margin-top:12px">Nothing yet — nice.</div>'}</div>
+    </div></div>`;
+  $$('[data-song]').forEach(r => r.onclick = () => go('song', { id: r.dataset.song }));
+  $$('[data-known]').forEach(b => b.onclick = () => knownSheet(b.dataset.known));
+}
+async function knownSheet(lang) {
+  let status = 'known';
+  const sh = sheet(`<h2>${LANG_NAME[lang]} words</h2><div class="seg" style="margin:12px 0" id="ks"><button class="on" data-s="known">Known</button><button data-s="ignored">Ignored</button></div><div id="kl" class="list" style="max-height:55vh;overflow-y:auto"></div>
+    <div class="actions"><button class="btn" data-close>Close</button></div>`);
+  const draw = async () => {
+    const rows = await api('known_words', { lang, status });
+    $('#kl', sh.el).innerHTML = rows.length ? rows.map(r => `<div class="list-row"><span style="font-size:18px" lang="${lang}">${esc(r.lemma)}</span><span class="spacer"></span><button class="btn small" data-k="${esc(r.lemma)}">Unmark</button></div>`).join('') : '<div class="empty">None yet.</div>';
+    $$('[data-k]', sh.el).forEach(b => b.onclick = async () => { await call('set_word_status', { lang, lemmas: [b.dataset.k], status: 'new' }); draw(); });
+  };
+  $$('#ks button', sh.el).forEach(b => b.onclick = () => { status = b.dataset.s; $$('#ks button', sh.el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  draw();
+}
+
+// ================================================================ SETTINGS
+async function reloadBoot() { S.boot = await api('boot'); applyTheme(); }
+async function pageSettings() {
+  const st = S.boot.settings, gpu = S.boot.gpu;
+  const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;
+  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Settings</h1></div></div>
+    <div class="section-title">Look</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+      <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Dark' }[t]}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Colour</div></div><div class="c" id="accent">${['blue', 'violet', 'green', 'coral', 'gold'].map(a => `<button data-v="${a}" title="${a}" style="width:34px;height:34px;border-radius:50%;border:3px solid ${st.accent === a ? 'var(--text)' : 'transparent'};cursor:pointer;background:${{ blue: '#3e7bfa', violet: '#7c5cf5', green: '#1ca46b', coral: '#f2665a', gold: '#d6930f' }[a]}"></button>`).join('')}</div></div>
+      <div class="setting"><div><div class="t">Text size</div><div class="d">Lyrics and cards</div></div><div class="c" style="width:260px"><input type="range" min="80" max="140" step="5" value="${st.font_size}" id="fs"><span class="mono" id="fsv" style="width:46px">${st.font_size}%</span></div></div>
+    </div>
+    <div class="section-title">Lyrics</div>
+    <div class="card">
+      ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code] || l.name}</span></div><div class="d">${hasRuby(l.code) ? (l.code === 'zh' ? 'Pinyin' : 'Furigana') + ' above the words, and ' : ''}${{ ko: 'Revised Romanization', ja: 'rōmaji', zh: 'pinyin' }[l.code] || 'romanization'} under each line. The buttons by the player change them too.</div></div>
+        <div class="c">${hasRuby(l.code) ? `<label class="row faint" style="gap:8px">${l.code === 'zh' ? 'Pinyin' : 'Furigana'} <label class="switch"><input type="checkbox" data-rdg="${l.code}:ruby" ${rdg(l.code, 'ruby') ? 'checked' : ''}><span></span></label></label>` : ''}
+        <label class="row faint" style="gap:8px;margin-left:14px">Romanization <label class="switch"><input type="checkbox" data-rdg="${l.code}:ro" ${rdg(l.code, 'ro') ? 'checked' : ''}><span></span></label></label></div></div>`).join('')}
+      <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
+      <div class="setting"><div><div class="t">Look for synced lyrics on LRCLIB</div><div class="d">After a transcription, tell me when LRCLIB has the song's lyrics</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
+    </div>
+    <div class="section-title">Lyrics sites</div>
+    <div class="card"><div class="muted" style="margin:4px 4px 10px">Searched from a song's Lyrics → Lyrics sites. Sites change their pages and some turn away automatic visits, so switch off the ones that don't work for you, and add the ones you use.</div>
+      <div id="sites"></div><div class="row" style="margin-top:12px"><button class="btn tonal" id="site-add">${icon('plus', 18)} Add a site</button><button class="btn" id="site-reset">Restore the suggestions</button></div></div>
+    <div class="section-title">Transcription</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">Speech model</div><div class="d">Downloads once, the first time it's used</div></div><div class="c"><select class="input" id="model" style="width:390px">${S.boot.models.map(m => `<option value="${m.id}" ${m.id === st.model ? 'selected' : ''}>${modelLabel(m)}</option>`).join('')}</select></div></div>
+      <div class="setting"><div><div class="t">Songs at a time</div><div class="d">One at a time finishes each song sooner; the rest wait in line (their audio still downloads meanwhile). Several at once share the processor, so each one takes longer.</div></div>
+        <div class="c"><div class="seg" id="parallel">${[1, 2, 3].map(n => `<button data-v="${n}" class="${(+st.parallel || 1) === n ? 'on' : ''}">${n === 1 ? 'One at a time' : n + ' at once'}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Graphics card</div><div class="d">${gpu.ready ? 'NVIDIA support is installed. Transcriptions use the graphics card when it can.' : gpu.nvidia ? 'An NVIDIA card was found. Setting it up (about 1.5 GB) makes transcriptions and clean vocals several times faster.' : 'Transcription runs on the processor. NVIDIA cards can be set up for speed.'}</div><div class="d" id="gpu-step"></div></div>
+        <div class="c">${gpu.ready ? `<div class="seg" id="gpu">${['auto', 'off'].map(v => `<button data-v="${v}" class="${(st.gpu || 'auto') === v ? 'on' : ''}">${v === 'auto' ? 'Use it' : 'Don\'t use it'}</button>`).join('')}</div>` : `<button class="btn tonal" id="gpu-install" ${gpu.busy ? 'disabled' : ''}>${icon('chip', 18)} Set up graphics card</button>`}</div></div>
+      <div class="setting"><div><div class="t">Clean vocals</div><div class="d">Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. Needs a powerful graphics card to be fast (an NVIDIA card set up above); on the processor it works, but much more slowly.</div><div class="d" id="voc-step"></div></div>
+        <div class="c" id="voc-c"></div></div>
+    </div>
+    <div class="section-title">Video</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
+      <div class="setting"><div><div class="t">Open songs in</div><div class="d">Each song can switch with its Video / Audio button</div></div><div class="c"><div class="seg" id="song-view">${[['video', 'Video'], ['audio', 'Audio']].map(([k, l]) => `<button data-v="${k}" class="${(st.song_view || 'video') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Video quality</div><div class="d">For songs and clips. Higher looks better and takes more space</div></div><div class="c"><div class="seg" id="vq">${[480, 720, 1080].map(q => `<button data-v="${q}" class="${+st.video_quality === q ? 'on' : ''}">${q}p</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Use people-made subtitles when a video has them</div><div class="d">More accurate than writing them down from the sound, and already timed</div></div><div class="c">${sw('prefer_subs', st.prefer_subs)}</div></div>
+      <div class="setting"><div><div class="t">Show English line by line</div><div class="d">When the video comes with English subtitles. Also with T while watching.</div></div><div class="c">${sw('show_translation', st.show_translation)}</div></div>
+      <div class="setting"><div><div class="t">Pause after each line</div><div class="d">Also with P while watching</div></div><div class="c">${sw('auto_pause', st.auto_pause)}</div></div>
+      <div class="setting"><div><div class="t">Jellyfin</div><div class="d">Your server's address and an API key (Jellyfin Dashboard → API Keys)</div></div>
+        <div class="c"><input class="input" id="jf-url" value="${esc(st.jellyfin_url)}" placeholder="http://192.168.1.10:8096" style="width:230px"><input class="input" id="jf-key" value="${esc(st.jellyfin_key)}" placeholder="API key" style="width:200px" type="password"><button class="btn" id="jf-test">Test</button></div></div>
+    </div>
+    <div class="section-title">Translations</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Translate into</div></div><div class="c"><div class="seg" id="dl-target">${[['EN-US', 'English'], ['EN-GB', 'English (UK)'], ['FR', 'French']].map(([k, l]) => `<button data-v="${k}" class="${st.deepl_target === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Translate new songs and clips automatically</div><div class="d">Off: translate a song when you pick a service on its Translation button</div></div><div class="c">${sw('deepl_auto', st.deepl_auto)}</div></div>
+    </div>
+    <div class="card">
+      <h2>Local AI</h2><div class="muted" style="font-size:13.5px">Free and private: an AI model runs on your PC through Ollama, using your graphics card. Gives the most natural phrasing; slower than the online services.</div>
+      <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">Checking…</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
+      <div class="setting"><div><div class="t">Model</div><div class="d">qwen3:8b (about 5 GB) is a good balance; qwen3:14b is better and needs more graphics memory</div></div>
+        <div class="c"><input class="input" id="llm-model" value="${esc(st.llm_model || 'qwen3:8b')}" list="llm-models" style="width:200px"><datalist id="llm-models"><option value="qwen3:8b"><option value="qwen3:14b"><option value="qwen3:4b"></datalist></div></div>
+    </div>
+    <div class="card">
+      <h2>Microsoft Translator</h2><div class="muted" style="font-size:13.5px">Free plan: 2 million characters a month. Create a Translator resource (Free F0 tier) in the Azure portal, then copy a key and its location from Keys and Endpoint.</div>
+      <div class="setting"><div><div class="t">Key and region</div><div class="d" id="ms-state"></div></div>
+        <div class="c"><input class="input" id="ms-key" type="password" value="${esc(st.ms_key)}" placeholder="Key" style="width:240px"><input class="input" id="ms-region" value="${esc(st.ms_region)}" placeholder="Region, e.g. westeurope" style="width:180px"><button class="btn" id="ms-test">Test</button></div></div>
+    </div>
+    <div class="card">
+      <h2>DeepL</h2><div class="muted" style="font-size:13.5px">The free API Developer plan gives 1,000,000 characters in total (one time).</div>
+      <div class="setting"><div><div class="t">API key</div><div class="d" id="dl-usage"></div></div>
+        <div class="c"><input class="input" id="dl-key" type="password" value="${esc(st.deepl_key)}" placeholder="xxxxxxxx-…:fx" style="width:300px"><button class="btn" id="dl-test">Test</button></div></div>
+    </div>
+    <div class="section-title">Stand-out words</div>
+    <div class="card">
+      ${S.boot.languages.map(l => `<div class="setting"><div><div class="t"><span lang="${l.code}">${l.native}</span> level</div></div><div class="c"><select class="input" data-level="${l.code}" style="width:330px">${S.boot.levels.map(([k, lab]) => `<option value="${k}" ${st.level[l.code] === k ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></div></div>`).join('')}
+      <div class="setting"><div><div class="t">Words to pick per song</div></div><div class="c" style="width:260px"><input type="range" min="4" max="30" value="${st.picks}" id="picks"><span class="mono" id="pv" style="width:30px">${st.picks}</span></div></div>
+      <div class="setting"><div><div class="t">Suggest names</div><div class="d">People and places mentioned in songs</div></div><div class="c">${sw('include_names', st.include_names)}</div></div>
+    </div>
+    <div class="section-title">Review</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">New cards per day</div></div><div class="c" style="width:260px"><input type="range" min="0" max="100" step="5" value="${st.new_per_day}" id="npd"><span class="mono" id="npdv" style="width:30px">${st.new_per_day}</span></div></div>
+      <div class="setting"><div><div class="t">Space out cards of the same word</div><div class="d">Once you've seen a word today, its other cards (other card types, other lyrics it was saved from) wait until tomorrow.</div></div><div class="c">${sw('bury_siblings', st.bury_siblings !== false)}</div></div>
+      <div class="setting"><div><div class="t">How much to remember</div><div class="d">Higher means more reviews. 90% is a good balance.</div></div><div class="c" style="width:260px"><input type="range" min="80" max="97" value="${Math.round(st.retention * 100)}" id="ret"><span class="mono" id="retv" style="width:40px">${Math.round(st.retention * 100)}%</span></div></div>
+      <div class="setting"><div><div class="t">Card types for new decks</div></div><div class="c"><div class="chips" id="defkinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${st.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
+    </div>
+    <div class="section-title">Anki</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">AnkiConnect address</div><div class="d">Anki needs to be open with the AnkiConnect add-on</div></div><div class="c"><input class="input" id="aurl" value="${esc(st.anki_url)}" style="width:260px"><button class="btn" id="atest">Test</button></div></div>
+      <div class="setting"><div><div class="t">Count a word as known in Anki after</div><div class="d">Used when syncing and when bringing words from Anki</div></div><div class="c"><select class="input" id="akd" style="width:160px">${[7, 14, 21, 30, 60].map(n => `<option ${+st.anki_known_days === n ? 'selected' : ''} value="${n}">${n} days</option>`).join('')}</select></div></div>
+      <div class="setting"><div><div class="t">Save exported decks to</div><div class="d mono">${esc(st.export_folder || 'Downloads')}</div></div><div class="c"><button class="btn" id="expf">${icon('folder', 18)} Change</button></div></div>
+    </div>
+    <div class="section-title">Dictionaries</div>
+    <div class="card">
+      ${Object.entries(S.boot.dicts).map(([c, d]) => `<div class="setting"><div style="min-width:0"><div class="t"><span lang="${c}">${LANG_LABEL[c]}</span> <span class="faint" style="font-weight:500">${LANG_NAME[c]}</span></div>
+        <div class="d">Built in: ${d.installed ? `${esc(d.source)} · ${(d.entries || 0).toLocaleString()} entries` : 'missing'}</div>
+        <div class="d">${d.extra ? `Looked up first: ${esc(d.extra.source)} · ${(d.extra.entries || 0).toLocaleString()} entries` : 'Add the Wiktionary dictionary for fuller meanings' + (c === 'ko' ? ' (recommended for Korean)' : '') + '.'}</div>
+        <div class="d" id="dict-step-${c}"></div></div>
+        <div class="c">${d.extra ? `<button class="btn small" data-dict-rm="${c}">Remove</button>` : `<button class="btn small tonal" data-dict-dl="${c}">${icon('download', 16)} Wiktionary</button>`}
+          <button class="btn small" data-dict-imp="${c}" title="Import a Yomitan dictionary (.zip)">${icon('upload', 16)} Yomitan .zip</button></div></div>`).join('')}
+    </div>
+    <div class="section-title">About</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">Lyricards ${S.boot.version}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
+      <div class="setting"><div><div class="t">Downloader (yt-dlp)</div><div class="d" id="ytv">Sites change often; if songs stop downloading, update it.</div></div><div class="c"><button class="btn small" id="ytu">${icon('download', 16)} Update</button></div></div>
+      <div class="setting"><div><div class="t">Something not working?</div><div class="d">Copy a report (versions and the end of the log — no keys or personal paths) to paste into a bug report.</div></div><div class="c"><button class="btn small" id="rep">Copy a report</button><button class="btn small" id="logs">Open the log</button></div></div>
+      <div class="setting"><div><div class="t">Free and open source</div><div class="d">Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.</div></div><div class="c"><button class="btn small" id="gh">GitHub</button></div></div>
+      <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries Lyricards is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
+      <div class="setting"><div><div class="t">Welcome tour</div><div class="d">The first-run setup: languages, speech model, translations.</div></div><div class="c"><button class="btn small" id="tour">Run it again</button></div></div>
+      <div class="faint" style="font-size:13px;margin-top:10px">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
+      <div class="faint" style="font-size:13px;margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
+  </div>`;
+  const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
+  $$('#theme button').forEach(b => b.onclick = () => { $$('#theme button').forEach(x => x.classList.toggle('on', x === b)); save({ theme: b.dataset.v }); });
+  $$('#accent button').forEach(b => b.onclick = async () => { await save({ accent: b.dataset.v }); pageSettings(); });
+  $$('[data-s]').forEach(i => i.onchange = () => save({ [i.dataset.s]: i.checked }));
+  $('#ui-lang').onchange = async e => { await save({ ui_lang: e.target.value }); location.reload(); };
+  drawSites();
+  api('ytdlp_version').then(r => { if (r.version && $('#ytv')) $('#ytv').textContent = `Version ${r.version}. Sites change often; if songs stop downloading, update it.`; });
+  $('#ytu').onclick = async () => { const b = $('#ytu'); b.disabled = true; b.textContent = 'Updating…'; const r = await call('update_ytdlp'); b.disabled = false; b.innerHTML = `${icon('download', 16)} Update`; if (r) { $('#ytv').textContent = `Version ${r.version}. ${r.message}`; toast(r.message); } };
+  $('#upd').onclick = () => checkUpdate(true);
+  $('#rep').onclick = async () => { const r = await api('problem_report'); try { await navigator.clipboard.writeText(r.text); toast('Report copied. Paste it into your bug report.'); } catch { sheet(`<h2>Problem report</h2><textarea class="input" style="min-height:360px" readonly>${esc(r.text)}</textarea><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); } };
+  $('#logs').onclick = () => api('open_logs');
+  $('#tour').onclick = () => setupWizard();
+  $('#gh').onclick = () => api('open_url', { url: 'https://github.com/Skyl3t-tech/lyricards' });
+  $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };
+  $('#site-add').onclick = () => siteSheet();
+  $('#site-reset').onclick = async () => { S.boot.settings = await api('settings_update', { values: { lyric_sites: null } }); drawSites(); };
+  $$('[data-rdg]').forEach(i => i.onchange = () => { const [l, k] = i.dataset.rdg.split(':'); setRdg(l, k, i.checked); });
+  const slider = (id, out, key, f = x => +x, label = x => x) => { $(id).oninput = e => $(out).textContent = label(e.target.value); $(id).onchange = e => save({ [key]: f(e.target.value) }); };
+  slider('#fs', '#fsv', 'font_size', x => +x, x => x + '%');
+  slider('#picks', '#pv', 'picks');
+  slider('#npd', '#npdv', 'new_per_day');
+  slider('#ret', '#retv', 'retention', x => x / 100, x => x + '%');
+  $('#model').onchange = e => save({ model: e.target.value });
+  const showUsage = async () => { if (!S.boot.settings.deepl_key) return; const u = await api('deepl_usage'); $('#dl-usage').textContent = u.ok ? `This month: ${u.used.toLocaleString()} of ${u.limit.toLocaleString()} characters used.` : u.error; };
+  $('#dl-key').onchange = async e => { await save({ deepl_key: e.target.value.trim() }); showUsage(); };
+  $('#dl-test').onclick = async () => { await save({ deepl_key: $('#dl-key').value.trim() }); const u = await api('deepl_usage'); toast(u.ok ? 'DeepL is connected.' : u.error, u.ok ? '' : 'bad'); showUsage(); };
+  $$('#dl-target button').forEach(b => b.onclick = () => { $$('#dl-target button').forEach(x => x.classList.toggle('on', x === b)); save({ deepl_target: b.dataset.v }); });
+  showUsage();
+  $$('#tr-def button').forEach(b => b.onclick = () => { $$('#tr-def button').forEach(x => x.classList.toggle('on', x === b)); save({ tr_default: b.dataset.v }); });
+  $('#ms-test').onclick = async () => { await save({ ms_key: $('#ms-key').value.trim(), ms_region: $('#ms-region').value.trim() }); const r = await api('ms_test'); $('#ms-state').textContent = r.ok ? `Connected. 안녕하세요 → "${r.sample}"` : r.error; toast(r.ok ? 'Microsoft Translator is connected.' : r.error, r.ok ? '' : 'bad'); };
+  $('#ms-key').onchange = e => save({ ms_key: e.target.value.trim() });
+  $('#ms-region').onchange = e => save({ ms_region: e.target.value.trim() });
+  $('#llm-model').onchange = async e => { await save({ llm_model: e.target.value.trim() || 'qwen3:8b' }); drawLlm(); };
+  drawLlm();
+  $$('#song-view button').forEach(b => b.onclick = () => { $$('#song-view button').forEach(x => x.classList.toggle('on', x === b)); save({ song_view: b.dataset.v }); });
+  $$('#vq button').forEach(b => b.onclick = () => { $$('#vq button').forEach(x => x.classList.toggle('on', x === b)); save({ video_quality: +b.dataset.v }); });
+  $('#jf-url').onchange = e => save({ jellyfin_url: e.target.value.trim() });
+  $('#jf-key').onchange = e => save({ jellyfin_key: e.target.value.trim() });
+  $('#jf-test').onclick = async () => { await save({ jellyfin_url: $('#jf-url').value.trim(), jellyfin_key: $('#jf-key').value.trim() }); const r = await api('jellyfin_test'); toast(r.ok ? `Connected to ${r.name} (Jellyfin ${r.version}).` : r.error, r.ok ? '' : 'bad'); };
+  $$('#parallel button').forEach(b => b.onclick = () => { $$('#parallel button').forEach(x => x.classList.toggle('on', x === b)); save({ parallel: +b.dataset.v }); });
+  $$('[data-level]').forEach(s => s.onchange = () => save({ level: { ...S.boot.settings.level, [s.dataset.level]: s.value } }));
+  $$('#defkinds .chip').forEach(c => c.onclick = () => { c.classList.toggle('on'); save({ kinds: $$('#defkinds .chip.on').map(x => x.dataset.k) }); });
+  drawVocals();
+  $('#gpu-install') && ($('#gpu-install').onclick = async () => { await call('install_gpu'); $('#gpu-install').disabled = true; $('#gpu-step').textContent = 'Starting…'; });
+  $$('#gpu button').forEach(b => b.onclick = () => { $$('#gpu button').forEach(x => x.classList.toggle('on', x === b)); save({ gpu: b.dataset.v }); });
+  $('#aurl').onchange = e => save({ anki_url: e.target.value.trim() });
+  $('#akd').onchange = e => save({ anki_known_days: +e.target.value });
+  $('#atest').onclick = async () => { await save({ anki_url: $('#aurl').value.trim() }); const r = await api('anki_status'); toast(r.ok ? `Connected (AnkiConnect ${r.version}).` : r.error, r.ok ? '' : 'bad'); };
+  $$('[data-dict-dl]').forEach(b => b.onclick = async () => { await call('dict_download', { lang: b.dataset.dictDl }); b.disabled = true; $('#dict-step-' + b.dataset.dictDl).textContent = 'Starting…'; });
+  $$('[data-dict-rm]').forEach(b => b.onclick = async () => { await call('dict_remove', { lang: b.dataset.dictRm }); await reloadBoot(); pageSettings(); });
+  $$('[data-dict-imp]').forEach(b => b.onclick = () => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip';
+    inp.onchange = async () => { const f = inp.files[0]; if (!f) return; $('#dict-step-' + b.dataset.dictImp).textContent = 'Building the dictionary…';
+      const tok = await upload(f); try { const r = await call('dict_import', { token: tok, lang: b.dataset.dictImp }); toast(`Dictionary added: ${r.entries.toLocaleString()} entries.`); await reloadBoot(); pageSettings(); } catch (e) { $('#dict-step-' + b.dataset.dictImp).textContent = ''; } };
+    inp.click(); });
+  $('#expf').onclick = async () => { const f = await api('pick_folder'); if (f) { await save({ export_folder: f }); pageSettings(); } };
+}
+
+// ================================================================ start
+(async function start() {
+  hydrate();
+  try { await reloadBoot(); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); } catch (e) { document.body.innerHTML = `<div class="empty">Couldn't start: ${esc(e.message)}</div>`; return; }
+  connectEvents();
+  const origGo = go;
+  window.go = (p, params) => { S.prevPage = S.page !== 'song' ? S.page : S.prevPage; origGo(p, params); };
+  go('home');
+  refreshBadge();
+  if (!S.boot.settings.setup_done) setupWizard();
+  else if (S.boot.settings.update_check) checkUpdate(false);
+})();
+
+async function checkUpdate(manual) {
+  if (!manual) { const last = +localStorage.getItem('lyricards-upd') || 0; if (Date.now() - last < 86400000) return; localStorage.setItem('lyricards-upd', Date.now()); }
+  try {
+    const r = await api('check_update');
+    if (r.newer) toast(`Lyricards ${r.latest} is available.`, '', { label: 'Get it', run: () => api('open_url', { url: r.url }) }, 8000);
+    else if (manual) { toast(r.url ? 'You have the latest version.' : 'Update checks start once the app is published.'); }
+  } catch (e) { if (manual) toast(e.message, 'bad'); }
+}
+
+// ---------- first run ----------
+const UI_LANGS = [['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['es', 'Español']];
+async function setupWizard() {
+  const st = S.boot.settings;
+  let step = 0;
+  const steps = ['welcome', 'levels', 'model', 'translate', 'done'];
+  const save = v => api('settings_update', { values: v }).then(x => S.boot.settings = x);
+  const sh = sheet('<div id="wz"></div>', { wide: true, onClose: () => save({ setup_done: true }) });
+  const nav = (back = true, next = 'Next') => `<div class="actions">${back && step ? '<button class="btn" id="wb">Back</button>' : '<button class="btn" id="wskip">Skip setup</button>'}<button class="btn primary" id="wn">${next}</button></div>
+    <div class="row" style="justify-content:center;gap:6px;margin-top:6px">${steps.map((_, i) => `<i style="width:8px;height:8px;border-radius:4px;background:${i === step ? 'var(--accent)' : 'var(--line)'}"></i>`).join('')}</div>`;
+  const draw = async () => {
+    const box = $('#wz', sh.el), k = steps[step];
+    if (k === 'welcome') box.innerHTML = `<div style="font-size:44px">歌</div><h2>Welcome to Lyricards</h2>
+      <p class="muted">Learn Korean, Japanese and Chinese from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
+      <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>${nav()}`;
+    if (k === 'levels') box.innerHTML = `<h2>Your level</h2><p class="muted">Stand-out words are picked for your level, so each song suggests words worth learning. You can change it any time.</p>
+      <div class="stack" style="margin-top:14px">${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code]}</span></div></div>
+        <div class="c"><div class="seg" data-lv="${l.code}">${S.boot.levels.map(([v, label]) => `<button data-v="${v}" class="${(st.level?.[l.code] || 'beginner') === v ? 'on' : ''}">${label.split(' — ')[0]}</button>`).join('')}</div></div></div>`).join('')}</div>${nav()}`;
+    if (k === 'model') {
+      const ms = await api('model_status');
+      box.innerHTML = `<h2>Speech model</h2><p class="muted">It writes down the lyrics of each song, on your computer. It downloads once; until then the first song takes longer.</p>
+        <div class="stack" style="margin-top:14px">${S.boot.models.map(m => `<label class="setting" style="cursor:pointer"><div><div class="t">${modelLabel(m)}</div></div><div class="c">${ms.have.includes(m.id) ? '<span class="tag good">Downloaded</span>' : ''}<input type="radio" name="wm" value="${m.id}" ${st.model === m.id ? 'checked' : ''}></div></label>`).join('')}</div>
+        <div class="row" style="margin-top:12px"><button class="btn tonal" id="wdl">${icon('download', 18)} Download it now</button><span class="faint" id="wdls">${ms.busy ? 'Downloading…' : ''}</span></div>
+        ${S.boot.gpu.nvidia && !S.boot.gpu.ready ? '<div class="hint" style="margin-top:12px">You have an NVIDIA graphics card: Settings → Transcription can set it up to transcribe several times faster.</div>' : ''}
+        <label class="setting" style="cursor:pointer;margin-top:14px"><div><div class="t">Clean vocals</div><div class="d">Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. Needs a powerful graphics card to be fast; on the processor it works, but much more slowly. You can change this later in Settings.</div><div class="d" id="wvoc-step"></div></div>
+          <div class="c"><input type="checkbox" id="wvoc" ${st.clean_vocals ? 'checked' : ''}></div></label>${nav()}`;
+      $('#wvoc', box).onchange = async e => { await save({ clean_vocals: e.target.checked }); if (e.target.checked) { const v = await api('vocals_status'); if (!v.have) { api('download_vocal_model'); $('#wvoc-step', box).textContent = tr('Starting…'); } } };
+      $$('[name=wm]', box).forEach(r => r.onchange = () => save({ model: r.value }));
+      $('#wdl', box).onclick = () => { api('download_model', { name: $('[name=wm]:checked', box).value }); $('#wdls', box).textContent = 'Starting…'; };
+    }
+    if (k === 'translate') {
+      const llm = await api('llm_status').catch(() => ({}));
+      box.innerHTML = `<h2>Translations</h2><p class="muted">Lines can be translated by a free AI running on your computer (Ollama), or by DeepL or Microsoft with a key from their websites. Each song can switch.</p>
+        <div class="stack" style="margin-top:14px">
+          <label class="setting" style="cursor:pointer"><div><div class="t">Local AI (Ollama)</div><div class="d">${llm.running ? 'Ollama is running on this computer.' : 'Free and private. Install Ollama from ollama.com, then pick a model in Settings → Translations.'}</div></div><div class="c"><input type="radio" name="wt" value="llm" ${st.tr_default === 'llm' ? 'checked' : ''}></div></label>
+          <label class="setting" style="cursor:pointer"><div><div class="t">DeepL</div><div class="d">Natural translations. Needs a DeepL API key (Settings → Translations).</div></div><div class="c"><input type="radio" name="wt" value="deepl" ${st.tr_default === 'deepl' ? 'checked' : ''}></div></label>
+          <label class="setting" style="cursor:pointer"><div><div class="t">Microsoft Translator</div><div class="d">Needs a key from Azure (Settings → Translations).</div></div><div class="c"><input type="radio" name="wt" value="ms" ${st.tr_default === 'ms' ? 'checked' : ''}></div></label>
+        </div><div class="faint" style="margin-top:10px;font-size:13px">Songs whose videos have English subtitles use those, whatever you pick here.</div>${nav()}`;
+      $$('[name=wt]', box).forEach(r => r.onchange = () => save({ tr_default: r.value }));
+    }
+    if (k === 'done') box.innerHTML = `<h2>All set</h2><p class="muted">Add a song with its link, or paste several links — or a whole playlist — with Batch links. The lyrics are written down, the stand-out words are underlined, and anything you click can become a card.</p>
+      <div class="row" style="margin-top:18px"><button class="btn primary" id="wadd">${icon('plus', 18)} ${addLabel()}</button><button class="btn tonal" id="wbatch">${icon('paste', 18)} Batch links</button></div>
+      <div class="actions"><button class="btn" id="wb">Back</button><button class="btn" id="wn">Close</button></div>`;
+    $('#wb', box) && ($('#wb', box).onclick = () => { step--; draw(); });
+    $('#wskip', box) && ($('#wskip', box).onclick = () => { save({ setup_done: true }); sh.close(); });
+    $('#wn', box).onclick = async () => {
+      if (k === 'welcome' && $('#wl', box).value !== S.boot.settings.ui_lang) { await save({ ui_lang: $('#wl', box).value }); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); }
+      if (k === 'levels') { const lv = { ...(st.level || {}) }; $$('[data-lv]', box).forEach(g => lv[g.dataset.lv] = $('.on', g)?.dataset.v || 'beginner'); await save({ level: lv }); }
+      if (k === 'done') { await save({ setup_done: true }); return sh.close(); }
+      step++; draw();
+    };
+    $$('[data-lv] button', box).forEach(b => b.onclick = () => $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b)));
+    if (k === 'done') { $('#wadd', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); addSongSheet(); }; $('#wbatch', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); batchSheet(); }; }
+  };
+  S.listeners.model = [m => { const el = $('#wdls'); if (el) el.textContent = m.done || m.error ? m.step : `${Math.round((m.progress || 0) * 100)}% · ${m.step}`; if (m.done || m.error) toast(m.step, m.error ? 'bad' : ''); }];
+  draw();
+}
+
+// ---------- lyrics sites (settings) ----------
+async function drawSites() {
+  const box = $('#sites'); if (!box) return;
+  const sites = await api('lyric_sites');
+  box.innerHTML = sites.map((x, i) => `<div class="setting"><div style="min-width:0"><div class="t">${esc(x.name)} <span class="faint">${x.langs.map(l => LANG_LABEL[l]).join(' · ')}</span></div><div class="d ellipsis">${esc(x.search)}</div></div>
+    <div class="c"><button class="icon-btn" data-edit="${i}" title="Edit">${icon('edit', 18)}</button><button class="icon-btn" data-del="${i}" title="Remove">${icon('trash', 18)}</button><label class="switch"><input type="checkbox" data-on="${i}" ${x.on ? 'checked' : ''}><span></span></label></div></div>`).join('') || '<div class="faint">No sites.</div>';
+  const save = async list => { await call('save_lyric_sites', { sites: list }); drawSites(); };
+  $$('[data-on]', box).forEach(c => c.onchange = () => { sites[+c.dataset.on].on = c.checked; save(sites); });
+  $$('[data-del]', box).forEach(b => b.onclick = () => { sites.splice(+b.dataset.del, 1); save(sites); });
+  $$('[data-edit]', box).forEach(b => b.onclick = () => siteSheet(sites, +b.dataset.edit));
+}
+async function siteSheet(sites, i) {
+  sites = sites || await api('lyric_sites');
+  const x = i != null ? sites[i] : { name: '', langs: S.boot.languages.map(l => l.code), search: '', on: true };
+  const sh = sheet(`<h2>${i != null ? 'Edit' : 'Add'} a lyrics site</h2>
+    <p class="muted">On the site, search for any song. Copy the address of the results page, paste it here, and type the words you searched — the app works out the rest.</p>
+    <div class="stack" style="margin-top:14px">
+      <div class="row"><input class="input" id="ex" placeholder="Address of the results page"><input class="input" id="exw" placeholder="Words you searched" style="width:220px"><button class="btn tonal" id="exgo">Work it out</button></div>
+      <div class="field"><label>Search address ({q} = title and artist, {title}, {artist})</label><input class="input" id="srch" value="${esc(x.search)}" placeholder="https://site/search?q={q}"></div>
+      <div class="field"><label>Name</label><input class="input" id="nm" value="${esc(x.name)}"></div>
+      <div class="field"><label>Languages</label><div class="chips" id="lg">${S.boot.languages.map(l => `<button class="chip ${x.langs.includes(l.code) ? 'on' : ''}" data-l="${l.code}">${LANG_LABEL[l.code]}</button>`).join('')}</div></div>
+    </div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ssave">Save</button></div>`);
+  $$('#lg .chip', sh.el).forEach(b => b.onclick = () => b.classList.toggle('on'));
+  $('#exgo', sh.el).onclick = async () => { const r = await call('site_template', { url: $('#ex', sh.el).value, words: $('#exw', sh.el).value }); if (r) { $('#srch', sh.el).value = r.search; if (!$('#nm', sh.el).value) $('#nm', sh.el).value = r.name; } };
+  $('#ssave', sh.el).onclick = async () => {
+    const y = { name: $('#nm', sh.el).value.trim(), search: $('#srch', sh.el).value.trim(), langs: $$('#lg .chip.on', sh.el).map(b => b.dataset.l), on: x.on };
+    const list = [...sites]; if (i != null) list[i] = y; else list.push(y);
+    if (await call('save_lyric_sites', { sites: list })) { sh.close(); drawSites(); }
+  };
+}
+
+// a small Markdown reader for the credits: headings, tables, links, paragraphs
+function mdLite(src) {
+  const inline = t => esc(t).replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, (_, a, u) => `<a href="#" data-url="${u}">${a}</a>`).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const out = []; let table = null;
+  for (const line of (src || '').split('\n')) {
+    if (/^\|/.test(line)) {
+      const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      if (cells.every(c => /^-+$/.test(c))) continue;
+      if (!table) { table = []; out.push(table); }
+      table.push(cells); continue;
+    }
+    table = null;
+    const h = line.match(/^(#{1,3}) (.*)/);
+    if (h) out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`);
+    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  const html = out.map(x => Array.isArray(x) ? `<table class="tbl">${x.map((r, i) => `<tr>${r.map(c => i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('')}</tr>`).join('')}</table>` : x).join('');
+  setTimeout(() => $$('.md a[data-url]').forEach(a => a.onclick = e => { e.preventDefault(); api('open_url', { url: a.dataset.url }); }), 0);
+  return html;
+}
+
+function addLabel() { return `<span class="two-line"><span>Add a song</span><small>or video</small></span>`; }
+
+// karaoke sync: nudge one song's fill earlier or later
+function syncCtl() {
+  if (!S.boot.settings.karaoke) return '';
+  const v = S.song?.song?.sync || 0;
+  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song"><span class="faint" style="font-size:12px;padding-left:12px">Karaoke sync</span><button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
+}
+function bindSync() {
+  $$('[data-sync]').forEach(b => b.onclick = async () => {
+    const s = S.song.song; s.sync = await api('set_sync', { id: s.id, sync: (s.sync || 0) + +b.dataset.sync });
+    $$('#sync-v').forEach(x => x.textContent = `${s.sync > 0 ? '+' : ''}${s.sync.toFixed(1)}s`);
+  });
+}
+S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; d.lines.forEach((l, i) => { if (S.song.lines[i]) S.song.lines[i].kt = l.kt; }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];
+
+// while an edit is being saved: says so, with a countdown based on how long the last one took
+function busyNote() {
+  const t0 = Date.now(), guess = Math.max(1500, +localStorage.getItem('lyricards-edit-ms') || 3000);
+  const el = document.createElement('div');
+  el.className = 'busy-note';
+  document.body.appendChild(el);
+  const draw = () => {
+    const left = Math.ceil((guess - (Date.now() - t0)) / 1000);
+    el.innerHTML = `<span class="spin"></span><span>${tr('Adding your edit. The song will be ready to play again')} <b class="mono">${left > 0 ? tr('in about {n} s').replace('{n}', left) : tr('in a moment…')}</b></span>`;
+  };
+  draw();
+  const timer = setInterval(draw, 250);
+  return () => { clearInterval(timer); el.remove(); try { localStorage.setItem('lyricards-edit-ms', Math.round(0.5 * guess + 0.5 * (Date.now() - t0))); } catch {} };
+}
+
+// ---------- clean vocals (settings and welcome tour) ----------
+async function drawVocals() {
+  const box = $('#voc-c'); if (!box) return;
+  const v = await api('vocals_status'), mb = Math.round(v.size / 1048576);
+  box.innerHTML = !v.have ? `<button class="btn tonal" id="voc-dl" ${v.busy ? 'disabled' : ''}>${icon('download', 18)} ${tr('Download the model ({n} MB)').replace('{n}', mb)}</button>`
+    : `${S.boot.gpu.ready && !v.gpu ? `<button class="btn small" id="voc-gpu" title="Lets clean vocals use the graphics card">${icon('chip', 16)} Graphics card support</button>` : ''}<label class="switch"><input type="checkbox" id="voc-on" ${v.on ? 'checked' : ''}><span></span></label>`;
+  if ($('#voc-dl')) $('#voc-dl').onclick = () => { api('download_vocal_model'); $('#voc-dl').disabled = true; $('#voc-step').textContent = tr('Starting…'); };
+  if ($('#voc-on')) $('#voc-on').onchange = e => api('settings_update', { values: { clean_vocals: e.target.checked } }).then(x => S.boot.settings = x);
+  if ($('#voc-gpu')) $('#voc-gpu').onclick = async () => { await call('install_gpu'); $('#voc-gpu').disabled = true; $('#gpu-step').textContent = tr('Starting…'); };
+}
+S.listeners.vocals = [m => {
+  $$('#voc-step, #wvoc-step').forEach(el => el.textContent = m.done || m.error ? m.step : `${Math.round((m.progress || 0) * 100)}% · ${m.step}${m.eta > 0 ? ' · ' + etaWords(m.eta) : ''}`);
+  if (m.done) { api('settings_update', { values: { clean_vocals: true } }).then(x => { S.boot.settings = x; drawVocals(); }); toast(m.step); }
+  if (m.error) { toast(m.step, 'bad'); drawVocals(); }
+}];

@@ -1,0 +1,59 @@
+# Third-party software and data
+
+Lyricards bundles or downloads the following. Each keeps its own licence; thank you to everyone who made them.
+
+## Programs bundled with the Windows installer
+
+| Component | What it does here | Licence |
+|---|---|---|
+| [Python](https://www.python.org/) 3.12 | Runs the app | PSF License |
+| [FFmpeg](https://ffmpeg.org/) — "essentials" build by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) | Cuts and converts audio and video | GPL-3.0 (this build is configured with `--enable-gpl --enable-version3`). FFmpeg runs as a separate program; its source is available from [ffmpeg.org](https://ffmpeg.org/download.html) and the build's configuration from gyan.dev. |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Downloads songs and videos from links | Unlicense (public domain) |
+| [Deno](https://deno.com/) | Lets yt-dlp read YouTube pages | MIT |
+| [NSIS](https://nsis.sourceforge.io/) | The installer | zlib/libpng licence |
+
+## Python packages
+
+| Package | Licence |
+|---|---|
+| faster-whisper, CTranslate2, onnxruntime | MIT |
+| tokenizers, huggingface_hub, hf_xet, flatbuffers | Apache-2.0 |
+| PyAV (av) | BSD-3-Clause |
+| kiwipiepy, kiwipiepy_model (Korean) | Apache-2.0 |
+| fugashi (Japanese) | MIT and BSD-3-Clause |
+| unidic-lite (Japanese) | MIT (as declared by the package) |
+| jieba, pypinyin (Chinese) | MIT |
+| fsrs (review scheduling) | MIT |
+| genanki (Anki files) | MIT |
+| pywebview, pythonnet, proxy_tools, bottle | BSD-3-Clause / MIT |
+| numpy | BSD-3-Clause and others (see the package) |
+| zstandard | BSD-3-Clause |
+| frozendict | LGPL-3.0-only |
+| tqdm | MPL-2.0 and MIT |
+| others pulled in by these (anyio, cffi, click, filelock, fsspec, h11, httpx2, httpcore2, idna, packaging, protobuf, pycparser, pyyaml, truststore, typing_extensions…) | permissive licences; see each package's metadata |
+
+## Data
+
+| Data | Used for | Licence |
+|---|---|---|
+| [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) (Electronic Dictionary Research and Development Group), via [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Japanese meanings | CC BY-SA 4.0 |
+| [CC-CEDICT](https://cc-cedict.org/) (MDBG) | Chinese meanings | CC BY-SA 4.0 |
+| [Kengdic](https://github.com/garfieldnate/kengdic) (Joe Speigle, garfieldnate) | Korean meanings | MPL 2.0 |
+| [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) | How common each word is | data CC BY-SA 4.0 |
+| Wiktionary via [kaikki.org](https://kaikki.org/) and kaikki-to-yomitan (optional download) | Fuller meanings | CC BY-SA |
+
+The dictionary files shipped with the app (dicts/*.db) are adapted from the data above and are shared under the same terms (CC BY-SA 4.0, and MPL 2.0 for the Kengdic part).
+
+## Downloaded when you use them
+
+| Component | Licence |
+|---|---|
+| Whisper speech models (OpenAI), in the CTranslate2 format from Systran and Mobius Labs on Hugging Face | MIT |
+| Clean vocals: HT-Demucs v4 fine-tuned vocals model (Meta, Alexandre Défossez et al.), ONNX export by StemSplit ([StemSplitio/htdemucs-ft-vocals-onnx](https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx)); the chunking code follows their demucs-onnx package | MIT |
+| onnxruntime-gpu, NVIDIA CUDA runtime and cuFFT (only if you set up the graphics card) | MIT / NVIDIA's own licence terms |
+| NVIDIA cuBLAS and cuDNN (only if you set up the graphics card) | NVIDIA's own licence terms |
+| Ollama and its models (optional, installed by you) | their own licences |
+
+## Services you can connect
+
+DeepL, Microsoft Translator, LRCLIB, Jellyfin and AnkiConnect are used only when you set them up, under their own terms.
