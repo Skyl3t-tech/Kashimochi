@@ -36,6 +36,6 @@ Get-ChildItem "$stage\app" -Recurse -Directory -Filter "__pycache__" | Remove-It
 Copy-Item "$root\icon.ico" "$stage\"
 Copy-Item "$root\LICENSE", "$root\THIRD_PARTY_NOTICES.md" "$stage\"
 New-Item -ItemType Directory -Force "$stage\models" | Out-Null
-makensis "$PSScriptRoot\installer\launcher.nsi"
-makensis "$PSScriptRoot\installer\setup.nsi"
+makensis /INPUTCHARSET UTF8 "$PSScriptRoot\installer\launcher.nsi"
+makensis /INPUTCHARSET UTF8 "$PSScriptRoot\installer\setup.nsi"
 Write-Host "Built $PSScriptRoot\Lyricards-Setup.exe"

@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
@@ -11,10 +11,10 @@ InstallDir "$LOCALAPPDATA\Programs\Lyricards"
 InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards" "InstallLocation"
 RequestExecutionLevel user
 BrandingText "Lyricards 1.2 · free software (GPL-3.0)"
-VIProductVersion "1.2.0.0"
+VIProductVersion "1.2.1.0"
 VIAddVersionKey "ProductName" "Lyricards"
 VIAddVersionKey "FileDescription" "Lyricards setup"
-VIAddVersionKey "FileVersion" "1.2.0"
+VIAddVersionKey "FileVersion" "1.2.1"
 VIAddVersionKey "LegalCopyright" "© 2026 Skyl3t-tech · GPL-3.0"
 ShowInstDetails show
 Var Dlg
@@ -58,12 +58,12 @@ Function OptionsPage
   ${NSD_CreateDropList} 0 14u 60% 100u ""
   Pop $LangCombo
   ${NSD_CB_AddString} $LangCombo "English"
-  ${NSD_CB_AddString} $LangCombo "Français"
-  ${NSD_CB_AddString} $LangCombo "日本語"
-  ${NSD_CB_AddString} $LangCombo "한국어"
-  ${NSD_CB_AddString} $LangCombo "简体中文"
-  ${NSD_CB_AddString} $LangCombo "繁體中文"
-  ${NSD_CB_AddString} $LangCombo "Español"
+  ${NSD_CB_AddString} $LangCombo "Français (French)"
+  ${NSD_CB_AddString} $LangCombo "日本語 (Japanese)"
+  ${NSD_CB_AddString} $LangCombo "한국어 (Korean)"
+  ${NSD_CB_AddString} $LangCombo "简体中文 (Chinese, Simplified)"
+  ${NSD_CB_AddString} $LangCombo "繁體中文 (Chinese, Traditional)"
+  ${NSD_CB_AddString} $LangCombo "Español (Spanish)"
   ${NSD_CB_SelectString} $LangCombo "English"
   ${NSD_CreateLabel} 0 42u 100% 26u "Speech model: download it now so your first song is ready sooner. It runs on your computer and downloads only once."
   Pop $0
@@ -83,19 +83,20 @@ Function OptionsPage
 FunctionEnd
 
 Function OptionsLeave
-  ${NSD_GetText} $LangCombo $0
+  ; by position in the list, so it doesn't depend on how the names are encoded
+  SendMessage $LangCombo ${CB_GETCURSEL} 0 0 $0
   StrCpy $UiLang "en"
-  StrCmp $0 "Français" 0 +2
+  StrCmp $0 1 0 +2
     StrCpy $UiLang "fr"
-  StrCmp $0 "日本語" 0 +2
+  StrCmp $0 2 0 +2
     StrCpy $UiLang "ja"
-  StrCmp $0 "한국어" 0 +2
+  StrCmp $0 3 0 +2
     StrCpy $UiLang "ko"
-  StrCmp $0 "简体中文" 0 +2
+  StrCmp $0 4 0 +2
     StrCpy $UiLang "zh-Hans"
-  StrCmp $0 "繁體中文" 0 +2
+  StrCmp $0 5 0 +2
     StrCpy $UiLang "zh-Hant"
-  StrCmp $0 "Español" 0 +2
+  StrCmp $0 6 0 +2
     StrCpy $UiLang "es"
   ${NSD_GetText} $ModelCombo $0
   StrCpy $1 $0 5
@@ -141,7 +142,7 @@ Section "Lyricards"
   CreateShortcut "$DESKTOP\Lyricards.lnk" "$INSTDIR\Lyricards.exe" "" "$INSTDIR\icon.ico"
   !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Lyricards"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.2.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.2.1"
   WriteRegStr HKCU "${KEY}" "Publisher" "Skyl3t-tech"
   WriteRegStr HKCU "${KEY}" "URLInfoAbout" "https://github.com/Skyl3t-tech/lyricards"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\icon.ico"

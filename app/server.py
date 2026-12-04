@@ -42,7 +42,7 @@ WEB = APP / "web"
 EXTRA_DICTS = DATA / "dicts"
 PARTIAL = DATA / "partial"
 languages.EXTRA_DIR = EXTRA_DICTS
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 GITHUB_REPO = "Skyl3t-tech/lyricards"  # "owner/repo" once the project is on GitHub: the app then checks its releases for updates
 
 
