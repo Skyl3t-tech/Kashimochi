@@ -4,6 +4,7 @@
 # Needs: Python 3.12 on PATH (a full install, copied into the app), NSIS (makensis) on PATH,
 #        and the dictionaries: build\downloads\lyricards-dicts.zip (ja.db, ko.db, zh.db).
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"  # the download progress bar slows Invoke-WebRequest a lot
 $root  = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $PSScriptRoot "stage"
 $dl    = Join-Path $PSScriptRoot "downloads"
