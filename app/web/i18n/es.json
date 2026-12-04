@@ -608,5 +608,6 @@
  "Remove it from the songs in the library": "Quitarlo de las canciones de la biblioteca",
  "Cards you made from it stay in your decks.": "Las tarjetas que hiciste con él se quedan en tus mazos.",
  "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "Los enlaces que parecen vídeos normales quedan sin marcar. Añádelos con Crear clips de vídeo, o márcalos para añadirlos como canciones.",
- "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "Parece un vídeo normal, no una canción. Márcalo para añadirlo como canción de todos modos, o ábrelo con Crear clips de vídeo"
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "Parece un vídeo normal, no una canción. Márcalo para añadirlo como canción de todos modos, o ábrelo con Crear clips de vídeo",
+ "Pasted (timed from the transcription)": "Pegada (sincronizada con la transcripción)"
 }

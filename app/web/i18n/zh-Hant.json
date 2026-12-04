@@ -608,5 +608,6 @@
  "Remove it from the songs in the library": "從資料庫的歌曲中移除",
  "Cards you made from it stay in your decks.": "用它做的卡片會留在你的卡組裡。",
  "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "看起來是一般影片的連結預設不勾選。用製作影片片段新增它們，或勾選後作為歌曲新增。",
- "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "看起來是一般影片，不是歌曲。勾選可仍作為歌曲新增，或用製作影片片段開啟"
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "看起來是一般影片，不是歌曲。勾選可仍作為歌曲新增，或用製作影片片段開啟",
+ "Pasted (timed from the transcription)": "貼上的（依轉寫對齊時間）"
 }

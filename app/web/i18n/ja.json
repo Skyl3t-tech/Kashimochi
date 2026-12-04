@@ -608,5 +608,6 @@
  "Remove it from the songs in the library": "ライブラリの曲から削除する",
  "Cards you made from it stay in your decks.": "作成したカードはデッキに残ります。",
  "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "普通の動画のようなリンクはチェックを外してあります。動画クリップ作成で追加するか、チェックして曲として追加してください。",
- "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "曲ではなく普通の動画のようです。チェックすると曲として追加します。動画クリップ作成で開くこともできます"
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "曲ではなく普通の動画のようです。チェックすると曲として追加します。動画クリップ作成で開くこともできます",
+ "Pasted (timed from the transcription)": "貼り付け（書き起こしでタイミング合わせ）"
 }
