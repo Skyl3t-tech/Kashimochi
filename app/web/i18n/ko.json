@@ -591,5 +591,22 @@
  "Position": "위치",
  "Reset": "초기화",
  "Serif": "명조",
- "Top": "위"
+ "Top": "위",
+ "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "링크를 붙여넣으세요 (YouTube, YouTube Music, SoundCloud, Bilibili, 니코니코…). 재생목록 링크는 일괄 링크로 열립니다.",
+ "What is it?": "무엇인가요?",
+ "Find out": "자동 확인",
+ "Song": "노래",
+ "Checks the link first. If it looks like a regular video, you can choose what to do with it": "먼저 링크를 확인합니다. 일반 동영상으로 보이면 어떻게 할지 고를 수 있습니다",
+ "Downloads it and writes down the lyrics": "다운로드하고 가사를 받아 적습니다",
+ "Opens Make video clips: you mark the parts you want, and each becomes a clip to study": "동영상 클립 만들기를 엽니다: 원하는 부분을 표시하면 각각 공부할 클립이 됩니다",
+ "This looks like a regular video, not a song": "노래가 아니라 일반 동영상으로 보입니다",
+ "Videos become study clips: you mark the parts you want to keep.": "동영상은 공부용 클립이 됩니다: 남길 부분을 표시하세요.",
+ "It's a song": "노래예요",
+ "Make clips": "클립 만들기",
+ "It's a video, not a song": "노래가 아니라 동영상이에요",
+ "Opens it in Make video clips, where you mark the parts you want and each becomes a clip to study.": "동영상 클립 만들기에서 엽니다. 원하는 부분을 표시하면 각각 공부할 클립이 됩니다.",
+ "Remove it from the songs in the library": "라이브러리의 노래에서 삭제",
+ "Cards you made from it stay in your decks.": "이걸로 만든 카드는 덱에 남습니다.",
+ "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "일반 동영상으로 보이는 링크는 선택 해제되어 있습니다. 동영상 클립 만들기로 추가하거나, 선택해서 노래로 추가하세요.",
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "노래가 아니라 일반 동영상으로 보입니다. 선택하면 노래로 추가하고, 동영상 클립 만들기로 열 수도 있습니다"
 }

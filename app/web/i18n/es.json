@@ -591,5 +591,22 @@
  "Position": "Posición",
  "Reset": "Restablecer",
  "Serif": "Serif",
- "Top": "Arriba"
+ "Top": "Arriba",
+ "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "Pega el enlace (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). Un enlace de lista abre Enlaces en lote.",
+ "What is it?": "¿Qué es?",
+ "Find out": "Detectar",
+ "Song": "Canción",
+ "Checks the link first. If it looks like a regular video, you can choose what to do with it": "Primero comprueba el enlace. Si parece un vídeo normal, eliges qué hacer con él",
+ "Downloads it and writes down the lyrics": "La descarga y escribe la letra",
+ "Opens Make video clips: you mark the parts you want, and each becomes a clip to study": "Abre Crear clips de vídeo: marcas las partes que quieres y cada una se convierte en un clip para estudiar",
+ "This looks like a regular video, not a song": "Parece un vídeo normal, no una canción",
+ "Videos become study clips: you mark the parts you want to keep.": "Los vídeos se convierten en clips para estudiar: marcas las partes que quieres conservar.",
+ "It's a song": "Es una canción",
+ "Make clips": "Crear clips",
+ "It's a video, not a song": "Es un vídeo, no una canción",
+ "Opens it in Make video clips, where you mark the parts you want and each becomes a clip to study.": "Lo abre en Crear clips de vídeo, donde marcas las partes que quieres y cada una se convierte en un clip para estudiar.",
+ "Remove it from the songs in the library": "Quitarlo de las canciones de la biblioteca",
+ "Cards you made from it stay in your decks.": "Las tarjetas que hiciste con él se quedan en tus mazos.",
+ "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "Los enlaces que parecen vídeos normales quedan sin marcar. Añádelos con Crear clips de vídeo, o márcalos para añadirlos como canciones.",
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "Parece un vídeo normal, no una canción. Márcalo para añadirlo como canción de todos modos, o ábrelo con Crear clips de vídeo"
 }

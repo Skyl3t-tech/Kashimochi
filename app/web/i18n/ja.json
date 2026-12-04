@@ -591,5 +591,22 @@
  "Position": "位置",
  "Reset": "リセット",
  "Serif": "明朝",
- "Top": "上"
+ "Top": "上",
+ "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "リンクを貼り付けてください（YouTube、YouTube Music、SoundCloud、Bilibili、ニコニコなど）。プレイリストのリンクは一括リンクで開きます。",
+ "What is it?": "種類",
+ "Find out": "自動判定",
+ "Song": "曲",
+ "Checks the link first. If it looks like a regular video, you can choose what to do with it": "まずリンクを確認します。普通の動画のようなら、どうするか選べます",
+ "Downloads it and writes down the lyrics": "ダウンロードして歌詞を書き起こします",
+ "Opens Make video clips: you mark the parts you want, and each becomes a clip to study": "動画クリップ作成を開きます：使いたい部分を選ぶと、それぞれが学習用クリップになります",
+ "This looks like a regular video, not a song": "曲ではなく普通の動画のようです",
+ "Videos become study clips: you mark the parts you want to keep.": "動画は学習用クリップになります：残したい部分を選んでください。",
+ "It's a song": "曲です",
+ "Make clips": "クリップを作る",
+ "It's a video, not a song": "曲ではなく動画",
+ "Opens it in Make video clips, where you mark the parts you want and each becomes a clip to study.": "動画クリップ作成で開きます。使いたい部分を選ぶと、それぞれが学習用クリップになります。",
+ "Remove it from the songs in the library": "ライブラリの曲から削除する",
+ "Cards you made from it stay in your decks.": "作成したカードはデッキに残ります。",
+ "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "普通の動画のようなリンクはチェックを外してあります。動画クリップ作成で追加するか、チェックして曲として追加してください。",
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "曲ではなく普通の動画のようです。チェックすると曲として追加します。動画クリップ作成で開くこともできます"
 }

@@ -361,23 +361,61 @@ function drawSongGrid() {
   bindTiles(g);
 }
 function addSongSheet() {
-  let lang = 'auto';
-  const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div><p class="muted" style="margin-top:8px">Paste the song's link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.</p>
+  let lang = 'auto', kind = 'detect';
+  const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div><p class="muted" style="margin-top:8px">Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.</p>
     <div class="stack" style="margin-top:16px"><input class="input" id="u" placeholder="https://…" autocomplete="off">
-    <div class="field"><label>Language</label>${langChips('auto', true, 'sl')}</div></div>
+    <div class="field"><label>What is it?</label><div class="seg" id="ak">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}" class="${k === kind ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="faint" id="ak-d" style="font-size:13px;margin-top:6px"></div></div>
+    <div class="field" id="al"><label>Language</label>${langChips('auto', true, 'sl')}</div>
+    <div id="ask"></div></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Add</button></div>`);
+  const desc = { detect: 'Checks the link first. If it looks like a regular video, you can choose what to do with it', song: 'Downloads it and writes down the lyrics', video: 'Opens Make video clips: you mark the parts you want, and each becomes a clip to study' };
+  const setKind = k => { kind = k; $$('#ak button', s.el).forEach(x => x.classList.toggle('on', x.dataset.k === k)); $('#ak-d', s.el).textContent = desc[k]; $('#al', s.el).style.display = k === 'video' ? 'none' : ''; $('#ask', s.el).innerHTML = ''; };
+  $$('#ak button', s.el).forEach(b => b.onclick = () => setKind(b.dataset.k));
+  setKind(kind);
   bindChips(s.el, '.sl .chip', b => lang = b.dataset.lang);
   $('#u', s.el).focus();
-  const go_ = async () => {
-    const url = $('#u', s.el).value.trim(); if (!url) return;
-    if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { s.close(); return batchSheet(url, lang); }
+  const asSong = async url => {
     const r = await call('add_song', { url, lang }); s.close();
     if (r?.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
     else toast('Added. It will be ready in a few minutes.');
     loadSongs().then(drawSongGrid);
   };
+  const go_ = async () => {
+    const url = $('#u', s.el).value.trim(); if (!url) return;
+    if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { s.close(); return batchSheet(url, lang); }
+    if (kind === 'video') { s.close(); return openAsVideo(url); }
+    if (kind === 'song') return asSong(url);
+    const b = $('#go', s.el); b.disabled = true; b.textContent = 'Checking…';
+    let it;
+    try { it = (await api('check_links', { text: url })).items[0]; } catch (e) { it = { kind: 'error', error: e.message }; }
+    b.disabled = false; b.textContent = 'Add';
+    if (it.kind === 'error') { $('#ask', s.el).innerHTML = `<div class="ask-box bad">${esc(it.error)}</div>`; return; }
+    if (it.kind === 'playlist') { s.close(); return batchSheet(url, lang); }
+    if (it.in_library || it.music !== false) return asSong(url);
+    $('#ask', s.el).innerHTML = `<div class="ask-box"><b>This looks like a regular video, not a song</b>${it.category ? ` <span class="faint">(${esc(it.category)})</span>` : ''}
+      <div class="muted" style="margin:6px 0 12px">Videos become study clips: you mark the parts you want to keep.</div>
+      <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" id="ask-song">It's a song</button><button class="btn primary" id="ask-video">${icon('film', 16)} Make clips</button></div></div>`;
+    $('#ask-song', s.el).onclick = () => asSong(url);
+    $('#ask-video', s.el).onclick = () => { s.close(); openAsVideo(url); };
+  };
   $('#go', s.el).onclick = go_;
   $('#u', s.el).onkeydown = e => { if (e.key === 'Enter') go_(); };
+}
+async function openAsVideo(url) {
+  const r = await call('source_open', { kind: 'link', ref: url });
+  if (r?.id) go('clipper', { source: r.id });
+}
+function notSongSheet(s) {
+  const sh = sheet(`<h2>It's a video, not a song</h2><p class="muted">Opens it in Make video clips, where you mark the parts you want and each becomes a clip to study.</p>
+    <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" id="ns-del" checked> Remove it from the songs in the library</label>
+    <div class="faint" style="font-size:13px;margin-top:4px">Cards you made from it stay in your decks.</div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ns-go">${icon('film', 16)} Make clips</button></div>`);
+  $('#ns-go', sh.el).onclick = async () => {
+    const del = $('#ns-del', sh.el).checked; sh.close();
+    if (del) await call('delete_song', { id: s.id });
+    openAsVideo(s.url);
+  };
 }
 function batchSheet(text = '', lang = 'auto') {
   const s = sheet(`<h2>Batch links</h2><p class="muted">Paste song or playlist links — one per line, or any text that has links in it. They're checked before anything is added.</p>
@@ -401,15 +439,16 @@ function batchSheet(text = '', lang = 'auto') {
   };
   const count = () => { const n = picked().filter(o => !o.have).length; const b = $('#badd', s.el); b.disabled = !n; b.textContent = n ? `Add ${plural(n, 'song')}` : 'Add'; };
   const row = (id, e, extra = '') => {
-    const bad = e.unavailable || e.repeat;
-    const state = e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : '';
-    return `<div class="list-row ${bad ? '' : 'click'}" data-row="${id}"><span class="check ${!bad && !e.in_library ? 'on' : ''}" id="${id}" ${bad ? 'style="opacity:.3"' : ''}>${icon('check', 14)}</span>
-      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${esc(e.artist || '')}${e.duration ? ' · ' + fmtTime(e.duration) : ''}${extra}</div></div>${state}</div>`;
+    const bad = e.unavailable || e.repeat, vid = e.music === false && !e.in_library;
+    const state = e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : vid ? `<span class="tag" title="Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips">${icon('film', 12)} Video</span>` : '';
+    return `<div class="list-row ${bad ? '' : 'click'}" data-row="${id}"><span class="check ${!bad && !e.in_library && !vid ? 'on' : ''}" id="${id}" ${bad ? 'style="opacity:.3"' : ''}>${icon('check', 14)}</span>
+      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${[esc(e.artist || ''), e.duration ? fmtTime(e.duration) : ''].filter(Boolean).join(' · ')}${extra}</div></div>${state}</div>`;
   };
   const draw = () => {
     const items = res.items;
     const songs = items.filter(x => x.kind === 'song').length, lists = items.filter(x => x.kind === 'playlist'), bad = items.filter(x => x.kind === 'error');
     $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px 6px">${[songs && plural(songs, 'song'), lists.length && plural(lists.length, 'playlist'), bad.length && `${bad.length} not working`].filter(Boolean).join(' · ')}</div>
+      ${items.some(x => x.kind === 'song' && x.music === false && !x.in_library) ? `<div class="faint" style="font-size:13px;margin:0 4px 8px">Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.</div>` : ''}
       <div class="card" style="max-height:34vh;overflow:auto;padding:6px 14px">${items.map((it, i) => it.kind === 'error' ?
         `<div class="list-row"><span class="tag bad">Won't work</span><div style="flex:1;min-width:0"><div class="ellipsis">${esc(it.url)}</div><div class="faint">${esc(it.error)}</div></div></div>` :
         it.kind === 'song' ? row(`bi-${i}`, it) :
@@ -567,6 +606,7 @@ async function pageSong({ id, preload }) {
     { icon: 'mic', label: 'Transcribe again', run: () => retranscribeSheet(id) },
     ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); const b = $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); } } }] : []),
     { icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) },
+    ...(s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
     '-',
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },

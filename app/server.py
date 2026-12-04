@@ -73,6 +73,24 @@ class UserError(Exception):
 
 
 
+MUSIC_HOSTS = ("music.youtube.com", "soundcloud.com", "bandcamp.com", "spotify.com", "music.apple.com")
+MUSIC_WORDS = re.compile(r"(\bm/?v\b|official (audio|video|music video)|music video|\blyrics?\b|lyric video|\bcover\b|live clip|"
+                         r"performance video|dance practice|歌ってみた|歌詞|가사|뮤직비디오|音乐|歌曲)", re.I)
+
+
+def looks_like_song(info, url=""):
+    """True if the link is clearly music, False if the site files it under something else, None if we can't tell."""
+    url = (info.get("webpage_url") or url or "").lower()
+    if any(h in url for h in MUSIC_HOSTS) or info.get("track") or info.get("artist"):
+        return True
+    cats = [c.lower() for c in info.get("categories") or [] if c]
+    if any("music" in c for c in cats) or (info.get("channel") or info.get("uploader") or "").endswith(" - Topic"):
+        return True
+    if MUSIC_WORDS.search(info.get("title") or ""):
+        return True
+    return False if cats else None
+
+
 def link_key(url):
     """The same song pasted as youtu.be, youtube.com, music.youtube.com or a shorts link gets one key."""
     m = re.search(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
@@ -325,7 +343,8 @@ class Api:
                     "single": next((e for e in entries if v and e["url"].endswith(v.group(1))), None)}
         title, artist = media.split_title(info)
         return {"url": info.get("webpage_url") or url, "kind": "song", "id": media.song_id(info), "title": title,
-                "artist": artist, "duration": info.get("duration") or 0, "lang": info.get("language") or ""}
+                "artist": artist, "duration": info.get("duration") or 0, "lang": info.get("language") or "",
+                "music": looks_like_song(info, url), "category": ((info.get("categories") or [""])[0] or "")}
 
     def add_batch(self, urls, lang="auto", collection="", collection_url=""):
         collection = (collection or "").strip()[:80]

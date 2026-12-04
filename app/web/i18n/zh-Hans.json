@@ -591,5 +591,22 @@
  "Position": "位置",
  "Reset": "重置",
  "Serif": "衬线",
- "Top": "顶部"
+ "Top": "顶部",
+ "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "粘贴链接（YouTube、YouTube Music、SoundCloud、哔哩哔哩、Niconico…）。播放列表链接会打开批量链接。",
+ "What is it?": "这是什么？",
+ "Find out": "自动判断",
+ "Song": "歌曲",
+ "Checks the link first. If it looks like a regular video, you can choose what to do with it": "先检查链接。如果看起来是普通视频，你可以选择怎么处理",
+ "Downloads it and writes down the lyrics": "下载并写出歌词",
+ "Opens Make video clips: you mark the parts you want, and each becomes a clip to study": "打开制作视频片段：标出想要的部分，每段都会成为一个学习片段",
+ "This looks like a regular video, not a song": "这看起来是普通视频，不是歌曲",
+ "Videos become study clips: you mark the parts you want to keep.": "视频会变成学习片段：标出你想保留的部分。",
+ "It's a song": "是歌曲",
+ "Make clips": "制作片段",
+ "It's a video, not a song": "这是视频，不是歌曲",
+ "Opens it in Make video clips, where you mark the parts you want and each becomes a clip to study.": "在制作视频片段中打开，标出想要的部分，每段都会成为一个学习片段。",
+ "Remove it from the songs in the library": "从资料库的歌曲中移除",
+ "Cards you made from it stay in your decks.": "用它做的卡片会留在你的卡组里。",
+ "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "看起来是普通视频的链接默认不勾选。用制作视频片段添加它们，或勾选后作为歌曲添加。",
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "看起来是普通视频，不是歌曲。勾选可仍作为歌曲添加，或用制作视频片段打开"
 }

@@ -591,5 +591,22 @@
  "Position": "Position",
  "Reset": "Réinitialiser",
  "Serif": "Serif",
- "Top": "En haut"
+ "Top": "En haut",
+ "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "Collez le lien (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). Un lien de playlist ouvre Liens en lot.",
+ "What is it?": "Qu'est-ce que c'est ?",
+ "Find out": "Détecter",
+ "Song": "Chanson",
+ "Checks the link first. If it looks like a regular video, you can choose what to do with it": "Vérifie d'abord le lien. Si ça ressemble à une vidéo ordinaire, vous choisissez quoi en faire",
+ "Downloads it and writes down the lyrics": "La télécharge et écrit les paroles",
+ "Opens Make video clips: you mark the parts you want, and each becomes a clip to study": "Ouvre Créer des extraits vidéo : vous marquez les passages voulus, et chacun devient un extrait à étudier",
+ "This looks like a regular video, not a song": "Ça ressemble à une vidéo ordinaire, pas à une chanson",
+ "Videos become study clips: you mark the parts you want to keep.": "Les vidéos deviennent des extraits à étudier : vous marquez les passages à garder.",
+ "It's a song": "C'est une chanson",
+ "Make clips": "Créer des extraits",
+ "It's a video, not a song": "C'est une vidéo, pas une chanson",
+ "Opens it in Make video clips, where you mark the parts you want and each becomes a clip to study.": "L'ouvre dans Créer des extraits vidéo, où vous marquez les passages voulus ; chacun devient un extrait à étudier.",
+ "Remove it from the songs in the library": "La retirer des chansons de la bibliothèque",
+ "Cards you made from it stay in your decks.": "Les cartes créées à partir d'elle restent dans vos paquets.",
+ "Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.": "Les liens qui ressemblent à des vidéos ordinaires ne sont pas cochés. Ajoutez-les avec Créer des extraits vidéo, ou cochez-les pour les ajouter comme chansons.",
+ "Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips": "Ressemble à une vidéo ordinaire, pas à une chanson. Cochez pour l'ajouter quand même comme chanson, ou ouvrez-la avec Créer des extraits vidéo"
 }
