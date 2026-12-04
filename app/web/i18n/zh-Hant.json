@@ -566,5 +566,8 @@
  "less than a minute left": "剩餘不到一分鐘",
  "about {n} min left": "大約還剩 {n} 分鐘",
  "Couldn't download the video for this song.": "無法下載這首歌的影片。",
- "Karaoke lyrics on the video: two staggered lines (K)": "影片上的卡拉 OK 歌詞：兩行錯開顯示（K）"
+ "Karaoke lyrics on the video: two staggered lines (K)": "影片上的卡拉 OK 歌詞：兩行錯開顯示（K）",
+ "Size of the lyrics on the video (- and +)": "影片上歌詞的大小（- 和 +）",
+ "Smaller": "縮小",
+ "Bigger": "放大"
 }

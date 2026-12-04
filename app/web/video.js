@@ -248,7 +248,7 @@ function pageVideo(data) {
       <div id="vstage">
         <div class="vbox" id="vbox">
           <video id="vv" src="${media(data.video)}" preload="auto"></video>
-          <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}"></div>
+          <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}"></div>
         </div>
         <div class="vcontrols">
           <button class="icon-btn filled" id="v-pp">${icon('play', 26)}</button>
@@ -260,6 +260,7 @@ function pageVideo(data) {
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>
+          <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
@@ -399,6 +400,7 @@ function setupVideo(d) {
   pp.onclick = () => v.paused ? v.play() : v.pause();
   v.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();
+  $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
   $('#v-kara').onclick = async () => {
     const on = S.boot.settings.onscreen_lyrics !== 'karaoke';
     S.boot.settings = await api('settings_update', { values: { onscreen_lyrics: on ? 'karaoke' : 'standard' } });
@@ -455,6 +457,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'r') shadowLine();
   else if (k === 'f') videoFull();
   else if (k === 'k') $('#v-kara').click();
+  else if (e.key === '-' || e.key === '_') subSize(-1);
+  else if (e.key === '+' || e.key === '=') subSize(1);
   else if (e.key === 'Escape' && S.vid.full) videoFull(false);
   else if (e.key === 'ArrowLeft') v.currentTime -= 3;
   else if (e.key === 'ArrowRight') v.currentTime += 3;
@@ -558,4 +562,16 @@ function videoFull(on = !S.vid?.full) {
   };
   if (on) { st.onmousemove = wake; wake(); } else if (st) { st.onmousemove = null; st.classList.remove('idle'); }
   setTimeout(() => highlightVideoLine(true), 50);
+}
+
+// size of the lyrics over the video, in steps of 10 %, remembered for every video
+let subSizeT;
+function subSize(dir) {
+  const st = S.boot.settings;
+  const v = Math.round(Math.max(0.6, Math.min(2, (st.sub_scale || 1) + dir * 0.1)) * 10) / 10;
+  st.sub_scale = v;
+  $('#vsub')?.style.setProperty('--sub-scale', v);
+  if ($('#subsz-v')) $('#subsz-v').textContent = Math.round(v * 100) + '%';
+  clearTimeout(subSizeT);
+  subSizeT = setTimeout(() => api('settings_update', { values: { sub_scale: v } }).then(x => S.boot.settings = x), 400);
 }

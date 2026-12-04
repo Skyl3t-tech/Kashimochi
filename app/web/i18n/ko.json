@@ -566,5 +566,8 @@
  "less than a minute left": "1분 미만 남음",
  "about {n} min left": "약 {n}분 남음",
  "Couldn't download the video for this song.": "이 노래의 영상을 다운로드하지 못했습니다.",
- "Karaoke lyrics on the video: two staggered lines (K)": "영상 위 노래방 가사: 엇갈린 두 줄 (K)"
+ "Karaoke lyrics on the video: two staggered lines (K)": "영상 위 노래방 가사: 엇갈린 두 줄 (K)",
+ "Size of the lyrics on the video (- and +)": "영상 위 가사 크기 (- 와 +)",
+ "Smaller": "작게",
+ "Bigger": "크게"
 }

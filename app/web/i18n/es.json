@@ -566,5 +566,8 @@
  "less than a minute left": "menos de un minuto",
  "about {n} min left": "unos {n} min restantes",
  "Couldn't download the video for this song.": "No se pudo descargar el vídeo de esta canción.",
- "Karaoke lyrics on the video: two staggered lines (K)": "Letra karaoke sobre el vídeo: dos líneas escalonadas (K)"
+ "Karaoke lyrics on the video: two staggered lines (K)": "Letra karaoke sobre el vídeo: dos líneas escalonadas (K)",
+ "Size of the lyrics on the video (- and +)": "Tamaño de la letra sobre el vídeo (- y +)",
+ "Smaller": "Más pequeño",
+ "Bigger": "Más grande"
 }

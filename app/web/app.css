@@ -442,3 +442,5 @@ body.vfull-on { overflow: hidden; }
 .vdl-track span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s; }
 .vdl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .vdl #vdl-eta { margin-top: 6px; }
+#vsub { zoom: var(--sub-scale, 1); }
+.sync-ctl [data-subsz] { font-size: 13px; font-weight: 700; width: 34px; }
