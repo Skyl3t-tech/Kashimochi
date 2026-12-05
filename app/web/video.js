@@ -284,6 +284,7 @@ function pageVideo(data) {
   $('#song-more').onclick = e => menu(e.currentTarget, [
     { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
     { icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) },
+    ...(isSong && s.audio && s.status === 'ready' ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
     ...(isSong ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
     ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     { icon: 'download', label: 'Save subtitles as .srt', run: async () => { const r = await call('export_srt', { id }); toast(`Saved to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } },

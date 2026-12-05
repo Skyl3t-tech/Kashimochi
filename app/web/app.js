@@ -304,6 +304,7 @@ function tileMenu(anchor, s) {
   const refresh = () => loadSongs().then(drawSongGrid);
   menu(anchor, [
     { icon: 'play', label: 'Open', run: () => go('song', { id }) },
+    ...(isSong && ready && s.audio ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
     ...(!busy ? [{ icon: 'edit', label: isSong ? 'Edit title and artist' : 'Rename', run: () => editSongInfo(s, refresh) }] : []),
     ...(ready ? [{ icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) }] : []),
     ...(isSong && ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); toast('Downloading the video…', '', { label: 'Open', run: () => go('song', { id }) }); } }] : []),
@@ -734,6 +735,7 @@ async function pageSong({ id, preload }) {
     { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
     { icon: 'mic', label: 'Transcribe again', run: () => retranscribeSheet(id) },
     ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); const b = $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); } } }] : []),
+    ...(s.audio && s.status === 'ready' ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
     { icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) },
     ...(s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
