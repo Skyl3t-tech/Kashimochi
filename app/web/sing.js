@@ -1,7 +1,7 @@
 // ================================================================ KARAOKE SECTION
 // Two sections share the app: Study (everything to learn from a song) and Karaoke (only what's needed to sing).
 // The rail shows the pages of the section you're in; each section remembers the page you were on.
-const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke' };
+const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke', studio: 'karaoke' };
 const pageSection = p => PAGE_SEC[p] || (p === 'settings' ? (S.sec || 'study') : 'study');
 const playingPage = () => S.page === 'song' || S.page === 'sing';
 function showSection(sec) {
@@ -133,7 +133,7 @@ async function pageSing({ id }) {
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 style="font-size:26px">${esc(s.title)}</h1><div class="artist">${esc(s.artist || '')}</div></div>
       <div class="stack" style="align-items:flex-end;gap:10px"><div id="kara-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <div class="row" style="gap:8px"><button class="btn tonal" id="s-takes" title="Your recorded takes of this song">${icon('record', 18)} Takes</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
+        <div class="row" style="gap:8px"><button class="btn tonal" id="s-takes" title="Your recorded takes of this song">${icon('record', 18)} Takes</button><button class="btn tonal" id="s-studio" title="Layer your takes: ad-libs, harmonies">${icon('sliders', 18)} Studio</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
@@ -189,6 +189,7 @@ async function pageSing({ id }) {
   $('#s-micset').onclick = e => { e.stopPropagation(); micPop(); };
   $('#s-rec').onclick = () => S.take ? takeStop() : takeStart();
   $('#s-takes').onclick = () => takesSheet(id);
+  $('#s-studio').onclick = () => go('studio', { id });
   p.ontimeupdate = () => {
     if (S.page !== 'sing') return;
     const dur = p.duration || s.duration || 1;
@@ -338,7 +339,7 @@ function micOff(quiet) {
 // the level of your voice, under the microphone button
 function micLoop() {
   requestAnimationFrame(micLoop);
-  if (S.mic && S.page !== 'sing' && !S.take) return micOff();
+  if (S.mic && S.page !== 'sing' && S.page !== 'studio' && !S.take) return micOff();
   const el = document.getElementById('s-level'); if (!el || !S.mic) return;
   S.mic.analyser.getFloatTimeDomainData(S.mic.buf);
   let peak = 0; for (const v of S.mic.buf) peak = Math.max(peak, Math.abs(v));
@@ -422,7 +423,8 @@ async function takesSheet(id, play) {
         <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button><button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button></div>
       <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>` :
       `<p class="muted">No takes yet. Press the record button (or R) while singing: your voice is recorded with its echo, then mixed with the music.</p>`}
-    <div class="actions"><button class="btn primary" data-close>Close</button></div>`, { wide: true, onClose: () => $$('.take audio').forEach(a => a.pause()) });
+    <div class="actions">${list.length ? `<button class="btn tonal" id="tk-studio">${icon('sliders', 18)} ${tr('Open in Studio')}</button>` : ''}<button class="btn primary" data-close>Close</button></div>`, { wide: true, onClose: () => $$('.take audio').forEach(a => a.pause()) });
+  if ($('#tk-studio', sh.el)) $('#tk-studio', sh.el).onclick = () => { sh.close(); go('studio', { id }); };
   $$('.take', sh.el).forEach(el => {
     const t = list.find(x => x.name === el.dataset.n), a = $('audio', el);
     a.onplay = () => { player().pause(); $$('.take audio', sh.el).forEach(x => x !== a && x.pause()); };

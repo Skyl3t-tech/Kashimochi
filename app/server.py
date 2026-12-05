@@ -1134,7 +1134,7 @@ class Api:
             print("take failed:", err[-300:])
             raise UserError("Couldn't save the take.")
         dur = max(0.0, float(duration or 0) - offset)
-        meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start,
+        meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start, "offset": round(offset, 4),
                 "duration": round(dur, 2), "key": key, "created": time.time(), "voice": voice.name}
         (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         return self._take_out(meta)
@@ -1146,6 +1146,8 @@ class Api:
         """Your takes, newest first: all of them, or one song's."""
         out = []
         for f in TAKES_DIR.glob("*.json") if TAKES_DIR.exists() else []:
+            if f.name.endswith(".studio.json"):
+                continue
             try:
                 m = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -1160,6 +1162,91 @@ class Api:
         for f in TAKES_DIR.glob(f"{name}.*"):
             f.unlink(missing_ok=True)
         return True
+
+    # ------------------------------------------------------------------ studio: takes as layers over the music
+    def _studio_music(self, id, s, key):
+        if self._karaoke_ready(id, s):
+            return KARAOKE_DIR / (f"{id}{self._key_tag(key)}.m4a" if key and self._key_ready(id, key) else f"{id}.m4a")
+        return AUDIO / s["audio"]
+
+    def _layer_from_take(self, t, n):
+        return {"id": secrets.token_hex(4), "take": t["name"], "voice": t["voice"], "name": n,
+                "at": t.get("start", 0), "trim_start": min(1.0, float(t.get("offset", 0) or 0)), "trim_end": None,
+                "vol": 1.0, "pan": 0.0, "mute": False, "solo": False}
+
+    def studio(self, id):
+        """The song's studio project (made from its latest take the first time), with what's needed to play it."""
+        s = self.store.song(id)
+        if not s or not s.get("audio"):
+            raise UserError("This song has no sound yet.")
+        f = TAKES_DIR / f"{id}.studio.json"
+        takes = self.takes(id)
+        try:
+            proj = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            key = takes[0]["key"] if takes else int(s.get("kara_key") or 0)
+            proj = {"key": key, "music": {"vol": 0.85, "mute": False, "solo": False},
+                    "layers": [self._layer_from_take(takes[0], "Main vocal")] if takes else []}
+        have = {t["name"]: t for t in takes}
+        proj["layers"] = [l for l in proj.get("layers", []) if l.get("take") in have]  # takes deleted since
+        music = self._studio_music(id, s, int(proj.get("key") or 0))
+        rel = f"/media/karaoke/{music.name}" if music.parent == KARAOKE_DIR else f"/media/audio/{urllib.parse.quote(music.name)}"
+        return {"project": proj, "takes": takes, "music_url": rel, "duration": s.get("duration")}
+
+    def studio_save(self, id, project):
+        TAKES_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = TAKES_DIR / f"{id}.studio.tmp"
+        tmp.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, TAKES_DIR / f"{id}.studio.json")
+        return True
+
+    def studio_layer(self, id, take, name="Layer"):
+        """A take as a new layer, where it was sung."""
+        t = next((x for x in self.takes(id) if x["name"] == take), None)
+        if not t:
+            raise UserError("Not a take.")
+        return self._layer_from_take(t, name)
+
+    def studio_export(self, id, project):
+        """The mix as one file: the music and every layer heard, with their volume, pan, place and trim."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song is no longer in the library.")
+        self.studio_save(id, project)
+        music_p = project.get("music") or {}
+        layers = [l for l in project.get("layers", []) if (TAKES_DIR / l.get("voice", "")).is_file()]
+        solo = any(l.get("solo") for l in layers) or music_p.get("solo")
+        heard = lambda x: not x.get("mute") and (not solo or x.get("solo"))
+        ins, parts = [], []
+        if heard(music_p):
+            ins += ["-i", str(self._studio_music(id, s, int(project.get("key") or 0)))]
+            parts.append(f"[0:a]aformat=channel_layouts=stereo,volume={float(music_p.get('vol', 0.85)):.3f}[a0]")
+        for l in layers:
+            if not heard(l):
+                continue
+            i = len(ins) // 2
+            ins += ["-i", str(TAKES_DIR / l["voice"])]
+            ts = max(0.0, float(l.get("trim_start") or 0))
+            te = l.get("trim_end")
+            trim = f"atrim=start={ts:.3f}" + (f":end={float(te):.3f}" if te else "")
+            pan = max(-1.0, min(1.0, float(l.get("pan") or 0)))
+            lg, rg = min(1.0, 1 - pan), min(1.0, 1 + pan)
+            ms = int(max(0.0, float(l.get("at") or 0)) * 1000)
+            parts.append(f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={float(l.get('vol', 1)) * 1.6:.3f},"
+                         f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c0,adelay={ms}|{ms}[a{i}]")
+        if not parts:
+            raise UserError("Nothing to hear: every track is muted.")
+        n = len(parts)
+        graph = ";".join(parts) + ";" + "".join(f"[a{k}]" for k in range(n)) +             f"amix=inputs={n}:duration=longest:normalize=0,alimiter=limit=0.95[out]"
+        TAKES_DIR.mkdir(parents=True, exist_ok=True)
+        name = f"{id}-mix-{time.strftime('%Y%m%d-%H%M%S')}"
+        out = TAKES_DIR / f"{name}.m4a"
+        code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", *ins, "-filter_complex", graph,
+                                  "-map", "[out]", "-c:a", "aac", "-b:a", "256k", str(out)], timeout=900)
+        if code != 0 or not out.exists():
+            print("studio export failed:", err[-400:])
+            raise UserError("Couldn't make the mix.")
+        return {"path": str(out), "url": f"/media/takes/{out.name}"}
 
     def stop_karaoke(self, id):
         if id in self.kara:

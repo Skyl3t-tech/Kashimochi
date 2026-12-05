@@ -605,3 +605,36 @@ body.vfull-on { overflow: hidden; }
 .sing .vcontrols { gap: 4px; }
 .sing .vcontrols .guide-ctl input[type=range] { width: 84px; }
 .sing .vcontrols .guide-ctl, .sing .vcontrols .key-ctl { padding: 0 4px; }
+/* studio */
+.st-transport { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 10px; border-radius: 999px; margin-bottom: 14px; }
+.st-transport #st-time { min-width: 70px; font-size: 15px; }
+.st-body { display: flex; padding: 0; overflow: hidden; }
+.st-heads { flex: none; width: 290px; border-right: 1px solid var(--line, rgba(127,127,127,.18)); }
+.st-ruler-h { height: 26px; }
+.st-lyr-h { height: 30px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; }
+.st-head { padding: 8px 12px; box-sizing: border-box; border-top: 1px solid var(--line, rgba(127,127,127,.12)); display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.st-name { border: 0; background: none; font: inherit; font-weight: 700; color: var(--text); min-width: 0; flex: 1; padding: 2px 4px; border-radius: 6px; }
+.st-name:hover, .st-name:focus { background: var(--surface-2); outline: none; }
+.st-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: none; font-weight: 700; font-size: 12px; cursor: pointer; color: var(--text-2); }
+.st-btn.on { background: var(--warn, #f5a623); color: #fff; border-color: transparent; }
+.st-btn.solo.on { background: var(--accent); }
+.st-knobs { gap: 6px; font-size: 11px; }
+.st-knobs input[type=range] { flex: 1; min-width: 0; margin: 0; }
+.st-knobs input.pan { flex: 0 0 60px; }
+.st-scroll { flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; }
+.st-canvas { position: relative; min-width: 100%; }
+.st-ruler { height: 26px; position: relative; cursor: pointer; border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); }
+.st-ruler span { position: absolute; top: 6px; font-size: 11px; color: var(--text-3, #888); padding-left: 3px; border-left: 1px solid var(--line, rgba(127,127,127,.3)); }
+.st-lyr { height: 30px; position: relative; cursor: pointer; }
+.st-line { position: absolute; top: 5px; height: 20px; font-size: 11.5px; line-height: 20px; padding: 0 6px; border-radius: 5px; background: var(--surface-2); color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-sizing: border-box; }
+.st-lane { position: relative; border-top: 1px solid var(--line, rgba(127,127,127,.12)); }
+.st-clip { position: absolute; top: 6px; bottom: 6px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); overflow: hidden; cursor: grab; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); touch-action: none; }
+.st-clip.music { background: color-mix(in srgb, var(--text) 7%, transparent); color: color-mix(in srgb, var(--text) 40%, transparent); border-color: transparent; cursor: default; }
+.st-clip.muted { opacity: .4; }
+.st-clip:active { cursor: grabbing; }
+.st-clip canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.st-cname { position: absolute; left: 8px; top: 2px; font-size: 11px; font-weight: 700; z-index: 1; pointer-events: none; }
+.st-clip .edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+.st-clip .edge.l { left: 0; } .st-clip .edge.r { right: 0; }
+.st-clip .edge:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.st-head-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad, #e5484d); pointer-events: none; z-index: 3; }

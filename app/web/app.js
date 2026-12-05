@@ -149,15 +149,16 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.bo
 function go(page, params = {}) {
   if (S.vid?.full) videoFull(false);
   if (playingPage() && page !== 'song' && page !== 'sing') stopPlayer();
+  if (S.page === 'studio' && page !== 'studio') studioStop();
   S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
   const sec = pageSection(page);
   showSection(sec); (S.lastPage ||= {})[sec] = { page, params };
-  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || (page === 'sing' && n.dataset.page === 'karaoke')));
+  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' || page === 'studio') && n.dataset.page === 'karaoke')));
   $('#main').scrollTop = 0;
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
