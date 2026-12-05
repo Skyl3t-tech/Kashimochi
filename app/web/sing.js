@@ -223,7 +223,7 @@ async function pageSing({ id }) {
   const p = player(), seek = $('#v-seek'), pp = $('#v-pp');
   // a song is sung from the start (from Study, the same song goes on where it is)
   loadSong({ ...d, song: { ...s, position: 0 } });
-  pp.onclick = () => p.paused ? p.play() : p.pause();
+  pp.onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
   if ($('#vv')) { $('#vv').onclick = () => pp.click(); $('#vv').ondblclick = e => { e.preventDefault(); videoFull(); }; }
   $('#s-restart').onclick = () => { p.currentTime = 0; S.vid.ka = undefined; singLyrics(true); };
   $('#v-full').onclick = () => videoFull();

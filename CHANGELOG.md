@@ -2,7 +2,7 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
-## Next version (not released yet)
+## 1.5.0
 
 **A Karaoke section**
 - The app now has two sections, switched at the top of the side bar: **Study** (everything from before) and **Karaoke**. Each remembers where you were.

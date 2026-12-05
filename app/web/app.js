@@ -907,7 +907,7 @@ function setupPlayer(d) {
   const lines = $$('#lyrics .line');
   const pp = $('#pp');
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
-  pp.onclick = () => p.paused ? p.play() : p.pause();
+  pp.onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
   p.onplay = p.onpause = () => { setIcon(); $('#lyrics')?.classList.toggle('playing', !p.paused || p.currentTime > 0); if (p.paused) savePosition(true); };
   p.ontimeupdate = () => {
     const dur = p.duration || d.song.duration || 1;
