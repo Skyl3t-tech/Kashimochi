@@ -1,7 +1,9 @@
 """Clean vocals: separates the singing from the music before transcription, so Whisper hears the voice
 more clearly (better lyrics and word timings). Runs in its own process, like transcribe.py:
 
-    python separate.py <audio in> <vocals out .flac> <model .onnx> <device auto|cpu|cuda> <parent pid>
+    python separate.py <audio in> <vocals out .flac> <model .onnx> <device auto|cpu|cuda> <parent pid> [<music out .m4a>]
+
+With a music path, it also saves the song without the voice (the mix minus the separated vocals) for karaoke.
 
 Model: the vocals specialist of Meta's HT-Demucs v4 fine-tuned bag (htdemucs_ft), exported to ONNX by
 StemSplit (huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx). The chunking below follows their
@@ -78,8 +80,9 @@ def load(path):
 
 def main():
     src, dst, model, device = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-    if len(sys.argv) > 5:
+    if len(sys.argv) > 5 and sys.argv[5] != "0":
         watch_parent(int(sys.argv[5]))
+    music = sys.argv[6] if len(sys.argv) > 6 else ""
     import numpy as np
     say(0, -1, "Separating the vocals: loading...")
     mix = load(src)
@@ -122,6 +125,15 @@ def main():
                        creationflags=NO_WINDOW)
     if p.returncode != 0:
         raise RuntimeError("couldn't save the vocals: " + p.stderr.decode("utf-8", "replace")[-300:])
+    if music:
+        # the song without the singer: everything but the vocals, in stereo at full quality
+        say(1, 0, "Saving the music without the voice...")
+        rest = np.clip(mix[:, :total] - out, -1, 1).T.astype(np.float32).copy()
+        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
+                            "-i", "-", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(music)],
+                           input=rest.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+        if p.returncode != 0:
+            raise RuntimeError("couldn't save the music: " + p.stderr.decode("utf-8", "replace")[-300:])
     say(1, 0, "Vocals separated.")
 
 

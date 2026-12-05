@@ -11,7 +11,7 @@ async function setRdg(lang, k, v) { const all = { ...(S.boot.settings.readings |
 const hasRuby = lang => lang === 'ja' || lang === 'zh';
 const rubyGlyph = lang => lang === 'zh' ? '<span style="font-weight:700;font-size:12px">pīn</span>' : '<span style="font-weight:700;font-size:13px" lang="ja">あ</span>';
 function segsHtml(l, lang) {
-  const kt = S.boot.settings.karaoke && l.kt;
+  const kt = (S.boot.settings.karaoke || S.song?.karaoke_view) && l.kt;
   if (!kt) return l.segs.map(sg => segHtml(sg, lang)).join('');
   // each piece carries when each of its characters is sung ("start-end,start-end"); spaces and punctuation
   // fill together with what comes before them
@@ -27,7 +27,7 @@ function roLine(l, lang) { return l.segs.map(sg => sg.ro || (sg.t.trim() ? sg.t 
 // word-by-word highlighting while a song plays
 function karaokeLoop() {
   requestAnimationFrame(karaokeLoop);
-  if (!S.boot?.settings.karaoke || S.page !== 'song') return;
+  if (!(S.boot?.settings.karaoke || S.song?.karaoke_view) || S.page !== 'song') return;
   const m = document.getElementById('vv') || document.getElementById('player'); if (!m) return;
   const t = m.currentTime - (S.song?.song?.sync || 0);
   for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) {
@@ -567,7 +567,7 @@ async function pageSong({ id, preload }) {
   if (navAt !== S.nav) return;
   S.song = data;
   if (data.song.kind === 'video') return pageVideo(data);
-  if (data.video && (data.song.view || S.boot.settings.song_view || 'video') === 'video') return pageVideo(data);
+  if (data.video && (data.karaoke_view || (data.song.view || S.boot.settings.song_view || 'video') === 'video')) return pageVideo(data);
   const s = data.song, st = S.boot.settings;
   const busy = ['working', 'queued'].includes(s.status);
   if (s.live) S.live[s.id] = s.live;
@@ -589,8 +589,9 @@ async function pageSong({ id, preload }) {
       </div>
       <div class="stack" style="align-items:flex-end;gap:10px">
       <div id="vdl-box">${data.vdl ? vdlBar(data.vdl) : ''}</div>
+      <div id="kara-box">${data.karaoke?.busy ? karaBar(data.karaoke.busy) : ''}</div>
       <div class="row">
-        ${data.video ? viewSwitch('audio') : ''}
+        ${s.status === 'ready' && s.audio ? viewSwitch(data.karaoke_view ? 'karaoke' : 'audio', data) : ''}
         <button class="btn tonal" id="lyrics-btn" ${!s.audio && !data.lines.length ? 'disabled' : ''}>${icon('edit', 18)} Lyrics</button>
         <button class="icon-btn" id="song-more">${icon('more')}</button>
       </div></div>
@@ -619,7 +620,7 @@ async function pageSong({ id, preload }) {
   $('#back').onclick = () => history.length && S.prevPage ? go(S.prevPage) : go('library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
   $('#lyrics-btn').onclick = () => lyricsSheet();
-  bindVdl();
+  bindVdl(); bindKara();
   $('#song-more').onclick = e => menu(e.currentTarget, [
     { icon: 'edit', label: 'Edit title and artist', run: editSongInfo },
     { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
@@ -1876,7 +1877,7 @@ function addLabel() { return `<span class="two-line"><span>Add a song</span><sma
 
 // karaoke sync: nudge one song's fill earlier or later
 function syncCtl() {
-  if (!S.boot.settings.karaoke) return '';
+  if (!S.boot.settings.karaoke && !S.song?.karaoke_view) return '';
   const v = S.song?.song?.sync || 0;
   return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song"><span class="faint" style="font-size:12px;padding-left:12px">Karaoke sync</span><button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
 }
@@ -1914,11 +1915,52 @@ async function drawVocals() {
   if ($('#voc-gpu')) $('#voc-gpu').onclick = async () => { await call('install_gpu'); $('#voc-gpu').disabled = true; $('#gpu-step').textContent = tr('Starting…'); };
 }
 S.listeners.vocals = [m => {
+  if (S.vocKaraoke) {  // the model downloaded for a karaoke version: carry on with it (Clean vocals stays as it was)
+    const id = S.vocKaraoke;
+    if (m.done) { S.vocKaraoke = null; call('make_karaoke', { id }); return; }
+    if (m.error) { S.vocKaraoke = null; const b = $('#kara-box'); if (b) b.innerHTML = ''; toast(m.step, 'bad'); return; }
+    const e = $('#kara-eta'), f = $('#kara-fill'); if (f) f.style.width = Math.round((m.progress || 0) * 100) + '%';
+    if (e) e.textContent = `${tr('Downloading the voice model…')} ${Math.round((m.progress || 0) * 100)}%${m.eta > 0 ? ' · ' + tr(etaWords(m.eta)) : ''}`;
+    return;
+  }
   $$('#voc-step, #wvoc-step').forEach(el => el.textContent = m.done || m.error ? m.step : `${Math.round((m.progress || 0) * 100)}% · ${m.step}${m.eta > 0 ? ' · ' + etaWords(m.eta) : ''}`);
   if (m.done) { api('settings_update', { values: { clean_vocals: true } }).then(x => { S.boot.settings = x; drawVocals(); }); toast(m.step); }
   if (m.error) { toast(m.step, 'bad'); drawVocals(); }
 }];
 
+// ---------- karaoke version: the song without the singer ----------
+function karaBar(v) {
+  const pct = Math.round((v.progress || 0) * 100);
+  return `<div class="vdl"><div class="vdl-head"><span class="vdl-t">${icon('mic', 16)} ${tr('Making the karaoke version')}</span>
+    <button class="icon-btn" id="kara-stop" title="Stop" style="width:28px;height:28px">${icon('close', 14)}</button></div>
+    <div class="vdl-track"><span id="kara-fill" style="width:${pct}%"></span></div>
+    <div class="faint mono ellipsis" id="kara-eta" style="max-width:260px">${pct}%${v.eta != null ? ' · ' + tr(etaWords(v.eta)) : ''}</div></div>`;
+}
+function bindKara() { const b = $('#kara-stop'); if (b) b.onclick = () => api('stop_karaoke', { id: S.song.song.id }); }
+async function karaokeSheet(id) {
+  const v = await api('vocals_status');
+  const sh = sheet(`<h2>Make a karaoke version?</h2><p class="muted">Lyricards takes the singer's voice out and keeps the music. In Karaoke, the song plays without the voice${S.song?.song?.video ? ', with its video,' : ''} and the lyrics light up as they're sung.</p>
+    <div class="faint" style="margin-top:10px;font-size:13.5px">It takes about a minute with a good graphics card, and several minutes on the processor. You can keep using the app meanwhile.</div>
+    ${v.have ? '' : `<div class="ask-box" style="margin-top:12px">First, the voice separation model downloads once (${Math.round((v.size || 165612636) / 1e6)} MB). It's also what Clean vocals uses.</div>`}
+    <div class="actions"><button class="btn" data-close>Not now</button><button class="btn primary" id="kara-go">${icon('mic', 18)} Make it</button></div>`);
+  $('#kara-go', sh.el).onclick = async () => {
+    sh.close();
+    const box = $('#kara-box'); if (box) { box.innerHTML = karaBar({ progress: 0 }); bindKara(); }
+    if (!v.have) { S.vocKaraoke = id; $('#kara-eta') && ($('#kara-eta').textContent = tr('Downloading the voice model…')); await call('download_vocal_model'); return; }
+    await call('make_karaoke', { id });
+  };
+}
+S.listeners.kara = [m => {
+  if (S.page !== 'song' || S.song?.song?.id !== m.id) { if (m.done) toast('The karaoke version is ready.'); return; }
+  const box = $('#kara-box'); if (!box) return;
+  if (m.stopped) { box.innerHTML = ''; toast('Stopped.'); return; }
+  if (m.error) { box.innerHTML = ''; toast(m.error, 'bad'); return; }
+  if (m.done) { box.innerHTML = ''; toast('The karaoke version is ready.'); const el = $('#vv') || player(); const t = el && !isNaN(el.currentTime) ? el.currentTime : 0; el?.pause?.(); api('save_position', { id: m.id, t }).then(() => { player().dataset.song = ''; pageSong({ id: m.id }); }); return; }
+  if (!$('#kara-fill')) { box.innerHTML = karaBar(m); bindKara(); }
+  const pct = Math.round((m.progress || 0) * 100);
+  $('#kara-fill').style.width = pct + '%';
+  $('#kara-eta').textContent = `${pct}%${m.eta != null ? ' · ' + tr(etaWords(m.eta)) : ''}${m.step ? ' · ' + tr(m.step) : ''}`;
+}];
 // downloading the video of a song already in the library: a bar above the Video / Audio buttons
 function vdlBar(v) {
   const pct = Math.round((v.progress || 0) * 100);

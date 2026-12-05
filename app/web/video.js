@@ -240,7 +240,7 @@ function pageVideo(data) {
         <h1 id="song-title" style="font-size:28px">${esc(s.title)}</h1>
         <div class="artist">${esc(isSong ? (s.artist || '') : (s.source_title && s.source_title !== s.title ? s.source_title : ''))}</div>
       </div>
-      <div class="row">${isSong ? viewSwitch('video') : ''}<button class="btn tonal" id="lyrics-btn" ${data.lines.length || s.audio ? '' : 'disabled'}>${icon('edit', 18)} ${isSong ? 'Lyrics' : 'Subtitles'}</button><button class="icon-btn" id="song-more">${icon('more')}</button></div>
+      <div class="stack" style="align-items:flex-end;gap:10px"><div id="kara-box">${data.karaoke?.busy ? karaBar(data.karaoke.busy) : ''}</div><div class="row">${isSong ? viewSwitch(data.karaoke_view ? 'karaoke' : 'video', data) : ''}<button class="btn tonal" id="lyrics-btn" ${data.lines.length || s.audio ? '' : 'disabled'}>${icon('edit', 18)} ${isSong ? 'Lyrics' : 'Subtitles'}</button><button class="icon-btn" id="song-more">${icon('more')}</button></div></div>
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span><button class="btn small" id="retry">Try again</button></div></div>` : ''}
@@ -259,7 +259,7 @@ function pageVideo(data) {
           <input type="range" id="v-seek" min="0" max="1000" value="0">
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
-          <button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>
+          ${data.karaoke_view ? '' : `<button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>`}
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
@@ -292,7 +292,7 @@ function pageVideo(data) {
     { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => { if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'The video, sound and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
   ]);
   bindTrChip(data);
-  bindViewSwitch(id);
+  bindViewSwitch(id); bindKara();
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); setTimeout(() => pageSong({ id }), 300); };
   if (!data.video) return;
@@ -377,7 +377,7 @@ function highlightVideoLine(force) {
   const v = $('#vv'); if (!v) return;
   const { idx, inside } = lineAt(v.currentTime);
   const shown = inside ? idx : -1;
-  if (S.boot.settings.onscreen_lyrics === 'karaoke') {
+  if (S.boot.settings.onscreen_lyrics === 'karaoke' || S.song?.karaoke_view) {
     const { a, timed } = karaokeAt(v.currentTime);
     if (a !== S.vid.ka || force) { S.vid.ka = a; drawKaraokeSub(a, timed); }
   } else if (shown !== S.vid.shown || force) { $('#vsub')?.classList.remove('kara'); S.vid.shown = shown; drawVideoSub(shown); }
@@ -405,7 +405,7 @@ function setupVideo(d) {
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
   applySubLook(); bindSubDrag();
   $('#v-look').onclick = e => { e.stopPropagation(); lookPop(); };
-  $('#v-kara').onclick = async () => {
+  if ($('#v-kara')) $('#v-kara').onclick = async () => {
     const on = S.boot.settings.onscreen_lyrics !== 'karaoke';
     S.boot.settings = await api('settings_update', { values: { onscreen_lyrics: on ? 'karaoke' : 'standard' } });
     $('#v-kara').classList.toggle('on', on);
@@ -460,7 +460,7 @@ document.addEventListener('keydown', e => {
   else if (k === 't') $('#v-tr').click();
   else if (k === 'r') shadowLine();
   else if (k === 'f') videoFull();
-  else if (k === 'k') $('#v-kara').click();
+  else if (k === 'k') $('#v-kara')?.click();
   else if (e.key === '-' || e.key === '_') subSize(-1);
   else if (e.key === '+' || e.key === '=') subSize(1);
   else if (e.key === 'Escape' && S.vid.full) videoFull(false);
@@ -528,12 +528,15 @@ async function sentenceCardSheet(idx) {
 }
 
 // ---------------------------------------------------------------- songs: video or sound only
-function viewSwitch(current) {
-  return `<div class="seg" id="view-sw"><button data-v="video" class="${current === 'video' ? 'on' : ''}">${icon('film', 15)} Video</button><button data-v="audio" class="${current === 'audio' ? 'on' : ''}">${icon('music', 15)} Audio</button></div>`;
+function viewSwitch(current, data) {
+  const s = data?.song || {};
+  const opts = [...(s.video ? [['video', 'film', 'Video']] : []), ['audio', 'music', 'Audio'], ['karaoke', 'mic', 'Karaoke']];
+  return `<div class="seg" id="view-sw">${opts.map(([v, ic, l]) => `<button data-v="${v}" class="${current === v ? 'on' : ''}" ${v === 'karaoke' ? 'title="The song without the singer, with the lyrics lighting up"' : ''}>${icon(ic, 15)} ${l}</button>`).join('')}</div>`;
 }
 function bindViewSwitch(id) {
   $$('#view-sw button').forEach(b => b.onclick = async () => {
     if (b.classList.contains('on')) return;
+    if (b.dataset.v === 'karaoke' && !S.song?.karaoke?.ready) return karaokeSheet(id);
     const el = $('#vv') || player();
     const t = el && !isNaN(el.currentTime) ? el.currentTime : 0;
     el?.pause?.();

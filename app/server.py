@@ -140,6 +140,7 @@ VOCAL_MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx/re
 VOCAL_MODEL_SHA256 = "0cbe651f535415c9d26a7bb614f7d322dd5a080fa0298f2e50f478030a994dce"
 VOCAL_MODEL_SIZE = 165612636
 VOCALS_DIR = DATA / "vocals"
+KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
 ORT_GPU = "onnxruntime-gpu==1.24.4"  # the last line of builds made for CUDA 12, like the transcription's libraries
 
 KEEP = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（）「」『』\[\]]")
@@ -225,6 +226,7 @@ class Api:
         self.local_files, self.local_tokens = {}, {}
         self.stopped = set()
         self.vdl = {}  # songs whose video is being downloaded: progress, time left
+        self.kara = {}  # songs whose karaoke version is being made: progress, time left
         self.closing = False
         self._first_run()
         # two lines of work: downloads (light, one after another) and transcriptions (heavy;
@@ -472,6 +474,8 @@ class Api:
         if s.get("thumb"):
             (COVERS / s["thumb"]).unlink(missing_ok=True)
         (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
+        for ext in (".m4a", ".mp4"):
+            (KARAOKE_DIR / f"{id}{ext}").unlink(missing_ok=True)
         self.store.delete_song(id)
         self.events.emit("songs")
         return True
@@ -489,6 +493,16 @@ class Api:
         for l, t in zip(out["lines"], trs):
             l["tr"] = t
         out["translation"], out["tr_choice"] = label, choice
+        kara = self._karaoke_ready(id, s)
+        out["karaoke"] = {"ready": bool(kara), "busy": self.kara.get(id)}
+        if s.get("view") == "karaoke" and kara:
+            # karaoke: the music without the singer, on its own or with the video
+            out["karaoke_view"] = True
+            out["audio"] = f"/media/karaoke/{id}.m4a"
+            if s.get("video"):
+                mp4 = self._karaoke_video(id, s)
+                if mp4:
+                    out["video"] = f"/media/karaoke/{mp4.name}"
         out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
@@ -603,7 +617,7 @@ class Api:
 
     def set_view(self, id, view):
         """Study a song with its video or with the sound only."""
-        self.store.save_song(id, view="audio" if view == "audio" else "video")
+        self.store.save_song(id, view=view if view in ("audio", "karaoke") else "video")
         return True
 
     def save_position(self, id, t):
@@ -888,6 +902,107 @@ class Api:
         self.store.save_transcript(sid, result["words"], model)
         self.events.emit("timing", id=sid)
 
+    def _separate(self, sid, s, report=None):
+        """Runs separate.py: the voice alone (16 kHz FLAC, for transcription) and the music without it (.m4a, for karaoke).
+        report(fraction, seconds left, text). Returns True when both files are there."""
+        src = AUDIO / s["audio"]
+        VOCALS_DIR.mkdir(parents=True, exist_ok=True)
+        KARAOKE_DIR.mkdir(parents=True, exist_ok=True)
+        voice, music = VOCALS_DIR / f"{sid}.flac", KARAOKE_DIR / f"{sid}.m4a"
+        device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
+        args = [python(), str(APP / "separate.py"), str(src), str(voice), str(VOCAL_MODEL), device, str(os.getpid()), str(music)]
+        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                             errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        self.active[sid] = p
+        tail = []
+        for line in p.stdout:
+            line = line.rstrip()
+            if line.startswith("@@ "):
+                _, frac, eta, text = line.split(" ", 3)
+                if report:
+                    report(float(frac), float(eta), text)
+            elif line:
+                tail.append(line)
+        code = p.wait()
+        self.active.pop(sid, None)
+        if code != 0 or not voice.exists():
+            print("separation failed:", "\n".join(tail[-5:]))
+            voice.unlink(missing_ok=True)
+            music.unlink(missing_ok=True)
+            raise RuntimeError(next((x[3:] for x in reversed(tail) if x.startswith("!! ")), "the separation didn't finish"))
+        return music.exists()
+
+    def _karaoke_ready(self, sid, s):
+        f = KARAOKE_DIR / f"{sid}.m4a"
+        if s.get("audio") and f.exists() and (AUDIO / s["audio"]).exists() and f.stat().st_mtime >= (AUDIO / s["audio"]).stat().st_mtime:
+            return f
+        return None
+
+    def _karaoke_video(self, sid, s):
+        """The song's video with the music without the singer as its sound (the picture is copied as it is: quick)."""
+        music, video = KARAOKE_DIR / f"{sid}.m4a", vid.VIDEOS / (s.get("video") or "")
+        out = KARAOKE_DIR / f"{sid}.mp4"
+        if not s.get("video") or not video.exists() or not music.exists():
+            return None
+        if out.exists() and out.stat().st_mtime >= max(music.stat().st_mtime, video.stat().st_mtime):
+            return out
+        code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(video), "-i", str(music),
+                                  "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-shortest", "-movflags", "+faststart", str(out)], timeout=600)
+        if code != 0:
+            print("karaoke video failed:", err[-300:])
+            out.unlink(missing_ok=True)
+            return None
+        return out
+
+    def make_karaoke(self, id):
+        """Makes the song's karaoke version in the background: the music without the singer (and the video with it)."""
+        s = self.store.song(id)
+        if not s or not s.get("audio"):
+            raise UserError("This song has no sound yet.")
+        if not VOCAL_MODEL.exists():
+            raise UserError("Download the voice separation model first (Settings › Clean vocals).")
+        if id in self.kara:
+            return True
+        self.kara[id] = {"progress": 0, "eta": None, "step": "Starting…"}
+
+        def report(frac, eta, text):
+            st = self.kara.get(id)
+            if st is None:
+                return
+            st.update(progress=0.95 * frac, eta=None if eta < 0 else eta, step=text.replace("Separating the vocals", "Taking the voice out"))
+            self.events.emit("kara", id=id, **st)
+
+        def work():
+            self.events.emit("kara", id=id, progress=0, eta=None, step="Starting…")
+            try:
+                self._separate(id, s, report)
+                if s.get("video"):
+                    self.events.emit("kara", id=id, progress=0.97, eta=None, step="Putting the music on the video…")
+                    self._karaoke_video(id, s)
+                stopped = self.kara.pop(id, {}).get("stopped")
+                if stopped:
+                    raise UserError("Stopped.")
+                self.store.save_song(id, view="karaoke")
+                self.events.emit("kara", id=id, done=True)
+            except Exception as e:
+                stopped = self.kara.pop(id, {}).get("stopped")
+                for ext in (".m4a", ".mp4"):
+                    (KARAOKE_DIR / f"{id}{ext}").unlink(missing_ok=True)
+                self.events.emit("kara", id=id, stopped=True) if stopped else self.events.emit("kara", id=id, error=f"Couldn't make the karaoke version: {e}")
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def stop_karaoke(self, id):
+        if id in self.kara:
+            self.kara[id]["stopped"] = True
+            p = self.active.get(id)
+            if p:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+        return True
+
     def _clean_vocals(self, sid, s, quiet=False):
         """The song's voice alone (16 kHz FLAC), when "Clean vocals" is on and its model is downloaded.
         Kept with the song so transcribing again doesn't separate again. None: use the full song."""
@@ -897,33 +1012,17 @@ class Api:
         dst = VOCALS_DIR / f"{sid}.flac"
         if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
             return dst
-        VOCALS_DIR.mkdir(parents=True, exist_ok=True)
-        device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
-        args = [python(), str(APP / "separate.py"), str(src), str(dst), str(VOCAL_MODEL), device, str(os.getpid())]
         try:
-            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                 errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-            self.active[sid] = p
-            tail = []
-            for line in p.stdout:
-                line = line.rstrip()
-                if line.startswith("@@ ") and not quiet:
-                    _, frac, eta, text = line.split(" ", 3)
-                    self.progress(sid, text, 0.2 + 0.25 * float(frac), float(eta))
-                elif line:
-                    tail.append(line)
-            code = p.wait()
-            self.active.pop(sid, None)
+            # the music without the voice comes out of the same run: the karaoke version is then ready too
+            self._separate(sid, s, None if quiet else lambda f, eta, text: self.progress(sid, text, 0.2 + 0.25 * f, eta))
             if sid in self.stopped:
                 raise UserError("Stopped.")
-            if code != 0 or not dst.exists():
-                print("clean vocals failed, using the full song:", "\n".join(tail[-5:]))
-                dst.unlink(missing_ok=True)
-                return None
-            return dst
+            return dst if dst.exists() else None
         except UserError:
             raise
         except Exception:
+            if sid in self.stopped:
+                raise UserError("Stopped.")
             traceback.print_exc()
             return None
 
@@ -2799,7 +2898,7 @@ class Handler(BaseHTTPRequestHandler):
                 path = self.api.local_files.get(name.split(".")[0])
                 return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
             base = {"audio": AUDIO, "clips": CLIPS, "covers": COVERS, "videos": vid.VIDEOS, "sources": vid.SOURCES,
-                    "frames": vid.FRAMES}.get(kind)
+                    "frames": vid.FRAMES, "karaoke": KARAOKE_DIR}.get(kind)
             if not base or "/" in name or "\\" in name or name.startswith("."):
                 return self._send(404, "not found", "text/plain")
             return self._file(base / name)

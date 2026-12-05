@@ -2,6 +2,11 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
+## Next version (not released yet)
+
+**Karaoke**
+- Songs have a third choice next to Video and Audio: **Karaoke**. Lyricards takes the singer's voice out and keeps the music, then plays the song (with its video, when it has one) with the two-line karaoke lyrics lighting up as they're sung. It's made once per song, with a progress bar and time left; if Clean vocals already ran on a song, its karaoke version is ready at once.
+
 ## 1.4.0
 
 *If you have 1.3.0 or older, download and install this version below (your songs and decks stay). From 1.4.0 on, updates install from inside the app.*
