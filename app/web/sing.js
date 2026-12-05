@@ -26,8 +26,8 @@ function karaTile(s) {
       ${s.lang && LANG_LABEL[s.lang] ? `<span class="lang-pill" lang="${s.lang}">${LANG_LABEL[s.lang]}</span>` : ''}
       <span class="k-play">${icon('play', 34)}</span></div>
     <div class="meta">
-      <div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${esc(s.title)}</div>
-      <div class="artist notr">${esc(s.artist || '')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
+      <div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${nmH(s)}</div>
+      <div class="artist notr">${nmH(s, 'artist')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
       <div class="foot"><span class="k-state">${karaState(s)}</span><span class="spacer"></span><span class="faint mono">${s.duration ? fmtTime(s.duration) : ""}</span></div>
     </div></div>`;
 }
@@ -112,11 +112,11 @@ async function pageKaraoke() {
     filters();
     const list = S.songs.filter(singable).filter(s => f === 'all' || s.kara)
       .filter(s => (!KF.lang || s.lang === KF.lang) && (!KF.genre || s.genre === KF.genre) && (!KF.artist || s.artist === KF.artist))
-      .filter(s => !q || `${s.title} ${s.artist || ''} ${s.genre || ''}`.toLowerCase().includes(q));
+      .filter(s => !q || `${nmAll(s)} ${s.genre || ''}`.toLowerCase().includes(q));
     const sort = S.boot.settings.kara_sort || 'added';
     if (sort === 'sung') list.sort((a, b) => (b.sung_at || 0) - (a.sung_at || 0));
     else if (sort === 'most') list.sort((a, b) => (b.sung_count || 0) - (a.sung_count || 0) || (b.sung_at || 0) - (a.sung_at || 0));
-    else if (sort === 'az') list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    else if (sort === 'az') list.sort((a, b) => nm(a).localeCompare(nm(b)));
     S.kvisible = list;
     $('#k-grid').innerHTML = list.length ? list.map(karaTile).join('') :
       `<div class="card empty" style="grid-column:1/-1"><div class="big">🎤</div>${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
@@ -178,7 +178,7 @@ async function pageSing({ id }) {
   $('#main').innerHTML = `<div class="page sing" style="max-width:1400px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
-      <div style="min-width:0;flex:1"><h1 style="font-size:26px">${esc(s.title)}</h1><div class="artist">${esc(s.artist || '')}</div></div>
+      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div></div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
         <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="s-takes" title="Your recorded takes of this song">${icon('record', 18)} Takes</button><button class="btn tonal" id="s-studio" title="Layer your takes: ad-libs, harmonies">${icon('sliders', 18)} Studio</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
     </div>
@@ -186,7 +186,7 @@ async function pageSing({ id }) {
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
         ${d.video ? `<video id="vv" src="${media(d.video)}" preload="auto" muted></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
         <div class="vsub kara ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}"></div>
-        <div class="sing-title" id="s-title" hidden><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist || '')}</div>${titleNext()}</div>
+        <div class="sing-title" id="s-title" hidden><div class="t">${nmH(s)}</div><div class="a">${nmH(s, 'artist')}</div>${titleNext()}</div>
         <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
         <div class="sing-break" id="s-break" hidden><span class="faint">${icon('music', 16)}</span><div class="bar"><i></i></div><span class="mono" id="s-break-t"></span></div>
         <button class="btn tonal sing-skip" id="s-skip" hidden></button>
@@ -799,7 +799,7 @@ function afterSong() {
   const id = queue()[0], cur = S.song.song.id, s = id && S.songs.find(x => x.id === id);
   let n = 8, t = null;
   const el = document.createElement('div'); el.className = 'up-next';
-  const draw = () => el.innerHTML = (id ? `<div><div class="faint">${tr('Up next')}</div><b class="notr">${esc(s?.title || id)}</b> <span class="faint notr">${esc(s?.artist || '')}</span></div>
+  const draw = () => el.innerHTML = (id ? `<div><div class="faint">${tr('Up next')}</div><b class="notr">${s ? nmH(s) : esc(id)}</b> <span class="faint notr">${s ? nmH(s, 'artist') : ''}</span></div>
       <span class="mono up-n">${n}</span><button class="btn small" data-x>Cancel</button><button class="btn small primary" data-go>Sing now</button>`
     : `<button class="btn small" data-again>${icon('replay', 15)} Sing again</button>`) + `<button class="btn small tonal" data-learn>${icon('cards', 15)} Learn the words</button>`;
   draw(); $('#vbox')?.appendChild(el);
@@ -820,7 +820,7 @@ function learnWords(id) { S.vid = { ...(S.vid || {}), tab: 'words' }; go('song',
 function titleNext() {
   const id = queue()[0]; if (!id) return '';
   const s = S.songs.find(x => x.id === id);
-  return `<div class="nx">${tr('Up next')}: <b class="notr">${esc(s?.title || '')}</b></div>`;
+  return `<div class="nx">${tr('Up next')}: <b class="notr">${s ? nmH(s) : ''}</b></div>`;
 }
 function mixPop(refresh) {
   const old = $('.mix-pop'); if (old && !refresh) { old.remove(); return; } old?.remove();
@@ -856,7 +856,7 @@ async function pageQueue() {
     ${q.length ? `<div class="card q-list">${q.map((id, i) => { const s = S.songs.find(x => x.id === id);
       return `<div class="q-row" data-id="${esc(id)}"><span class="mono faint" style="width:24px">${i + 1}</span>
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
-        <div style="flex:1;min-width:0"><b class="notr">${esc(s.title)}</b><div class="faint notr">${esc(s.artist || '')}</div></div>
+        <div style="flex:1;min-width:0"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div></div>
         ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
         <button class="icon-btn" data-up title="Earlier" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Later" ${i < q.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove">${icon('close', 16)}</button></div>`; }).join('')}</div>`
@@ -885,7 +885,7 @@ async function pageTakes({ id } = {}) {
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>My takes</h1><div class="sub">Your recorded takes and Studio mixes. Save a copy to share them.</div></div></div>
     ${order.length ? order.map(sid => { const s = S.songs.find(x => x.id === sid) || { title: groups[sid][0].title, artist: groups[sid][0].artist };
-      return `<div class="section-title notr">${esc(s.title || '')} <span class="faint">${esc(s.artist || '')}</span></div>
+      return `<div class="section-title notr">${nmH(s)} <span class="faint">${nmH(s, 'artist')}</span></div>
       <div class="takes">${groups[sid].map(t => `<div class="take" data-n="${esc(t.name)}">
         <div class="row" style="gap:10px">${t.kind === 'mix' ? `<span class="tag accent">${tr('Studio mix')}</span>` : ''}<b>${esc(new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
           ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}
@@ -959,7 +959,7 @@ async function pagePlaylist({ id }) {
     ${ids.length ? `<div class="card q-list">${ids.map((sid, i) => { const s = S.songs.find(x => x.id === sid);
       return `<div class="q-row" data-id="${esc(sid)}"><span class="mono faint" style="width:24px">${i + 1}</span>
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
-        <div style="flex:1;min-width:0;cursor:pointer" data-sing><b class="notr">${esc(s.title)}</b><div class="faint notr">${esc([s.artist, s.genre].filter(Boolean).join(' · '))}</div></div>
+        <div style="flex:1;min-width:0;cursor:pointer" data-sing><b class="notr">${nmH(s)}</b><div class="faint notr">${[nmH(s, 'artist'), esc(s.genre || '')].filter(Boolean).join(' · ')}</div></div>
         ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
         <button class="icon-btn" data-up title="Earlier" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Later" ${i < ids.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove from the playlist">${icon('close', 16)}</button></div>`; }).join('')}</div>`
@@ -981,8 +981,8 @@ async function pagePlaylist({ id }) {
     const picked = new Set();
     const draw = () => {
       const q = $('#pa-q', sh.el).value.trim().toLowerCase();
-      $('#pa-list', sh.el).innerHTML = cand.filter(s => !q || `${s.title} ${s.artist || ''} ${s.genre || ''}`.toLowerCase().includes(q)).map(s =>
-        `<label class="pa-row notr"><input type="checkbox" value="${esc(s.id)}" ${ids.includes(s.id) ? 'checked disabled' : picked.has(s.id) ? 'checked' : ''}><b>${esc(s.title)}</b><span class="faint">${esc(s.artist || '')}</span></label>`).join('');
+      $('#pa-list', sh.el).innerHTML = cand.filter(s => !q || `${nmAll(s)} ${s.genre || ''}`.toLowerCase().includes(q)).map(s =>
+        `<label class="pa-row notr"><input type="checkbox" value="${esc(s.id)}" ${ids.includes(s.id) ? 'checked disabled' : picked.has(s.id) ? 'checked' : ''}><b>${nmH(s)}</b><span class="faint">${nmH(s, 'artist')}</span></label>`).join('');
       $$('#pa-list input', sh.el).forEach(c => c.onchange = () => c.checked ? picked.add(c.value) : picked.delete(c.value));
     };
     $('#pa-q', sh.el).oninput = draw; draw();

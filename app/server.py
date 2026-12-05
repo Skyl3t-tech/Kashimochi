@@ -11,6 +11,7 @@ import mimetypes
 import os
 import queue
 import re
+import unicodedata
 import secrets
 import shutil
 import subprocess
@@ -814,11 +815,38 @@ class Api:
         self.analyze(id)
         return self.song(id)
 
-    def update_song(self, id, title=None, artist=None, genre=None):
-        fields = {k: v.strip() for k, v in (("title", title), ("artist", artist), ("genre", genre)) if v is not None}
+    def update_song(self, id, title=None, artist=None, genre=None, title_latin=None, artist_latin=None):
+        fields = {k: v.strip() for k, v in (("title", title), ("artist", artist), ("genre", genre),
+                                            ("title_latin", title_latin), ("artist_latin", artist_latin)) if v is not None}
+        if fields.get("title") == "":
+            fields.pop("title")  # a song always keeps a main title
         self.store.save_song(id, **fields)
         self.events.emit("songs")
         return True
+
+    def romanize_names(self, id, title="", artist=""):
+        """The title and artist written in the alphabet, from how they're written in the song's language."""
+        s = self.store.song(id) or {}
+        code = s.get("lang") or ""
+        if code not in languages.LANGUAGES:
+            return {"title": "", "artist": ""}
+        L = self.lang(code)
+
+        def rom(t):
+            t = (t or "").strip()
+            if not t or not re.search(r"[^\x00-\u024f]", t):
+                return t  # already in the alphabet
+            try:
+                r = L.romanize(t) or ""
+            except Exception:
+                return ""
+            r = re.sub(r"\s+", " ", r).strip()
+            r = re.sub(r"\s+([,.!?)\]」』])", r"\1", re.sub(r"([(\[「『])\s+", r"\1", r))
+            if code == "zh":  # names are usually written without tone marks
+                r = "".join(c for c in unicodedata.normalize("NFD", r) if unicodedata.category(c) != "Mn").replace("u\u0308", "ü")
+            small = {"no", "wa", "ga", "wo", "o", "ni", "de", "to", "e", "mo", "ka", "ya", "he"} if code == "ja" else set()
+            return " ".join(w if i and w in small else w[:1].upper() + w[1:] for i, w in enumerate(r.split(" ")))
+        return {"title": rom(title), "artist": rom(artist)}
 
     # ------------------------------------------------------------------ genre
     def find_genre(self, id, title=None, artist=None):

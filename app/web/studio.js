@@ -19,7 +19,7 @@ async function pageStudio({ id }) {
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
-      <div style="min-width:0;flex:1"><h1 style="font-size:26px">${esc(s.title)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
+      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
       <div class="row" style="gap:8px"><button class="btn tonal" id="st-add">${icon('plus', 18)} Add a take</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>

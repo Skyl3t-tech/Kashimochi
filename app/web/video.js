@@ -237,8 +237,8 @@ function pageVideo(data) {
           ${s.lyrics_source ? `<span class="tag">${esc(s.lyrics_source)}</span>` : ''}
           ${data.lines.length ? trChip(data) : ''}
           ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}</div>
-        <h1 id="song-title" style="font-size:28px">${esc(s.title)}</h1>
-        <div class="artist">${esc(isSong ? (s.artist || '') : (s.source_title && s.source_title !== s.title ? s.source_title : ''))}</div>
+        <h1 id="song-title" class="notr" style="font-size:28px">${nmH(s)}</h1>
+        <div class="artist notr">${isSong ? nmH(s, 'artist') : esc( (s.source_title && s.source_title !== s.title ? s.source_title : ''))}</div>
       </div>
       <div class="stack" style="align-items:flex-end;gap:10px"><div id="kara-box">${data.karaoke?.busy ? karaBar(data.karaoke.busy) : ''}</div><div class="row">${isSong ? viewSwitch(data.karaoke_view ? 'karaoke' : 'video', data) : ''}<button class="btn tonal" id="lyrics-btn" ${data.lines.length || s.audio ? '' : 'disabled'}>${icon('edit', 18)} ${isSong ? 'Lyrics' : 'Subtitles'}</button><button class="icon-btn" id="song-more">${icon('more')}</button></div></div>
     </div>

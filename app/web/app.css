@@ -691,3 +691,5 @@ body.vfull-on { overflow: hidden; }
 .ask-card:hover { border-color: var(--accent); background: var(--accent-2); }
 .ask-card .big { font-size: 34px; }
 .ask-card b { font-size: 18px; }
+.nm-alt { opacity: .62; font-weight: 500; font-size: .86em; }
+h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-alt { display: block; font-size: .55em; margin-top: 2px; }

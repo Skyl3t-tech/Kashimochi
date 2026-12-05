@@ -54,7 +54,7 @@ class Store:
     def migrate(self):
         """Columns added after the first version."""
         add = {"songs": [("kind", "TEXT DEFAULT 'song'"), ("video", "TEXT"), ("source_id", "TEXT"), ("clip_start", "REAL"),
-                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER"), ("genre", "TEXT"), ("sung_count", "INTEGER"), ("sung_at", "REAL")],
+                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER"), ("genre", "TEXT"), ("sung_count", "INTEGER"), ("sung_at", "REAL"), ("title_latin", "TEXT"), ("artist_latin", "TEXT")],
                "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT"),
                          # the word as it is in the lyrics, and how (e.g. "noun form"); fmt 2 shows them, fmt 1 is the older lemma-only card;
                          # fmt_pending marks cards just updated (until kept or reverted), pos_auto a part of speech filled in by that update
@@ -177,7 +177,7 @@ class Settings:
         "keep_sources": False, "jellyfin_url": "", "jellyfin_key": "",
         "deepl_key": "", "deepl_target": "EN-US", "deepl_auto": False, "tr_default": "deepl",
         "ms_key": "", "ms_region": "", "last_deck": {}, "song_video": True, "song_view": "video", "llm_url": "http://127.0.0.1:11434", "llm_model": "qwen3:8b",
-        "ui_lang": "en", "setup_done": False, "clean_vocals": False, "onscreen_lyrics": "standard", "sub_scale": 1.0, "sub_pos": "bottom", "sub_xy": [50, 82], "sub_bg": 0.62, "kara_fill": "#ffd84d", "kara_rest": "#ffffff", "lyrics_font": "default", "guide_vocal": 0.0, "section": "study", "mic_monitor": False, "mic_echo": 0.3, "mic_vol": 1.0, "mic_clean": True, "mic_device": "", "mic_channel": "both", "sing_pitch": True, "kara_queue": [], "mic_engine": "app", "mic_asio": False, "mic_dev_app": None, "mic_chans": [0], "music_vol": 1.0, "kara_sort": "added", "section_asked": False, "update_check": True,
+        "ui_lang": "en", "setup_done": False, "clean_vocals": False, "onscreen_lyrics": "standard", "sub_scale": 1.0, "sub_pos": "bottom", "sub_xy": [50, 82], "sub_bg": 0.62, "kara_fill": "#ffd84d", "kara_rest": "#ffffff", "lyrics_font": "default", "guide_vocal": 0.0, "section": "study", "mic_monitor": False, "mic_echo": 0.3, "mic_vol": 1.0, "mic_clean": True, "mic_device": "", "mic_channel": "both", "sing_pitch": True, "kara_queue": [], "mic_engine": "app", "mic_asio": False, "mic_dev_app": None, "mic_chans": [0], "music_vol": 1.0, "kara_sort": "added", "song_names": "both", "section_asked": False, "update_check": True,
     }
 
     def __init__(self, path):

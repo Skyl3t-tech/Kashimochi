@@ -3,6 +3,19 @@ const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Song names: the main title and artist (as written in the song's language) and, if given, written in the alphabet.
+// Settings › Look › Song names picks which show: both (either first), or only one.
+function nameParts(s, k) {
+  const main = (s && s[k]) || (k === 'title' ? (s && s.url) || '' : ''), lat = (s && s[k + '_latin']) || '';
+  const m = (typeof S !== 'undefined' && S.boot?.settings?.song_names) || 'both';
+  if (!lat || lat === main) return [main, ''];
+  if (!main || m === 'latin') return [lat, ''];
+  if (m === 'native') return [main, ''];
+  return m === 'latin_first' ? [lat, main] : [main, lat];
+}
+const nm = (s, k = 'title') => nameParts(s, k)[0];
+const nmH = (s, k = 'title') => { const [a, b] = nameParts(s, k); return esc(a) + (b ? ` <span class="nm-alt">${esc(b)}</span>` : ''); };
+const nmAll = s => [s.title, s.title_latin, s.artist, s.artist_latin].filter(Boolean).join(' ');
 const LANG_LABEL = { ko: '한국어', ja: '日本語', zh: '中文', auto: 'Auto' };
 const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese' };
 // readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
@@ -259,8 +272,8 @@ function songTile(s) {
       ${s.lang && LANG_LABEL[s.lang] && s.lang !== 'auto' ? `<span class="lang-pill" lang="${s.lang}">${LANG_LABEL[s.lang]}</span>` : ''}
       ${s.kind === 'video' ? `<span class="lang-pill" style="left:auto;right:12px">${icon('film', 13).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-2px"')} ${fmtTime(s.duration)}</span>` : ''}</div>
     <div class="meta">
-      <div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${esc(s.title || s.url)}</div>
-      <div class="artist notr">${esc(s.artist || '')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
+      <div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${nmH(s)}</div>
+      <div class="artist notr">${nmH(s, 'artist')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
       ${busy ? `<div class="foot" style="flex-direction:column;align-items:stretch;gap:8px"><span class="step ellipsis">${esc(s.step || 'Waiting…')}</span>${progressBar(s)}<span class="live-time faint" data-live="${esc(s.id)}"></span></div>` :
       ['failed', 'stopped'].includes(s.status) ? `<div class="foot"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span class="ellipsis">${esc(s.error || '')}</span></div>` :
         `<div class="foot">${known != null ? `<div class="ring-wrap"><div class="ring" style="--p:${known}"></div><b>${known}</b></div><span>% of words known</span>` : ''}
@@ -366,8 +379,8 @@ function drawSongGrid() {
   const q = (f.q || '').toLowerCase();
   let list = S.songs.filter(s => (f.lang === 'all' || s.lang === f.lang) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
     && (!f.tag || (s.tags || []).includes(f.tag)) && (f.status !== 'attention' || ['failed', 'stopped'].includes(s.status))
-    && (!q || [s.title, s.artist, s.source_title, ...(s.tags || [])].join(' ').toLowerCase().includes(q)));
-  const by = { title: (a, b) => (a.title || '').localeCompare(b.title || ''), artist: (a, b) => (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || ''),
+    && (!q || [nmAll(s), s.source_title, ...(s.tags || [])].join(' ').toLowerCase().includes(q)));
+  const by = { title: (a, b) => nm(a).localeCompare(nm(b)), artist: (a, b) => nm(a, 'artist').localeCompare(nm(b, 'artist')) || nm(a).localeCompare(nm(b)),
     added: (a, b) => (b.created || 0) - (a.created || 0), known: (a, b) => (b.known ?? -1) - (a.known ?? -1), unknown: (a, b) => (a.known ?? 2) - (b.known ?? 2) }[f.sort];
   if (by) list = [...list].sort(by);
   g.innerHTML = list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` :
@@ -697,8 +710,8 @@ async function pageSong({ id, preload }) {
           ${data.lines.length ? trChip(data) : ''}
           ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}
         </div>
-        <h1 id="song-title">${esc(s.title)}</h1>
-        <div class="artist" id="song-artist">${esc(s.artist || '')}</div>
+        <h1 id="song-title" class="notr">${nmH(s)}</h1>
+        <div class="artist notr" id="song-artist">${nmH(s, 'artist')}</div>
       </div>
       <div class="stack" style="align-items:flex-end;gap:10px">
       <div id="vdl-box">${data.vdl ? vdlBar(data.vdl) : ''}</div>
@@ -979,21 +992,43 @@ async function reanalyze(id) {
 }
 function editSongInfo(song, after) {
   const s = song && song.id ? song : S.song.song;
+  const native = ['ko', 'ja', 'zh'].includes(s.lang);
   const sh = sheet(`<h2>Song details</h2><div class="stack" style="margin-top:14px">
-    <div class="field"><label>Title</label><input class="input" id="t" value="${esc(s.title)}"></div>
-    <div class="field"><label>Artist</label><input class="input" id="a" value="${esc(s.artist || '')}"></div>
+    <div class="field"><label>Title</label><input class="input notr" id="t" lang="${esc(s.lang || '')}" value="${esc(s.title)}"></div>
+    <div class="field"><label>Artist</label><input class="input notr" id="a" lang="${esc(s.lang || '')}" value="${esc(s.artist || '')}"></div>
+    ${native ? `<div class="hint" style="margin:-4px 4px 0">${tr('As written in the song\'s language (hangul, kana and kanji, or Chinese characters).')}</div>` : ''}
+    <div class="section-title" style="margin:6px 0 -4px">${tr('In the alphabet (optional)')}</div>
+    <div class="field"><label>Title in the alphabet</label><input class="input notr" id="tl" value="${esc(s.title_latin || '')}"></div>
+    <div class="field"><label>Artist in the alphabet</label><div class="row" style="gap:8px"><input class="input notr" id="al" value="${esc(s.artist_latin || '')}" style="flex:1">
+      ${native ? `<button class="btn tonal" id="nm-fill" title="${tr('Write the names above in the alphabet')}">${icon('sparkle', 16)} ${tr('Fill in')}</button>` : ''}</div></div>
     <div class="field"><label>Genre</label><div class="row" style="gap:8px"><input class="input" id="g" value="${esc(s.genre || '')}" list="genres" placeholder="${tr('e.g. K-Pop')}" style="flex:1">
       <button class="btn tonal" id="g-find">${icon('search', 16)} ${tr('Look it up')}</button></div>
       <datalist id="genres">${[...new Set((S.songs || []).map(x => x.genre).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist></div></div>
-    <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke.</div>
+    <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.</div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
+  const fill = $('#nm-fill', sh.el);
+  if (fill) fill.onclick = async () => {
+    fill.disabled = true;
+    try {
+      const r = await api('romanize_names', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value });
+      if (r.title) $('#tl', sh.el).value = r.title;
+      if (r.artist) $('#al', sh.el).value = r.artist;
+      if (!r.title && !r.artist) toast("Nothing to write in the alphabet.");
+    } catch (e) { toast(e.message, 'bad'); }
+    fill.disabled = false;
+  };
   $('#g-find', sh.el).onclick = async () => {
     const b = $('#g-find', sh.el); b.disabled = true;
     try { const g = await api('find_genre', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); if (g) $('#g', sh.el).value = g; else toast("No genre found for this song. You can type one."); }
     catch (e) { toast(e.message, 'bad'); }
     b.disabled = false;
   };
-  $('#ok', sh.el).onclick = async () => { await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value, genre: $('#g', sh.el).value }); sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id }); };
+  $('#ok', sh.el).onclick = async () => {
+    if (!$('#t', sh.el).value.trim()) { toast(tr('A song needs a title.'), 'bad'); return; }
+    await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value, genre: $('#g', sh.el).value,
+      title_latin: $('#tl', sh.el).value, artist_latin: $('#al', sh.el).value });
+    sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id });
+  };
 }
 function retranscribeSheet(id) {
   const models = S.boot.models;
@@ -1589,6 +1624,8 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Dark' }[t]}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Colour</div></div><div class="c" id="accent">${['blue', 'violet', 'green', 'coral', 'gold'].map(a => `<button data-v="${a}" title="${a}" style="width:34px;height:34px;border-radius:50%;border:3px solid ${st.accent === a ? 'var(--text)' : 'transparent'};cursor:pointer;background:${{ blue: '#3e7bfa', violet: '#7c5cf5', green: '#1ca46b', coral: '#f2665a', gold: '#d6930f' }[a]}"></button>`).join('')}</div></div>
+      <div class="setting"><div><div class="t">Song names</div><div class="d">On the cards and song pages: as written in the song's language, in the alphabet, or both. Set a song's names in its menu › Edit the details.</div></div>
+        <div class="c"><select class="input" id="song-names" style="width:260px">${[['both', 'Both (song\'s language first)'], ['latin_first', 'Both (alphabet first)'], ['native', 'Only the song\'s language'], ['latin', 'Only the alphabet']].map(([k, l]) => `<option value="${k}" ${(st.song_names || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Text size</div><div class="d">Lyrics and cards</div></div><div class="c" style="width:260px"><input type="range" min="80" max="140" step="5" value="${st.font_size}" id="fs"><span class="mono" id="fsv" style="width:46px">${st.font_size}%</span></div></div>
     </div>
     <div class="section-title">Lyrics</div>
@@ -1751,6 +1788,7 @@ async function pageSettings() {
   $('#ms-region').onchange = e => save({ ms_region: e.target.value.trim() });
   $('#llm-model').onchange = async e => { await save({ llm_model: e.target.value.trim() || 'qwen3:8b' }); drawLlm(); };
   drawLlm();
+  $('#song-names').onchange = e => save({ song_names: e.target.value });
   $$('#song-view button').forEach(b => b.onclick = () => { $$('#song-view button').forEach(x => x.classList.toggle('on', x === b)); save({ song_view: b.dataset.v }); });
   $$('#vq button').forEach(b => b.onclick = () => { $$('#vq button').forEach(x => x.classList.toggle('on', x === b)); save({ video_quality: +b.dataset.v }); });
   $('#jf-url').onchange = e => save({ jellyfin_url: e.target.value.trim() });
