@@ -825,5 +825,10 @@
  "With speakers, turn on": "使用扬声器时，请在麦克风设置（麦克风按钮旁）中打开",
  "in the microphone settings (next to the microphone button).": "。",
  "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "如果所选麦克风会录到电脑播放的声音（“立体声混音”或环回输入、某些耳麦），请在那里换一个。",
- "OK": "好"
+ "OK": "好",
+ "Microphone input": "麦克风输入",
+ "Both": "两者",
+ "Input 1": "输入 1",
+ "Input 2": "输入 2",
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "使用音频接口（两个输入）时，选择插麦克风的那个。"
 }

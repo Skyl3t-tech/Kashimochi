@@ -825,5 +825,10 @@
  "With speakers, turn on": "스피커를 쓴다면",
  "in the microphone settings (next to the microphone button).": "를 마이크 설정(마이크 버튼 옆)에서 켜세요.",
  "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "선택한 마이크가 컴퓨터 소리를 잡는다면(“스테레오 믹스”나 루프백 입력, 일부 헤드셋) 거기서 다른 마이크를 고르세요.",
- "OK": "확인"
+ "OK": "확인",
+ "Microphone input": "마이크 입력",
+ "Both": "둘 다",
+ "Input 1": "입력 1",
+ "Input 2": "입력 2",
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "오디오 인터페이스(입력 2개)라면 마이크를 꽂은 입력을 고르세요."
 }

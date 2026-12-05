@@ -825,5 +825,10 @@
  "With speakers, turn on": "スピーカーの場合は、",
  "in the microphone settings (next to the microphone button).": "をマイク設定（マイクボタンの隣）でオンにしてください。",
  "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "選んだマイクがパソコンの再生音を拾う場合（「ステレオミキサー」やループバック入力、一部のヘッドセット）、そこで別のマイクを選んでください。",
- "OK": "OK"
+ "OK": "OK",
+ "Microphone input": "マイク入力",
+ "Both": "両方",
+ "Input 1": "入力 1",
+ "Input 2": "入力 2",
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "オーディオインターフェース（2入力）の場合、マイクを挿している入力を選んでください。"
 }

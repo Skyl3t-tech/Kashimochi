@@ -286,7 +286,7 @@ document.addEventListener('keydown', e => {
 // speakers the microphone hears them too), and a take records exactly that, then is mixed with the music.
 function micSettings() {
   const st = S.boot.settings;
-  return { monitor: !!st.mic_monitor, echo: st.mic_echo ?? 0.3, clean: st.mic_clean ?? true, device: st.mic_device || '', vol: st.mic_vol ?? 1 };
+  return { monitor: !!st.mic_monitor, echo: st.mic_echo ?? 0.3, clean: st.mic_clean ?? true, device: st.mic_device || '', vol: st.mic_vol ?? 1, channel: st.mic_channel || 'both' };
 }
 function saveMic(v) {
   Object.assign(S.boot.settings, v);
@@ -302,7 +302,7 @@ async function micOn() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: ms.device ? { exact: ms.device } : undefined,
-      echoCancellation: ms.clean, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+      echoCancellation: ms.clean, noiseSuppression: false, autoGainControl: false, channelCount: ms.channel === 'both' ? 1 : 2 } });
   } catch (e) { toast('No microphone available (or it was not allowed).', 'bad'); return false; }
   micOff(true);
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
@@ -314,7 +314,10 @@ async function micOn() {
   delay.delayTime.value = 0.28; fb.gain.value = 0.32;
   const analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
   const monitor = ctx.createGain(), rec = ctx.createMediaStreamDestination();
-  src.connect(input); input.connect(analyser); input.connect(bus);
+  // an interface with two inputs (a Scarlett, say): only the one the microphone is plugged into
+  if (ms.channel !== 'both' && src.channelCount >= 2) { const sp = ctx.createChannelSplitter(2); src.connect(sp); sp.connect(input, ms.channel === '2' ? 1 : 0); }
+  else src.connect(input);
+  input.connect(analyser); input.connect(bus);
   input.connect(rev); rev.connect(revGain); revGain.connect(bus);
   input.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(echoGain); echoGain.connect(bus);
   bus.connect(monitor); monitor.connect(ctx.destination); bus.connect(rec);
@@ -367,6 +370,9 @@ async function micPop(refresh) {
     <input type="range" id="mp-vol" min="20" max="300" step="10" value="${Math.round(ms.vol * 100)}">
     <label class="row" style="gap:10px;cursor:pointer;margin-top:12px"><input type="checkbox" id="mp-clean" ${ms.clean ? 'checked' : ''}> <b>Remove the music from the microphone</b></label>
     <div class="faint" style="margin:4px 0 0 26px">For speakers. With headphones, turn it off for a cleaner voice.</div>
+    <div class="t" style="margin-top:12px">Microphone input</div>
+    <div class="seg" id="mp-ch">${[['both', 'Both'], ['1', 'Input 1'], ['2', 'Input 2']].map(([k, l]) => `<button data-c="${k}" class="${ms.channel === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="faint" style="margin-top:4px">With an audio interface (two inputs), pick the one your microphone is plugged into.</div>
     ${devs.length > 1 ? `<div class="t" style="margin-top:12px">Microphone</div><select class="input" id="mp-dev">${devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === ms.device ? 'selected' : ''}>${esc(d.label || 'Microphone ' + (i + 1))}</option>`).join('')}</select>` : ''}`;
   $('.mic-wrap').appendChild(pop);
   hydrate(pop);
@@ -376,6 +382,7 @@ async function micPop(refresh) {
   $('#mp-echo', pop).oninput = e => { $('#mp-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
   $('#mp-vol', pop).oninput = e => { $('#mp-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
   $('#mp-clean', pop).onchange = e => { saveMic({ mic_clean: e.target.checked }); if (S.mic && !S.take) micOn(); };
+  $$('#mp-ch button', pop).forEach(b => b.onclick = () => { saveMic({ mic_channel: b.dataset.c }); $$('#mp-ch button', pop).forEach(x => x.classList.toggle('on', x === b)); if (S.mic && !S.take) micOn(); });
   if ($('#mp-dev', pop)) $('#mp-dev', pop).onchange = e => { saveMic({ mic_device: e.target.value }); if (S.mic && !S.take) micOn(); };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }

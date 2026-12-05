@@ -825,5 +825,10 @@
  "With speakers, turn on": "Con altavoces, activa",
  "in the microphone settings (next to the microphone button).": "en los ajustes del micrófono (junto al botón del micrófono).",
  "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "Si el micrófono elegido capta lo que suena en el ordenador (una entrada «Mezcla estéreo» o de bucle, o algunos auriculares), elige otro allí.",
- "OK": "OK"
+ "OK": "OK",
+ "Microphone input": "Entrada del micrófono",
+ "Both": "Ambas",
+ "Input 1": "Entrada 1",
+ "Input 2": "Entrada 2",
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "Con una interfaz de audio (dos entradas), elige aquella donde está conectado el micrófono."
 }
