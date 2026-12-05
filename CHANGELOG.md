@@ -12,6 +12,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Playlists**: make them (or add a song from its menu), reorder them, and sing a whole playlist in order or shuffled.
 - **Queue**: add songs (or play one next) from their menu; when a song ends, the next one starts after a short countdown, with the next song shown on the title card. During a song's ending a small **Up next** card appears (hover it for the song and buttons); the last 10 seconds count down, and the next song starts 1 second after the end (adjustable in Settings). When a song ends you can also sing it again or **learn its words** in Study.
 - **Song names**: a song's title and artist as written in its language (hangul, kana and kanji, Chinese characters) and in the alphabet (**Fill in** writes them out for you). Settings › Look › Song names shows both, or only one, on the cards.
+- **Queue panel** while you sing (Q or the queue button): search your songs and suggestions to add at the end or to play next, the next songs in order (or all of them), drag to reorder, skip to the next song, and a right-click menu per song: play next, sing now, set its key ahead of time, add to a playlist, remove.
 - Songs get a **genre** (looked up in Apple's music catalog when added; a button finds the missing ones), and every song's title, artist and genre can be edited (song menu › Edit the details).
 
 **Karaoke versions**

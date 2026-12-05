@@ -1018,5 +1018,16 @@
  "A song needs a title.": "곡에는 제목이 필요합니다.",
  "Nothing to write in the alphabet.": "알파벳으로 바꿀 것이 없습니다.",
  "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "제목과 아티스트는 온라인에서 싱크 가사를 찾는 데, 장르는 노래방에서 곡을 정렬하는 데 씁니다. 카드에 보일 이름은 설정 › 모양에서 고릅니다.",
- "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "곡이 끝날 무렵 카드가 나타나고 10초 카운트다운이 있습니다. 곡이 끝나고 이만큼 뒤에 시작합니다."
+ "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "곡이 끝날 무렵 카드가 나타나고 10초 카운트다운이 있습니다. 곡이 끝나고 이만큼 뒤에 시작합니다.",
+ "Queue (Q)": "대기열 (Q)",
+ "Skip to the next song": "다음 곡으로 건너뛰기",
+ "Show less": "간단히 보기",
+ "Show all ({n})": "모두 보기 ({n})",
+ "Nothing yet: search above, or add a suggestion.": "아직 없습니다. 위에서 검색하거나 추천 곡을 추가하세요.",
+ "Suggested": "추천",
+ "Set the key": "키 설정",
+ "Add to a playlist": "플레이리스트에 추가",
+ "Remove from the queue": "대기열에서 제거",
+ "Original key": "원래 키",
+ "The queue is empty.": "대기열이 비어 있습니다."
 }

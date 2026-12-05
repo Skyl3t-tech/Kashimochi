@@ -210,6 +210,7 @@ async function pageSing({ id }) {
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
         ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
         <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="Romanization"><span style="font-weight:700;font-size:13px">Aa</span></button>
+        <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
         <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
       </div>
     </div>
@@ -244,6 +245,8 @@ async function pageSing({ id }) {
   $('#s-studio').onclick = () => go('studio', { id });
   $('#s-mix').onclick = e => { e.stopPropagation(); mixPop(); };
   $('#s-help').onclick = () => shortcutsSheet();
+  $('#s-q').onclick = () => sqToggle();
+  sqBadge(); if (S.sqOpen) sqPanel();
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
     { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },
@@ -375,6 +378,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'p') $('#s-pt')?.click();
   else if (e.key === '?') shortcutsSheet();
   else if (k === 'n' && queue().length) queueNext();
+  else if (k === 'q') sqToggle();
   else if (k === 'r') $('#s-rec')?.click();
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
@@ -816,6 +820,7 @@ function saveQueue(q) {
   S.boot.settings.kara_queue = q;
   api('settings_update', { values: { kara_queue: q } }).catch(() => { });
   const b = $('#badge-queue'); if (b) { b.textContent = q.length; b.classList.toggle('show', q.length > 0); }
+  sqBadge(); if ($('#sq')) sqDraw();
 }
 function queueAdd(id, next) {
   const q = queue().filter(x => x !== id);
@@ -1026,5 +1031,134 @@ async function pagePlaylist({ id }) {
     $('[data-down]', r).onclick = () => move(1);
     $('[data-rm]', r).onclick = () => save(ids.filter(x => x !== sid));
     $('[data-sing]', r).onclick = () => go('sing', { id: sid });
+  });
+}
+
+// ---------------------------------------------------------------- the queue panel (singing screen, Q)
+// On the right of the video: search your songs, suggestions, and the queue. A song is added at the end, or to play
+// next. The queue shows its next few songs (or all of them), can be reordered by dragging, and each song has a menu
+// (right-click): play next, sing now, key, add to a playlist, remove.
+const SQ_SHOW = 4;
+function sqBadge() { const b = $('#s-qn'); if (b) b.textContent = queue().length || ''; }
+function sqToggle(on = !$('#sq')) {
+  S.sqOpen = on;
+  if (on) sqPanel(); else { $('#sq')?.remove(); $('#vbox')?.classList.remove('sq-open'); }
+  $('#s-q')?.classList.toggle('on', on);
+}
+function sqPanel() {
+  if (S.page !== 'sing' || !$('#vbox')) return;
+  $('#sq')?.remove();
+  const el = document.createElement('div'); el.id = 'sq'; el.className = 'sq';
+  el.innerHTML = `<div class="sq-head"><b>${tr('Queue')}</b><span class="spacer"></span>
+      <button class="icon-btn" id="sq-skip" title="${tr('Skip to the next song')} (N)">${icon('next', 18)}</button>
+      <button class="icon-btn" id="sq-x" title="${tr('Close')} (Q)">${icon('close', 18)}</button></div>
+    <div class="sq-search">${icon('search', 16)}<input class="notr" id="sq-q" placeholder="${tr('Search your songs')}" autocomplete="off"></div>
+    <div class="sq-body" id="sq-body"></div>`;
+  $('#vbox').appendChild(el); $('#vbox').classList.add('sq-open');
+  $('#s-q')?.classList.add('on');
+  ['keydown', 'keyup', 'keypress'].forEach(t => $('#sq-q', el).addEventListener(t, e => e.stopPropagation()));
+  $('#sq-q', el).oninput = () => sqDraw();
+  $('#sq-q', el).onkeydown = e => { if (e.key === 'Escape') { e.target.value ? (e.target.value = '', sqDraw()) : e.target.blur(); } };
+  $('#sq-x', el).onclick = () => sqToggle(false);
+  $('#sq-skip', el).onclick = () => queue().length ? queueNext() : toast(tr('The queue is empty.'));
+  el.addEventListener('mousedown', e => e.stopPropagation());
+  el.addEventListener('click', e => e.stopPropagation());
+  sqDraw();
+}
+// songs to suggest: same artist, then genre, then language as the song being sung; ready to sing first
+function sqSuggest(n = 6) {
+  const cur = S.song?.song || {}, q = new Set(queue()), seen = new Set([cur.id, ...q]);
+  const pool = (S.songs || []).filter(x => !seen.has(x.id) && (x.kind || 'song') === 'song' && x.status === 'ready');
+  const score = x => (x.artist && x.artist === cur.artist ? 8 : 0) + (x.genre && x.genre === cur.genre ? 4 : 0) + (x.lang === cur.lang ? 2 : 0) + (x.kara ? 1 : 0) + Math.random() * 1.5;
+  return pool.map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).slice(0, n).map(a => a[1]);
+}
+function sqRow(s, kind, i) {
+  const cover = s.cover ? `background-image:url('${media(s.cover)}')` : '';
+  return `<div class="sq-row ${kind}" data-id="${esc(s.id)}" ${kind === 'q' ? 'draggable="true"' : ''}>
+    ${kind === 'q' ? `<span class="sq-n mono faint">${i + 1}</span>` : ''}<div class="q-cover" style="${cover}"></div>
+    <div class="sq-t"><b class="notr ellipsis">${nmH(s)}</b><div class="faint notr ellipsis">${nmH(s, 'artist')}${s.kara_key ? ` · ${tr('Key')} ${keyText(s.kara_key)}` : ''}</div></div>
+    ${kind === 'q' ? `<button class="icon-btn" data-more title="${tr('More')}">${icon('more', 18)}</button>`
+      : `<button class="icon-btn" data-next title="${tr('Play next')}">${icon('next', 17)}</button><button class="icon-btn" data-add title="${tr('Add to the queue')}">${icon('plus', 17)}</button>`}</div>`;
+}
+function sqDraw() {
+  const box = $('#sq-body'); if (!box) return;
+  const all = S.songs || [], q = queue().filter(id => all.some(x => x.id === id)), text = ($('#sq-q')?.value || '').trim().toLowerCase();
+  const find = id => all.find(x => x.id === id);
+  let html = '';
+  if (text) {
+    const hits = all.filter(x => (x.kind || 'song') === 'song' && x.status === 'ready' && `${nmAll(x)} ${x.genre || ''}`.toLowerCase().includes(text)).slice(0, 30);
+    html = hits.length ? hits.map(x => sqRow(x, 'add')).join('') : `<div class="faint sq-empty">${tr('No song matches.')}</div>`;
+  } else {
+    const open = S.sqAll || q.length <= SQ_SHOW + 1, shown = open ? q : q.slice(0, SQ_SHOW);
+    html = `<div class="sq-sec">${tr('Up next')}</div>` + (q.length ? `<div class="sq-list" id="sq-list">${shown.map((id, i) => sqRow(find(id), 'q', i)).join('')}</div>`
+      + (q.length > SQ_SHOW + 1 ? `<button class="btn small sq-more" id="sq-all">${S.sqAll ? tr('Show less') : tr('Show all ({n})').replace('{n}', q.length)}</button>` : '')
+      : `<div class="faint sq-empty">${tr('Nothing yet: search above, or add a suggestion.')}</div>`);
+    const sug = sqSuggest();
+    if (sug.length) html += `<div class="sq-sec">${tr('Suggested')}</div>` + sug.map(x => sqRow(x, 'add')).join('');
+  }
+  box.innerHTML = html;
+  $('#sq-all', box)?.addEventListener('click', () => { S.sqAll = !S.sqAll; sqDraw(); });
+  $$('.sq-row', box).forEach(r => {
+    const id = r.dataset.id;
+    $('[data-add]', r)?.addEventListener('click', () => sqAdd(id, false));
+    $('[data-next]', r)?.addEventListener('click', () => sqAdd(id, true));
+    $('[data-more]', r)?.addEventListener('click', e => sqMenu(r, id, e.currentTarget));
+    r.addEventListener('contextmenu', e => { e.preventDefault(); sqMenu(r, id, { x: e.clientX, y: e.clientY }); });
+    if (r.classList.contains('add')) r.addEventListener('dblclick', () => sqAdd(id, false));
+  });
+  sqDrag($('#sq-list', box));
+}
+function sqAdd(id, next) {
+  const q = queue().filter(x => x !== id);
+  next ? q.unshift(id) : q.push(id);
+  saveQueue(q);
+  toast(next ? tr('It plays next.') : tr('Added to the queue.'));
+}
+// the right-click menu of a song in the panel; it slides in
+function sqMenu(row, id, at) {
+  const q = queue(), i = q.indexOf(id), s = (S.songs || []).find(x => x.id === id) || {};
+  const items = [];
+  if (i !== 0) items.push({ label: tr('Play next'), icon: 'next', run: () => sqAdd(id, true) });
+  if (i < 0) items.push({ label: tr('Add to the queue'), icon: 'plus', run: () => sqAdd(id, false) });
+  items.push({ label: tr('Sing now'), icon: 'play', run: () => { if (i >= 0) saveQueue(q.filter(x => x !== id)); S.autoplay = id; go('sing', { id }); } });
+  if (s.kara) items.push({ label: tr('Set the key') + (s.kara_key ? ` (${keyText(s.kara_key)})` : ''), icon: 'music', run: () => sqKey(row, id) });
+  items.push({ label: tr('Add to a playlist'), icon: 'plus', run: () => playlistPick(row, id) });
+  if (i >= 0) items.push('-', { label: tr('Remove from the queue'), icon: 'trash', danger: true, run: () => saveQueue(queue().filter(x => x !== id)) });
+  menu(at, items);
+  $('.menu')?.classList.add('slide');
+}
+// key of a song further down the queue: − key + (prepared in the background, so it's ready when the song starts)
+function sqKey(row, id) {
+  const s = (S.songs || []).find(x => x.id === id); if (!s) return;
+  $$('.menu').forEach(m => m.remove());
+  const m = document.createElement('div'); m.className = 'menu slide sq-key';
+  const draw = () => m.innerHTML = `<div class="t">${tr('Key')}</div><div class="row" style="gap:8px;justify-content:center">
+    <button class="icon-btn" data-k="-1">−</button><b class="mono" style="min-width:44px;text-align:center">${keyText(s.kara_key || 0)}</b><button class="icon-btn" data-k="1">+</button></div>
+    <button class="btn small" data-k="0" style="margin-top:8px;width:100%">${tr('Original key')}</button>`;
+  draw(); document.body.appendChild(m);
+  const r = row.getBoundingClientRect();
+  m.style.left = Math.max(10, r.left - m.offsetWidth - 8) + 'px'; m.style.top = Math.min(innerHeight - m.offsetHeight - 10, r.top) + 'px';
+  m.onclick = async e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    const k = b.dataset.k === '0' ? 0 : Math.max(-6, Math.min(6, (s.kara_key || 0) + +b.dataset.k));
+    if (k === (s.kara_key || 0) && b.dataset.k !== '0') return;
+    try { await api('set_key', { id, semi: k }); s.kara_key = k; draw(); sqDraw(); } catch (err) { toast(err.message, 'bad'); }
+  };
+  setTimeout(() => document.addEventListener('mousedown', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', off); } }), 0);
+}
+// drag a song up or down the queue
+function sqDrag(list) {
+  if (!list) return;
+  let drag = null;
+  list.addEventListener('dragstart', e => { drag = e.target.closest('.sq-row'); if (!drag) return; drag.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.dataset.id); });
+  list.addEventListener('dragover', e => {
+    if (!drag) return; e.preventDefault();
+    const after = [...list.querySelectorAll('.sq-row:not(.dragging)')].find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    after ? list.insertBefore(drag, after) : list.appendChild(drag);
+  });
+  list.addEventListener('dragend', () => {
+    if (!drag) return; drag.classList.remove('dragging'); drag = null;
+    const shown = [...list.querySelectorAll('.sq-row')].map(r => r.dataset.id), q = queue();
+    saveQueue([...shown, ...q.filter(id => !shown.includes(id))]);
   });
 }

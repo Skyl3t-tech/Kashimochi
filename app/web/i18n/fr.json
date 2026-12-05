@@ -1018,5 +1018,16 @@
  "A song needs a title.": "Une chanson a besoin d'un titre.",
  "Nothing to write in the alphabet.": "Rien à écrire en alphabet latin.",
  "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "Le titre et l'artiste servent à trouver des paroles synchronisées en ligne, et le genre à trier vos chansons dans Karaoké. Les noms affichés sur les cartes se règlent dans Réglages › Apparence.",
- "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "Sa carte s'affiche à la fin d'une chanson, avec un compte à rebours de 10 secondes. Elle démarre ce temps-là après la fin de la chanson."
+ "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "Sa carte s'affiche à la fin d'une chanson, avec un compte à rebours de 10 secondes. Elle démarre ce temps-là après la fin de la chanson.",
+ "Queue (Q)": "File d'attente (Q)",
+ "Skip to the next song": "Passer à la chanson suivante",
+ "Show less": "Afficher moins",
+ "Show all ({n})": "Tout afficher ({n})",
+ "Nothing yet: search above, or add a suggestion.": "Rien pour l'instant : cherchez ci-dessus, ou ajoutez une suggestion.",
+ "Suggested": "Suggestions",
+ "Set the key": "Choisir la tonalité",
+ "Add to a playlist": "Ajouter à une playlist",
+ "Remove from the queue": "Retirer de la file",
+ "Original key": "Tonalité d'origine",
+ "The queue is empty.": "La file d'attente est vide."
 }
