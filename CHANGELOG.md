@@ -33,7 +33,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Pitch** (P): with the microphone on, the singer's melody scrolls as notes and a dot shows where your voice is; the notes you hit light up. Any octave counts.
 
 **Microphone, takes and Studio**
-- **Kashimochi' own microphone**: your voice comes straight from the sound card, with much less delay when you hear yourself (with echo), and only the input you sing into: with an audio interface, pick its Input 1, 2… and the sound it sends back from the computer stays out. On Windows, interfaces with an ASIO driver can use it for the least delay. The window's microphone is still there as an option.
+- **Kashimochi's own microphone**: your voice comes straight from the sound card, with much less delay when you hear yourself (with echo), and only the input you sing into: with an audio interface, pick its Input 1, 2… and the sound it sends back from the computer stays out. On Windows, interfaces with an ASIO driver can use it for the least delay. The window's microphone is still there as an option.
 - **Takes** (R): your voice with its echo, mixed with the music in the key you sang in. If the microphone also picked up the music, the app tells you how to avoid it.
 - **Studio**: layer takes over the music for ad-libs and harmonies, with volume, pan, mute and solo per layer, dragging and trimming on a timeline with waveforms and lyrics; record new layers over the others and export the mix.
 - **My takes**: all your takes and Studio mixes, to listen to, save a copy, show in their folder or delete.
