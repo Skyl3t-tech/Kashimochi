@@ -1033,5 +1033,9 @@
  "Look up the genre and add it as a tag": "查找曲風並新增為標籤",
  "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "標題和歌手用於在線上尋找同步歌詞。標籤可以替歌曲分組：在資料庫和卡拉 OK中依標籤搜尋和篩選。卡片上顯示哪種名稱在 設定 › 外觀 中選擇。",
  "Resize": "調整大小",
- "Back to the song": "回到歌曲"
+ "Back to the song": "回到歌曲",
+ "Delete this tag from every song": "從所有歌曲中刪除這個標籤",
+ "Delete the tag \"{x}\"?": "刪除標籤「{x}」？",
+ "It comes off {n} songs. The songs stay.": "它會從 {n} 首歌中移除。歌曲保留。",
+ "Tag deleted.": "標籤已刪除。"
 }

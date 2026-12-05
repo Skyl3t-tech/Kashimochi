@@ -752,3 +752,9 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 .mini-t .nm-alt { display: inline; }
 .mini-t .faint { font-size: 12px; }
 .nx-card .nx-cover { width: 56px; height: 42px; border-radius: 8px; }
+.tag-sug { position: fixed; z-index: 80; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; max-height: 300px; overflow-y: auto; }
+.tag-sug-row { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 10px; cursor: pointer; }
+.tag-sug-row > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-sug-row:hover, .tag-sug-row.on { background: var(--surface-2); }
+.tag-sug-row .icon-btn { width: 28px; height: 28px; opacity: .55; }
+.tag-sug-row .icon-btn:hover { opacity: 1; color: var(--bad); }

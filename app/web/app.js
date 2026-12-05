@@ -540,13 +540,14 @@ function tagsSheet(id) {
   let tags = [...(song.tags || [])];
   const s = sheet(`<h2>Tags</h2><p class="muted">Group songs any way you like — an album, a drama, a playlist, "to study this week"…</p>
     <div class="chips" id="tg" style="margin:16px 0"></div>
-    <div class="row"><input class="input" id="tn" placeholder="New tag" list="tl"><datalist id="tl">${(S.tags || []).map(t => `<option value="${esc(t.name)}">`).join('')}</datalist>
+    <div class="row"><input class="input" id="tn" placeholder="New tag" autocomplete="off">
     <button class="btn tonal" id="ta">${icon('plus', 18)} Add</button></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ts">Save</button></div>`);
   const draw = () => { $('#tg', s.el).innerHTML = tags.length ? tags.map((t, i) => `<button class="chip on" data-i="${i}">${esc(t)} ${icon('close', 12)}</button>`).join('') : '<span class="faint">No tags yet.</span>';
     $$('#tg .chip', s.el).forEach(b => b.onclick = () => { tags.splice(+b.dataset.i, 1); draw(); }); };
   const add = () => { const v = $('#tn', s.el).value.trim(); if (v && !tags.includes(v)) tags.push(v); $('#tn', s.el).value = ''; draw(); };
-  $('#ta', s.el).onclick = add; $('#tn', s.el).onkeydown = e => { if (e.key === 'Enter') add(); };
+  $('#ta', s.el).onclick = add; $('#tn', s.el).onkeydown = e => { if (e.key === 'Enter' && !$('.tag-sug .on')) add(); };
+  tagSuggest($('#tn', s.el), v => { $('#tn', s.el).value = v; add(); }, () => tags, gone => { tags = tags.filter(t => t !== gone); draw(); });
   $('#ts', s.el).onclick = async () => { add(); await call('set_tags', { id, tags }); s.close(); toast('Tags saved.'); loadSongs(); };
   draw(); api('tags').then(t => S.tags = t);
 }
@@ -1012,8 +1013,7 @@ function editSongInfo(song, after) {
     <div class="field"><label>Artist</label><div class="row" style="gap:8px"><input class="input notr" id="an" lang="${esc(s.lang)}" value="${esc(an)}" style="flex:1">
       <button class="btn tonal" id="nm-fill" title="${tr('Write the native names in the alphabet, in the fields above')}">${icon('sparkle', 16)} ${tr('Write in the alphabet')}</button></div></div>` : ''}
     <div class="field"><label>Tags</label><div class="chips" id="tg" style="margin:2px 0 8px"></div>
-      <div class="row" style="gap:8px"><input class="input" id="tgn" placeholder="${tr('Add a tag: a genre, an album, a drama, a mood…')}" list="tgl" style="flex:1">
-      <datalist id="tgl">${[...new Set((S.songs || []).flatMap(x => x.tags || []))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+      <div class="row" style="gap:8px"><input class="input" id="tgn" placeholder="${tr('Add a tag: a genre, an album, a drama, a mood…')}" autocomplete="off" style="flex:1">
       <button class="btn tonal" id="g-find" title="${tr('Look up the genre and add it as a tag')}">${icon('search', 16)} ${tr('Genre')}</button></div></div></div>
     <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.</div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
@@ -1035,8 +1035,8 @@ function editSongInfo(song, after) {
     $$('#tg .chip', sh.el).forEach(b => b.onclick = () => { tags.splice(+b.dataset.i, 1); drawTags(); });
   };
   const addTag = v => { v = (v ?? $('#tgn', sh.el).value).trim(); if (v && !tags.includes(v)) tags.push(v); $('#tgn', sh.el).value = ''; drawTags(); };
-  $('#tgn', sh.el).onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(); } };
-  $('#tgn', sh.el).onchange = () => { if (S.songs?.some(x => (x.tags || []).includes($('#tgn', sh.el).value))) addTag(); };  // picked from the list
+  $('#tgn', sh.el).onkeydown = e => { if ((e.key === 'Enter' && !$('.tag-sug .on')) || e.key === ',') { e.preventDefault(); addTag(); } };
+  tagSuggest($('#tgn', sh.el), v => addTag(v), () => tags, gone => { tags = tags.filter(t => t !== gone); drawTags(); });
   drawTags();
   $('#g-find', sh.el).onclick = async () => {
     const b = $('#g-find', sh.el); b.disabled = true;
@@ -2350,3 +2350,53 @@ function miniFollow() {
 // back on the song's page (or another one): the page takes over the sound
 function miniHide() { $('#mini')?.remove(); S.mini = null; }
 function miniClose() { if (!$('#mini')) return; miniHide(); stopPlayer(); }
+
+// ---------------------------------------------------------------- tag suggestions
+// Under a tag field: the tags you already use (matching what's typed, most used first). Click or Enter adds one;
+// the × deletes that tag from every song, after asking.
+function tagSuggest(input, pick, current, onDelete) {
+  let box = null, at = -1;
+  const all = () => {
+    const n = {};
+    (S.songs || []).forEach(x => (x.tags || []).forEach(t => n[t] = (n[t] || 0) + 1));
+    return Object.entries(n).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  };
+  const close = () => { box?.remove(); box = null; at = -1; };
+  const draw = () => {
+    const q = input.value.trim().toLowerCase(), have = current();
+    const list = all().filter(([t]) => !have.includes(t) && (!q || t.toLowerCase().includes(q))).slice(0, 12);
+    if (!list.length) return close();
+    if (!box) { box = document.createElement('div'); box.className = 'tag-sug'; document.body.appendChild(box); }
+    const r = input.getBoundingClientRect();
+    Object.assign(box.style, { left: r.left + 'px', top: (r.bottom + 4) + 'px', width: r.width + 'px' });
+    at = Math.min(at, list.length - 1);
+    box.innerHTML = list.map(([t, n], i) => `<div class="tag-sug-row ${i === at ? 'on' : ''}" data-t="${esc(t)}"><span class="notr">${esc(t)}</span><span class="faint mono">${n}</span>
+      <button class="icon-btn" data-del title="${tr('Delete this tag from every song')}">${icon('close', 14)}</button></div>`).join('');
+    $$('.tag-sug-row', box).forEach(row => row.onmousedown = async e => {
+      e.preventDefault();  // keep the focus in the field
+      const t = row.dataset.t;
+      if (e.target.closest('[data-del]')) {
+        const n = all().find(x => x[0] === t)?.[1] || 0;
+        close();
+        if (!await confirmSheet(tr('Delete the tag "{x}"?').replace('{x}', t), tr('It comes off {n} songs. The songs stay.').replace('{n}', n), tr('Delete'), true)) return;
+        await call('rename_tag', { old: t, new: '' });
+        (S.songs || []).forEach(x => { if (x.tags) x.tags = x.tags.filter(y => y !== t); });
+        onDelete?.(t); toast(tr('Tag deleted.'));
+        return;
+      }
+      pick(t); close(); input.focus();
+    });
+  };
+  input.addEventListener('focus', draw); input.addEventListener('click', () => box || draw());
+  input.addEventListener('input', () => { at = -1; draw(); });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 150));
+  input.addEventListener('keydown', e => {
+    if (!box) return;
+    const rows = $$('.tag-sug-row', box);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(-1, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); draw(); }
+    else if (e.key === 'Enter' && at >= 0 && rows[at]) { e.preventDefault(); e.stopImmediatePropagation(); pick(rows[at].dataset.t); close(); }
+    else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+  }, true);
+  const obs = new MutationObserver(() => { if (!input.isConnected) { close(); obs.disconnect(); } });
+  obs.observe(document.body, { childList: true, subtree: true });
+}

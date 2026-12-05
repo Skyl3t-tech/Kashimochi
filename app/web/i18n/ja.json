@@ -1033,5 +1033,9 @@
  "Look up the genre and add it as a tag": "ジャンルを調べてタグに追加",
  "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "曲名とアーティストは同期歌詞をオンラインで探すのに使います。タグで曲をまとめられます。ライブラリとカラオケでタグで検索・絞り込みができます。カードに表示する名前は 設定 › 外観 で選べます。",
  "Resize": "サイズを変更",
- "Back to the song": "曲に戻る"
+ "Back to the song": "曲に戻る",
+ "Delete this tag from every song": "このタグをすべての曲から削除",
+ "Delete the tag \"{x}\"?": "タグ「{x}」を削除しますか？",
+ "It comes off {n} songs. The songs stay.": "{n} 曲から外れます。曲は残ります。",
+ "Tag deleted.": "タグを削除しました。"
 }

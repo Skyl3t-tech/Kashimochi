@@ -1033,5 +1033,9 @@
  "Look up the genre and add it as a tag": "Chercher le genre et l'ajouter en étiquette",
  "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "Le titre et l'artiste servent à trouver des paroles synchronisées en ligne. Les étiquettes regroupent vos chansons : cherchez et filtrez par étiquette dans Bibliothèque et dans Karaoké. Les noms affichés sur les cartes se règlent dans Réglages › Apparence.",
  "Resize": "Redimensionner",
- "Back to the song": "Revenir à la chanson"
+ "Back to the song": "Revenir à la chanson",
+ "Delete this tag from every song": "Supprimer cette étiquette de toutes les chansons",
+ "Delete the tag \"{x}\"?": "Supprimer l'étiquette « {x} » ?",
+ "It comes off {n} songs. The songs stay.": "Elle est retirée de {n} chansons. Les chansons restent.",
+ "Tag deleted.": "Étiquette supprimée."
 }

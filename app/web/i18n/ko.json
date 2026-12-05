@@ -1033,5 +1033,9 @@
  "Look up the genre and add it as a tag": "장르를 찾아 태그로 추가",
  "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "제목과 아티스트는 온라인에서 싱크 가사를 찾는 데 씁니다. 태그로 곡을 묶을 수 있고, 보관함와 노래방에서 태그로 검색하고 거를 수 있습니다. 카드에 보일 이름은 설정 › 모양에서 고릅니다.",
  "Resize": "크기 조절",
- "Back to the song": "곡으로 돌아가기"
+ "Back to the song": "곡으로 돌아가기",
+ "Delete this tag from every song": "모든 곡에서 이 태그 삭제",
+ "Delete the tag \"{x}\"?": "'{x}' 태그를 삭제할까요?",
+ "It comes off {n} songs. The songs stay.": "{n}곡에서 빠집니다. 곡은 그대로 있습니다.",
+ "Tag deleted.": "태그를 삭제했습니다."
 }
