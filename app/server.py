@@ -646,10 +646,86 @@ class Api:
         self.analyze(id)
         return self.song(id)
 
-    def update_song(self, id, title=None, artist=None):
-        fields = {k: v for k, v in (("title", title), ("artist", artist)) if v is not None}
+    def update_song(self, id, title=None, artist=None, genre=None):
+        fields = {k: v.strip() for k, v in (("title", title), ("artist", artist), ("genre", genre)) if v is not None}
         self.store.save_song(id, **fields)
         self.events.emit("songs")
+        return True
+
+    # ------------------------------------------------------------------ genre
+    def find_genre(self, id, title=None, artist=None):
+        """The song's genre from Apple's music catalog (the iTunes Search API, no account needed): the store of the
+        song's language first (K-Pop, J-Pop…), then the US one. None when nothing matches."""
+        s = self.store.song(id) or {}
+        title, artist = (title or s.get("title") or "").strip(), (artist or s.get("artist") or "").strip()
+        if not title or title.startswith("http"):
+            return None
+        term = urllib.parse.quote_plus(f"{artist} {title}".strip())
+        lang = s.get("lang") or ""
+        for country in dict.fromkeys([{"ko": "kr", "ja": "jp", "zh": "tw"}.get(lang, "us"), "us"]):
+            try:
+                req = urllib.request.Request(f"https://itunes.apple.com/search?term={term}&entity=song&limit=5&country={country}",
+                                             headers={"User-Agent": "Lyricards"})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    res = json.loads(r.read().decode("utf-8")).get("results") or []
+            except Exception as e:
+                print("genre lookup:", e)
+                continue
+            def score(x):  # the result whose title and artist look most like the song's
+                a = difflib.SequenceMatcher(None, (x.get("trackName") or "").lower(), title.lower()).ratio()
+                b = difflib.SequenceMatcher(None, (x.get("artistName") or "").lower(), artist.lower()).ratio() if artist else 0.5
+                return a + b
+            res = [x for x in res if x.get("primaryGenreName")]
+            if res:
+                best = max(res, key=score)
+                if score(best) >= 0.9:
+                    return best["primaryGenreName"]
+        return None
+
+    def find_missing_genres(self):
+        """Looks up the genre of every song that has none (in the background)."""
+        ids = [r["id"] for r in self.store.q("SELECT id FROM songs WHERE COALESCE(kind, 'song') = 'song' AND status = 'ready' "
+                                              "AND COALESCE(genre, '') = ''")]
+
+        def work():
+            found = 0
+            for sid in ids:
+                g = self.find_genre(sid)
+                if g:
+                    self.store.save_song(sid, genre=g)
+                    found += 1
+            self.events.emit("songs")
+            self.events.emit("genres", done=True, found=found, total=len(ids))
+        threading.Thread(target=work, daemon=True).start()
+        return len(ids)
+
+    # ------------------------------------------------------------------ playlists
+    def playlists(self):
+        out = []
+        for r in self.store.q("SELECT * FROM playlists ORDER BY created DESC"):
+            out.append({"id": r["id"], "name": r["name"], "songs": json.loads(r["songs"] or "[]"), "created": r["created"]})
+        return out
+
+    def playlist_save(self, name, songs=None, id=None):
+        name = (name or "").strip() or "Playlist"
+        songs = [x for x in dict.fromkeys(songs or [])]
+        if id:
+            self.store.x("UPDATE playlists SET name = ?, songs = ? WHERE id = ?", (name, json.dumps(songs), id))
+            return id
+        self.store.x("INSERT INTO playlists(name, songs, created) VALUES(?, ?, ?)", (name, json.dumps(songs), time.time()))
+        return self.store.one("SELECT MAX(id) id FROM playlists")["id"]
+
+    def playlist_add(self, id, song):
+        p = next((x for x in self.playlists() if x["id"] == id), None)
+        if not p:
+            raise UserError("This playlist is gone.")
+        if song not in p["songs"]:
+            p["songs"].append(song)
+            self.playlist_save(p["name"], p["songs"], id)
+        return True
+
+    def playlist_delete(self, id):
+        self.store.x("DELETE FROM playlists WHERE id = ?", (id,))
         return True
 
     # ------------------------------------------------------------------ jobs
@@ -680,6 +756,14 @@ class Api:
     def _done(self, sid):
         self.live.pop(sid, None)
         self._auto_karaoke(sid)
+        s = self.store.song(sid)
+        if s and (s.get("kind") or "song") == "song" and not s.get("genre"):
+            def genre():
+                g = self.find_genre(sid)
+                if g:
+                    self.store.save_song(sid, genre=g)
+                    self.events.emit("songs")
+            threading.Thread(target=genre, daemon=True).start()
 
     def _auto_karaoke(self, sid, force=False):
         """A song added from the Karaoke section gets its karaoke version as soon as it's ready."""

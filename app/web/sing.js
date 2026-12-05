@@ -1,7 +1,7 @@
 // ================================================================ KARAOKE SECTION
 // Two sections share the app: Study (everything to learn from a song) and Karaoke (only what's needed to sing).
 // The rail shows the pages of the section you're in; each section remembers the page you were on.
-const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke', studio: 'karaoke', kqueue: 'karaoke', ktakes: 'karaoke' };
+const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke', studio: 'karaoke', kqueue: 'karaoke', ktakes: 'karaoke', kplaylists: 'karaoke', kplaylist: 'karaoke' };
 const pageSection = p => PAGE_SEC[p] || (p === 'settings' ? (S.sec || 'study') : 'study');
 const playingPage = () => S.page === 'song' || S.page === 'sing';
 function showSection(sec) {
@@ -85,15 +85,32 @@ async function pageKaraoke() {
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Sing</h1><div class="sub">Pick a song and sing along: the singer's voice is taken out and the lyrics light up as they're sung.</div></div>
       <button class="btn tonal" id="k-add" style="margin-left:auto;align-self:center">${icon('plus', 18)} Add a song</button></div>
-    <div class="row" style="margin-bottom:18px"><input class="input" id="k-q" placeholder="Search your songs" style="max-width:360px">
-      <div class="seg" id="k-f"><button data-f="all" class="on">All</button><button data-f="ready">Ready to sing</button></div></div>
+    <div class="row k-filters" style="margin-bottom:18px;flex-wrap:wrap;gap:10px"><input class="input" id="k-q" placeholder="Search your songs" style="max-width:300px">
+      <div class="seg" id="k-f"><button data-f="all" class="on">All</button><button data-f="ready">Ready to sing</button></div>
+      <select class="input" id="k-lang"></select><select class="input notr" id="k-genre"></select><select class="input notr" id="k-artist"></select>
+      <button class="btn small" id="k-genres" hidden>${icon('search', 15)} ${tr('Find missing genres')}</button></div>
     <div class="songs" id="k-grid"></div>
   </div>`;
   let f = 'all';
+  const KF = S.kf ||= { lang: '', genre: '', artist: '' };
+  const fillSel = (sel, label, values, cur, name = x => x) => {
+    sel.innerHTML = `<option value="">${tr(label)}</option>` + values.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(name(v))}</option>`).join('');
+    sel.classList.toggle('on', !!cur);
+  };
+  const filters = () => {
+    const all = S.songs.filter(singable);
+    const uniq = k => [...new Set(all.map(s => s[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    fillSel($('#k-lang'), 'All languages', uniq('lang').filter(l => l !== 'auto'), KF.lang, l => LANG_LABEL[l] || l);
+    fillSel($('#k-genre'), 'All genres', uniq('genre'), KF.genre);
+    fillSel($('#k-artist'), 'All artists', uniq('artist'), KF.artist);
+    $('#k-genres').hidden = !all.some(s => s.status === 'ready' && !s.genre);
+  };
   const draw = () => {
     const q = $('#k-q').value.trim().toLowerCase();
+    filters();
     const list = S.songs.filter(singable).filter(s => f === 'all' || s.kara)
-      .filter(s => !q || `${s.title} ${s.artist || ''}`.toLowerCase().includes(q));
+      .filter(s => (!KF.lang || s.lang === KF.lang) && (!KF.genre || s.genre === KF.genre) && (!KF.artist || s.artist === KF.artist))
+      .filter(s => !q || `${s.title} ${s.artist || ''} ${s.genre || ''}`.toLowerCase().includes(q));
     $('#k-grid').innerHTML = list.length ? list.map(karaTile).join('') :
       `<div class="card empty" style="grid-column:1/-1"><div class="big">🎤</div>${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
     $$('#k-grid .k-tile').forEach(t => {
@@ -104,6 +121,8 @@ async function pageKaraoke() {
   };
   S.kdraw = draw;
   $('#k-q').oninput = draw;
+  [['#k-lang', 'lang'], ['#k-genre', 'genre'], ['#k-artist', 'artist']].forEach(([sel, k]) => $(sel).onchange = e => { KF[k] = e.target.value; draw(); });
+  $('#k-genres').onclick = async () => { const n = await api('find_missing_genres'); $('#k-genres').disabled = true; toast(tr('Looking up the genre of {n} songs…').replace('{n}', n)); };
   $$('#k-f button').forEach(b => b.onclick = () => { f = b.dataset.f; $$('#k-f button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('#k-add').onclick = () => {
     const sh = sheet(`<h2>Add a song</h2><div id="k-addf">${addFormHtml()}</div>
@@ -122,6 +141,8 @@ function karaTileMenu(anchor, s) {
     { icon: 'mic', label: 'Sing', run: () => go('sing', { id: s.id }) },
     { icon: 'plus', label: 'Add to the queue', run: () => queueAdd(s.id) },
     { icon: 'next', label: 'Play next', run: () => queueAdd(s.id, true) },
+    { icon: 'decks', label: 'Add to a playlist…', run: () => playlistPick(anchor, s.id) },
+    { icon: 'edit', label: 'Edit the details', run: () => editSongInfo(s, () => S.kdraw ? loadSongs().then(S.kdraw) : null) },
     { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
   ]);
 }
@@ -776,3 +797,97 @@ async function pageTakes({ id } = {}) {
 }
 // the queue's count on the side bar, from the start
 setTimeout(() => { try { const q = queue(); const b = $('#badge-queue'); if (b) { b.textContent = q.length; b.classList.toggle('show', q.length > 0); } } catch (e) { } }, 1500);
+
+S.listeners.genres = [m => { if (m.done) toast(tr('Found the genre of {n} of {m} songs.').replace('{n}', m.found).replace('{m}', m.total)); }];
+
+// ---------------------------------------------------------------- playlists
+async function playlistPick(anchor, songId) {
+  const pls = await api('playlists');
+  const add = async id => { await call('playlist_add', { id, song: songId }); toast('Added to the playlist.'); };
+  menu(anchor, [
+    ...pls.map(p => ({ icon: p.songs.includes(songId) ? 'check' : 'decks', label: `${p.name} (${p.songs.length})`, run: () => add(p.id) })),
+    ...(pls.length ? ['-'] : []),
+    { icon: 'plus', label: 'New playlist…', run: () => playlistNew([songId]) },
+  ]);
+}
+function playlistNew(songs = [], after) {
+  const sh = sheet(`<h2>New playlist</h2><div class="field" style="margin-top:14px"><label>Name</label><input class="input" id="pl-n" placeholder="${tr('e.g. Friday night')}"></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`);
+  const ok = async () => { const id = await call('playlist_save', { name: $('#pl-n', sh.el).value, songs }); sh.close(); toast(songs.length ? 'Added to the playlist.' : 'Playlist created.'); after ? after(id) : (S.page === 'kplaylists' && pagePlaylists()); };
+  $('#ok', sh.el).onclick = ok; $('#pl-n', sh.el).onkeydown = e => e.key === 'Enter' && ok(); $('#pl-n', sh.el).focus();
+}
+const singAll = (ids, shuffle) => {
+  const list = ids.filter(id => S.songs.some(s => s.id === id && s.status === 'ready'));
+  if (!list.length) return toast('No song in this playlist is ready yet.');
+  if (shuffle) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  saveQueue(list); queueNext();
+};
+async function pagePlaylists() {
+  const navAt = S.nav;
+  const [pls] = await Promise.all([api('playlists'), loadSongs()]);
+  if (navAt !== S.nav) return;
+  const cover = id => S.songs.find(s => s.id === id)?.cover;
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><div><h1>Playlists</h1><div class="sub">Your songs grouped for a night of singing. Sing a whole playlist in order, or shuffled.</div></div>
+      <button class="btn tonal" id="pl-new" style="margin-left:auto;align-self:center">${icon('plus', 18)} New playlist</button></div>
+    ${pls.length ? `<div class="songs">${pls.map(p => { const ids = p.songs.filter(id => S.songs.some(s => s.id === id)); const cv = ids.map(cover).filter(Boolean).slice(0, 4);
+      return `<div class="song-tile pl-tile" data-id="${p.id}"><div class="cover pl-cover ${cv.length >= 4 ? 'grid4' : ''}">${cv.length >= 4 ? cv.map(c => `<i style="background-image:url('${media(c)}')"></i>`).join('') : cv.length ? `<i style="background-image:url('${media(cv[0])}')"></i>` : icon('music', 34)}</div>
+        <div class="meta"><div class="title notr">${esc(p.name)}</div><div class="artist">${tr('{n} songs').replace('{n}', ids.length)}</div></div></div>`; }).join('')}</div>`
+      : `<div class="card empty"><div class="big">🎶</div>No playlists yet. Make one here, or from a song's menu in Sing (⋯ or right-click) › Add to a playlist.</div>`}
+  </div>`;
+  $('#pl-new').onclick = () => playlistNew([], id => go('kplaylist', { id }));
+  $$('.pl-tile').forEach(t => t.onclick = () => go('kplaylist', { id: +t.dataset.id }));
+}
+async function pagePlaylist({ id }) {
+  const navAt = S.nav;
+  const [pls] = await Promise.all([api('playlists'), loadSongs()]);
+  if (navAt !== S.nav) return;
+  const p = pls.find(x => x.id === id); if (!p) return go('kplaylists');
+  const ids = p.songs.filter(x => S.songs.some(s => s.id === x));
+  const save = songs => api('playlist_save', { id, name: p.name, songs }).then(() => pagePlaylist({ id }));
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero" style="justify-content:flex-start;gap:14px"><button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
+      <div><h1 class="notr">${esc(p.name)}</h1><div class="sub">${tr('{n} songs').replace('{n}', ids.length)}</div></div>
+      <div class="row" style="gap:8px;margin-left:auto;align-self:center"><button class="icon-btn" id="pl-more">${icon('more')}</button><button class="btn tonal" id="pl-add">${icon('plus', 18)} Add songs</button>
+        ${ids.length ? `<button class="btn tonal" id="pl-shuf">Shuffle</button><button class="btn primary" id="pl-go">${icon('play', 18)} Sing all</button>` : ''}</div></div>
+    ${ids.length ? `<div class="card q-list">${ids.map((sid, i) => { const s = S.songs.find(x => x.id === sid);
+      return `<div class="q-row" data-id="${esc(sid)}"><span class="mono faint" style="width:24px">${i + 1}</span>
+        <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
+        <div style="flex:1;min-width:0;cursor:pointer" data-sing><b class="notr">${esc(s.title)}</b><div class="faint notr">${esc([s.artist, s.genre].filter(Boolean).join(' · '))}</div></div>
+        ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
+        <button class="icon-btn" data-up title="Earlier" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Later" ${i < ids.length - 1 ? '' : 'disabled'}>↓</button>
+        <button class="icon-btn" data-rm title="Remove from the playlist">${icon('close', 16)}</button></div>`; }).join('')}</div>`
+      : `<div class="card empty"><div class="big">🎶</div>This playlist is empty. Add songs with the button above.</div>`}
+  </div>`;
+  $('#back').onclick = () => go('kplaylists');
+  if ($('#pl-go')) { $('#pl-go').onclick = () => singAll(ids); $('#pl-shuf').onclick = () => singAll(ids, true); }
+  $('#pl-more').onclick = e => menu(e.currentTarget, [
+    { icon: 'edit', label: 'Rename', run: () => { const sh = sheet(`<h2>Rename</h2><input class="input" id="pl-n" value="${esc(p.name)}" style="margin-top:14px"><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
+      $('#ok', sh.el).onclick = async () => { p.name = $('#pl-n', sh.el).value.trim() || p.name; sh.close(); await save(ids); }; } },
+    { icon: 'next', label: 'Add all to the queue', run: () => { saveQueue([...queue(), ...ids.filter(x => !queue().includes(x))]); toast('Added to the queue.'); } },
+    '-',
+    { icon: 'trash', label: 'Delete the playlist', danger: true, run: async () => { if (await confirmSheet('Delete this playlist?', 'Its songs stay in your library.', 'Delete', true)) { await call('playlist_delete', { id }); go('kplaylists'); } } },
+  ]);
+  $('#pl-add').onclick = () => {
+    const cand = S.songs.filter(singable);
+    const sh = sheet(`<h2>Add songs</h2><input class="input" id="pa-q" placeholder="${tr('Search your songs')}" style="margin-top:12px">
+      <div class="pa-list" id="pa-list"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Add</button></div>`, { wide: true });
+    const picked = new Set();
+    const draw = () => {
+      const q = $('#pa-q', sh.el).value.trim().toLowerCase();
+      $('#pa-list', sh.el).innerHTML = cand.filter(s => !q || `${s.title} ${s.artist || ''} ${s.genre || ''}`.toLowerCase().includes(q)).map(s =>
+        `<label class="pa-row notr"><input type="checkbox" value="${esc(s.id)}" ${ids.includes(s.id) ? 'checked disabled' : picked.has(s.id) ? 'checked' : ''}><b>${esc(s.title)}</b><span class="faint">${esc(s.artist || '')}</span></label>`).join('');
+      $$('#pa-list input', sh.el).forEach(c => c.onchange = () => c.checked ? picked.add(c.value) : picked.delete(c.value));
+    };
+    $('#pa-q', sh.el).oninput = draw; draw();
+    $('#ok', sh.el).onclick = async () => { sh.close(); await save([...ids, ...picked]); };
+  };
+  $$('.q-row').forEach(r => {
+    const sid = r.dataset.id, i = ids.indexOf(sid);
+    const move = d => { const x = [...ids]; x.splice(i, 1); x.splice(i + d, 0, sid); save(x); };
+    $('[data-up]', r).onclick = () => move(-1);
+    $('[data-down]', r).onclick = () => move(1);
+    $('[data-rm]', r).onclick = () => save(ids.filter(x => x !== sid));
+    $('[data-sing]', r).onclick = () => go('sing', { id: sid });
+  });
+}

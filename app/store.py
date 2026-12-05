@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS cards(
     id INTEGER PRIMARY KEY, note_id INTEGER, kind TEXT, fsrs TEXT, due TEXT, state INTEGER, suspended INTEGER DEFAULT 0,
     reps INTEGER DEFAULT 0, first_review TEXT, created REAL);
 CREATE INDEX IF NOT EXISTS cards_due ON cards(due);
+CREATE TABLE IF NOT EXISTS playlists(id INTEGER PRIMARY KEY, name TEXT, songs TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, card_id INTEGER, rating INTEGER, at TEXT, ms INTEGER);
 """
 
@@ -53,7 +54,7 @@ class Store:
     def migrate(self):
         """Columns added after the first version."""
         add = {"songs": [("kind", "TEXT DEFAULT 'song'"), ("video", "TEXT"), ("source_id", "TEXT"), ("clip_start", "REAL"),
-                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER")],
+                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER"), ("genre", "TEXT")],
                "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT"),
                          # the word as it is in the lyrics, and how (e.g. "noun form"); fmt 2 shows them, fmt 1 is the older lemma-only card;
                          # fmt_pending marks cards just updated (until kept or reverted), pos_auto a part of speech filled in by that update

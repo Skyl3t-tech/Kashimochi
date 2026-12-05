@@ -153,12 +153,12 @@ function go(page, params = {}) {
   S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
   const sec = pageSection(page);
   showSection(sec); if (page !== 'settings') (S.lastPage ||= {})[sec] = { page, params };
-  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' || page === 'studio') && n.dataset.page === 'karaoke')));
+  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' || page === 'studio') && n.dataset.page === 'karaoke') || (page === 'kplaylist' && n.dataset.page === 'kplaylists')));
   $('#main').scrollTop = 0;
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kplaylists: pagePlaylists, kplaylist: pagePlaylist }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
@@ -974,10 +974,19 @@ function editSongInfo(song, after) {
   const s = song && song.id ? song : S.song.song;
   const sh = sheet(`<h2>Song details</h2><div class="stack" style="margin-top:14px">
     <div class="field"><label>Title</label><input class="input" id="t" value="${esc(s.title)}"></div>
-    <div class="field"><label>Artist</label><input class="input" id="a" value="${esc(s.artist || '')}"></div></div>
-    <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online.</div>
+    <div class="field"><label>Artist</label><input class="input" id="a" value="${esc(s.artist || '')}"></div>
+    <div class="field"><label>Genre</label><div class="row" style="gap:8px"><input class="input" id="g" value="${esc(s.genre || '')}" list="genres" placeholder="${tr('e.g. K-Pop')}" style="flex:1">
+      <button class="btn tonal" id="g-find">${icon('search', 16)} ${tr('Look it up')}</button></div>
+      <datalist id="genres">${[...new Set((S.songs || []).map(x => x.genre).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist></div></div>
+    <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke.</div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
-  $('#ok', sh.el).onclick = async () => { await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id }); };
+  $('#g-find', sh.el).onclick = async () => {
+    const b = $('#g-find', sh.el); b.disabled = true;
+    try { const g = await api('find_genre', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); if (g) $('#g', sh.el).value = g; else toast("No genre found for this song. You can type one."); }
+    catch (e) { toast(e.message, 'bad'); }
+    b.disabled = false;
+  };
+  $('#ok', sh.el).onclick = async () => { await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value, genre: $('#g', sh.el).value }); sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id }); };
 }
 function retranscribeSheet(id) {
   const models = S.boot.models;
