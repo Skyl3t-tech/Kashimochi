@@ -1195,6 +1195,190 @@ class Api:
         self._queue_keys(id, [semi] + near, first=True)
         return {"ready": False, "key": semi}
 
+    # ------------------------------------------------------------------ saving: the instrumental, a karaoke video
+    def _export_folder(self):
+        folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def _export_name(self, s, what, ext):
+        base = s.get("title") or s["id"]
+        if s.get("artist"):
+            base = f"{s['artist']} - {base}"
+        base = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", base).strip(" .")[:110]
+        return self._unique(self._export_folder() / f"{base} ({what}){ext}")
+
+    @staticmethod
+    def _unique(path):
+        n, p = 2, path
+        while p.exists():
+            p = path.with_name(f"{path.stem} {n}{path.suffix}")
+            n += 1
+        return p
+
+    def _sung_music(self, id, s):
+        """The music without the singer, in the key it's sung in now."""
+        key = int(s.get("kara_key") or 0)
+        if key and self._key_ready(id, key):
+            return KARAOKE_DIR / f"{id}{self._key_tag(key)}.m4a", key
+        return KARAOKE_DIR / f"{id}.m4a", 0
+
+    def export_instrumental(self, id):
+        """The instrumental (the music without the singer, in its current key) into the export folder."""
+        s = self.store.song(id)
+        if not s or not self._karaoke_ready(id, s):
+            raise UserError("Make the karaoke version first.")
+        music, key = self._sung_music(id, s)
+        what = "instrumental" + (f", key {'+' if key > 0 else ''}{key}" if key else "")
+        out = self._export_name(s, what, ".m4a")
+        shutil.copyfile(music, out)
+        return {"path": str(out)}
+
+    def _ass(self, id, s):
+        """The karaoke lyrics as an .ass subtitle file: two staggered lines that fill as they're sung."""
+        d = self.song(id)
+        st = self.settings.data
+        lines = [l for l in d["lines"] if l.get("start") is not None and l.get("end") is not None]
+        sync = float(s.get("sync") or 0)
+        fonts = {"ko": ("Malgun Gothic", "Apple SD Gothic Neo"), "ja": ("Yu Gothic", "Hiragino Sans"),
+                 "zh": ("Microsoft YaHei", "PingFang SC")}.get(s.get("lang"), ("Segoe UI", "Helvetica Neue"))
+        font = fonts[1] if sys.platform == "darwin" else fonts[0]
+
+        def col(hexc, default):
+            h = (hexc or default).lstrip("#")
+            return f"&H00{h[4:6]}{h[2:4]}{h[0:2]}".upper()
+
+        def ts(t):
+            t = max(0.0, t)
+            return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
+        out = ["[Script Info]", "ScriptType: v4.00+", "PlayResX: 1920", "PlayResY: 1080", "WrapStyle: 2", "",
+               "[V4+ Styles]",
+               "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
+               "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+               f"Style: K,{font},92,{col(st.get('kara_fill'), '#ffd84d')},{col(st.get('kara_rest'), '#ffffff')},&H00000000,&H64000000,"
+               "1,0,0,0,100,100,0,0,1,5,2,5,0,0,0,1", "",
+               "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
+        keep = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（）「」『』\[\]]")
+        shown_until = [0.0, 0.0]
+        for i, l in enumerate(lines):
+            start, end = l["start"] + sync, l["end"] + sync
+            row = i % 2
+            show = max(shown_until[row] + 0.15, start - 3.0, (lines[i - 1]["start"] + sync) if i else 0.0)
+            hide = end + 0.6
+            shown_until[row] = hide
+            # each character fills over the time it's sung: {\k} for the wait before it, {\kf} for the fill
+            parts, t = [], show
+            kt = l.get("kt") or []
+            for si, sg in enumerate(l.get("segs") or [{"t": l["text"]}]):
+                times = list(kt[si]) if si < len(kt) else []
+                for ch in sg.get("t", ""):
+                    txt = ch.replace("{", "(").replace("}", ")").replace("\\", "/")
+                    if keep.match(ch) and times:
+                        a, b = times.pop(0)
+                        a, b = a + sync, b + sync
+                        if a > t:
+                            parts.append(f"{{\\k{int(round((a - t) * 100))}}}")
+                        parts.append(f"{{\\kf{max(1, int(round((b - max(a, t)) * 100)))}}}{txt}")
+                        t = max(t, b)
+                    else:
+                        parts.append(txt)
+            pos = r"{\an1\pos(150,840)}" if row == 0 else r"{\an3\pos(1770,990)}"
+            out.append(f"Dialogue: 0,{ts(show)},{ts(hide)},K,,0,0,0,,{pos}{''.join(parts)}")
+        return "\n".join(out) + "\n"
+
+    def export_karaoke_video(self, id):
+        """A karaoke video into the export folder (in the background): the song's video (or its cover), the music
+        without the singer in its current key, and the lyrics filling as they're sung."""
+        s = self.store.song(id)
+        if not s or not self._karaoke_ready(id, s):
+            raise UserError("Make the karaoke version first.")
+        job = f"{id}|video"
+        if job in self.kara:
+            return True
+        music, key = self._sung_music(id, s)
+        out = self._export_name(s, "karaoke" + (f", key {'+' if key > 0 else ''}{key}" if key else ""), ".mp4")
+        self.kara[job] = {"progress": 0}
+
+        def work():
+            tmp = Path(tempfile.mkdtemp(prefix="lyricards-kv-"))
+            try:
+                (tmp / "k.ass").write_text(self._ass(id, s), encoding="utf-8-sig")
+                video = vid.VIDEOS / (s.get("video") or "")
+                cover = COVERS / (s.get("thumb") or "")
+                dur = float(s.get("duration") or 0) or 1.0
+                fit = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1"
+                if s.get("video") and video.is_file():
+                    ins = ["-i", str(video), "-i", str(music)]
+                    vf = f"[0:v]{fit},subtitles=k.ass[v]"
+                elif s.get("thumb") and cover.is_file():
+                    ins = ["-loop", "1", "-framerate", "25", "-i", str(cover), "-i", str(music)]
+                    vf = f"[0:v]{fit},boxblur=20:2,eq=brightness=-0.18,subtitles=k.ass[v]"
+                else:
+                    ins = ["-f", "lavfi", "-i", "color=c=0x15161c:s=1920x1080:r=25", "-i", str(music)]
+                    vf = "[0:v]subtitles=k.ass[v]"
+                args = [media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", *ins, "-filter_complex", vf,
+                        "-map", "[v]", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "-progress", "pipe:1", str(out)]
+                p = subprocess.Popen(args, cwd=str(tmp), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                     env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+                self.active[job] = p
+                for line in p.stdout:
+                    if line.startswith("out_time_ms="):
+                        try:
+                            frac = min(0.99, int(line.split("=")[1]) / 1e6 / dur)
+                        except ValueError:
+                            continue
+                        if frac - self.kara.get(job, {}).get("progress", 0) >= 0.01:
+                            self.kara[job] = {"progress": frac}
+                            self.events.emit("kvid", id=id, progress=frac)
+                err = p.stderr.read()
+                code = p.wait()
+                self.active.pop(job, None)
+                if self.kara.get(job, {}).get("stopped"):
+                    out.unlink(missing_ok=True)
+                    self.events.emit("kvid", id=id, stopped=True)
+                elif code != 0 or not out.exists():
+                    print("karaoke video failed:", err[-500:])
+                    out.unlink(missing_ok=True)
+                    self.events.emit("kvid", id=id, error="Couldn't make the karaoke video.")
+                else:
+                    self.events.emit("kvid", id=id, done=True, path=str(out))
+            except Exception as e:
+                traceback.print_exc()
+                self.events.emit("kvid", id=id, error=f"Couldn't make the karaoke video: {e}")
+            finally:
+                self.kara.pop(job, None)
+                shutil.rmtree(tmp, ignore_errors=True)
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def stop_karaoke_video(self, id):
+        job = f"{id}|video"
+        if job in self.kara:
+            self.kara[job]["stopped"] = True
+            p = self.active.get(job)
+            if p:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+        return True
+
+    def export_take(self, name):
+        """A copy of a take (or a Studio mix) into the export folder."""
+        f = TAKES_DIR / f"{name}.m4a"
+        if not re.fullmatch(r"[\w.\-]+", name or "") or not f.exists():
+            raise UserError("Not a take.")
+        try:
+            m = json.loads((TAKES_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            m = {}
+        s = self.store.song(m.get("song") or "") or {"id": name, "title": m.get("title") or name, "artist": m.get("artist")}
+        when = time.strftime("%Y-%m-%d %H.%M", time.localtime(m.get("created") or f.stat().st_mtime))
+        out = self._export_name(s, f"{'mix' if m.get('kind') == 'mix' else 'take'} {when}", ".m4a")
+        shutil.copyfile(f, out)
+        return {"path": str(out)}
+
     # ------------------------------------------------------------------ takes (your singing, recorded)
     def save_take(self, id, token, start=0.0, offset=0.0, duration=0.0):
         """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
@@ -1275,7 +1459,7 @@ class Api:
         return sorted(out, key=lambda m: -m.get("created", 0))
 
     def delete_take(self, name):
-        if not re.fullmatch(r"[\w.\-]+", name or ""):
+        if not re.fullmatch(r"[\w.\-]+", name or "") or name.endswith(".studio"):
             raise UserError("Not a take.")
         for f in TAKES_DIR.glob(f"{name}.*"):
             f.unlink(missing_ok=True)
@@ -1298,7 +1482,7 @@ class Api:
         if not s or not s.get("audio"):
             raise UserError("This song has no sound yet.")
         f = TAKES_DIR / f"{id}.studio.json"
-        takes = self.takes(id)
+        takes = [t for t in self.takes(id) if t.get("kind") != "mix"]
         try:
             proj = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -1364,6 +1548,9 @@ class Api:
         if code != 0 or not out.exists():
             print("studio export failed:", err[-400:])
             raise UserError("Couldn't make the mix.")
+        meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": 0, "kind": "mix",
+                "duration": float(s.get("duration") or 0), "key": int(project.get("key") or 0), "created": time.time()}
+        (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         return {"path": str(out), "url": f"/media/takes/{out.name}"}
 
     # ------------------------------------------------------------------ pitch: how well you sing the melody

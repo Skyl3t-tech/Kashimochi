@@ -158,7 +158,7 @@ function go(page, params = {}) {
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));

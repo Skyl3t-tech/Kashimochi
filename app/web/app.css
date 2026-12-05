@@ -655,3 +655,11 @@ body.vfull-on { overflow: hidden; }
 .sing .vcontrols .mic-ctl.on .mic-meter { width: 30px; margin: 0 2px; }
 .sing .vcontrols .guide-ctl input[type=range] { width: 70px; }
 .sing .vcontrols .icon-btn:not(.filled) { width: 38px; height: 38px; }
+/* queue */
+.q-list { padding: 8px; }
+.q-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; }
+.q-row:hover { background: var(--surface-2); }
+.q-cover { width: 48px; height: 48px; border-radius: 10px; background: var(--surface-3) center / cover; flex: none; }
+.up-next { position: absolute; right: 18px; bottom: 18px; z-index: 3; display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--text); padding: 12px 14px; border-radius: 16px; box-shadow: var(--shadow); }
+.up-next .up-n { font-size: 22px; font-weight: 800; color: var(--accent); width: 28px; text-align: center; }
+#s-next { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

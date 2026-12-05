@@ -1,7 +1,7 @@
 // ================================================================ KARAOKE SECTION
 // Two sections share the app: Study (everything to learn from a song) and Karaoke (only what's needed to sing).
 // The rail shows the pages of the section you're in; each section remembers the page you were on.
-const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke', studio: 'karaoke' };
+const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke', studio: 'karaoke', kqueue: 'karaoke', ktakes: 'karaoke' };
 const pageSection = p => PAGE_SEC[p] || (p === 'settings' ? (S.sec || 'study') : 'study');
 const playingPage = () => S.page === 'song' || S.page === 'sing';
 function showSection(sec) {
@@ -120,6 +120,8 @@ async function pageKaraoke() {
 function karaTileMenu(anchor, s) {
   menu(anchor, [
     { icon: 'mic', label: 'Sing', run: () => go('sing', { id: s.id }) },
+    { icon: 'plus', label: 'Add to the queue', run: () => queueAdd(s.id) },
+    { icon: 'next', label: 'Play next', run: () => queueAdd(s.id, true) },
     { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
   ]);
 }
@@ -129,7 +131,7 @@ function karaTileMenu(anchor, s) {
 async function pageSing({ id }) {
   const navAt = S.nav;
   let d;
-  try { d = await api('song', { id }); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
+  try { [d] = await Promise.all([api('song', { id }), S.songs?.length ? null : loadSongs()]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
   if (navAt !== S.nav) return;
   if (isClip(d) || !d.song.audio) return go('song', { id });
   const s = d.song, st = S.boot.settings, ready = !!d.karaoke?.ready;
@@ -142,7 +144,7 @@ async function pageSing({ id }) {
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 style="font-size:26px">${esc(s.title)}</h1><div class="artist">${esc(s.artist || '')}</div></div>
       <div class="stack" style="align-items:flex-end;gap:10px"><div id="kara-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <div class="row" style="gap:8px"><button class="btn tonal" id="s-takes" title="Your recorded takes of this song">${icon('record', 18)} Takes</button><button class="btn tonal" id="s-studio" title="Layer your takes: ad-libs, harmonies">${icon('sliders', 18)} Studio</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
+        <div class="row" style="gap:8px">${upNextChip(id)}<button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="s-takes" title="Your recorded takes of this song">${icon('record', 18)} Takes</button><button class="btn tonal" id="s-studio" title="Layer your takes: ad-libs, harmonies">${icon('sliders', 18)} Studio</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
@@ -204,6 +206,13 @@ async function pageSing({ id }) {
   $('#s-rec').onclick = () => S.take ? takeStop() : takeStart();
   $('#s-takes').onclick = () => takesSheet(id);
   $('#s-studio').onclick = () => go('studio', { id });
+  $('#s-save').onclick = e => menu(e.currentTarget, [
+    { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
+    { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },
+    { icon: 'record', label: 'My takes', run: () => go('ktakes', { id }) },
+  ]);
+  if ($('#s-next')) $('#s-next').onclick = () => queueNext();
+  if (S.autoplay === id) { S.autoplay = null; setTimeout(() => { if (S.page === 'sing' && S.song?.song?.id === id && ready) p.play().catch(() => { }); }, 1200); }
   p.ontimeupdate = () => {
     if (S.page !== 'sing') return;
     const dur = p.duration || s.duration || 1;
@@ -212,7 +221,7 @@ async function pageSing({ id }) {
     singLyrics();
     savePosition();
   };
-  p.onended = () => { takeStop(); pitchEnd(); };
+  p.onended = async () => { takeStop(); await pitchEnd(); queueAfterSong(); };
   seek.oninput = () => { p.currentTime = seek.value / 1000 * (p.duration || s.duration); };
   setIcon();
   singLyrics(true);
@@ -636,3 +645,134 @@ S.listeners.timing.push(m => {
     S.song.song.sync = d.song.sync; S.vid.ka = undefined; singLyrics(true);
   }).catch(() => { });
 });
+
+// ---------------------------------------------------------------- saving files
+async function saveInstrumental(id) {
+  try { const r = await api('export_instrumental', { id }); toast('The instrumental is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+async function saveKaraokeVideo(id) {
+  try { await api('export_karaoke_video', { id }); } catch (e) { return toast(e.message, 'bad'); }
+  const box = $('#kara-box');
+  if (box) box.innerHTML = kvidBar(0);
+  toast('Making the karaoke video… You can keep singing meanwhile.');
+}
+function kvidBar(p) {
+  const pct = Math.round(p * 100);
+  return `<div class="vdl"><div class="vdl-head"><span class="vdl-t">${icon('film', 16)} ${tr('Making the karaoke video')}</span>
+    <button class="icon-btn" id="kv-stop" title="Stop" style="width:28px;height:28px">${icon('close', 14)}</button></div>
+    <div class="vdl-track"><span id="kv-fill" style="width:${pct}%"></span></div><div class="faint mono" id="kv-eta">${pct}%</div></div>`;
+}
+S.listeners.kvid = [m => {
+  if (m.done) toast('The karaoke video is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: m.path }) });
+  if (m.error) toast(m.error, 'bad');
+  if (m.stopped) toast('Stopped.');
+  const box = $('#kara-box');
+  if (!box || S.song?.song?.id !== m.id || S.page !== 'sing') return;
+  if (m.done || m.error || m.stopped) { box.innerHTML = ''; return; }
+  if (!$('#kv-fill')) box.innerHTML = kvidBar(m.progress || 0);
+  $('#kv-fill').style.width = Math.round((m.progress || 0) * 100) + '%'; $('#kv-eta').textContent = Math.round((m.progress || 0) * 100) + '%';
+  $('#kv-stop').onclick = () => api('stop_karaoke_video', { id: m.id });
+}];
+
+// ---------------------------------------------------------------- the queue
+// The songs to sing next, in order (kept between sessions). When a song ends, the next one starts after a few
+// seconds; a song leaves the queue when it starts.
+const queue = () => S.boot.settings.kara_queue || [];
+function saveQueue(q) {
+  S.boot.settings.kara_queue = q;
+  api('settings_update', { values: { kara_queue: q } }).catch(() => { });
+  const b = $('#badge-queue'); if (b) { b.textContent = q.length; b.classList.toggle('show', q.length > 0); }
+}
+function queueAdd(id, next) {
+  const q = queue().filter(x => x !== id);
+  next ? q.unshift(id) : q.push(id);
+  saveQueue(q);
+  toast(next ? 'It plays next.' : 'Added to the queue.', '', { label: 'See the queue', run: () => go('kqueue') });
+  if (S.page === 'kqueue') pageQueue();
+}
+function queueNext() {
+  const q = queue(); if (!q.length) return;
+  const [id, ...rest] = q; saveQueue(rest);
+  S.autoplay = id; go('sing', { id });
+}
+function upNextChip(current) {
+  const id = queue()[0]; if (!id) return '';
+  const s = S.songs.find(x => x.id === id);
+  return `<button class="chip" id="s-next" title="Sing it now">${icon('next', 15)} ${tr('Up next')}: ${esc(s?.title || id)}</button>`;
+}
+// the end of a song: the next one in a few seconds (unless the score card is open, or you cancel)
+function queueAfterSong() {
+  const id = queue()[0]; if (!id || S.page !== 'sing') return;
+  const s = S.songs.find(x => x.id === id);
+  let n = 8;
+  const el = document.createElement('div'); el.className = 'up-next';
+  const draw = () => el.innerHTML = `<div><div class="faint">${tr('Up next')}</div><b>${esc(s?.title || id)}</b> <span class="faint">${esc(s?.artist || '')}</span></div>
+    <span class="mono up-n">${n}</span><button class="btn small" data-x>Cancel</button><button class="btn small primary" data-go>Sing now</button>`;
+  draw(); $('#vbox')?.appendChild(el);
+  const t = setInterval(() => {
+    if (S.page !== 'sing' || !el.isConnected) { clearInterval(t); el.remove(); return; }
+    if ($('.scrim')) return;  // waits while the score card is open
+    if (--n <= 0) { clearInterval(t); el.remove(); queueNext(); } else draw();
+  }, 1000);
+  el.onclick = e => { if (e.target.closest('[data-x]')) { clearInterval(t); el.remove(); } if (e.target.closest('[data-go]')) { clearInterval(t); el.remove(); queueNext(); } };
+}
+async function pageQueue() {
+  const navAt = S.nav;
+  await loadSongs();
+  if (navAt !== S.nav) return;
+  const q = queue().filter(id => S.songs.some(s => s.id === id));
+  if (q.length !== queue().length) saveQueue(q);
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><div><h1>Queue</h1><div class="sub">The songs to sing next, in order. When a song ends, the next one starts.</div></div>
+      <div class="row" style="gap:8px;margin-left:auto;align-self:center">${q.length ? `<button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go">${icon('play', 18)} Start</button>` : ''}</div></div>
+    ${q.length ? `<div class="card q-list">${q.map((id, i) => { const s = S.songs.find(x => x.id === id);
+      return `<div class="q-row" data-id="${esc(id)}"><span class="mono faint" style="width:24px">${i + 1}</span>
+        <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
+        <div style="flex:1;min-width:0"><b class="notr">${esc(s.title)}</b><div class="faint notr">${esc(s.artist || '')}</div></div>
+        ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
+        <button class="icon-btn" data-up title="Earlier" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Later" ${i < q.length - 1 ? '' : 'disabled'}>↓</button>
+        <button class="icon-btn" data-rm title="Remove">${icon('close', 16)}</button></div>`; }).join('')}</div>`
+      : `<div class="card empty"><div class="big">🎤</div>The queue is empty. In Sing, open a song's menu (⋯ or right-click) and choose Add to the queue.</div>`}
+  </div>`;
+  if (!q.length) return;
+  $('#q-go').onclick = () => queueNext();
+  $('#q-clear').onclick = () => { saveQueue([]); pageQueue(); };
+  $$('.q-row').forEach(r => {
+    const id = r.dataset.id, i = q.indexOf(id);
+    const move = d => { const x = [...q]; x.splice(i, 1); x.splice(i + d, 0, id); saveQueue(x); pageQueue(); };
+    $('[data-up]', r).onclick = () => move(-1);
+    $('[data-down]', r).onclick = () => move(1);
+    $('[data-rm]', r).onclick = () => { saveQueue(q.filter(x => x !== id)); pageQueue(); };
+  });
+}
+
+// ---------------------------------------------------------------- my takes
+async function pageTakes({ id } = {}) {
+  const navAt = S.nav;
+  const [list] = await Promise.all([api('takes', {}), loadSongs()]);
+  if (navAt !== S.nav) return;
+  const groups = {};
+  list.forEach(t => (groups[t.song] ||= []).push(t));
+  const order = Object.keys(groups).sort((a, b) => (a === id ? -1 : b === id ? 1 : groups[b][0].created - groups[a][0].created));
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><div><h1>My takes</h1><div class="sub">Your recorded takes and Studio mixes. Save a copy to share them.</div></div></div>
+    ${order.length ? order.map(sid => { const s = S.songs.find(x => x.id === sid) || { title: groups[sid][0].title, artist: groups[sid][0].artist };
+      return `<div class="section-title notr">${esc(s.title || '')} <span class="faint">${esc(s.artist || '')}</span></div>
+      <div class="takes">${groups[sid].map(t => `<div class="take" data-n="${esc(t.name)}">
+        <div class="row" style="gap:10px">${t.kind === 'mix' ? `<span class="tag accent">${tr('Studio mix')}</span>` : ''}<b>${esc(new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
+          ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}
+          <span class="spacer"></span><button class="btn small tonal" data-save>${icon('download', 15)} ${tr('Save a copy')}</button><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button><button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button></div>
+        <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>`; }).join('')
+      : `<div class="card empty"><div class="big">🎙️</div>No takes yet. While singing, turn the microphone on and press the record button (or R).</div>`}
+  </div>`;
+  $$('.take').forEach(el => {
+    const t = list.find(x => x.name === el.dataset.n), a = $('audio', el);
+    a.onplay = () => { player().pause(); $$('.take audio').forEach(x => x !== a && x.pause()); };
+    $('[data-save]', el).onclick = async () => { try { const r = await api('export_take', { name: t.name }); toast('Saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } catch (e) { toast(e.message, 'bad'); } };
+    $('[data-show]', el).onclick = () => api('show_in_folder', { path: t.path });
+    $('[data-del]', el).onclick = async () => { if (await confirmSheet('Delete this take?', 'The recording is removed from your computer.', 'Delete', true)) { await call('delete_take', { name: t.name }); el.remove(); } };
+  });
+}
+// the queue's count on the side bar, from the start
+setTimeout(() => { try { const q = queue(); const b = $('#badge-queue'); if (b) { b.textContent = q.length; b.classList.toggle('show', q.length > 0); } } catch (e) { } }, 1500);
