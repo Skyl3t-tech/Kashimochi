@@ -54,6 +54,23 @@ sed "s/@VERSION@/$VERSION/g" build/mac/Info.plist > "$C/Info.plist"
 "$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy; print('packages ok')"
 "$C/Resources/tools/ffmpeg" -version | head -1
 "$C/Resources/tools/yt-dlp" --version
+# the three languages: word splitting and dictionary lookups
+(cd "$C/Resources/app" && "$C/MacOS/python3" -s -c "
+import lang
+for code, text in (('ja', '空に歌を歌う'), ('ko', '하늘에 노래를 불러요'), ('zh', '我们一起唱歌')):
+    L = lang.get(code, '$C/Resources/dicts')
+    words = [w for w in L.analyze(text)]
+    print(code, len(words), 'pieces;', L.lookup(text[:2] if code != 'ko' else '노래')[:1])
+")
+# the engine starts and answers
+T=$(mktemp -d)
+LYRICARDS_ROOT="$C/Resources" LYRICARDS_DATA="$T/data" LYRICARDS_MODELS="$T/models" PYTHONPYCACHEPREFIX="$T/pyc" \
+  "$C/MacOS/python3" -s "$C/Resources/app/server.py" 8799 > "$T/server.log" 2>&1 &
+SP=$!
+for i in $(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:8799/ && break; sleep 1; done
+curl -sf -X POST -H "X-Token: dev" -d '{}' http://127.0.0.1:8799/api/boot | head -c 150; echo
+curl -sf -X POST -H "X-Token: dev" -d '{"lang":"ja","lemma":"歌"}' http://127.0.0.1:8799/api/word | head -c 300; echo
+kill $SP || true
 
 # 6. Sign for this Mac only (ad hoc: no Apple developer account), so macOS runs it once the person allows it
 xattr -cr "$APP"
@@ -66,5 +83,11 @@ codesign --verify --verbose "$APP" || echo "warning: the signature check reporte
 
 # 7. The disk image: the app and a shortcut to Applications
 mkdir -p build/dmg && cp -a "$APP" build/dmg/ && ln -s /Applications build/dmg/Applications
+# the app itself opens (a window on the build machine's screen) and keeps running
+open "$APP" && sleep 25
+if pgrep -f "Lyricards.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
+tail -20 "$HOME/Library/Application Support/Lyricards/data/log.txt" 2>/dev/null || true
+pkill -f "Lyricards.app/Contents/MacOS/python3" || true
+sleep 2
 hdiutil create -volname "Lyricards" -srcfolder build/dmg -ov -format UDZO "build/Lyricards-mac.dmg"
 echo "Built build/Lyricards-mac.dmg"
