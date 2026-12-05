@@ -1031,5 +1031,7 @@
  "All tags": "すべてのタグ",
  "Add a tag: a genre, an album, a drama, a mood…": "タグを追加：ジャンル、アルバム、ドラマ、気分…",
  "Look up the genre and add it as a tag": "ジャンルを調べてタグに追加",
- "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "曲名とアーティストは同期歌詞をオンラインで探すのに使います。タグで曲をまとめられます。ライブラリとカラオケでタグで検索・絞り込みができます。カードに表示する名前は 設定 › 外観 で選べます。"
+ "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "曲名とアーティストは同期歌詞をオンラインで探すのに使います。タグで曲をまとめられます。ライブラリとカラオケでタグで検索・絞り込みができます。カードに表示する名前は 設定 › 外観 で選べます。",
+ "Resize": "サイズを変更",
+ "Back to the song": "曲に戻る"
 }

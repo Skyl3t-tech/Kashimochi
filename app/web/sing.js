@@ -173,7 +173,7 @@ async function pageSing({ id }) {
   d.karaoke_view = ready;  // always karaoke here, without changing the view saved for Study
   S.song = d;
   S.vid = { hide: false, cur: -1, full: false };
-  S.sungMark = null;
+  if (!(S.sungMark === id && player().dataset.song === id)) S.sungMark = null;  // back from the mini player: still counted
   const cover = s.thumb ? media(`/media/covers/${s.thumb}`) : '';
   $('#main').innerHTML = `<div class="page sing" style="max-width:1400px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
@@ -340,7 +340,8 @@ function upNextCard(sg, t, p) {
     const s = S.songs.find(x => x.id === id);
     el = document.createElement('div'); el.className = 'nx-card'; el.dataset.id = id;
     el.innerHTML = `<div class="nx-h"><span>${tr('Up next')}</span><span class="mono up-n"></span></div>
-      <div class="nx-d"><b class="notr">${s ? nmH(s) : esc(id)}</b><div class="faint notr">${s ? nmH(s, 'artist') : ''}</div>
+      <div class="nx-d"><div class="row" style="gap:10px;align-items:center"><div class="q-cover nx-cover" style="${s?.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
+        <div style="min-width:0"><b class="notr">${s ? nmH(s) : esc(id)}</b><div class="faint notr">${s ? nmH(s, 'artist') : ''}</div></div></div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn small" data-x>${tr('Cancel')}</button><button class="btn small primary" data-go>${tr('Sing now')}</button></div></div>`;
     el.onclick = e => {
       if (e.target.closest('[data-x]')) { sg.noNext = true; el.remove(); if (sg.endedAt) afterSong(); }
