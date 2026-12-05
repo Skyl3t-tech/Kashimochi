@@ -921,5 +921,7 @@
  "For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Lyricards starts again.": "Pour les interfaces audio avec un pilote ASIO (Focusrite, Steinberg, Behringer…) : le moins de délai. Vous vous entendez par les sorties de l'interface. Prend effet au prochain démarrage de Lyricards.",
  "Takes effect when Lyricards starts again.": "Prend effet au prochain démarrage de Lyricards.",
  "Microphone and input: Settings › Karaoke and microphone.": "Micro et entrée : Réglages › Karaoké et micro.",
- "Couldn't open the microphone: {x}": "Impossible d'ouvrir le micro : {x}"
+ "Couldn't open the microphone: {x}": "Impossible d'ouvrir le micro : {x}",
+ "Unmark": "Retirer",
+ "Space": "Espace"
 }

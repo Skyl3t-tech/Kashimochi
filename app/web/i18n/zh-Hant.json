@@ -921,5 +921,7 @@
  "For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Lyricards starts again.": "適用於有 ASIO 驅動程式的音訊介面（Focusrite、Steinberg、Behringer 等）：延遲最低。你會從介面的輸出聽到自己的聲音。下次啟動 Lyricards 時生效。",
  "Takes effect when Lyricards starts again.": "下次啟動 Lyricards 時生效。",
  "Microphone and input: Settings › Karaoke and microphone.": "麥克風和輸入：設定 › 卡拉OK與麥克風。",
- "Couldn't open the microphone: {x}": "無法開啟麥克風：{x}"
+ "Couldn't open the microphone: {x}": "無法開啟麥克風：{x}",
+ "Unmark": "取消標記",
+ "Space": "空白鍵"
 }

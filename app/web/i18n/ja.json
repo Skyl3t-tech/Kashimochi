@@ -921,5 +921,7 @@
  "For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Lyricards starts again.": "ASIO ドライバーのあるオーディオインターフェース（Focusrite、Steinberg、Behringer など）向け：遅延が最も少なくなります。自分の声はインターフェースの出力から聞こえます。Lyricards の次回起動時に有効になります。",
  "Takes effect when Lyricards starts again.": "Lyricards の次回起動時に有効になります。",
  "Microphone and input: Settings › Karaoke and microphone.": "マイクと入力：設定 › カラオケとマイク。",
- "Couldn't open the microphone: {x}": "マイクを開けませんでした：{x}"
+ "Couldn't open the microphone: {x}": "マイクを開けませんでした：{x}",
+ "Unmark": "解除",
+ "Space": "スペース"
 }

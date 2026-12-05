@@ -1925,7 +1925,7 @@ async function setupWizard() {
             <div class="progress" id="ol-bar" style="margin-top:10px;${llm.busy ? '' : 'display:none'}"><div style="width:0"></div></div>`}</div></div>
         </div>
         <div class="faint" style="font-size:13px;margin-top:12px">You can also do this later in Settings › Translations.</div>${nav(true, olReady ? 'Next' : 'Skip for now')}`;
-      if ($('#ol-get', box)) $('#ol-get', box).onclick = () => api('open_url', { url: MAC ? 'https://ollama.com/download/mac' : 'https://ollama.com/download/windows' });
+      if ($('#ol-get', box)) $('#ol-get', box).onclick = () => api('open_url', { url: isMac() ? 'https://ollama.com/download/mac' : 'https://ollama.com/download/windows' });
       $$('[name=olm]', box).forEach(r => r.onchange = () => save({ llm_model: r.value }));
       if ($('#ol-pull', box)) $('#ol-pull', box).onclick = async () => { await save({ llm_model: $('[name=olm]:checked', box)?.value || model }); await call('llm_pull'); $('#ol-pull', box).disabled = true; $('#ol-step', box).textContent = tr('Starting…'); $('#ol-bar', box).style.display = ''; };
       if (!step1) olTimer = setInterval(async () => { const r = await api('llm_status').catch(() => ({})); if (r.running && steps[step] === 'ollama') draw(); }, 3000);

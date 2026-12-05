@@ -4,29 +4,39 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 ## Next version (not released yet)
 
-**Karaoke**
-- The app now has two sections, switched at the top of the side bar: **Study** (everything from before) and **Karaoke**. Karaoke lists your songs ready to sing and opens them in a simple singing screen: big two-line lyrics over the video (or the cover), guide vocal, key, lyrics size and full screen — no word cards or translations to get in the way. Each section remembers where you were.
-- In the Sing list, a song without a karaoke version has a **Make the karaoke version** button right on its card; the card shows the progress and turns to Ready to sing by itself when done.
-- A song added from the Karaoke section shows up in the Sing list at once with its progress, and its karaoke version is made automatically once its lyrics are ready.
-- When singing: the song's title and artist show at the start; during music without singing, a bar shows the time left and the next line is already on screen; three dots count down the last 3 seconds before singing starts again; a long intro or break can be skipped (button or S). The lyrics appear 5 seconds before the singing starts, and again 5 seconds before it comes back after a long break.
-- **Microphone and takes** when singing: turn the mic on (M) to see your level; hear yourself with echo (with headphones), set the echo, the mic volume and which microphone. Record a take (R): your voice with its echo is mixed with the music, in the key you sang in. Takes are listed per song, to listen to, show in their folder or delete.
-- **Pitch and score** (P): with the microphone on, the singer's melody scrolls as notes at the top of the screen and a dot shows where your voice is; the notes you hit light up. Any octave counts, so anyone can sing along with any singer. At the end of the song you get your score (the share of the melody sung in tune) and your best for that song.
-- **Queue**: add songs to the queue (or to play next) from their menu in Sing; the Queue page sets the order. When a song ends, the next one starts after a short countdown, and "Up next" shows while you sing.
-- **Save** from the singing screen: the instrumental (in the key you sing it in) as .m4a, or a **karaoke video** (.mp4): the song's video, or its cover, with the music and the lyrics filling as they're sung. Saved to the export folder (Downloads unless set in Settings).
-- **Filters** in Sing: language, genre and artist. Songs get a **genre** (looked up in Apple's music catalog when a song is added; a button finds the missing ones), and every song's title, artist and genre can be edited (song menu › Edit the details).
-- **Playlists**: make playlists (or add a song to one from its menu), reorder them, and sing a whole playlist in order or shuffled.
+**A Karaoke section**
+- The app now has two sections, switched at the top of the side bar: **Study** (everything from before) and **Karaoke**. Each remembers where you were.
+- **Sing** lists your songs with filters by language, genre and artist. A song without a karaoke version has a **Make the karaoke version** button on its card, which shows the progress and turns to Ready to sing by itself. Songs added from the Karaoke section show up at once and get their karaoke version automatically.
+- The **singing screen** keeps only what's needed to sing: big two-line lyrics over the video (or the cover), guide vocal, key, lyrics size and full screen.
+- **Playlists**: make them (or add a song from its menu), reorder them, and sing a whole playlist in order or shuffled.
+- **Queue**: add songs (or play one next) from their menu; when a song ends, the next one starts after a short countdown, with "Up next" showing while you sing.
+- Songs get a **genre** (looked up in Apple's music catalog when added; a button finds the missing ones), and every song's title, artist and genre can be edited (song menu › Edit the details).
+
+**Karaoke versions**
+- Lyricards takes the singer's voice out and keeps the music, once per song. In Study, songs have a third choice next to Video and Audio: **Karaoke**; switching between them never stops the song.
+- **Guide vocal**: keep some of the singer's voice (0–100%) while learning a song.
+- **Key**: sing up to 6 semitones higher or lower. The keys around the one you use are prepared ahead, so changing key is almost instant.
+- **Automatic timing**: once the karaoke version is made, each word is timed again on the clean, separated voice, and the fill is lined up with the singing by itself (a sync you set yourself is kept).
+
+**While you sing**
+- The title and artist show at the start. The lyrics appear 5 seconds before the singing starts (and again after a long break), with three dots counting down the last 3 seconds; during long breaks a bar shows the time left, and a long intro or break can be skipped (button or S).
+- **Pitch and score** (P): with the microphone on, the singer's melody scrolls as notes and a dot shows where your voice is; the notes you hit light up. Any octave counts. At the end you get your score and your best for that song.
+
+**Microphone, takes and Studio**
+- **Lyricards' own microphone**: your voice comes straight from the sound card, with much less delay when you hear yourself (with echo), and only the input you sing into: with an audio interface, pick its Input 1, 2… and the sound it sends back from the computer stays out. On Windows, interfaces with an ASIO driver can use it for the least delay. The window's microphone is still there as an option.
+- **Takes** (R): your voice with its echo, mixed with the music in the key you sang in. If the microphone also picked up the music, the app tells you how to avoid it.
+- **Studio**: layer takes over the music for ad-libs and harmonies, with volume, pan, mute and solo per layer, dragging and trimming on a timeline with waveforms and lyrics; record new layers over the others and export the mix.
 - **My takes**: all your takes and Studio mixes, to listen to, save a copy, show in their folder or delete.
-- **Lyricards' own microphone**: the app now takes your voice straight from the sound card instead of through the window: much less delay when you hear yourself, and only the input you sing into (with an audio interface, pick its Input 1, 2…; music the interface sends back from the computer stays out). On Windows, interfaces with an ASIO driver can use it for the least delay. The window's microphone is still there as an option (Settings › Karaoke and microphone).
-- **Studio**: layer your takes over the music, for ad-libs and harmonies. Each layer has its volume, left/right pan, mute and solo, and can be dragged in time and trimmed; waveforms and the lyrics are shown on the timeline. Record a new layer while hearing the music and the others, then export the mix as one file.
-- In Study, songs have a third choice next to Video and Audio: **Karaoke**. Lyricards takes the singer's voice out and keeps the music, then plays the song (with its video, when it has one) with the two-line karaoke lyrics lighting up as they're sung. It's made once per song, with a progress bar and time left; if Clean vocals already ran on a song, its karaoke version is ready at once.
-- **Automatic karaoke timing**: once a song's karaoke version is made, Lyricards listens again to the clean, separated voice (in the background) to time each word more precisely, then lines the fill up with the singing by itself. A sync you set yourself is kept. Songs made into karaoke before get this the next time you sing them.
-- Switch between Video, Audio and Karaoke at any time: the song keeps playing from the same spot, with no pause.
-- **Guide vocal** slider in Karaoke: keep some of the singer's voice (0–100%) to help while learning a song.
-- **Key** in Karaoke: sing higher or lower, up to 6 semitones either way. Keys ±1 and ±2 are prepared along with the karaoke version, and the next key up and down is prepared whenever you change key, so switching is almost instant. Video and Audio stay in the song's own key.
+
+**Saving**
+- From the singing screen: the **instrumental** (.m4a, in the key you sing it in), or a **karaoke video** (.mp4): the song's video, or its cover, with the music and the lyrics filling as they're sung. Saved to the export folder (Downloads unless set in Settings).
 
 **Settings**
-- Settings are now a side menu, one part at a time. A new **Karaoke and microphone** part picks the microphone, tests it, and sets its input, echo and volume.
+- Settings are now a side menu, one part at a time, with a back arrow. A new **Karaoke and microphone** part picks the microphone and its input, tests it, and sets hearing yourself, echo and volume.
 - On Windows, the app no longer asks for the microphone each time it opens.
+
+**Fixes**
+- The "Get Ollama" button in the first-run setup works again.
 
 ## 1.4.0
 
