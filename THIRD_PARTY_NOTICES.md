@@ -7,6 +7,8 @@ Lyricards bundles or downloads the following. Each keeps its own licence; thank 
 | Component | What it does here | Licence |
 |---|---|---|
 | [Python](https://www.python.org/) 3.12 | Runs the app | PSF License |
+| [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (Mac only) | The relocatable build of Python used in the Mac app | PSF License for Python; the build scripts are under the Mozilla Public License 2.0 |
+| [FFmpeg](https://ffmpeg.org/) — macOS arm64 build by [Martin Riedl](https://ffmpeg.martin-riedl.de/) (Mac only) | Cuts and converts audio and video | LGPL-2.1+ or GPL, depending on the components the build includes (see the build's information page). FFmpeg runs as a separate program; its source is available from [ffmpeg.org](https://ffmpeg.org/download.html). |
 | [FFmpeg](https://ffmpeg.org/) — "essentials" build by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) | Cuts and converts audio and video | GPL-3.0 (this build is configured with `--enable-gpl --enable-version3`). FFmpeg runs as a separate program; its source is available from [ffmpeg.org](https://ffmpeg.org/download.html) and the build's configuration from gyan.dev. |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Downloads songs and videos from links | Unlicense (public domain) |
 | [Deno](https://deno.com/) | Lets yt-dlp read YouTube pages | MIT |

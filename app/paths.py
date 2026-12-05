@@ -8,7 +8,10 @@ ROOT = Path(os.environ.get("LYRICARDS_ROOT") or APP.parent)
 DATA = Path(os.environ.get("LYRICARDS_DATA") or ROOT / "data")
 TOOLS = ROOT / "tools"
 DICTS = ROOT / "dicts"
-MODELS = ROOT / "models"
+MODELS = Path(os.environ.get("LYRICARDS_MODELS") or ROOT / "models")
+# on a Mac the app bundle isn't written to: tools that update themselves (yt-dlp) are kept here instead
+USER_TOOLS = Path(os.environ["LYRICARDS_USER_TOOLS"]) if os.environ.get("LYRICARDS_USER_TOOLS") else None
+MAC = sys.platform == "darwin"
 GPU_LIBS = ROOT / "gpu"
 AUDIO = DATA / "audio"
 CLIPS = DATA / "clips"
@@ -18,13 +21,15 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def tool(name):
-    bundled = TOOLS / (name + EXE)
-    return str(bundled) if bundled.exists() else name
+    for folder in (USER_TOOLS, TOOLS):
+        if folder and (folder / (name + EXE)).exists():
+            return str(folder / (name + EXE))
+    return name
 
 
 def env():
     e = dict(os.environ)
-    e["PATH"] = str(TOOLS) + os.pathsep + e.get("PATH", "")
+    e["PATH"] = os.pathsep.join([str(f) for f in (USER_TOOLS, TOOLS) if f] + [e.get("PATH", "")])
     e["PYTHONIOENCODING"] = "utf-8"
     e["PYTHONUTF8"] = "1"
     return e

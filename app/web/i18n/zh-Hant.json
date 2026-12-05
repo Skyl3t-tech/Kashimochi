@@ -631,5 +631,10 @@
  "You can also do this later in Settings › Translations.": "也可以稍後在 設定 › 翻譯 中完成。",
  "Skip for now": "暫時跳過",
  "Previous word (←)": "上一個字（←）",
- "Next word (→)": "下一個字（→）"
+ "Next word (→)": "下一個字（→）",
+ "On a Mac it runs on the processor: it works, but takes a while for each song.": "在 Mac 上用處理器執行：可以用，但每首歌要花一些時間。",
+ "Open the download, move Ollama to Applications and open it.": "打開下載的檔案，把 Ollama 移到「應用程式」並打開它。",
+ "A llama icon appears in the menu bar at the top of the screen. Lyricards notices it here.": "螢幕頂部的選單列會出現羊駝圖示。Lyricards 會在這裡偵測到。",
+ "Already installed? Open Ollama from Applications.": "已經安裝？從「應用程式」打開 Ollama。",
+ "For the lyrics on the song page and the video.": "用於歌曲頁面和影片上的歌詞。"
 }

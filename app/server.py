@@ -73,6 +73,18 @@ class UserError(Exception):
 
 
 
+def mac_ui_lang():
+    """The app language matching the Mac's first preferred language, English otherwise."""
+    try:
+        out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=5).stdout
+        first = re.findall(r'"?([A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?(?:-[A-Za-z]{2})?)"?', out.replace("(", " "))[0]
+    except Exception:
+        return "en"
+    if first.startswith("zh"):
+        return "zh-Hant" if any(x in first for x in ("Hant", "TW", "HK", "MO")) else "zh-Hans"
+    return first[:2] if first[:2] in ("fr", "ja", "ko", "es") else "en"
+
+
 MUSIC_HOSTS = ("music.youtube.com", "soundcloud.com", "bandcamp.com", "spotify.com", "music.apple.com")
 MUSIC_WORDS = re.compile(r"(\bm/?v\b|official (audio|video|music video)|music video|\blyrics?\b|lyric video|\bcover\b|live clip|"
                          r"performance video|dance practice|歌ってみた|歌詞|가사|뮤직비디오|音乐|歌曲)", re.I)
@@ -240,7 +252,7 @@ class Api:
     # ------------------------------------------------------------------ boot
     def boot(self):
         return {"settings": self.settings.data, "languages": languages.choices(), "levels": scoring.LEVELS,
-                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION,
+                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "platform": sys.platform,
                 "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
                           for c in languages.LANGUAGES},
                 "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},
@@ -2233,7 +2245,7 @@ class Api:
     def gpu_status(self):
         ready = any(GPU_LIBS.glob("nvidia/cublas/bin/*.dll")) and any(GPU_LIBS.glob("nvidia/cudnn/bin/*.dll"))
         vocals = ready and (GPU_LIBS / "ort" / "onnxruntime").exists() and any(GPU_LIBS.glob("nvidia/cufft/bin/*.dll"))
-        nvidia = bool(shutil.which("nvidia-smi")) or Path(r"C:\Windows\System32\nvidia-smi.exe").exists()
+        nvidia = os.name == "nt" and (bool(shutil.which("nvidia-smi")) or Path(r"C:\Windows\System32\nvidia-smi.exe").exists())
         return {"nvidia": nvidia, "ready": ready, "vocals_gpu": vocals, "busy": getattr(self, "_gpu_busy", False)}
 
     def install_gpu(self):
@@ -2281,6 +2293,8 @@ class Api:
             except Exception:
                 traceback.print_exc()
             f.unlink(missing_ok=True)
+        if sys.platform == "darwin" and not self.settings.get("setup_done") and not self.settings.get("ui_lang_set"):
+            self.settings.update({"ui_lang": mac_ui_lang(), "ui_lang_set": True})  # there's no installer to ask on a Mac
         if not self.settings.get("setup_done") and self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
             self.settings.update({"setup_done": True})  # someone updating from an older version
 
@@ -2394,7 +2408,7 @@ class Api:
         home = str(Path.home())
         safe = {k: v for k, v in self.settings.data.items() if k in (
             "model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")}
-        body = "\n".join([f"Lyricards {VERSION}", f"Windows: {platform.platform()}", f"Python: {platform.python_version()}",
+        body = "\n".join([f"Lyricards {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
                           f"yt-dlp: {self.ytdlp_version()['version']}", f"Graphics card: {self.gpu_status()}",
                           f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
                           "", "--- end of the log ---", *lines])
@@ -2431,6 +2445,10 @@ class Api:
     def show_in_folder(self, path):
         if os.name == "nt":
             subprocess.Popen(["explorer.exe", "/select,", str(Path(path))])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", str(Path(path))])
+        else:
+            subprocess.Popen(["xdg-open", str(Path(path).parent)])
         return True
 
     def open_url(self, url):

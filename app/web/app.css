@@ -465,9 +465,9 @@ body.vfull-on { overflow: hidden; }
 .kprev { background: #222; border-radius: 10px; padding: 2px 12px; font-size: 18px; }
 .kprev .ks { --fill: var(--k-fill, #ffd84d); --rest: color-mix(in srgb, var(--k-rest, #fff) 60%, transparent);
   background: linear-gradient(90deg, var(--fill) var(--p), var(--rest) var(--p)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-[data-lfont="serif"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "Yu Mincho", "MS Mincho", "Noto Serif JP", serif; --ko: "Batang", "Noto Serif KR", serif; --zh: "SimSun", "MingLiU", "Noto Serif SC", serif; }
-[data-lfont="brush"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "UD Digi Kyokasho NK-R", "UD Digi Kyokasho N-R", "Yu Mincho", serif; --ko: "Gungsuh", "Batang", serif; --zh: "KaiTi", "DFKai-SB", "STKaiti", serif; }
-[data-lfont="easy"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "BIZ UDPGothic", "Meiryo", "Yu Gothic UI", sans-serif; --ko: "Malgun Gothic", sans-serif; --zh: "Microsoft YaHei", "Microsoft JhengHei", sans-serif; }
+[data-lfont="serif"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "Yu Mincho", "MS Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; --ko: "Batang", "AppleMyungjo", "Noto Serif KR", serif; --zh: "SimSun", "MingLiU", "Songti SC", "Noto Serif SC", serif; }
+[data-lfont="brush"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "UD Digi Kyokasho NK-R", "UD Digi Kyokasho N-R", "Klee", "Yu Mincho", serif; --ko: "Gungsuh", "Batang", "AppleMyungjo", serif; --zh: "KaiTi", "DFKai-SB", "Kaiti SC", "STKaiti", serif; }
+[data-lfont="easy"] :is(#lyrics, #vlines, #vsub, .kprev) { --ja: "BIZ UDPGothic", "Meiryo", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif; --ko: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; --zh: "Microsoft YaHei", "Microsoft JhengHei", "PingFang SC", sans-serif; }
 .ask-box { margin-top: 4px; background: var(--surface-2); border-radius: 16px; padding: 14px 16px; }
 .ask-box.bad { color: var(--bad); }
 /* the add form on the blue Home card */

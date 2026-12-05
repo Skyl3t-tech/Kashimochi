@@ -27,7 +27,17 @@ def say(frac, text, eta=-1):
 def watch_parent(pid):
     """Stop when the app closes, so a transcription never keeps running on its own."""
     import threading
-    if os.name != "nt" or not pid:
+    if not pid:
+        return
+    if os.name != "nt":
+        def poll():
+            while True:
+                time.sleep(2)
+                try:
+                    os.kill(pid, 0)
+                except OSError:
+                    os._exit(3)
+        threading.Thread(target=poll, daemon=True).start()
         return
 
     def wait():

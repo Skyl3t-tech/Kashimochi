@@ -24,6 +24,8 @@ Paste a link, and Lyricards downloads the song, writes down its lyrics on your c
 
 ## Install
 
+### Windows
+
 1. Download **Lyricards-Setup.exe** from the [latest release](../../releases/latest).
 2. Run it. It installs for your Windows account, with no administrator rights needed. You can pick the app language, and download the speech model during installation.
 3. Open Lyricards, follow the short welcome tour, and add a song.
@@ -33,6 +35,18 @@ Paste a link, and Lyricards downloads the song, writes down its lyrics on your c
 **Space needed:** about 1.2 GB for the app, 0.5–3 GB for the speech model (Turbo, the default, is about 1.6 GB), plus your songs.
 
 **Requirements:** Windows 10 or 11, 64-bit. An NVIDIA graphics card is optional and makes transcription several times faster.
+
+### Mac (preview)
+
+The Mac version is new and still being tested. Please [report problems](../../issues).
+
+1. Download **Lyricards-mac.dmg** from the [latest release](../../releases/latest), open it and drag **Lyricards** into **Applications**.
+2. Open Lyricards. The app isn't signed with a paid Apple developer account, so the first time macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the message about Lyricards. You only do this once.
+3. The welcome tour sets things up, including the speech model download.
+
+Your songs, decks and settings are kept in `~/Library/Application Support/Lyricards`.
+
+**Requirements:** a Mac with Apple Silicon (M1 or later), macOS 12 or later. Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card.
 
 ## Using your own data responsibly
 
@@ -52,6 +66,8 @@ python app/lyricards.pyw
 Put `ffmpeg.exe`, `yt-dlp.exe` and `deno.exe` in a `tools/` folder next to `app/`, and the dictionaries in `dicts/` (see below).
 
 **Dictionaries:** `build/build_dicts.py` builds `ja.db`, `ko.db` and `zh.db` from JMdict (jmdict-simplified JSON), CC-CEDICT and Kengdic. `build/build_freq.py` adds the wordfreq frequency tables. The installer build takes them from a release tagged `dicts` (asset `lyricards-dicts.zip`).
+
+**Mac app:** `build/make_mac.sh` builds `Lyricards.app` and `Lyricards-mac.dmg` on an Apple Silicon Mac, with a relocatable Python from python-build-standalone. The same workflow builds it on GitHub's Mac machines.
 
 **Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` does this whenever a release with a `v…` tag is published, and attaches the installer to it.
 

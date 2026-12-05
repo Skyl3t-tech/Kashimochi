@@ -1,5 +1,5 @@
-# Builds the Windows installer. Runs when a release with a version tag (v1.2.0, …) is published, and attaches
-# the installer to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact).
+# Builds the Windows installer and the Mac app (Apple Silicon). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
+# both to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact).
 # The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip), uploaded once.
 name: Build installer
 on:
@@ -41,3 +41,29 @@ jobs:
         with:
           tag_name: ${{ github.event.release.tag_name }}
           files: build/Lyricards-Setup.exe
+
+  mac:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the dictionaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/downloads
+          gh release download dicts --pattern lyricards-dicts.zip --dir build/downloads
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/make_mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lyricards-mac
+          path: build/Lyricards-mac.dmg
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: build/Lyricards-mac.dmg

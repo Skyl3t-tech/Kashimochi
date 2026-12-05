@@ -631,5 +631,10 @@
  "You can also do this later in Settings › Translations.": "あとで 設定 › 翻訳 からも行えます。",
  "Skip for now": "今はスキップ",
  "Previous word (←)": "前の単語（←）",
- "Next word (→)": "次の単語（→）"
+ "Next word (→)": "次の単語（→）",
+ "On a Mac it runs on the processor: it works, but takes a while for each song.": "Mac ではプロセッサで処理します。動作しますが、1 曲ごとに時間がかかります。",
+ "Open the download, move Ollama to Applications and open it.": "ダウンロードしたファイルを開き、Ollama を「アプリケーション」に移動して開きます。",
+ "A llama icon appears in the menu bar at the top of the screen. Lyricards notices it here.": "画面上部のメニューバーにラマのアイコンが出ます。Lyricards がここで検出します。",
+ "Already installed? Open Ollama from Applications.": "インストール済みなら、「アプリケーション」から Ollama を開いてください。",
+ "For the lyrics on the song page and the video.": "曲のページと動画の歌詞に使います。"
 }

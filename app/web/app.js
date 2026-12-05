@@ -1144,7 +1144,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); if (!S.review.shown) reveal(); else rate(3); }
   if (S.review.shown && ['1', '2', '3', '4'].includes(e.key)) rate(+e.key);
   if (e.key === 'r') $('#clip').play();
-  if (e.key === 'z' && e.ctrlKey) undo();
+  if (e.key === 'z' && (e.ctrlKey || e.metaKey)) undo();
 });
 
 // ================================================================ DECKS
@@ -1402,16 +1402,16 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Speech model</div><div class="d">Downloads once, the first time it's used</div></div><div class="c"><select class="input" id="model" style="width:390px">${S.boot.models.map(m => `<option value="${m.id}" ${m.id === st.model ? 'selected' : ''}>${modelLabel(m)}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Songs at a time</div><div class="d">One at a time finishes each song sooner; the rest wait in line (their audio still downloads meanwhile). Several at once share the processor, so each one takes longer.</div></div>
         <div class="c"><div class="seg" id="parallel">${[1, 2, 3].map(n => `<button data-v="${n}" class="${(+st.parallel || 1) === n ? 'on' : ''}">${n === 1 ? 'One at a time' : n + ' at once'}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Graphics card</div><div class="d">${gpu.ready ? 'NVIDIA support is installed. Transcriptions use the graphics card when it can.' : gpu.nvidia ? 'An NVIDIA card was found. Setting it up (about 1.5 GB) makes transcriptions and clean vocals several times faster.' : 'Transcription runs on the processor. NVIDIA cards can be set up for speed.'}</div><div class="d" id="gpu-step"></div></div>
-        <div class="c">${gpu.ready ? `<div class="seg" id="gpu">${['auto', 'off'].map(v => `<button data-v="${v}" class="${(st.gpu || 'auto') === v ? 'on' : ''}">${v === 'auto' ? 'Use it' : 'Don\'t use it'}</button>`).join('')}</div>` : `<button class="btn tonal" id="gpu-install" ${gpu.busy ? 'disabled' : ''}>${icon('chip', 18)} Set up graphics card</button>`}</div></div>
-      <div class="setting"><div><div class="t">Clean vocals</div><div class="d">Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. Needs a powerful graphics card to be fast (an NVIDIA card set up above); on the processor it works, but much more slowly.</div><div class="d" id="voc-step"></div></div>
+      ${isMac() ? '' : `<div class="setting"><div><div class="t">Graphics card</div><div class="d">${gpu.ready ? 'NVIDIA support is installed. Transcriptions use the graphics card when it can.' : gpu.nvidia ? 'An NVIDIA card was found. Setting it up (about 1.5 GB) makes transcriptions and clean vocals several times faster.' : 'Transcription runs on the processor. NVIDIA cards can be set up for speed.'}</div><div class="d" id="gpu-step"></div></div>
+        <div class="c">${gpu.ready ? `<div class="seg" id="gpu">${['auto', 'off'].map(v => `<button data-v="${v}" class="${(st.gpu || 'auto') === v ? 'on' : ''}">${v === 'auto' ? 'Use it' : 'Don\'t use it'}</button>`).join('')}</div>` : `<button class="btn tonal" id="gpu-install" ${gpu.busy ? 'disabled' : ''}>${icon('chip', 18)} Set up graphics card</button>`}</div></div>`}
+      <div class="setting"><div><div class="t">Clean vocals</div><div class="d">Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. ${isMac() ? 'On a Mac it runs on the processor: it works, but takes a while for each song.' : 'Needs a powerful graphics card to be fast (an NVIDIA card set up above); on the processor it works, but much more slowly.'}</div><div class="d" id="voc-step"></div></div>
         <div class="c" id="voc-c"></div></div>
     </div>
     <div class="section-title">Video</div>
     <div class="card">
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
       <div class="setting"><div><div class="t">On-screen lyrics</div><div class="d">Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)</div></div><div class="c"><div class="seg" id="onscreen">${[['standard', 'Standard'], ['karaoke', 'Karaoke']].map(([k, l]) => `<button data-v="${k}" class="${(st.onscreen_lyrics || 'standard') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Lyrics font</div><div class="d">For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Lyrics font</div><div class="d">${isMac() ? 'For the lyrics on the song page and the video.' : "For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)"}</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Karaoke colours</div><div class="d">On the video: the colour the words fill with, and their colour before</div></div><div class="c kcols">
         ${KARA_PRESETS.map(c => `<button class="kswatch ${(st.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
         <label class="kpick" title="Fill colour">Fill <input type="color" id="k-fill" value="${st.kara_fill || '#ffd84d'}"></label>
@@ -1575,6 +1575,7 @@ async function checkUpdate(manual) {
 }
 
 // ---------- first run ----------
+const isMac = () => S.boot?.platform === 'darwin';
 const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
 const LLM_CHOICES = [['qwen3:4b', 'Light', 'qwen3:4b, about 2.5 GB. For computers without a strong graphics card'], ['qwen3:8b', 'Recommended', 'qwen3:8b, about 5 GB'], ['qwen3:14b', 'Best', 'qwen3:14b, about 9 GB. Needs a strong graphics card']];
@@ -1628,9 +1629,9 @@ async function setupWizard() {
         <div class="wz-steps">
           <div class="wz-step ${step1 ? 'done' : 'cur'}"><span class="num">${step1 ? icon('check', 16) : '1'}</span><div style="flex:1;min-width:0">
             <div class="t">Install Ollama</div>
-            ${step1 ? '<div class="d">Ollama is running on this computer.</div>' : `<ol class="d wz-list"><li>Press Download Ollama: the download page opens in your browser.</li><li>Run OllamaSetup.exe and press Install.</li><li>Ollama starts by itself (a llama icon appears next to the clock). Lyricards notices it here.</li></ol>
+            ${step1 ? '<div class="d">Ollama is running on this computer.</div>' : `<ol class="d wz-list"><li>Press Download Ollama: the download page opens in your browser.</li>${isMac() ? '<li>Open the download, move Ollama to Applications and open it.</li><li>A llama icon appears in the menu bar at the top of the screen. Lyricards notices it here.</li>' : '<li>Run OllamaSetup.exe and press Install.</li><li>Ollama starts by itself (a llama icon appears next to the clock). Lyricards notices it here.</li>'}</ol>
             <div class="row" style="margin-top:10px;gap:10px"><button class="btn tonal" id="ol-get">${icon('download', 18)} Download Ollama</button><span class="faint row" style="gap:8px"><span class="spin"></span>Waiting for Ollama…</span></div>
-            <div class="faint" style="font-size:12.5px;margin-top:8px">Already installed? Open Ollama from the Start menu.</div>`}</div></div>
+            <div class="faint" style="font-size:12.5px;margin-top:8px">${isMac() ? 'Already installed? Open Ollama from Applications.' : 'Already installed? Open Ollama from the Start menu.'}</div>`}</div></div>
           <div class="wz-step ${step2 ? 'done' : step1 ? 'cur' : 'todo'}"><span class="num">${step2 ? icon('check', 16) : '2'}</span><div style="flex:1;min-width:0">
             <div class="t">Download a translation model</div>
             ${step2 ? `<div class="d">${esc(model)} is ready. Translations will work offline.</div>` : `<div class="d">The AI that does the translating. It downloads once, through Ollama.</div>
@@ -1639,7 +1640,7 @@ async function setupWizard() {
             <div class="progress" id="ol-bar" style="margin-top:10px;${llm.busy ? '' : 'display:none'}"><div style="width:0"></div></div>`}</div></div>
         </div>
         <div class="faint" style="font-size:13px;margin-top:12px">You can also do this later in Settings › Translations.</div>${nav(true, olReady ? 'Next' : 'Skip for now')}`;
-      if ($('#ol-get', box)) $('#ol-get', box).onclick = () => api('open_url', { url: 'https://ollama.com/download/windows' });
+      if ($('#ol-get', box)) $('#ol-get', box).onclick = () => api('open_url', { url: MAC ? 'https://ollama.com/download/mac' : 'https://ollama.com/download/windows' });
       $$('[name=olm]', box).forEach(r => r.onchange = () => save({ llm_model: r.value }));
       if ($('#ol-pull', box)) $('#ol-pull', box).onclick = async () => { await save({ llm_model: $('[name=olm]:checked', box)?.value || model }); await call('llm_pull'); $('#ol-pull', box).disabled = true; $('#ol-step', box).textContent = tr('Starting…'); $('#ol-bar', box).style.display = ''; };
       if (!step1) olTimer = setInterval(async () => { const r = await api('llm_status').catch(() => ({})); if (r.running && steps[step] === 'ollama') draw(); }, 3000);

@@ -1,5 +1,5 @@
 """Lyricards: learn Korean, Japanese and Chinese from the songs you love.
-Opens the window (Windows' WebView2) on the local engine in server.py."""
+Opens the window (WebView2 on Windows, WebKit on a Mac) on the local engine in server.py."""
 import os
 import sys
 import threading
@@ -13,7 +13,7 @@ os.chdir(HERE)
 import webview  # noqa: E402
 
 import server  # noqa: E402
-from paths import DATA, ROOT  # noqa: E402
+from paths import DATA, ROOT, TOOLS, USER_TOOLS  # noqa: E402
 
 EXTRACT_JS = r"""
 (function(rx){
@@ -128,8 +128,24 @@ def kill_leftovers():
         pass
 
 
+def user_tools():
+    """Mac: yt-dlp updates itself, so it runs from a copy outside the (read-only) app bundle."""
+    if not USER_TOOLS:
+        return
+    import shutil
+    import subprocess
+    USER_TOOLS.mkdir(parents=True, exist_ok=True)
+    for name in ("yt-dlp",):
+        src, dst = TOOLS / name, USER_TOOLS / name
+        if src.exists() and not dst.exists():
+            shutil.copyfile(src, dst)
+            dst.chmod(0o755)
+            subprocess.run(["xattr", "-d", "com.apple.quarantine", str(dst)], capture_output=True)
+
+
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
+    user_tools()
     lf = DATA / "log.txt"
     try:
         if lf.exists() and lf.stat().st_size > 2_000_000:  # keep the log small: the previous one is kept beside it

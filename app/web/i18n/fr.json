@@ -631,5 +631,10 @@
  "You can also do this later in Settings › Translations.": "Vous pouvez aussi le faire plus tard dans Paramètres › Traductions.",
  "Skip for now": "Passer pour l'instant",
  "Previous word (←)": "Mot précédent (←)",
- "Next word (→)": "Mot suivant (→)"
+ "Next word (→)": "Mot suivant (→)",
+ "On a Mac it runs on the processor: it works, but takes a while for each song.": "Sur un Mac, cela tourne sur le processeur : ça fonctionne, mais prend un moment pour chaque chanson.",
+ "Open the download, move Ollama to Applications and open it.": "Ouvrez le téléchargement, déplacez Ollama dans Applications et ouvrez-le.",
+ "A llama icon appears in the menu bar at the top of the screen. Lyricards notices it here.": "Une icône de lama apparaît dans la barre des menus en haut de l'écran. Lyricards le détecte ici.",
+ "Already installed? Open Ollama from Applications.": "Déjà installé ? Ouvrez Ollama depuis Applications.",
+ "For the lyrics on the song page and the video.": "Pour les paroles sur la page de la chanson et sur la vidéo."
 }
