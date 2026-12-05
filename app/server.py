@@ -2347,6 +2347,15 @@ class Api:
             f.unlink(missing_ok=True)
         if sys.platform == "darwin" and not self.settings.get("setup_done") and not self.settings.get("ui_lang_set"):
             self.settings.update({"ui_lang": mac_ui_lang(), "ui_lang_set": True})  # there's no installer to ask on a Mac
+        if not self.settings.get("ja_readings_v2"):  # Japanese readings were improved (私 → わたし…): redo them once
+            def redo():
+                for row in self.store.q("SELECT id FROM songs WHERE lang = 'ja' AND status = 'ready'"):
+                    try:
+                        self.analyze(row["id"])
+                    except Exception:
+                        traceback.print_exc()
+                self.settings.update({"ja_readings_v2": True})
+            threading.Thread(target=redo, daemon=True).start()
         if not self.settings.get("setup_done") and self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
             self.settings.update({"setup_done": True})  # someone updating from an older version
 

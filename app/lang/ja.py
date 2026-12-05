@@ -8,6 +8,36 @@ POS = {"名詞": "noun", "動詞": "verb", "形容詞": "adjective", "形状詞"
        "代名詞": "pronoun", "連体詞": "determiner"}
 
 
+# Readings as they're usually said and sung, where the dictionary (UniDic) picks a formal or rarer one,
+# e.g. 私 is わたくし in UniDic, but almost always わたし in songs.
+COMMON = {"私": ("ワタシ", "わたし"), "私達": ("ワタシタチ", "わたしたち"), "明日": ("アシタ", "あした"), "僕等": ("ボクラ", "ぼくら"),
+          "貴女": ("アナタ", "あなた"), "明後日": ("アサッテ", "あさって"), "一昨日": ("オトトイ", "おととい")}
+# 何 is なに before these (何を, 何が, 何も, 何か…), なん before others (何で, 何だ, 何と…)
+NANI_BEFORE = ("を", "が", "も", "か", "に", "へ", "より", "一", "ひと")
+# after の, 側 is usually そば (君の側に) and 間 あいだ (二人の間)
+AFTER_NO = {"側": ("ソバ", "そば"), "間": ("アイダ", "あいだ")}
+
+
+def sung_kana(words, i):
+    """The reading of words[i] as it's usually said, looking at its neighbours when it depends on them."""
+    w = words[i]
+    f = w.feature
+    kana = f.kana if f.kana and f.kana != "*" else ""
+    if w.surface in COMMON:
+        return COMMON[w.surface][0]
+    nxt = words[i + 1].surface if i + 1 < len(words) else ""
+    prv = words[i - 1].surface if i > 0 else ""
+    if w.surface == "何" and nxt.startswith(NANI_BEFORE):
+        return "ナニ"
+    if w.surface in AFTER_NO and prv == "の":
+        return AFTER_NO[w.surface][0]
+    if w.surface == "等" and prv in ("僕", "君", "俺", "お前", "彼", "私"):
+        return "ラ"  # 僕等 = ぼくら
+    if f.pos1 == "助詞" and getattr(f, "pron", None) and f.pron != "*":
+        return f.pron  # the particles は, へ, を said わ, え, お
+    return kana
+
+
 class Japanese(Language):
     code = "ja"
     name = "Japanese"
@@ -29,9 +59,9 @@ class Japanese(Language):
 
     def analyze(self, text):
         segs, pos = [], 0
-        words = self.tagger(text)
+        words = list(self.tagger(text))
         prev = None
-        for w in words:
+        for i, w in enumerate(words):
             surface = w.surface
             start = text.find(surface, pos)
             if start > pos:
@@ -39,7 +69,7 @@ class Japanese(Language):
             pos = (start if start >= 0 else pos) + len(surface)
             f = w.feature
             seg = {"t": surface}
-            kana = f.kana if f.kana and f.kana != "*" else ""
+            kana = sung_kana(words, i)
             if kana and any(is_kanji(c) for c in surface):
                 seg["rb"] = [list(p) for p in furigana(surface, kana)]
             if kana:
@@ -51,6 +81,8 @@ class Japanese(Language):
             if kind and p2 not in ("数詞",) and not auxiliary and self.in_script(surface):
                 lemma = self.lemma_of(w)
                 lform = to_hiragana(f.lForm) if getattr(f, "lForm", None) and f.lForm != "*" else ""
+                if surface in COMMON:
+                    lform = COMMON[surface][1]
                 seg["w"] = [{"k": lemma, "p": kind, **({"r": lform} if lform and lform != lemma else {}),
                              **({"n": True} if p2 == "固有名詞" else {})}]
             segs.append(seg)
@@ -60,8 +92,8 @@ class Japanese(Language):
         return segs
 
     def romanize(self, text):
-        return " ".join(romaji(w.feature.kana) if w.feature.kana and w.feature.kana != "*" else w.surface
-                        for w in self.tagger(text))
+        words = list(self.tagger(text))
+        return " ".join(romaji(k) if (k := sung_kana(words, i)) else w.surface for i, w in enumerate(words))
 
     def same_reading(self, a, b):
         return to_hiragana(a or "") == to_hiragana(b or "")
@@ -70,6 +102,5 @@ class Japanese(Language):
         reading = entry["reading"] if entry and entry.get("reading") else (hint or "")
         if not reading:
             ws = list(self.tagger(lemma))
-            reading = to_hiragana("".join((w.feature.kana if w.feature.kana and w.feature.kana != "*" else w.surface)
-                                          for w in ws))
+            reading = to_hiragana("".join(sung_kana(ws, i) or w.surface for i, w in enumerate(ws)))
         return reading if reading != lemma else ""

@@ -19,5 +19,6 @@ The text under each version is what goes in the GitHub release notes, and what t
 - DeepL now shows how many characters you've used so far.
 
 **Fixes**
+- Japanese: readings now follow how words are usually sung — 私 is わたし (not わたくし), 明日 あした, 何を なにを, 僕等 ぼくら, 君の側 そば — and particles are romanized as said (は → wa). Your Japanese songs are updated automatically.
 - Review: cards could show a different lyric line than the one they were made from (when a song's lyrics had been redone since), so the word wasn't in the line and fill-in cards had no blank. Cards now always show their own line.
 - Mac: after picking English in the first-run tour, some buttons stayed in another language. Changing the app language in the tour now switches everything at once.
