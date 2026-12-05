@@ -166,7 +166,7 @@ Section "Kashimochi"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Kashimochi"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.5.0"
   WriteRegStr HKCU "${KEY}" "Publisher" "Skyl3t-tech"
-  WriteRegStr HKCU "${KEY}" "URLInfoAbout" "https://github.com/Skyl3t-tech/lyricards"
+  WriteRegStr HKCU "${KEY}" "URLInfoAbout" "https://github.com/Skyl3t-tech/Kashimochi"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\icon.ico"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
