@@ -543,7 +543,8 @@ body.vfull-on { overflow: hidden; }
 @keyframes pulse { from { opacity: .3; } to { opacity: .8; } }
 /* the two sections: Study and Karaoke */
 .sec-sw { margin: 0 4px 14px; display: flex; }
-.sec-sw button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sec-sw button { flex: 1 1 0; min-width: 0; padding: 8px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.sec-sw button span { overflow: hidden; text-overflow: ellipsis; }
 .sec-sw .ic { width: 16px; height: 16px; }
 #app[data-sec="study"] .nav[data-sec="karaoke"], #app[data-sec="karaoke"] .nav[data-sec="study"] { display: none; }
 .k-tile .cover { position: relative; }
