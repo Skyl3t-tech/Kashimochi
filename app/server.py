@@ -2633,11 +2633,19 @@ class Handler(BaseHTTPRequestHandler):
             self.api.events.unsubscribe(q)
 
 
+class LocalServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # the standard one looks up the computer's network name, which on a Mac can ask to search the local network
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def start(port=0, hooks=None, token=None):
     api = Api(hooks)
     Handler.api = api
     Handler.token = token or secrets.token_urlsafe(16)
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = LocalServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, api, Handler.token

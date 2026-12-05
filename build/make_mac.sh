@@ -87,6 +87,10 @@ mkdir -p build/dmg && cp -a "$APP" build/dmg/ && ln -s /Applications build/dmg/A
 open "$APP" && sleep 25
 if pgrep -f "Lyricards.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
 screencapture -x build/mac-screenshot.png || true
+if [ -n "${CI:-}" ]; then  # what the app is doing: its network connections and where its main thread is
+  P=$(pgrep -f "Lyricards.app/Contents/MacOS/python3" | head -1 || true)
+  if [ -n "$P" ]; then lsof -nP -a -p "$P" -i 2>/dev/null || true; sample "$P" 2 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -60 || true; fi
+fi
 if [ -n "${CI:-}" ] && [ -f build/mac-screenshot.png ]; then  # a small copy in the log, to look at without downloading
   sips -Z 1100 -s format jpeg -s formatOptions 70 build/mac-screenshot.png --out /tmp/shot.jpg > /dev/null && echo "SHOT-BEGIN" && base64 -i /tmp/shot.jpg && echo "SHOT-END"
 fi
