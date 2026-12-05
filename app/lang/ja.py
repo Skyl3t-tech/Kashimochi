@@ -38,6 +38,29 @@ def sung_kana(words, i):
     return kana
 
 
+# spoken words written short in lyrics: the full word they stand for
+COLLOQUIAL = {"やっぱ": "やっぱり", "あたし": "わたし", "すげー": "すごい", "すげえ": "すごい", "なんか": "なにか"}
+
+
+def unsqueezed(tok):
+    """A contracted ending as it's written in full: ちゃう -> てしまう, てる -> ている, なきゃ -> なければ. None if it isn't one."""
+    t, f = tok.surface, tok.feature
+    base = getattr(f, "orthBase", "") or ""
+    if base in ("ちゃう", "じゃう") and len(t) >= 2:
+        return ("て" if t[0] == "ち" else "で") + "しま" + t[2:]
+    if f.pos1 == "助詞" and f.pos2 == "接続助詞" and t in ("ちゃ", "じゃ"):
+        return "ては" if t == "ちゃ" else "では"
+    if base in ("てく", "でく") or (f.lemma == "てく"):
+        return t[0] + "い" + t[1:]
+    if base in ("とく", "どく"):
+        return ("て" if t[0] == "と" else "で") + "お" + t[1:]
+    if f.lemma == "てる" and t[:1] in ("て", "で"):
+        return t[0] + "い" + t[1:]
+    if t in ("なきゃ", "なけりゃ"):
+        return "なければ"
+    return None
+
+
 class Japanese(Language):
     code = "ja"
     name = "Japanese"
@@ -121,9 +144,22 @@ class Japanese(Language):
                         "past" if any(e in ("た", "だ") for e in ends) else \
                         "te-form" if ends and ends[0] in ("て", "で") else ""
                     how = "negative" if any(e.startswith(("な", "ぬ", "ず")) for e in ends) else how
+            # contractions in the form, written out in full: 忘れちゃう = 忘れてしまう, 見りゃ = 見れば
+            full, short = w.surface, False
+            if w.surface.endswith("りゃ") and kind == "verb":
+                full, short = w.surface[:-2] + "れば", True
+            for nx in words[i + 1:i + 1 + len(ends)]:
+                u = unsqueezed(nx)
+                full += u if u is not None else nx.surface
+                short = short or u is not None
+            parts = f"{full} = {form}" if short and full != form else ""
+            if kind == "verb" and any(e in ("なきゃ", "なけりゃ", "なければ") for e in ends) or "なくちゃ" in form or "なくては" in form:
+                how = "must"  # 行かなきゃ: have to go
+            if not parts and w.surface in COLLOQUIAL:
+                parts = f"{COLLOQUIAL[w.surface]} = {w.surface}"
             lemma = self.lemma_of(w)
             if lemma not in out:
-                out[lemma] = (form, kind, how, "")
+                out[lemma] = (form, kind, how, parts)
         return out
 
     def romanize(self, text):

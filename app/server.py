@@ -42,7 +42,7 @@ WEB = APP / "web"
 EXTRA_DICTS = DATA / "dicts"
 PARTIAL = DATA / "partial"
 languages.EXTRA_DIR = EXTRA_DICTS
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 GITHUB_REPO = "Skyl3t-tech/lyricards"  # "owner/repo" once the project is on GitHub: the app then checks its releases for updates
 
 
@@ -2446,10 +2446,10 @@ class Api:
             f.unlink(missing_ok=True)
         if sys.platform == "darwin" and not self.settings.get("setup_done") and not self.settings.get("ui_lang_set"):
             self.settings.update({"ui_lang": mac_ui_lang(), "ui_lang_set": True})  # there's no installer to ask on a Mac
-        def fill_parts():  # cards already in the new format: note Korean contractions (날 = 나 + 를) once
-            for n in self.store.q("SELECT id, lang, lemma, example FROM notes WHERE fmt >= 2 AND lang = 'ko' AND form_parts IS NULL AND COALESCE(example, '') != ''"):
+        def fill_parts():  # cards already in the new format: note contractions (날 = 나 + 를, 忘れちゃう = 忘れてしまう) once
+            for n in self.store.q("SELECT id, lang, lemma, example FROM notes WHERE fmt >= 2 AND lang IN ('ko', 'ja', 'zh') AND form_parts IS NULL AND COALESCE(example, '') != ''"):
                 try:
-                    got = self.lang("ko").word_forms(n["example"]).get(n["lemma"])
+                    got = self.lang(n["lang"]).word_forms(n["example"]).get(n["lemma"])
                     self.store.x("UPDATE notes SET form_parts = ? WHERE id = ?", (got[3] if got else "", n["id"]))
                 except Exception:
                     traceback.print_exc()

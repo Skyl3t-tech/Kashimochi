@@ -13,6 +13,10 @@ NUMERALS = set("零一二三四五六七八九十百千万亿两〇幾几")
 SKIP = {"u", "uj", "ul", "uz", "ud", "uv", "ug", "y", "e", "o", "x", "w", "p", "c", "m", "mq", "q", "eng", "k", "h"}
 
 
+# spoken short forms, each standing for a longer word: 俩 = 两个
+SHORT = {"俩": "两个", "仨": "三个", "甭": "不用", "啥": "什么", "咋": "怎么", "倆": "兩個", "這兒": "這裡", "这儿": "这里", "那儿": "那里", "那兒": "那裡"}
+
+
 class Chinese(Language):
     code = "zh"
     name = "Chinese"
@@ -99,3 +103,10 @@ class Chinese(Language):
         row = db.execute("SELECT e.head FROM forms f JOIN entries e ON e.id = f.id WHERE f.form = ? ORDER BY e.rank LIMIT 1",
                          (word,)).fetchone()
         return row[0] if row else word
+
+    def word_forms(self, text):
+        out = super().word_forms(text)
+        for k, (form, pos, how, parts) in list(out.items()):
+            if form in SHORT:
+                out[k] = (form, pos, how, f"{SHORT[form]} = {form}")
+        return out

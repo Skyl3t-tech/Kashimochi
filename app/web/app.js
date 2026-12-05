@@ -1713,7 +1713,7 @@ const trInfoHtml = k => { const i = TR_INFO[k]; return `<div class="tr-info"><di
 // kinds of words: their names on cards, and the groups for focused review sessions
 const POS_LABEL = { noun: 'Noun', verb: 'Verb', adjective: 'Adjective', 'na-adjective': 'Na-adjective', adverb: 'Adverb', pronoun: 'Pronoun',
   determiner: 'Determiner', name: 'Name', auxiliary: 'Auxiliary verb', root: 'Root', word: 'Word' };
-const HOW_LABEL = { 'noun form': 'noun form', 'describing form': 'describing form', past: 'past', negative: 'negative', 'te-form': 'te-form', ongoing: '-ing (ongoing)' };
+const HOW_LABEL = { 'noun form': 'noun form', 'describing form': 'describing form', past: 'past', negative: 'negative', 'te-form': 'te-form', ongoing: '-ing (ongoing)', must: 'must (have to)' };
 const REVIEW_GROUPS = [['', 'All kinds'], ['nouns', 'Nouns'], ['verbs', 'Verbs'], ['adjectives', 'Adjectives'], ['adverbs', 'Adverbs'], ['other', 'Other words'], ['sentences', 'Sentences']];
 const newFmt = n => n && n.kind !== 'sentence' && n.fmt >= 2 && n.form;
 // "Verb · past" chips for a word
