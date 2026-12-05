@@ -50,6 +50,7 @@ function karaokeLoop() {
     for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
     const v = (p / k._k.length * 100).toFixed(1) + '%';
     if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
+    if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
   }
 }
 requestAnimationFrame(karaokeLoop);
@@ -666,7 +667,7 @@ function applyMix() {
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
   player().volume = music;
   // the guide vocal follows the music's volume, so the Music slider is the song's overall level
-  vo.volume = kara ? Math.max(0, Math.min(1, +(st.guide_vocal ?? 0))) * music : 1;
+  vo.volume = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
 }
 // the voice and the video keep up with the music
 function followSound() {

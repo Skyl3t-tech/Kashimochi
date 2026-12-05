@@ -24,6 +24,13 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Many videos show the lyrics on screen. Lyrics › **From the video's text** reads them, in the song's own script (romanisation and translations on screen are left out), with the time each line appears; then the timing is fitted to the singing when the transcription matches.
 - The text reader (PaddleOCR's models, about 30 MB) is downloaded the first time.
 
+**Practice (Karaoke)**
+- A new **Practice** button (T) on the singing screen:
+  - **Loop** a part: a Studio section (Verse 1, Chorus…), a few lines, or the line you're on. With the pitch lane on, each pass gets a score.
+  - **Listen, then sing**: each line plays with the singer, then again for you to sing.
+  - **The words**: show them all, blur some (Hints), blank some (Gaps), or hide them all (From memory); each word shows as it's sung.
+  - Slower speed without changing the key, and the guide vocal turned up while practising.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

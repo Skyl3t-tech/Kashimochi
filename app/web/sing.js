@@ -192,6 +192,7 @@ async function pageSing({ id }) {
         <div class="sing-break" id="s-break" hidden><span class="faint">${icon('music', 16)}</span><div class="bar"><i></i></div><span class="mono" id="s-break-t"></span></div>
         <button class="btn tonal sing-skip" id="s-skip" hidden></button>
         <canvas class="sing-pitch" id="s-pitch" hidden></canvas>
+        <div class="prac-chip" id="s-pracind" hidden></div>
         <div class="sing-rec" id="s-recind" hidden><b>●</b> REC <span class="mono" id="s-rect">0:00</span></div>
         ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">
           <h2>Make the karaoke version</h2><p class="muted">Kashimochi takes the singer's voice out and keeps the music. It's made once for this song.</p>
@@ -209,6 +210,7 @@ async function pageSing({ id }) {
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: position, background and sync">${icon('subtitles')}</button></span>
         ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
         <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="Romanization"><span style="font-weight:700;font-size:13px">Aa</span></button>
+        <span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('loop')}</button></span>
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
         <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
       </div>
@@ -242,6 +244,8 @@ async function pageSing({ id }) {
   $('#s-mix').onclick = e => { e.stopPropagation(); mixPop(); };
   $('#s-help').onclick = () => shortcutsSheet();
   $('#s-q').onclick = () => sqToggle();
+  $('#s-prac').onclick = e => { e.stopPropagation(); pracPop(); };
+  if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();
   sqBadge(); if (S.sqOpen) sqPanel();
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
@@ -322,7 +326,7 @@ function singLoop() {
     if (sk.dataset.l !== label) { sk.dataset.l = label; sk.innerHTML = `${icon('next', 18)} ${esc(label)}`; }
     sk.onclick = () => { p.currentTime = gap.to - 3 + (S.song.song.sync || 0); };
   }
-  upNextCard(sg, t, p);
+  if (S.prac?.on) pracTick(p); else upNextCard(sg, t, p);
 }
 // The outro: a small "Up next" card, the song's name and buttons on hover. The countdown to the next song runs its
 // last 10 seconds, ending a little after this song ends (Settings › Karaoke and microphone; 1 second by default).
@@ -364,6 +368,7 @@ function singLyrics(force) {
   S.vid.ka = a;
   drawKaraokeSub(a, timed);
   const box = $('#vsub'); if (box) box.onclick = null;
+  memMark();
 }
 document.addEventListener('keydown', e => {
   if (S.page !== 'sing' || e.target.closest('input,textarea,select') || $('.scrim')) return;
@@ -379,12 +384,141 @@ document.addEventListener('keydown', e => {
   else if (e.key === '?') shortcutsSheet();
   else if (k === 'n' && queue().length) queueNext();
   else if (k === 'q') sqToggle();
+  else if (k === 't') $('#s-prac')?.click();
   else if (k === 'r') { if (S.take) takeStop(); else if (S.song?.karaoke_view) takeStart(); }
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
   else return;
   e.stopImmediatePropagation();
 }, true);
+
+// ---------------------------------------------------------------- practice
+// Loop a part (a Studio section, a few lines, the current line), or "listen, then sing" line by line: each line
+// plays with the singer, then again without. The words can be hidden bit by bit to learn them by heart; a word
+// shows as it's sung. With the pitch lane on, each pass of a loop gets a score.
+const MEM_LEVELS = [['All the words', 0], ['Hints', 1], ['Gaps', 2], ['From memory', 3]];
+function pracParts() {
+  const s = S.song.song, end = s.outro ?? (player().duration || s.duration || 0);
+  const lines = S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
+  let secs = []; try { secs = JSON.parse(s.sections || '[]'); } catch (e) { }
+  const parts = [];
+  if (secs.length) secs.forEach((x, i) => parts.push({ label: x.name || tr('Section'), from: x.t, to: secs[i + 1]?.t ?? end }));
+  else for (let i = 0; i < lines.length; i += 4) {
+    const grp = lines.slice(i, i + 4);
+    parts.push({ label: grp.length > 1 ? tr('Lines {a}–{b}').replace('{a}', i + 1).replace('{b}', i + grp.length) : tr('Line {a}').replace('{a}', i + 1), from: grp[0].start, to: lines[i + 4]?.start ?? Math.max(...grp.map(l => l.end ?? l.start)) + 1 });
+  }
+  return parts.filter(x => x.to > x.from + 0.5);
+}
+function pracLineNow() {
+  const t = player().currentTime - (S.song.song.sync || 0);
+  const lines = S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
+  const l = [...lines].reverse().find(x => x.start <= t + 0.2) || lines[0];
+  return l ? { label: tr('This line'), from: l.start, to: (l.end ?? l.start + 3) + 0.4 } : null;
+}
+function pracPop() {
+  const old = $('.prac-pop'); if (old) { old.remove(); return; }
+  $$('.vlook-pop').forEach(x => x.remove());
+  const pr = S.prac || {}, parts = pracParts(), mem = S.boot.settings.prac_mem ?? 0, mode = pr.mode || 'loop';
+  const pop = document.createElement('div'); pop.className = 'vlook-pop prac-pop';
+  pop.innerHTML = `<div class="t">${tr('Practise a part')}</div>
+    <div class="prac-parts">${parts.map((x, i) => `<button class="chip ${pr.on && Math.abs(pr.from - x.from) < 0.05 ? 'on' : ''}" data-i="${i}">${esc(x.label)} <span class="faint mono">${fmtTime(x.from)}</span></button>`).join('')}
+      <button class="chip" data-line>${tr('This line')}</button></div>
+    ${parts.length ? '' : `<div class="faint" style="margin-top:4px">${tr('Mark sections in the Studio to practise them by name.')}</div>`}
+    <div class="t" style="margin-top:14px">${tr('How')}</div>
+    <div class="seg prac-mode"><button data-m="loop" class="${mode === 'loop' ? 'on' : ''}">${tr('Loop')}</button><button data-m="echo" class="${mode === 'echo' ? 'on' : ''}">${tr('Listen, then sing')}</button></div>
+    <div class="faint" style="margin-top:4px" id="pp-mdesc"></div>
+    <label class="row rp-row" style="padding:8px 2px"><span style="flex:1">${tr('Guide vocal while practising')}</span><label class="switch"><input type="checkbox" id="pp-guide" ${pr.guide ?? true ? 'checked' : ''}><span></span></label></label>
+    <div class="t" style="margin-top:6px">${tr('The words')}</div>
+    <div class="seg prac-mem">${MEM_LEVELS.map(([n, v]) => `<button data-v="${v}" class="${mem === v ? 'on' : ''}">${tr(n)}</button>`).join('')}</div>
+    <div class="faint" style="margin-top:4px">${tr('Hide words to learn them by heart; each one shows as it is sung.')}</div>
+    <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="pp-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="pp-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
+    ${pr.on ? `<button class="btn danger rp-big" id="pp-stop" style="margin-top:14px">${icon('stop', 18)} ${tr('Stop practising')}</button>` : ''}`;
+  $('.prac-wrap').appendChild(pop); hydrate(pop);
+  $$('input[type=range]', pop).forEach(fillRange);
+  pop.onclick = e => e.stopPropagation();
+  const desc = m => { $('#pp-mdesc', pop).textContent = m === 'echo' ? tr('Each line plays with the singer, then again for you to sing.') : tr('The part plays again and again; with the pitch lane on, each pass gets a score.'); };
+  desc(mode);
+  let curMode = mode;
+  $$('.prac-mode button', pop).forEach(b => b.onclick = () => { curMode = b.dataset.m; $$('.prac-mode button', pop).forEach(x => x.classList.toggle('on', x === b)); desc(curMode); if (S.prac?.on) pracStart({ ...S.prac, mode: curMode }); });
+  const go = part => { pracStart({ ...part, mode: curMode, guide: $('#pp-guide', pop).checked }); pop.remove(); };
+  $$('.prac-parts [data-i]', pop).forEach(b => b.onclick = () => go(parts[+b.dataset.i]));
+  $('.prac-parts [data-line]', pop).onclick = () => { const l = pracLineNow(); if (l) go(l); };
+  $('#pp-guide', pop).onchange = e => { if (S.prac?.on) { S.prac.guide = e.target.checked; pracGuide(); } };
+  $$('.prac-mem button', pop).forEach(b => b.onclick = () => {
+    $$('.prac-mem button', pop).forEach(x => x.classList.toggle('on', x === b));
+    S.boot.settings.prac_mem = +b.dataset.v; api('settings_update', { values: { prac_mem: +b.dataset.v } }).catch(() => { }); singLyrics(true);
+  });
+  $('#pp-s', pop).oninput = e => { fillRange(e.target); $('#pp-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
+  if ($('#pp-stop', pop)) $('#pp-stop', pop).onclick = () => { pracStop(); pop.remove(); };
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
+function pracStart(part) {
+  const p = player(), sync = S.song.song.sync || 0;
+  const lines = S.song.lines.filter(l => l.start != null && l.start >= part.from - 0.05 && l.start < part.to).sort((a, b) => a.start - b.start);
+  S.prac = { ...part, on: true, song: S.song.song.id, pass: 1, scores: [], lines, li: 0, phase: 'listen', guide: part.guide ?? true };
+  p.currentTime = Math.max(0, part.from - 1 + sync);
+  S.prac.seekAt = p.currentTime;
+  pracGuide(); pracChip();
+  $('#s-prac')?.classList.add('on');
+  if (p.paused && S.song.karaoke_view) p.play().catch(() => { });
+}
+function pracStop(quiet) {
+  if (!S.prac) return;
+  S.prac = null; S.guideOverride = null; applyMix();
+  $('#s-prac')?.classList.remove('on');
+  const c = $('#s-pracind'); if (c) c.hidden = true;
+  if (!quiet) toast(tr('Practice over.'));
+}
+// the singer's voice: up while listening, as set (or off) while you sing
+function pracGuide() {
+  const pr = S.prac; if (!pr) return;
+  if (pr.mode === 'echo') S.guideOverride = pr.phase === 'listen' ? 1 : 0;
+  else S.guideOverride = pr.guide ? Math.max(0.6, +(S.boot.settings.guide_vocal ?? 0)) : null;
+  applyMix();
+}
+function pracChip() {
+  const pr = S.prac, c = $('#s-pracind'); if (!c || !pr) return;
+  const sc = pr.scores.length ? ` · ${tr('last pass')} ${pr.scores[pr.scores.length - 1]}%` : '';
+  const what = pr.mode === 'echo' ? (pr.phase === 'listen' ? tr('Listen') : tr('Your turn')) + ` · ${tr('line')} ${pr.li + 1}/${pr.lines.length || 1}` : `${tr('pass')} ${pr.pass}${sc}`;
+  c.innerHTML = `${icon('loop', 16)} <b>${esc(pr.label)}</b> <span>${esc(what)}</span><button class="icon-btn" title="${tr('Stop practising')}">${icon('close', 16)}</button>`;
+  c.hidden = false;
+  c.classList.toggle('turn', pr.mode === 'echo' && pr.phase === 'sing');
+  c.querySelector('button').onclick = () => pracStop();
+}
+function pracTick(p) {
+  const pr = S.prac, sync = S.song.song.sync || 0, t = p.currentTime - sync;
+  if (p.paused || p.seeking || Math.abs(p.currentTime - pr.seekAt) < 0.05) return;
+  const end = Math.min(pr.to, (p.duration || 1e9) - 0.4);
+  const jump = to => { p.currentTime = Math.max(0, to + sync); pr.seekAt = p.currentTime; };
+  if (pr.mode === 'echo' && pr.lines.length) {
+    const l = pr.lines[pr.li], lend = (l.end ?? l.start + 3) + 0.3;
+    if (t >= lend) {
+      if (pr.phase === 'listen') { pr.phase = 'sing'; jump(l.start - 0.8); }
+      else { pr.phase = 'listen'; pr.li = (pr.li + 1) % pr.lines.length; if (pr.li === 0) pr.pass++; jump(pr.lines[pr.li].start - 0.8); }
+      pracGuide(); pracChip();
+    }
+    return;
+  }
+  if (t >= end) {
+    const run = typeof PT !== 'undefined' && PT.run;
+    if (run && run.ref > 20) pr.scores.push(Math.round(run.hits / run.ref * 100));
+    pr.pass++; jump(pr.from - 1); pracChip();
+  }
+}
+// hidden words for learning them by heart: every other word (hints blur it, gaps leave a blank), or all of them
+function memMark() {
+  const lv = S.boot.settings.prac_mem ?? 0, box = $('#vsub');
+  if (!box) return;
+  for (let i = 0; i < 4; i++) box.classList.toggle('mem-' + i, lv === i);
+  if (!lv) return;
+  $$('.vsub-line', box).forEach(line => {
+    const idx = +line.dataset.idx || 0; let j = 0;
+    $$('.ks', line).forEach(k => {
+      if (!/[\p{L}\p{N}]/u.test(k.textContent)) return;
+      k.classList.toggle('mh', lv === 3 || (j + idx) % 2 === 1); j++;
+    });
+  });
+}
 
 // ---------------------------------------------------------------- the microphone
 // Your voice goes through a small effects chain: dry + reverb + echo. You can hear it (with headphones: through
@@ -902,7 +1036,7 @@ function mixPop(refresh) {
 function shortcutsSheet() {
   if ($('.scrim')) return;
   const rows = [['Space', 'Play or pause'], ['← →', 'Back or forward 5 seconds'], ['M', 'Microphone on or off'], ['R', 'Record a take'], ['P', 'Pitch lane'],
-    ['S', 'Skip the intro or a long break'], ['N', 'Next song in the queue'], ['Q', 'Show or hide the queue'], ['F', 'Full screen'], ['− +', 'Smaller or bigger lyrics'], ['?', 'These shortcuts']];
+    ['S', 'Skip the intro or a long break'], ['N', 'Next song in the queue'], ['Q', 'Show or hide the queue'], ['T', 'Practice'], ['F', 'Full screen'], ['− +', 'Smaller or bigger lyrics'], ['?', 'These shortcuts']];
   sheet(`<h2>Keyboard shortcuts</h2><div class="kb-list">${rows.map(([k, t]) => `<div class="kb-row"><span class="kbd">${k}</span><span>${tr(t)}</span></div>`).join('')}</div>
     <div class="actions"><button class="btn primary" data-close>OK</button></div>`);
 }
