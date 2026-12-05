@@ -6,10 +6,11 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **A Karaoke section**
 - The app now has two sections, switched at the top of the side bar: **Study** (everything from before) and **Karaoke**. Each remembers where you were.
-- **Sing** lists your songs with filters by language, genre and artist. A song without a karaoke version has a **Make the karaoke version** button on its card, which shows the progress and turns to Ready to sing by itself. Songs added from the Karaoke section show up at once and get their karaoke version automatically.
-- The **singing screen** keeps only what's needed to sing: big two-line lyrics over the video (or the cover), guide vocal, key, lyrics size and full screen.
+- The first time it opens, Lyricards asks whether you'd like to sing or study first.
+- **Sing** lists your songs with filters by language, genre and artist, sorted by recently added, recently sung, most sung or A–Z; **Surprise me** picks a song for you. A song without a karaoke version has a **Make the karaoke version** button on its card, which shows the progress and turns to Ready to sing by itself. Songs added from the Karaoke section show up at once and get their karaoke version automatically.
+- The **singing screen** keeps only what's needed to sing: big two-line lyrics over the video (or the cover), music and guide vocal volume, key, lyrics size and full screen. Press ? for the keyboard shortcuts.
 - **Playlists**: make them (or add a song from its menu), reorder them, and sing a whole playlist in order or shuffled.
-- **Queue**: add songs (or play one next) from their menu; when a song ends, the next one starts after a short countdown, with "Up next" showing while you sing.
+- **Queue**: add songs (or play one next) from their menu; when a song ends, the next one starts after a short countdown, with the next song shown on the title card. When a song ends you can also sing it again or **learn its words** in Study.
 - Songs get a **genre** (looked up in Apple's music catalog when added; a button finds the missing ones), and every song's title, artist and genre can be edited (song menu › Edit the details).
 
 **Karaoke versions**
@@ -20,7 +21,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **While you sing**
 - The title and artist show at the start. The lyrics appear 5 seconds before the singing starts (and again after a long break), with three dots counting down the last 3 seconds; during long breaks a bar shows the time left, and a long intro or break can be skipped (button or S).
-- **Pitch and score** (P): with the microphone on, the singer's melody scrolls as notes and a dot shows where your voice is; the notes you hit light up. Any octave counts. At the end you get your score and your best for that song.
+- **Pitch** (P): with the microphone on, the singer's melody scrolls as notes and a dot shows where your voice is; the notes you hit light up. Any octave counts.
 
 **Microphone, takes and Studio**
 - **Lyricards' own microphone**: your voice comes straight from the sound card, with much less delay when you hear yourself (with echo), and only the input you sing into: with an audio interface, pick its Input 1, 2… and the sound it sends back from the computer stays out. On Windows, interfaces with an ASIO driver can use it for the least delay. The window's microphone is still there as an option.
@@ -34,6 +35,11 @@ The text under each version is what goes in the GitHub release notes, and what t
 **Settings**
 - Settings are now a side menu, one part at a time, with a back arrow. A new **Karaoke and microphone** part picks the microphone and its input, tests it, and sets hearing yourself, echo and volume.
 - On Windows, the app no longer asks for the microphone each time it opens.
+- **Storage** shows what the app keeps on disk (songs' sound, videos, karaoke versions, prepared keys, separated voices, takes, models) and frees space: remove prepared keys, separated voices, or karaoke versions of songs not sung in 60 days.
+- **Backup**: one file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes (optionally the songs' sound and videos too). **Restore** puts a backup in place the next time the app opens, and keeps the library you had aside.
+
+**Library**
+- **Start over** (song menu): makes a song again as if it had just been added (sound, video, lyrics, timings, translations, karaoke version). Your cards, takes and playlists stay.
 
 **Fixes**
 - The "Get Ollama" button in the first-run setup works again.

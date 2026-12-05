@@ -312,6 +312,7 @@ function tileMenu(anchor, s) {
     ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     ...(ready ? [{ icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } }] : []),
     '-',
+    ...(isSong && s.url && !busy ? [{ icon: 'undo', label: 'Start over', run: () => resetSong(s, refresh) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
     { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => {
       if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); refresh(); } } },
@@ -619,8 +620,11 @@ function bindGuide() {
   });
 }
 function applyMix() {
-  const vo = voiceEl();
-  vo.volume = S.song?.karaoke_view ? Math.max(0, Math.min(1, +(S.boot.settings.guide_vocal ?? 0))) : 1;
+  const vo = voiceEl(), st = S.boot.settings, kara = !!S.song?.karaoke_view;
+  const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
+  player().volume = music;
+  // the guide vocal follows the music's volume, so the Music slider is the song's overall level
+  vo.volume = kara ? Math.max(0, Math.min(1, +(st.guide_vocal ?? 0))) * music : 1;
 }
 // the voice and the video keep up with the music
 function followSound() {
@@ -740,6 +744,7 @@ async function pageSong({ id, preload }) {
     ...(s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
     '-',
+    ...(s.url && s.status === 'ready' ? [{ icon: 'undo', label: 'Start over', run: () => resetSong(s) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
     { icon: 'trash', label: 'Delete song', danger: true, run: async () => { if (await confirmSheet('Delete this song?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
   ]);
@@ -1683,6 +1688,16 @@ async function pageSettings() {
         <div class="c">${d.extra ? `<button class="btn small" data-dict-rm="${c}">Remove</button>` : `<button class="btn small tonal" data-dict-dl="${c}">${icon('download', 16)} Wiktionary</button>`}
           <button class="btn small" data-dict-imp="${c}" title="Import a Yomitan dictionary (.zip)">${icon('upload', 16)} Yomitan .zip</button></div></div>`).join('')}
     </div>
+    <div class="section-title">Storage</div>
+    <div class="card" id="storage-set"><div class="muted">Measuring…</div></div>
+    <div class="section-title">Backup</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
+        <label class="row" style="gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
+        <div class="c"><button class="btn tonal" id="bk-make">${icon('download', 18)} Make a backup</button></div></div>
+      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time Lyricards starts. The library you have now is kept aside, in a folder next to it.</div></div>
+        <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>
+    </div>
     <div class="section-title">About</div>
     <div class="card">
       <div class="setting"><div><div class="t">Lyricards ${S.boot.version}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
@@ -1761,6 +1776,21 @@ async function pageSettings() {
   // back to where you were in the section you came from
   $('#set-back').onclick = () => { const l = (S.lastPage || {})[S.sec]; go(l ? l.page : (S.sec === 'karaoke' ? 'karaoke' : 'home'), l ? l.params : {}); };
   drawMicSettings();
+  drawStorage();
+  $('#bk-make').onclick = async () => { $('#bk-make').disabled = true; $('#bk-step').textContent = tr('Making the backup…'); try { await api('export_backup', { media: $('#bk-media').checked }); } catch (e) { toast(e.message, 'bad'); $('#bk-make').disabled = false; } };
+  $('#bk-restore').onclick = () => $('#bk-file').click();
+  $('#bk-file').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    toast('Checking the backup…');
+    try {
+      const r = await api('restore_backup', { token: await upload(f) });
+      const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString())} ${tr('It replaces your library when Lyricards starts again. The library you have now is kept aside.')}</p>
+        <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">Close Lyricards now</button></div>`);
+      $('#rs-cancel', sh.el).onclick = async () => { await api('cancel_restore'); sh.close(); toast('Restore cancelled.'); };
+      $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast('Close Lyricards and open it again to finish.'); };
+    } catch (err) { toast(err.message, 'bad'); }
+    e.target.value = '';
+  };
   settingsTabs();
 }
 
@@ -1774,8 +1804,54 @@ async function pageSettings() {
   go(S.boot.settings.section === 'karaoke' ? 'karaoke' : 'home');
   refreshBadge();
   if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
+  else if (!S.boot.settings.section_asked) askSection();
   else if (S.boot.settings.update_check) checkUpdate(false);
 })();
+
+// Settings › Storage: what the app keeps, and ways to free space
+const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.round(b / 1e3) + ' KB';
+async function drawStorage() {
+  const box = $('#storage-set'); if (!box) return;
+  let st; try { st = await api('storage'); } catch (e) { box.innerHTML = `<div class="muted">${esc(e.message)}</div>`; return; }
+  const by = Object.fromEntries(st.map(x => [x.key, x])), folder = by.folder?.path;
+  const label = { audio: ['Songs\' sound', ''], videos: ['Videos', ''], karaoke: ['Karaoke versions', 'The music without the singer, the separated voice, the melody'],
+    keys: ['Prepared keys', 'Other keys of the karaoke versions, made ahead so changing key is instant'], vocals: ['Separated voices', 'Used to transcribe and time the lyrics; made again when needed'],
+    takes: ['Takes and mixes', 'Your recordings'], models: ['Speech and voice models', ''], dicts: ['Dictionaries', ''] };
+  const total = st.filter(x => x.bytes).reduce((a, x) => a + x.bytes, 0);
+  box.innerHTML = `<div class="setting"><div><div class="t">${tr('In all: {x}').replace('{x}', fmtBytes(total))}</div><div class="d notr">${esc(folder || '')}</div></div>
+      <div class="c"><button class="btn small" id="sto-open">${icon('folder', 15)} Open the folder</button></div></div>
+    ${Object.keys(label).map(k => `<div class="setting"><div><div class="t">${tr(label[k][0])}</div>${label[k][1] ? `<div class="d">${tr(label[k][1])}</div>` : ''}</div>
+      <div class="c"><span class="mono faint">${fmtBytes(by[k]?.bytes || 0)}</span>
+        ${k === 'keys' && by.keys?.bytes ? `<button class="btn small" data-clean="keys">Remove</button>` : ''}
+        ${k === 'vocals' && by.vocals?.bytes ? `<button class="btn small" data-clean="vocals">Remove</button>` : ''}
+        ${k === 'karaoke' && by.karaoke?.bytes ? `<button class="btn small" data-clean="old" title="Karaoke versions of songs not sung in 60 days (made again when you sing them)">Remove unsung</button>` : ''}</div></div>`).join('')}
+    <div class="d" style="margin-top:10px">To start one song over (as if it had just been added), use Start over in its menu.</div>`;
+  hydrate(box);
+  $('#sto-open').onclick = () => folder && api('show_in_folder', { path: folder + (folder.includes('\\') ? '\\library.db' : '/library.db') });
+  $$('[data-clean]', box).forEach(b => b.onclick = async () => {
+    const what = b.dataset.clean;
+    const msg = { keys: ['Remove the prepared keys?', 'Each song keeps the key you sing it in; the others are made again when you change key.'],
+      vocals: ['Remove the separated voices?', 'They are made again when a song is transcribed or timed again.'],
+      old: ['Remove the karaoke versions of songs not sung in 60 days?', 'They are made again when you sing those songs.'] }[what];
+    if (!(await confirmSheet(msg[0], msg[1], 'Remove', true))) return;
+    const r = await call('cleanup', { what });
+    toast(tr('{x} freed.').replace('{x}', fmtBytes(r.freed)));
+    drawStorage();
+  });
+}
+S.listeners.backup = [m => {
+  const el = $('#bk-step');
+  if (m.done) { toast('The backup is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: m.path }) }); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
+  else if (m.error) { toast(m.error, 'bad'); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
+  else if (el) el.textContent = `${tr('Making the backup…')} ${Math.round((m.progress || 0) * 100)}%`;
+}];
+// a song again from the start, as if it had just been added
+async function resetSong(s, after) {
+  if (!(await confirmSheet('Start this song over?', 'Its sound, video, lyrics, timings, translations and karaoke version are made again, as if it had just been added. Lyrics you pasted or edited are replaced. Your cards, takes and playlists stay.', 'Start over', true))) return;
+  await call('reset_song', { id: s.id });
+  toast('Starting over…');
+  after ? after() : go(S.sec === 'karaoke' ? 'karaoke' : 'library');
+}
 
 // the settings as a side menu: one part at a time
 function settingsTabs() {
@@ -1793,6 +1869,16 @@ function settingsTabs() {
   const show = i => { S.setTab = i; $$('.set-nav button', lay).forEach(b => b.classList.toggle('on', +b.dataset.i === i)); $$('.set-panel', lay).forEach(p => p.hidden = +p.dataset.i !== i); };
   $$('.set-nav button', lay).forEach(b => b.onclick = () => { show(+b.dataset.i); $('#main').scrollTop = 0; });
   show(Math.min(S.setTab || 0, groups.length - 1));
+}
+
+// once: sing or study first? (the other is one click away, at the top of the side bar)
+function askSection() {
+  if (S.boot.settings.section_asked || $('.scrim')) return;
+  api('settings_update', { values: { section_asked: true } }).then(x => S.boot.settings = x).catch(() => { });
+  const sh = sheet(`<h2>What would you like to do first?</h2><p class="muted">You can switch any time with Study and Karaoke at the top of the side bar.</p>
+    <div class="ask-sec"><button class="ask-card" data-s="karaoke"><span class="big">🎤</span><b>Sing</b><span class="faint">Karaoke: the singer's voice taken out, the lyrics lighting up, your takes and playlists</span></button>
+      <button class="ask-card" data-s="study"><span class="big">📚</span><b>Study</b><span class="faint">Learn the language of your songs: the words, their meaning and review cards</span></button></div>`);
+  $$('.ask-card', sh.el).forEach(b => b.onclick = () => { sh.close(); go(b.dataset.s === 'karaoke' ? 'karaoke' : 'home'); api('settings_update', { values: { section: b.dataset.s } }).catch(() => { }); });
 }
 
 async function checkUpdate(manual) {
@@ -1876,7 +1962,7 @@ async function setupWizard() {
   const steps = ['welcome', 'levels', 'model', 'translate', 'ollama', 'done'];
   let olTimer = null, olReady = false;
   const save = v => api('settings_update', { values: v }).then(x => S.boot.settings = x);
-  const sh = sheet('<div id="wz"></div>', { wide: true, onClose: () => save({ setup_done: true }) });
+  const sh = sheet('<div id="wz"></div>', { wide: true, onClose: () => { save({ setup_done: true }); if (!S.skipAsk) setTimeout(askSection, 350); } });
   const nav = (back = true, next = 'Next') => `<div class="actions">${back && step ? '<button class="btn" id="wb">Back</button>' : '<button class="btn" id="wskip">Skip setup</button>'}<button class="btn primary" id="wn">${next}</button></div>
     <div class="row" style="justify-content:center;gap:6px;margin-top:6px">${steps.map((_, i) => `<i style="width:8px;height:8px;border-radius:4px;background:${i === step ? 'var(--accent)' : 'var(--line)'}"></i>`).join('')}</div>`;
   const draw = async () => {
@@ -1945,7 +2031,7 @@ async function setupWizard() {
     };
     if ($('#wl', box)) $('#wl', box).onchange = async e => { await save({ ui_lang: e.target.value, ui_lang_set: true }); sessionStorage.setItem('lyricards-wz', step); location.reload(); };
     $$('[data-lv] button', box).forEach(b => b.onclick = () => $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b)));
-    if (k === 'done') { $('#wadd', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); addSongSheet(); }; $('#wbatch', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); batchSheet(); }; }
+    if (k === 'done') { $('#wadd', box).onclick = () => { S.skipAsk = true; save({ setup_done: true, section_asked: true }); sh.close(); go('library'); addSongSheet(); }; $('#wbatch', box).onclick = () => { S.skipAsk = true; save({ setup_done: true, section_asked: true }); sh.close(); go('library'); batchSheet(); }; }
   };
   const olListen = Object.assign(m => {
     const el = $('#ol-step'); if (!el) return;

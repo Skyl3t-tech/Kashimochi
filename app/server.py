@@ -22,7 +22,7 @@ import traceback
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -488,6 +488,174 @@ class Api:
         self.events.emit("songs")
         return True
 
+    def reset_song(self, id):
+        """Starts a song over, as if it had just been added: its sound, video, lyrics, timings, translations and
+        karaoke version are made again. Cards, takes and playlists stay."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        if s.get("status") in ("working", "queued") or id in self.kara:
+            raise UserError("Wait until it's done, then start over.")
+        if (s.get("kind") or "song") != "song" or not s.get("url"):
+            raise UserError("Only songs added from a link can start over.")
+        if s.get("audio"):
+            (AUDIO / s["audio"]).unlink(missing_ok=True)
+        if s.get("video"):
+            (vid.VIDEOS / s["video"]).unlink(missing_ok=True)
+        (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
+        for f in KARAOKE_DIR.glob(f"{id}.*") if KARAOKE_DIR.exists() else []:
+            f.unlink(missing_ok=True)
+        self.store.clear_song_text(id)
+        self.store.save_song(id, status="queued", step="Waiting to download...", error="", audio=None, video=None, lyrics_source=None,
+                             sync=0, kara_key=0, view=None, position=0, auto_kara=0)
+        self.stopped.discard(id)
+        self.events.emit("songs")
+        self.events.emit("song", id=id, status="queued")
+        self.jobs.put(("song", id, {}))
+        return True
+
+    # ------------------------------------------------------------------ backup
+    def export_backup(self, media=False):
+        """One .zip in the export folder: the library (songs, lyrics, decks, cards, playlists), settings, covers and
+        takes; with media, the songs' sound and videos too. Made in the background."""
+        import sqlite3
+        import zipfile
+        out = self._unique(self._export_folder() / f"Lyricards backup {time.strftime('%Y-%m-%d')}.zip")
+
+        def work():
+            tmp = Path(tempfile.mkdtemp(prefix="lyricards-bk-"))
+            try:
+                db = tmp / "library.db"
+                src = sqlite3.connect(str(DATA / "library.db"))
+                dst = sqlite3.connect(str(db))
+                src.backup(dst)  # a consistent copy, while the app keeps running
+                dst.close()
+                src.close()
+                folders = [COVERS, TAKES_DIR] + ([AUDIO, CLIPS, vid.VIDEOS] if media else [])
+                files = [(f, f.relative_to(DATA)) for d in folders if d.exists() for f in d.rglob("*") if f.is_file()]
+                total = sum(f.stat().st_size for f, _ in files) or 1
+                done = 0
+                with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+                    z.writestr("manifest.json", json.dumps({"app": "Lyricards", "version": VERSION, "created": time.time(), "media": bool(media)}))
+                    z.write(db, "library.db")
+                    if (DATA / "settings.json").exists():
+                        z.write(DATA / "settings.json", "settings.json")
+                    for f, rel in files:
+                        packed = f.suffix.lower() in (".m4a", ".mp4", ".webm", ".jpg", ".png", ".opus", ".mp3")
+                        z.write(f, rel.as_posix(), compress_type=zipfile.ZIP_STORED if packed else zipfile.ZIP_DEFLATED)
+                        done += f.stat().st_size
+                        self.events.emit("backup", progress=done / total)
+                self.events.emit("backup", done=True, path=str(out))
+            except Exception as e:
+                traceback.print_exc()
+                out.unlink(missing_ok=True)
+                self.events.emit("backup", error=f"Couldn't make the backup: {e}")
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+        threading.Thread(target=work, daemon=True).start()
+        return {"path": str(out)}
+
+    def restore_backup(self, token):
+        """Checks a backup and gets it ready: it's put in place the next time Lyricards starts."""
+        import zipfile
+        up = self.uploads.pop(token, None)
+        if not up:
+            raise UserError("The file didn't arrive.")
+        f = Path(up["path"])
+        try:
+            with zipfile.ZipFile(f) as z:
+                names = z.namelist()
+                if "library.db" not in names or "manifest.json" not in names:
+                    raise UserError("This isn't a Lyricards backup.")
+                man = json.loads(z.read("manifest.json"))
+                shutil.rmtree(RESTORE, ignore_errors=True)
+                RESTORE.mkdir(parents=True)
+                for n in names:
+                    p = (RESTORE / n).resolve()
+                    if not str(p).startswith(str(RESTORE.resolve())):  # nothing outside the folder
+                        continue
+                    if n.endswith("/"):
+                        continue
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    with z.open(n) as src, open(p, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+        except zipfile.BadZipFile:
+            raise UserError("This isn't a Lyricards backup.")
+        finally:
+            f.unlink(missing_ok=True)
+        return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version")}
+
+    def cancel_restore(self):
+        shutil.rmtree(RESTORE, ignore_errors=True)
+        return True
+
+    def quit_now(self):
+        q = self.hooks.get("quit")
+        if q:
+            threading.Timer(0.5, q).start()
+            return True
+        return False
+
+    # ------------------------------------------------------------------ storage
+    def _size(self, files):
+        n = b = 0
+        for f in files:
+            try:
+                b += f.stat().st_size
+                n += 1
+            except OSError:
+                pass
+        return {"bytes": b, "count": n}
+
+    def storage(self):
+        """What the app keeps on disk, by kind."""
+        rec = lambda d: [f for f in d.rglob("*") if f.is_file()] if d.exists() else []
+        kar = [f for f in KARAOKE_DIR.glob("*") if f.is_file()] if KARAOKE_DIR.exists() else []
+        keys = [f for f in kar if re.search(r"\.k[+-]\d+\.", f.name)]
+        vids = [f for f in kar if f.suffix == ".mp4"]
+        return [
+            {"key": "audio", **self._size(rec(AUDIO))}, {"key": "videos", **self._size(rec(vid.VIDEOS))},
+            {"key": "karaoke", **self._size([f for f in kar if f not in keys and f not in vids])},
+            {"key": "keys", **self._size(keys)}, {"key": "vocals", **self._size(rec(VOCALS_DIR))},
+            {"key": "takes", **self._size(rec(TAKES_DIR))}, {"key": "models", **self._size(rec(MODELS))},
+            {"key": "dicts", **self._size(rec(DICTS))}, {"key": "folder", "path": str(DATA)},
+        ]
+
+    def cleanup(self, what):
+        """Frees space: 'keys' (prepared keys other than the one each song is sung in), 'vocals' (separated voices,
+        made again when needed), 'old' (karaoke versions of songs not sung in 60 days)."""
+        freed = 0
+
+        def rm(f):
+            nonlocal freed
+            try:
+                freed += f.stat().st_size
+                f.unlink()
+            except OSError:
+                pass
+        if what == "keys" and KARAOKE_DIR.exists():
+            keep = {r["id"]: int(r["kara_key"] or 0) for r in self.store.q("SELECT id, kara_key FROM songs")}
+            for f in KARAOKE_DIR.glob("*.k*.m4a"):
+                m = re.match(r"^(.*)\.k([+-]\d+)(\.voice)?\.m4a$", f.name)
+                if m and keep.get(m.group(1)) != int(m.group(2)):
+                    rm(f)
+        elif what == "vocals" and VOCALS_DIR.exists():
+            for f in VOCALS_DIR.glob("*.flac"):
+                rm(f)
+        elif what == "old":
+            limit = time.time() - 60 * 86400
+            for r in self.store.q("SELECT id, sung_at FROM songs"):
+                files = list(KARAOKE_DIR.glob(f"{r['id']}.*")) if KARAOKE_DIR.exists() else []
+                if not files or (r["sung_at"] or 0) > limit or r["id"] in self.kara:
+                    continue
+                if max(f.stat().st_mtime for f in files) > limit:  # made recently, not sung yet
+                    continue
+                for f in files:
+                    rm(f)
+                (VOCALS_DIR / f"{r['id']}.flac").exists() and rm(VOCALS_DIR / f"{r['id']}.flac")
+        self.events.emit("songs")
+        return {"freed": freed}
+
     def song(self, id):
         s = self.store.song(id)
         if not s:
@@ -872,7 +1040,7 @@ class Api:
             self.progress(sid, "Reading the link...", 0.02)
             info = media.fetch_info(s["url"])
             real = info["id"]
-            if real != sid:
+            if real != sid and sid.startswith("pending-"):  # a song started over keeps its id
                 existing = self.store.song(real)
                 tags = json.loads(s.get("tags") or "[]")
                 if existing and existing.get("status") == "ready":
@@ -1718,6 +1886,13 @@ class Api:
         out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
         cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
         return out
+
+    def song_sung(self, id):
+        """A song sung (at least half a minute of it): for "Recently sung" and "Most sung"."""
+        s = self.store.song(id)
+        if s:
+            self.store.save_song(id, sung_count=int(s.get("sung_count") or 0) + 1, sung_at=time.time())
+        return True
 
     def save_score(self, id, score):
         """A finished song's score; returns the best one so far."""
@@ -3722,7 +3897,33 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
+RESTORE = DATA / "restore-pending"
+
+
+def apply_restore():
+    """A backup chosen in Settings is put in place when the app starts, before the library opens. What was there
+    is kept aside in data/before-restore-<date>, in case."""
+    if not (RESTORE / "library.db").exists():
+        return
+    aside = DATA / f"before-restore-{time.strftime('%Y%m%d-%H%M%S')}"
+    aside.mkdir(parents=True, exist_ok=True)
+    for name in ("library.db", "library.db-wal", "library.db-shm", "settings.json"):
+        if (DATA / name).exists():
+            shutil.move(str(DATA / name), str(aside / name))
+    for src in RESTORE.rglob("*"):
+        if src.is_file() and src.name != "manifest.json":
+            dst = DATA / src.relative_to(RESTORE)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(src, dst)
+    shutil.rmtree(RESTORE, ignore_errors=True)
+    print("restored a backup; the previous library is in", aside)
+
+
 def start(port=0, hooks=None, token=None):
+    try:
+        apply_restore()
+    except Exception:
+        traceback.print_exc()
     api = Api(hooks)
     Handler.api = api
     Handler.token = token or secrets.token_urlsafe(16)

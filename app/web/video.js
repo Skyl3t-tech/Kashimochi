@@ -290,6 +290,7 @@ function pageVideo(data) {
     { icon: 'download', label: 'Save subtitles as .srt', run: async () => { const r = await call('export_srt', { id }); toast(`Saved to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } },
     { icon: 'edit', label: 'Rename', run: editSongInfo },
     '-',
+    ...(isSong && s.url && s.status === 'ready' ? [{ icon: 'undo', label: 'Start over', run: () => resetSong(s) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
     { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => { if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'The video, sound and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
   ]);
