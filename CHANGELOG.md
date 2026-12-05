@@ -2,6 +2,12 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
+## Next version (not released yet)
+
+**A mochi look**
+- The whole app is softer, rounder and brighter, with a rounded font (M PLUS Rounded 1c) and squishy buttons; a little mochi keeps you company on empty pages.
+- **Flavours** (Settings › Look): Sakura, Matcha, Yuzu, Ube, Sora and Kinako, each in light or **Kurogoma** (dark). Or pick your own colour, and set how round the corners are.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

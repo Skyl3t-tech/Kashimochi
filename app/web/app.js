@@ -147,11 +147,18 @@ function bindChips(root, sel, cb) {
 }
 
 // ---------------------------------------------------------------- theme
+// mochi flavours: [name, label, light colour, dark colour, colour of the mochi in the swatch]
+const PALETTES = [['sakura', 'Sakura', '#e2587a', '#ff7d99', '#ffd3de'], ['matcha', 'Matcha', '#4e9a58', '#6cc27a', '#cfe8c6'],
+  ['yuzu', 'Yuzu', '#e0a100', '#f5c033', '#ffe9a3'], ['ube', 'Ube', '#8a63d2', '#ac8cf2', '#e2d3fb'],
+  ['sora', 'Sora', '#3a8ce0', '#64a9f5', '#cfe4fb'], ['kinako', 'Kinako', '#b3773b', '#d59a5c', '#ecd9bf']];
 function applyTheme() {
   const st = S.boot.settings;
   const dark = st.theme === 'dark' || (st.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.dataset.accent = st.accent || 'blue';
+  document.documentElement.dataset.palette = PALETTES.some(p => p[0] === st.palette) ? st.palette : 'sakura';
+  if (st.accent_custom) { document.documentElement.dataset.custom = '1'; document.documentElement.style.setProperty('--custom', st.accent_custom); }
+  else delete document.documentElement.dataset.custom;
+  document.documentElement.style.setProperty('--round', st.roundness ?? 1.2);
   document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
   document.documentElement.dataset.lfont = st.lyrics_font || 'default';
   document.documentElement.style.setProperty('--k-fill', st.kara_fill || '#ffd84d');
@@ -1648,8 +1655,10 @@ async function pageSettings() {
     <div class="section-title">Look</div>
     <div class="card">
       <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-      <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Dark' }[t]}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Colour</div></div><div class="c" id="accent">${['blue', 'violet', 'green', 'coral', 'gold'].map(a => `<button data-v="${a}" title="${a}" style="width:34px;height:34px;border-radius:50%;border:3px solid ${st.accent === a ? 'var(--text)' : 'transparent'};cursor:pointer;background:${{ blue: '#3e7bfa', violet: '#7c5cf5', green: '#1ca46b', coral: '#f2665a', gold: '#d6930f' }[a]}"></button>`).join('')}</div></div>
+      <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Kurogoma (dark)' }[t]}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Flavour</div><div class="d">The app's colours, each like a kind of mochi</div></div><div class="c"><div class="pal-row" id="palette">${PALETTES.map(([k, l, c, , m]) => `<button class="pal ${(st.palette || 'sakura') === k && !st.accent_custom ? 'on' : ''}" data-v="${k}" title="${l}"><i style="background:linear-gradient(180deg, ${m} 0 62%, ${c} 62%)"></i>${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Your own colour</div><div class="d">Instead of the flavour's colour, for buttons and highlights</div></div><div class="c" style="gap:10px"><input type="color" id="acc-custom" value="${st.accent_custom || '#e2587a'}" style="width:46px;height:34px;border:0;background:none;cursor:pointer">${st.accent_custom ? `<button class="btn small" id="acc-reset">Use the flavour's colour</button>` : ''}</div></div>
+      <div class="setting"><div><div class="t">Roundness</div><div class="d">How soft the corners are</div></div><div class="c" style="width:260px"><input type="range" min="0.6" max="1.6" step="0.1" value="${st.roundness ?? 1.2}" id="round"><span class="mono" id="roundv" style="width:46px">${Math.round((st.roundness ?? 1.2) * 100)}%</span></div></div>
       <div class="setting"><div><div class="t">Song names</div><div class="d">On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.</div></div>
         <div class="c"><select class="input" id="song-names" style="width:260px">${[['both', 'Both (native script first)'], ['latin_first', 'Both (alphabet first)'], ['native', 'Only the native script'], ['latin', 'Only the alphabet']].map(([k, l]) => `<option value="${k}" ${(st.song_names || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Text size</div><div class="d">Lyrics and cards</div></div><div class="c" style="width:260px"><input type="range" min="80" max="140" step="5" value="${st.font_size}" id="fs"><span class="mono" id="fsv" style="width:46px">${st.font_size}%</span></div></div>
@@ -1777,7 +1786,11 @@ async function pageSettings() {
   </div>`;
   const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
   $$('#theme button').forEach(b => b.onclick = () => { $$('#theme button').forEach(x => x.classList.toggle('on', x === b)); save({ theme: b.dataset.v }); });
-  $$('#accent button').forEach(b => b.onclick = async () => { await save({ accent: b.dataset.v }); pageSettings(); });
+  $$('#palette .pal').forEach(b => b.onclick = async () => { await save({ palette: b.dataset.v, accent_custom: '' }); pageSettings(); });
+  $('#acc-custom').onchange = async e => { await save({ accent_custom: e.target.value }); pageSettings(); };
+  $('#acc-reset')?.addEventListener('click', async () => { await save({ accent_custom: '' }); pageSettings(); });
+  $('#round').oninput = e => { document.documentElement.style.setProperty('--round', e.target.value); $('#roundv').textContent = Math.round(e.target.value * 100) + '%'; };
+  $('#round').onchange = e => save({ roundness: +e.target.value });
   $$('[data-s]').forEach(i => i.onchange = () => save({ [i.dataset.s]: i.checked }));
   $('#ui-lang').onchange = async e => { await save({ ui_lang: e.target.value }); location.reload(); };
   $$('#lfont button').forEach(b => b.onclick = async () => { $$('#lfont button').forEach(x => x.classList.toggle('on', x === b)); await save({ lyrics_font: b.dataset.v }); });

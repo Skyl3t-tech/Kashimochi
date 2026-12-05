@@ -49,7 +49,7 @@ The dictionary files shipped with the app (dicts/*.db) are adapted from the data
 
 ## Artwork
 
-The app icon's lettering (かしもち) is drawn from M PLUS Rounded 1c (Coji Morishita, M+ FONTS PROJECT), under the SIL Open Font License 1.1.
+The app's interface font and the icon's lettering (かしもち) are M PLUS Rounded 1c (Coji Morishita, M+ FONTS PROJECT), under the SIL Open Font License 1.1 (app/web/fonts/OFL.txt); the app ships a subset with Latin letters and kana.
 
 ## Downloaded when you use them
 
