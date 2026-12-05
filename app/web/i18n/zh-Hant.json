@@ -1008,7 +1008,6 @@
  "Only the alphabet": "只顯示字母",
  "A song needs a title.": "歌曲需要標題。",
  "Nothing to write in the alphabet.": "沒有需要寫成字母的內容。",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "標題和歌手用於在線上尋找同步歌詞，曲風用於在卡拉OK中整理歌曲。卡片上顯示哪種名稱在 設定 › 外觀 中選擇。",
  "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "歌曲結尾時顯示它的卡片，並有 10 秒倒數。在歌曲結束後這麼久開始。",
  "Queue (Q)": "佇列 (Q)",
  "Skip to the next song": "跳到下一首",
@@ -1028,5 +1027,9 @@
  "Write in the alphabet": "寫成字母",
  "On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.": "在卡片和歌曲頁面上：原文書寫（假名和漢字、中文、韓文）、字母，或兩者都顯示。每首歌的名稱在它的選單 › 編輯資訊中設定。",
  "Both (native script first)": "兩者（原文在前）",
- "Only the native script": "只顯示原文"
+ "Only the native script": "只顯示原文",
+ "All tags": "所有標籤",
+ "Add a tag: a genre, an album, a drama, a mood…": "新增標籤：曲風、專輯、劇集、心情…",
+ "Look up the genre and add it as a tag": "查找曲風並新增為標籤",
+ "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "標題和歌手用於在線上尋找同步歌詞。標籤可以替歌曲分組：在資料庫和卡拉 OK中依標籤搜尋和篩選。卡片上顯示哪種名稱在 設定 › 外觀 中選擇。"
 }

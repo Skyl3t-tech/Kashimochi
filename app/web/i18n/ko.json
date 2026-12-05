@@ -1008,7 +1008,6 @@
  "Only the alphabet": "알파벳만",
  "A song needs a title.": "곡에는 제목이 필요합니다.",
  "Nothing to write in the alphabet.": "알파벳으로 바꿀 것이 없습니다.",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "제목과 아티스트는 온라인에서 싱크 가사를 찾는 데, 장르는 노래방에서 곡을 정렬하는 데 씁니다. 카드에 보일 이름은 설정 › 모양에서 고릅니다.",
  "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "곡이 끝날 무렵 카드가 나타나고 10초 카운트다운이 있습니다. 곡이 끝나고 이만큼 뒤에 시작합니다.",
  "Queue (Q)": "대기열 (Q)",
  "Skip to the next song": "다음 곡으로 건너뛰기",
@@ -1028,5 +1027,9 @@
  "Write in the alphabet": "알파벳으로 쓰기",
  "On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.": "카드와 곡 페이지: 원래 문자(가나와 한자, 중국어 한자, 한글), 알파벳, 또는 둘 다. 곡마다 이름은 메뉴 › 정보 편집에서 바꿉니다.",
  "Both (native script first)": "둘 다 (원래 문자 먼저)",
- "Only the native script": "원래 문자만"
+ "Only the native script": "원래 문자만",
+ "All tags": "모든 태그",
+ "Add a tag: a genre, an album, a drama, a mood…": "태그 추가: 장르, 앨범, 드라마, 분위기…",
+ "Look up the genre and add it as a tag": "장르를 찾아 태그로 추가",
+ "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "제목과 아티스트는 온라인에서 싱크 가사를 찾는 데 씁니다. 태그로 곡을 묶을 수 있고, 보관함와 노래방에서 태그로 검색하고 거를 수 있습니다. 카드에 보일 이름은 설정 › 모양에서 고릅니다."
 }

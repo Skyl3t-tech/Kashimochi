@@ -1008,7 +1008,6 @@
  "Only the alphabet": "Seulement l'alphabet latin",
  "A song needs a title.": "Une chanson a besoin d'un titre.",
  "Nothing to write in the alphabet.": "Rien à écrire en alphabet latin.",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "Le titre et l'artiste servent à trouver des paroles synchronisées en ligne, et le genre à trier vos chansons dans Karaoké. Les noms affichés sur les cartes se règlent dans Réglages › Apparence.",
  "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "Sa carte s'affiche à la fin d'une chanson, avec un compte à rebours de 10 secondes. Elle démarre ce temps-là après la fin de la chanson.",
  "Queue (Q)": "File d'attente (Q)",
  "Skip to the next song": "Passer à la chanson suivante",
@@ -1028,5 +1027,9 @@
  "Write in the alphabet": "Écrire en alphabet latin",
  "On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.": "Sur les cartes et les pages des chansons : dans l'écriture d'origine (kana et kanji, caractères chinois, hangeul), en alphabet latin, ou les deux. Les noms d'une chanson se règlent dans son menu › Modifier les infos.",
  "Both (native script first)": "Les deux (écriture d'origine d'abord)",
- "Only the native script": "Seulement l'écriture d'origine"
+ "Only the native script": "Seulement l'écriture d'origine",
+ "All tags": "Toutes les étiquettes",
+ "Add a tag: a genre, an album, a drama, a mood…": "Ajouter une étiquette : un genre, un album, un drama, une ambiance…",
+ "Look up the genre and add it as a tag": "Chercher le genre et l'ajouter en étiquette",
+ "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "Le titre et l'artiste servent à trouver des paroles synchronisées en ligne. Les étiquettes regroupent vos chansons : cherchez et filtrez par étiquette dans Bibliothèque et dans Karaoké. Les noms affichés sur les cartes se règlent dans Réglages › Apparence."
 }

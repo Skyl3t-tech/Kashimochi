@@ -1005,10 +1005,11 @@ function editSongInfo(song, after) {
     <div class="field"><label>Title</label><input class="input notr" id="tn" lang="${esc(s.lang)}" value="${esc(tn)}"></div>
     <div class="field"><label>Artist</label><div class="row" style="gap:8px"><input class="input notr" id="an" lang="${esc(s.lang)}" value="${esc(an)}" style="flex:1">
       <button class="btn tonal" id="nm-fill" title="${tr('Write the native names in the alphabet, in the fields above')}">${icon('sparkle', 16)} ${tr('Write in the alphabet')}</button></div></div>` : ''}
-    <div class="field"><label>Genre</label><div class="row" style="gap:8px"><input class="input" id="g" value="${esc(s.genre || '')}" list="genres" placeholder="${tr('e.g. K-Pop')}" style="flex:1">
-      <button class="btn tonal" id="g-find">${icon('search', 16)} ${tr('Look it up')}</button></div>
-      <datalist id="genres">${[...new Set((S.songs || []).map(x => x.genre).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist></div></div>
-    <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.</div>
+    <div class="field"><label>Tags</label><div class="chips" id="tg" style="margin:2px 0 8px"></div>
+      <div class="row" style="gap:8px"><input class="input" id="tgn" placeholder="${tr('Add a tag: a genre, an album, a drama, a mood…')}" list="tgl" style="flex:1">
+      <datalist id="tgl">${[...new Set((S.songs || []).flatMap(x => x.tags || []))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+      <button class="btn tonal" id="g-find" title="${tr('Look up the genre and add it as a tag')}">${icon('search', 16)} ${tr('Genre')}</button></div></div></div>
+    <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.</div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
   const fill = $('#nm-fill', sh.el);
   if (fill) fill.onclick = async () => {
@@ -1021,16 +1022,28 @@ function editSongInfo(song, after) {
     } catch (e) { toast(e.message, 'bad'); }
     fill.disabled = false;
   };
+  let tags = (() => { const fromList = (S.songs || []).find(x => x.id === s.id)?.tags; let t = fromList || s.tags || [];
+    if (typeof t === 'string') try { t = JSON.parse(t); } catch (e) { t = []; } return [...t]; })();
+  const drawTags = () => {
+    $('#tg', sh.el).innerHTML = tags.length ? tags.map((t, i) => `<button class="chip on" data-i="${i}" title="${tr('Remove')}">${esc(t)} ${icon('close', 12)}</button>`).join('') : `<span class="faint">${tr('No tags yet.')}</span>`;
+    $$('#tg .chip', sh.el).forEach(b => b.onclick = () => { tags.splice(+b.dataset.i, 1); drawTags(); });
+  };
+  const addTag = v => { v = (v ?? $('#tgn', sh.el).value).trim(); if (v && !tags.includes(v)) tags.push(v); $('#tgn', sh.el).value = ''; drawTags(); };
+  $('#tgn', sh.el).onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(); } };
+  $('#tgn', sh.el).onchange = () => { if (S.songs?.some(x => (x.tags || []).includes($('#tgn', sh.el).value))) addTag(); };  // picked from the list
+  drawTags();
   $('#g-find', sh.el).onclick = async () => {
     const b = $('#g-find', sh.el); b.disabled = true;
-    try { const g = await api('find_genre', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); if (g) $('#g', sh.el).value = g; else toast("No genre found for this song. You can type one."); }
+    try { const g = await api('find_genre', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); if (g) addTag(g); else toast("No genre found for this song. You can type one."); }
     catch (e) { toast(e.message, 'bad'); }
     b.disabled = false;
   };
   $('#ok', sh.el).onclick = async () => {
     if (!$('#t', sh.el).value.trim()) { toast(tr('A song needs a title.'), 'bad'); return; }
-    await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value, genre: $('#g', sh.el).value,
+    addTag();
+    await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value,
       ...(native ? { title_native: $('#tn', sh.el).value, artist_native: $('#an', sh.el).value } : {}) });
+    await call('set_tags', { id: s.id, tags });
     sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id });
   };
 }

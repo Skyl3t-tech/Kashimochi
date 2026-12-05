@@ -54,7 +54,7 @@ class Store:
     def migrate(self):
         """Columns added after the first version."""
         add = {"songs": [("kind", "TEXT DEFAULT 'song'"), ("video", "TEXT"), ("source_id", "TEXT"), ("clip_start", "REAL"),
-                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER"), ("genre", "TEXT"), ("sung_count", "INTEGER"), ("sung_at", "REAL"), ("title_latin", "TEXT"), ("artist_latin", "TEXT"), ("title_native", "TEXT"), ("artist_native", "TEXT")],
+                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER"), ("genre", "TEXT"), ("sung_count", "INTEGER"), ("sung_at", "REAL"), ("title_latin", "TEXT"), ("artist_latin", "TEXT"), ("title_native", "TEXT"), ("artist_native", "TEXT"), ("genre_tagged", "INTEGER")],
                "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT"),
                          # the word as it is in the lyrics, and how (e.g. "noun form"); fmt 2 shows them, fmt 1 is the older lemma-only card;
                          # fmt_pending marks cards just updated (until kept or reverted), pos_auto a part of speech filled in by that update
@@ -69,6 +69,15 @@ class Store:
         # the other way round, with *_latin)
         for k in ("title", "artist"):
             self.db.execute(f"UPDATE songs SET {k}_native = {k}, {k} = {k}_latin, {k}_latin = NULL WHERE COALESCE({k}_latin, '') <> ''")
+        # genres became tags: a genre found before is added to the song's tags, once
+        for r in self.db.execute("SELECT id, genre, tags FROM songs WHERE COALESCE(genre, '') <> '' AND genre_tagged IS NULL").fetchall():
+            try:
+                tags = json.loads(r[2] or "[]")
+            except ValueError:
+                tags = []
+            if r[1] not in tags:
+                tags.append(r[1])
+            self.db.execute("UPDATE songs SET tags = ?, genre_tagged = 1 WHERE id = ?", (json.dumps(tags, ensure_ascii=False), r[0]))
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY, kind TEXT, ref TEXT, title TEXT, duration REAL,
                 preview TEXT, playable INTEGER, subs TEXT, audio TEXT, extra TEXT, status TEXT, step TEXT, error TEXT,

@@ -853,11 +853,16 @@ class Api:
         """The song's genre from Apple's music catalog (the iTunes Search API, no account needed): the store of the
         song's language first (K-Pop, J-Pop…), then the US one. None when nothing matches."""
         s = self.store.song(id) or {}
-        title, artist = (title or s.get("title") or "").strip(), (artist or s.get("artist") or "").strip()
-        if not title or title.startswith("http"):
-            return None
+        names = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (title or s.get("title"), artist or s.get("artist"))]
+        for t, a in dict.fromkeys(((t or "").strip(), (a or "").strip()) for t, a in names):
+            if t and not t.startswith("http"):
+                g = self._itunes_genre(t, a, s.get("lang") or "")
+                if g:
+                    return g
+        return None
+
+    def _itunes_genre(self, title, artist, lang):
         term = urllib.parse.quote_plus(f"{artist} {title}".strip())
-        lang = s.get("lang") or ""
         for country in dict.fromkeys([{"ko": "kr", "ja": "jp", "zh": "tw"}.get(lang, "us"), "us"]):
             try:
                 req = urllib.request.Request(f"https://itunes.apple.com/search?term={term}&entity=song&limit=5&country={country}",
@@ -878,8 +883,13 @@ class Api:
                     return best["primaryGenreName"]
         return None
 
+    def _set_genre(self, sid, g):
+        """A genre found for a song: kept, and added to its tags."""
+        self.store.save_song(sid, genre=g, genre_tagged=1)
+        self._add_tags(sid, [g])
+
     def find_missing_genres(self):
-        """Looks up the genre of every song that has none (in the background)."""
+        """Looks up the genre of every song that has none, and adds it to the song's tags (in the background)."""
         ids = [r["id"] for r in self.store.q("SELECT id FROM songs WHERE COALESCE(kind, 'song') = 'song' AND status = 'ready' "
                                               "AND COALESCE(genre, '') = ''")]
 
@@ -888,7 +898,7 @@ class Api:
             for sid in ids:
                 g = self.find_genre(sid)
                 if g:
-                    self.store.save_song(sid, genre=g)
+                    self._set_genre(sid, g)
                     found += 1
             self.events.emit("songs")
             self.events.emit("genres", done=True, found=found, total=len(ids))
@@ -957,8 +967,7 @@ class Api:
             def genre():
                 g = self.find_genre(sid)
                 if g:
-                    self.store.save_song(sid, genre=g)
-                    self.events.emit("songs")
+                    self._set_genre(sid, g)
             threading.Thread(target=genre, daemon=True).start()
 
     def _auto_karaoke(self, sid, force=False):

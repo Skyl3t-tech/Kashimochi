@@ -1008,7 +1008,6 @@
  "Only the alphabet": "Solo el alfabeto latino",
  "A song needs a title.": "Una canción necesita un título.",
  "Nothing to write in the alphabet.": "Nada que escribir en alfabeto latino.",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "El título y el artista sirven para encontrar letras sincronizadas en línea, y el género para ordenar tus canciones en Karaoke. Los nombres que se muestran en las tarjetas se eligen en Ajustes › Aspecto.",
  "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "Su tarjeta aparece al final de una canción, con una cuenta atrás de 10 segundos. Empieza este tiempo después de que termine la canción.",
  "Queue (Q)": "Cola (Q)",
  "Skip to the next song": "Pasar a la siguiente canción",
@@ -1028,5 +1027,9 @@
  "Write in the alphabet": "Escribir en alfabeto latino",
  "On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.": "En las tarjetas y las páginas de las canciones: en la escritura original (kana y kanji, caracteres chinos, hangul), en alfabeto latino, o ambos. Los nombres de una canción se cambian en su menú › Editar los datos.",
  "Both (native script first)": "Ambos (escritura original primero)",
- "Only the native script": "Solo la escritura original"
+ "Only the native script": "Solo la escritura original",
+ "All tags": "Todas las etiquetas",
+ "Add a tag: a genre, an album, a drama, a mood…": "Añadir una etiqueta: un género, un álbum, un drama, un ambiente…",
+ "Look up the genre and add it as a tag": "Buscar el género y añadirlo como etiqueta",
+ "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "El título y el artista sirven para encontrar letras sincronizadas en línea. Las etiquetas agrupan tus canciones: busca y filtra por ellas en Biblioteca y en Karaoke. Los nombres que se muestran en las tarjetas se eligen en Ajustes › Aspecto."
 }

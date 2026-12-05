@@ -87,14 +87,14 @@ async function pageKaraoke() {
       <button class="btn tonal" id="k-add" style="margin-left:auto;align-self:center">${icon('plus', 18)} Add a song</button></div>
     <div class="row k-filters" style="margin-bottom:18px;flex-wrap:wrap;gap:10px"><input class="input" id="k-q" placeholder="Search your songs" style="max-width:300px">
       <div class="seg" id="k-f"><button data-f="all" class="on">All</button><button data-f="ready">Ready to sing</button></div>
-      <select class="input" id="k-lang"></select><select class="input notr" id="k-genre"></select><select class="input notr" id="k-artist"></select>
+      <select class="input" id="k-lang"></select><select class="input notr" id="k-tag"></select><select class="input notr" id="k-artist"></select>
       <select class="input" id="k-sort">${[['added', 'Recently added'], ['sung', 'Recently sung'], ['most', 'Most sung'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${(S.boot.settings.kara_sort || 'added') === k ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select>
       <button class="btn small tonal" id="k-rand" title="Pick a song for me">${icon('sparkle', 15)} ${tr('Surprise me')}</button>
       <button class="btn small" id="k-genres" hidden>${icon('search', 15)} ${tr('Find missing genres')}</button></div>
     <div class="songs" id="k-grid"></div>
   </div>`;
   let f = 'all';
-  const KF = S.kf ||= { lang: '', genre: '', artist: '' };
+  const KF = S.kf ||= { lang: '', tag: '', artist: '' };
   const fillSel = (sel, label, values, cur, name = x => x) => {
     sel.innerHTML = `<option value="">${tr(label)}</option>` + values.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(name(v))}</option>`).join('');
     sel.classList.toggle('on', !!cur);
@@ -103,16 +103,16 @@ async function pageKaraoke() {
     const all = S.songs.filter(singable);
     const uniq = k => [...new Set(all.map(s => s[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     fillSel($('#k-lang'), 'All languages', uniq('lang').filter(l => l !== 'auto'), KF.lang, l => LANG_LABEL[l] || l);
-    fillSel($('#k-genre'), 'All genres', uniq('genre'), KF.genre);
+    fillSel($('#k-tag'), 'All tags', [...new Set(all.flatMap(s => s.tags || []))].sort((a, b) => a.localeCompare(b)), KF.tag);
     fillSel($('#k-artist'), 'All artists', uniq('artist'), KF.artist);
-    $('#k-genres').hidden = !all.some(s => s.status === 'ready' && !s.genre);
+    $('#k-genres').hidden = !all.some(s => s.status === 'ready' && !s.genre && !s.genre_tagged);
   };
   const draw = () => {
     const q = $('#k-q').value.trim().toLowerCase();
     filters();
     const list = S.songs.filter(singable).filter(s => f === 'all' || s.kara)
-      .filter(s => (!KF.lang || s.lang === KF.lang) && (!KF.genre || s.genre === KF.genre) && (!KF.artist || s.artist === KF.artist))
-      .filter(s => !q || `${nmAll(s)} ${s.genre || ''}`.toLowerCase().includes(q));
+      .filter(s => (!KF.lang || s.lang === KF.lang) && (!KF.tag || (s.tags || []).includes(KF.tag)) && (!KF.artist || s.artist === KF.artist))
+      .filter(s => !q || `${nmAll(s)} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q));
     const sort = S.boot.settings.kara_sort || 'added';
     if (sort === 'sung') list.sort((a, b) => (b.sung_at || 0) - (a.sung_at || 0));
     else if (sort === 'most') list.sort((a, b) => (b.sung_count || 0) - (a.sung_count || 0) || (b.sung_at || 0) - (a.sung_at || 0));
@@ -134,7 +134,7 @@ async function pageKaraoke() {
     if (!any.length) return toast('No song to pick yet.');
     go('sing', { id: any[Math.floor(Math.random() * any.length)].id });
   };
-  [['#k-lang', 'lang'], ['#k-genre', 'genre'], ['#k-artist', 'artist']].forEach(([sel, k]) => $(sel).onchange = e => { KF[k] = e.target.value; draw(); });
+  [['#k-lang', 'lang'], ['#k-tag', 'tag'], ['#k-artist', 'artist']].forEach(([sel, k]) => $(sel).onchange = e => { KF[k] = e.target.value; draw(); });
   $('#k-genres').onclick = async () => { const n = await api('find_missing_genres'); $('#k-genres').disabled = true; toast(tr('Looking up the genre of {n} songs…').replace('{n}', n)); };
   $$('#k-f button').forEach(b => b.onclick = () => { f = b.dataset.f; $$('#k-f button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('#k-add').onclick = () => {
@@ -995,7 +995,7 @@ async function pagePlaylist({ id }) {
     ${ids.length ? `<div class="card q-list">${ids.map((sid, i) => { const s = S.songs.find(x => x.id === sid);
       return `<div class="q-row" data-id="${esc(sid)}"><span class="mono faint" style="width:24px">${i + 1}</span>
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
-        <div style="flex:1;min-width:0;cursor:pointer" data-sing><b class="notr">${nmH(s)}</b><div class="faint notr">${[nmH(s, 'artist'), esc(s.genre || '')].filter(Boolean).join(' · ')}</div></div>
+        <div style="flex:1;min-width:0;cursor:pointer" data-sing><b class="notr">${nmH(s)}</b><div class="faint notr">${[nmH(s, 'artist'), esc((s.tags || []).join(', '))].filter(Boolean).join(' · ')}</div></div>
         ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
         <button class="icon-btn" data-up title="Earlier" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Later" ${i < ids.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove from the playlist">${icon('close', 16)}</button></div>`; }).join('')}</div>`
@@ -1017,7 +1017,7 @@ async function pagePlaylist({ id }) {
     const picked = new Set();
     const draw = () => {
       const q = $('#pa-q', sh.el).value.trim().toLowerCase();
-      $('#pa-list', sh.el).innerHTML = cand.filter(s => !q || `${nmAll(s)} ${s.genre || ''}`.toLowerCase().includes(q)).map(s =>
+      $('#pa-list', sh.el).innerHTML = cand.filter(s => !q || `${nmAll(s)} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q)).map(s =>
         `<label class="pa-row notr"><input type="checkbox" value="${esc(s.id)}" ${ids.includes(s.id) ? 'checked disabled' : picked.has(s.id) ? 'checked' : ''}><b>${nmH(s)}</b><span class="faint">${nmH(s, 'artist')}</span></label>`).join('');
       $$('#pa-list input', sh.el).forEach(c => c.onchange = () => c.checked ? picked.add(c.value) : picked.delete(c.value));
     };
@@ -1065,11 +1065,11 @@ function sqPanel() {
   el.addEventListener('click', e => e.stopPropagation());
   sqDraw();
 }
-// songs to suggest: same artist, then genre, then language as the song being sung; ready to sing first
+// songs to suggest: same artist, then shared tags, then language as the song being sung; ready to sing first
 function sqSuggest(n = 6) {
   const cur = S.song?.song || {}, q = new Set(queue()), seen = new Set([cur.id, ...q]);
   const pool = (S.songs || []).filter(x => !seen.has(x.id) && (x.kind || 'song') === 'song' && x.status === 'ready');
-  const score = x => (x.artist && x.artist === cur.artist ? 8 : 0) + (x.genre && x.genre === cur.genre ? 4 : 0) + (x.lang === cur.lang ? 2 : 0) + (x.kara ? 1 : 0) + Math.random() * 1.5;
+  const score = x => (x.artist && x.artist === cur.artist ? 8 : 0) + Math.min(6, (x.tags || []).filter(t => (cur.tags || []).includes(t)).length * 3) + (x.lang === cur.lang ? 2 : 0) + (x.kara ? 1 : 0) + Math.random() * 1.5;
   return pool.map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).slice(0, n).map(a => a[1]);
 }
 function sqRow(s, kind, i) {
@@ -1086,7 +1086,7 @@ function sqDraw() {
   const find = id => all.find(x => x.id === id);
   let html = '';
   if (text) {
-    const hits = all.filter(x => (x.kind || 'song') === 'song' && x.status === 'ready' && `${nmAll(x)} ${x.genre || ''}`.toLowerCase().includes(text)).slice(0, 30);
+    const hits = all.filter(x => (x.kind || 'song') === 'song' && x.status === 'ready' && `${nmAll(x)} ${(x.tags || []).join(' ')}`.toLowerCase().includes(text)).slice(0, 30);
     html = hits.length ? hits.map(x => sqRow(x, 'add')).join('') : `<div class="faint sq-empty">${tr('No song matches.')}</div>`;
   } else {
     const open = S.sqAll || q.length <= SQ_SHOW + 1, shown = open ? q : q.slice(0, SQ_SHOW);

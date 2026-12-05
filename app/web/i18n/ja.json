@@ -1008,7 +1008,6 @@
  "Only the alphabet": "アルファベットのみ",
  "A song needs a title.": "曲名が必要です。",
  "Nothing to write in the alphabet.": "アルファベットにするものがありません。",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "曲名とアーティストは同期歌詞をオンラインで探すのに、ジャンルはカラオケで曲を並べるのに使います。カードに表示する名前は 設定 › 外観 で選べます。",
  "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "曲の終わりにカードが表示され、10秒のカウントダウンがあります。曲が終わってからこの時間後に始まります。",
  "Queue (Q)": "キュー (Q)",
  "Skip to the next song": "次の曲へスキップ",
@@ -1028,5 +1027,9 @@
  "Write in the alphabet": "アルファベットにする",
  "On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.": "カードと曲のページ：元の文字（かなと漢字、中国語の漢字、ハングル）、アルファベット、または両方。曲ごとの名前はメニュー › 情報を編集で設定します。",
  "Both (native script first)": "両方（元の文字を先に）",
- "Only the native script": "元の文字のみ"
+ "Only the native script": "元の文字のみ",
+ "All tags": "すべてのタグ",
+ "Add a tag: a genre, an album, a drama, a mood…": "タグを追加：ジャンル、アルバム、ドラマ、気分…",
+ "Look up the genre and add it as a tag": "ジャンルを調べてタグに追加",
+ "The title and artist are used to find synced lyrics online. Tags group your songs: search and filter by them in the Library and in Karaoke. Which names show on the cards is set in Settings › Look.": "曲名とアーティストは同期歌詞をオンラインで探すのに使います。タグで曲をまとめられます。ライブラリとカラオケでタグで検索・絞り込みができます。カードに表示する名前は 設定 › 外観 で選べます。"
 }
