@@ -1038,5 +1038,6 @@
  "Delete the tag \"{x}\"?": "刪除標籤「{x}」？",
  "It comes off {n} songs. The songs stay.": "它會從 {n} 首歌中移除。歌曲保留。",
  "Tag deleted.": "標籤已刪除。",
- "It starts as soon as the song is ready.": "歌曲一準備好就開始。"
+ "It starts as soon as the song is ready.": "歌曲一準備好就開始。",
+ "Sync": "同步"
 }

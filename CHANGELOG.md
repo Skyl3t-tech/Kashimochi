@@ -8,7 +8,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 - The app now has two sections, switched at the top of the side bar: **Study** (everything from before) and **Karaoke**. Each remembers where you were.
 - The first time it opens, Lyricards asks whether you'd like to sing or study first.
 - **Sing** lists your songs with filters by language, tag and artist, sorted by recently added, recently sung, most sung or A–Z; **Surprise me** picks a song for you. A song without a karaoke version has a **Make the karaoke version** button on its card, which shows the progress and turns to Ready to sing by itself. Songs added from the Karaoke section show up at once and get their karaoke version automatically.
-- The **singing screen** keeps only what's needed to sing: big two-line lyrics over the video (or the cover), music and guide vocal volume, key, lyrics size and full screen. Press ? for the keyboard shortcuts.
+- The **singing screen** keeps only what's needed to sing: big two-line lyrics over the video (or the cover), music and guide vocal volume, key, lyrics size, karaoke sync and full screen. Press ? for the keyboard shortcuts.
 - **Playlists**: make them (or add a song from its menu), reorder them, and sing a whole playlist in order or shuffled.
 - **Queue**: add songs (or play one next) from their menu; when a song ends, the next one starts after a short countdown, with the next song shown on the title card. During a song's ending a small **Up next** card appears (hover it for the song, its cover and buttons); the last 10 seconds count down, and the next song starts 1 second after the end (adjustable in Settings). When a song ends you can also sing it again or **learn its words** in Study.
 - **Song names**: a song's title and artist in the alphabet and, optionally, in its native script (kana and kanji, Chinese characters, hangul); **Write in the alphabet** turns the native names into the alphabet for you. Settings › Look › Song names shows both, or only one, on the cards.
@@ -19,7 +19,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Leaving a song (Study) or the singing screen while it plays keeps it playing in a small player in a corner: the video or cover with the line being sung, play/pause, a progress bar, back to the song, close. Drag it anywhere and resize it from its top-left corner; it remembers where you put it.
 
 **Karaoke versions**
-- Lyricards takes the singer's voice out and keeps the music, once per song. In Study, songs have a third choice next to Video and Audio: **Karaoke**; switching between them never stops the song. (It replaces the Karaoke lyrics button on the video player.)
+- Lyricards takes the singer's voice out and keeps the music, once per song. In Study, songs have a third choice next to Video and Audio: **Karaoke**; switching between them never stops the song. (It replaces the Karaoke lyrics button on the video player and the Karaoke choice for on-screen lyrics in Settings.)
 - **Guide vocal**: keep some of the singer's voice (0–100%) while learning a song.
 - **Key**: sing up to 6 semitones higher or lower. The keys around the one you use are prepared ahead, so changing key is almost instant.
 - **Automatic timing**: once the karaoke version is made, each word is timed again on the clean, separated voice, and the fill is lined up with the singing by itself (a sync you set yourself is kept).

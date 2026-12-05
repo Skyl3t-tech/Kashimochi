@@ -1675,7 +1675,6 @@ async function pageSettings() {
     <div class="section-title">Video</div>
     <div class="card">
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
-      <div class="setting"><div><div class="t">On-screen lyrics</div><div class="d">Over the video. Karaoke: two lines at a time, staggered left and right, with the next line already showing (translations aren't shown over the video in this mode)</div></div><div class="c"><div class="seg" id="onscreen">${[['standard', 'Standard'], ['karaoke', 'Karaoke']].map(([k, l]) => `<button data-v="${k}" class="${(st.onscreen_lyrics || 'standard') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Lyrics font</div><div class="d">${isMac() ? 'For the lyrics on the song page and the video.' : "For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)"}</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Karaoke colours</div><div class="d">On the video: the colour the words fill with, and their colour before</div></div><div class="c kcols">
         ${KARA_PRESETS.map(c => `<button class="kswatch ${(st.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
@@ -1780,7 +1779,6 @@ async function pageSettings() {
   $('#k-fill').onchange = e => kset({ kara_fill: e.target.value });
   $('#k-rest').onchange = e => kset({ kara_rest: e.target.value });
   $('#k-reset').onclick = () => kset({ kara_fill: '#ffd84d', kara_rest: '#ffffff' });
-  $$('#onscreen button').forEach(b => b.onclick = async () => { $$('#onscreen button').forEach(x => x.classList.toggle('on', x === b)); await save({ onscreen_lyrics: b.dataset.v }); });
   drawSites();
   api('ytdlp_version').then(r => { if (r.version && $('#ytv')) $('#ytv').textContent = `Version ${r.version}. Sites change often; if songs stop downloading, update it.`; });
   $('#ytu').onclick = async () => { const b = $('#ytu'); b.disabled = true; b.textContent = 'Updating…'; const r = await call('update_ytdlp'); b.disabled = false; b.innerHTML = `${icon('download', 16)} Update`; if (r) { $('#ytv').textContent = `Version ${r.version}. ${r.message}`; toast(r.message); } };
@@ -2163,15 +2161,16 @@ function mdLite(src) {
 function addLabel() { return `<span class="two-line"><span>Add a song</span><small>or video</small></span>`; }
 
 // karaoke sync: nudge one song's fill earlier or later
-function syncCtl() {
+function syncCtl(short) {
   if (!S.boot.settings.karaoke && !S.song?.karaoke_view) return '';
   const v = S.song?.song?.sync || 0;
-  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song"><span class="faint" style="font-size:12px;padding-left:12px">Karaoke sync</span><button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
+  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song"><span class="faint" style="font-size:12px;padding-left:12px">${short ? tr('Sync') : 'Karaoke sync'}</span><button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
 }
 function bindSync() {
   $$('[data-sync]').forEach(b => b.onclick = async () => {
     const s = S.song.song; s.sync = await api('set_sync', { id: s.id, sync: (s.sync || 0) + +b.dataset.sync });
     $$('#sync-v').forEach(x => x.textContent = `${s.sync > 0 ? '+' : ''}${s.sync.toFixed(1)}s`);
+    if (S.page === 'sing') { if (S.sing) S.sing.song = null; singLyrics(true); }
   });
 }
 S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; d.lines.forEach((l, i) => { if (S.song.lines[i]) S.song.lines[i].kt = l.kt; }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];

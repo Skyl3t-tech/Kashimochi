@@ -1038,5 +1038,6 @@
  "Delete the tag \"{x}\"?": "¿Eliminar la etiqueta «{x}»?",
  "It comes off {n} songs. The songs stay.": "Se quita de {n} canciones. Las canciones se quedan.",
  "Tag deleted.": "Etiqueta eliminada.",
- "It starts as soon as the song is ready.": "Empieza en cuanto la canción esté lista."
+ "It starts as soon as the song is ready.": "Empieza en cuanto la canción esté lista.",
+ "Sync": "Sincronía"
 }

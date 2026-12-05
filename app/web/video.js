@@ -381,7 +381,7 @@ function highlightVideoLine(force) {
   const v = songClock();
   const { idx, inside } = lineAt(v.currentTime);
   const shown = inside ? idx : -1;
-  if (S.boot.settings.onscreen_lyrics === 'karaoke' || S.song?.karaoke_view) {
+  if (S.song?.karaoke_view) {
     const { a, timed } = karaokeAt(v.currentTime);
     if (a !== S.vid.ka || force) { S.vid.ka = a; drawKaraokeSub(a, timed); }
   } else if (shown !== S.vid.shown || force) { $('#vsub')?.classList.remove('kara'); S.vid.shown = shown; drawVideoSub(shown); }
