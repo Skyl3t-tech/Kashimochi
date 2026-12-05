@@ -42,10 +42,25 @@ Page custom OptionsPage OptionsLeave
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi" "InstallLocation"
+  ; started with /D (the app's own updater gives its folder): that folder; otherwise where it was installed
+  StrCpy $0 ""
+  ${If} ${FileExists} "$INSTDIR\Kashimochi.exe"
+  ${OrIf} ${FileExists} "$INSTDIR\Lyricards.exe"
+    StrCpy $0 $INSTDIR
+  ${EndIf}
+  ${If} $0 == ""
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi" "InstallLocation"
+  ${EndIf}
+  ${If} $0 != ""
+  ${AndIfNot} ${FileExists} "$0\*.*"
+    StrCpy $0 ""  ; that folder isn't there any more (moved or renamed)
+  ${EndIf}
   ${If} $0 == ""
     ; the app's former name: an update keeps the folder it was installed in
     ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards" "InstallLocation"
+    ${IfNot} ${FileExists} "$0\*.*"
+      StrCpy $0 ""
+    ${EndIf}
   ${EndIf}
   StrCpy $Existing "0"
   ${If} $0 != ""

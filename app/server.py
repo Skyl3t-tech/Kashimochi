@@ -3713,7 +3713,7 @@ class Api:
             raise UserError("Download the update first.")
         if os.name == "nt":
             # the installer replaces the program (your songs, decks and models stay), then opens Kashimochi again
-            subprocess.Popen([str(path), "/S", "/UPDATE"], close_fds=True,
+            subprocess.Popen([str(path), "/S", "/UPDATE", f"/D={ROOT}"], close_fds=True,  # /D: update the copy that's running, wherever it is
                              creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         elif sys.platform == "darwin":
             app = ROOT.parent.parent
@@ -4011,11 +4011,68 @@ def apply_restore():
     print("restored a backup; the previous library is in", aside)
 
 
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+
+
+def fix_install():
+    """Windows: the uninstall entry and the shortcuts follow the app's folder and name. After the folder was moved or
+    renamed (or the app took its new name), they're pointed at where it is now; shortcuts the person deleted stay deleted."""
+    if sys.platform != "win32":
+        return
+    exe = next((ROOT / n for n in ("Kashimochi.exe", "Lyricards.exe") if (ROOT / n).exists()), None)
+    if not exe:
+        return  # not an installed copy
+    import winreg
+    try:
+        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + r"\Kashimochi")
+        try:
+            where = winreg.QueryValueEx(k, "InstallLocation")[0]
+        except OSError:
+            where = ""
+        if os.path.normcase(where.rstrip("\\")) != os.path.normcase(str(ROOT)):
+            for name, value in (("DisplayName", "Kashimochi"), ("DisplayVersion", VERSION), ("Publisher", "Skyl3t-tech"),
+                                ("URLInfoAbout", f"https://github.com/{GITHUB_REPO}"), ("DisplayIcon", str(ROOT / "icon.ico")),
+                                ("InstallLocation", str(ROOT)), ("UninstallString", f'"{ROOT / "Uninstall.exe"}"')):
+                winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+            for name in ("NoModify", "NoRepair"):
+                winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
+            print("install: uninstall entry now points at", ROOT)
+        winreg.CloseKey(k)
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + r"\Lyricards")  # the former name's entry
+        except OSError:
+            pass
+    except Exception:
+        traceback.print_exc()
+    # shortcuts (Desktop and Start menu, wherever Windows keeps them): Lyricards.lnk becomes Kashimochi.lnk, and one
+    # pointing at the old place points here
+    ps = r"""
+$root = $env:K_ROOT; $exe = $env:K_EXE; $sh = New-Object -ComObject WScript.Shell
+foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
+  $old = Join-Path $dir 'Lyricards.lnk'; $new = Join-Path $dir 'Kashimochi.lnk'
+  if (-not ((Test-Path $old) -or (Test-Path $new))) { continue }
+  if ((Test-Path $new) -and -not (Test-Path $old) -and ($sh.CreateShortcut($new).TargetPath -eq $exe)) { continue }
+  Remove-Item $old -ErrorAction SilentlyContinue
+  $l = $sh.CreateShortcut($new); $l.TargetPath = $exe; $l.WorkingDirectory = $root; $l.IconLocation = "$root\icon.ico,0"; $l.Save()
+  Write-Output "shortcut: $new"
+}
+"""
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], capture_output=True,
+                           text=True, timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "K_ROOT": str(ROOT), "K_EXE": str(exe)})
+        if r.stdout.strip():
+            print("install:", r.stdout.strip())
+    except Exception:
+        traceback.print_exc()
+
+
 def start(port=0, hooks=None, token=None):
     try:
         apply_restore()
     except Exception:
         traceback.print_exc()
+    threading.Thread(target=fix_install, daemon=True).start()
     api = Api(hooks)
     Handler.api = api
     Handler.token = token or secrets.token_urlsafe(16)
