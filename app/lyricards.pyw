@@ -170,12 +170,45 @@ def main():
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
     win.main = webview.create_window("Lyricards", url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
+    allow_microphone()
     storage = DATA / "webview"
     try:
         webview.start(private_mode=False, storage_path=str(storage), icon=str(ROOT / "icon.ico"))
     finally:
         api.shutdown()  # a transcription in progress stops with the window
         os._exit(0)
+
+
+def allow_microphone():
+    """Windows' web view (WebView2) asks for the microphone each time the app opens and doesn't remember the answer.
+    Lyricards' own page (on this computer) gets it without asking; nothing else does, and no other permission."""
+    if os.name != "nt":
+        return
+    try:
+        from webview.platforms import edgechromium as ec
+        from Microsoft.Web.WebView2.Core import CoreWebView2PermissionKind, CoreWebView2PermissionState
+    except Exception as e:
+        print("microphone permission:", e)
+        return
+    ready = ec.EdgeChrome.on_webview_ready
+
+    def on_ready(self, sender, args):
+        ready(self, sender, args)
+        if not args.IsSuccess:
+            return
+
+        def on_permission(_, a):
+            try:
+                if a.PermissionKind == CoreWebView2PermissionKind.Microphone and str(a.Uri).startswith("http://127.0.0.1:"):
+                    a.State = CoreWebView2PermissionState.Allow
+            except Exception as e:
+                print("microphone permission:", e)
+        try:
+            self._lyricards_permission = on_permission  # kept, so it isn't collected
+            sender.CoreWebView2.PermissionRequested += on_permission
+        except Exception as e:
+            print("microphone permission:", e)
+    ec.EdgeChrome.on_webview_ready = on_ready
 
 
 if __name__ == "__main__":

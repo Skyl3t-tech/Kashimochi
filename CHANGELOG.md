@@ -17,6 +17,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **Settings**
 - Settings are now a side menu, one part at a time. A new **Karaoke and microphone** part picks the microphone, tests it, and sets its input, echo and volume.
+- On Windows, the app no longer asks for the microphone each time it opens.
 
 ## 1.4.0
 
