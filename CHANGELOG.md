@@ -8,9 +8,16 @@ The text under each version is what goes in the GitHub release notes, and what t
 - When a new version is out, Lyricards shows what's new and offers **Download and install**. It downloads the update, closes, installs it and opens again. Your songs, decks and settings stay.
 - Updating on Windows keeps your app language and speech model.
 
+**Review**
+- Fill-in-the-lyric cards now give four words to choose from. Pick one: the right answer turns green, a wrong pick red, and the matching rating button is highlighted. Keys 1–4 pick too.
+
+**Library**
+- Right-click a song or clip, or press its ⋯ button, for the same menu as on its page: edit, transcribe again, download the video, tags, delete and more.
+
 **Translations explained**
 - The first-run tour and Settings now explain the three translation services side by side: what each costs, how much is free (DeepL: 1,000,000 characters in total for new accounts; Microsoft: 2 million characters a month), when they become paid, and how to get a key, with links.
 - DeepL now shows how many characters you've used so far.
 
 **Fixes**
+- Review: cards could show a different lyric line than the one they were made from (when a song's lyrics had been redone since), so the word wasn't in the line and fill-in cards had no blank. Cards now always show their own line.
 - Mac: after picking English in the first-run tour, some buttons stayed in another language. Changing the app language in the tour now switches everything at once.

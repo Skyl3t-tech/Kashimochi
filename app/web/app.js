@@ -104,7 +104,7 @@ function menu(anchor, items) {
     m.appendChild(b);
   }
   document.body.appendChild(m);
-  const r = anchor.getBoundingClientRect();
+  const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x + (m.offsetWidth || 0), top: anchor.y, bottom: anchor.y }; // an element, or a point {x, y}
   const w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.max(10, Math.min(r.right - w, innerWidth - w - 10)) + 'px';
   m.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
@@ -255,8 +255,8 @@ function songTile(s) {
       ${s.lang && LANG_LABEL[s.lang] && s.lang !== 'auto' ? `<span class="lang-pill" lang="${s.lang}">${LANG_LABEL[s.lang]}</span>` : ''}
       ${s.kind === 'video' ? `<span class="lang-pill" style="left:auto;right:12px">${icon('film', 13).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-2px"')} ${fmtTime(s.duration)}</span>` : ''}</div>
     <div class="meta">
-      <div class="title notr">${esc(s.title || s.url)}</div>
-      <div class="artist notr">${esc(s.artist || '')}</div>
+      <div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${esc(s.title || s.url)}</div>
+      <div class="artist notr">${esc(s.artist || '')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
       ${busy ? `<div class="foot" style="flex-direction:column;align-items:stretch;gap:8px"><span class="step ellipsis">${esc(s.step || 'Waiting…')}</span>${progressBar(s)}<span class="live-time faint" data-live="${esc(s.id)}"></span></div>` :
       ['failed', 'stopped'].includes(s.status) ? `<div class="foot"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span class="ellipsis">${esc(s.error || '')}</span></div>` :
         `<div class="foot">${known != null ? `<div class="ring-wrap"><div class="ring" style="--p:${known}"></div><b>${known}</b></div><span>% of words known</span>` : ''}
@@ -287,7 +287,31 @@ function tickLive() {
   });
 }
 setInterval(tickLive, 1000);
-function bindTiles(root = document) { $$('.song-tile', root).forEach(t => t.onclick = () => go('song', { id: t.dataset.id })); }
+function bindTiles(root = document) {
+  $$('.song-tile', root).forEach(t => {
+    const song = () => S.songs.find(x => x.id === t.dataset.id) || { id: t.dataset.id };
+    t.onclick = e => { if (e.target.closest('[data-more]')) { e.stopPropagation(); return tileMenu(e.target.closest('[data-more]'), song()); } go('song', { id: t.dataset.id }); };
+    t.oncontextmenu = e => { e.preventDefault(); tileMenu({ x: e.clientX, y: e.clientY }, song()); };
+  });
+}
+// the song's menu from the library: right-click a card, or its ⋯ button (the same choices as on the song's page)
+function tileMenu(anchor, s) {
+  const id = s.id, isSong = (s.kind || 'song') !== 'video', ready = s.status === 'ready', busy = ['working', 'queued'].includes(s.status);
+  const refresh = () => loadSongs().then(drawSongGrid);
+  menu(anchor, [
+    { icon: 'play', label: 'Open', run: () => go('song', { id }) },
+    ...(!busy ? [{ icon: 'edit', label: isSong ? 'Edit title and artist' : 'Rename', run: () => editSongInfo(s, refresh) }] : []),
+    ...(ready ? [{ icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) }] : []),
+    ...(isSong && ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); toast('Downloading the video…', '', { label: 'Open', run: () => go('song', { id }) }); } }] : []),
+    ...(isSong && s.url ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
+    ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
+    ...(ready ? [{ icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } }] : []),
+    '-',
+    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
+    { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => {
+      if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); refresh(); } } },
+  ]);
+}
 async function pageLibrary() {
   const navAt = S.nav;
   const [, tags] = await Promise.all([loadSongs(), api('tags')]);
@@ -840,14 +864,14 @@ async function reanalyze(id) {
   if (S.song.song.kind === 'video') { pageVideo(fresh); } else { drawLyrics(); drawWords(); highlightNow(true); }
   toast(`Done: ${plural(fresh.words.filter(w => w.picked).length, 'word')} picked for ${levelName(fresh.song.lang)}.`);
 }
-function editSongInfo() {
-  const s = S.song.song;
+function editSongInfo(song, after) {
+  const s = song && song.id ? song : S.song.song;
   const sh = sheet(`<h2>Song details</h2><div class="stack" style="margin-top:14px">
     <div class="field"><label>Title</label><input class="input" id="t" value="${esc(s.title)}"></div>
     <div class="field"><label>Artist</label><input class="input" id="a" value="${esc(s.artist || '')}"></div></div>
     <div class="hint" style="margin-top:14px">The title and artist are used to find synced lyrics online.</div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
-  $('#ok', sh.el).onclick = async () => { await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); sh.close(); pageSong({ id: s.id }); };
+  $('#ok', sh.el).onclick = async () => { await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id }); };
 }
 function retranscribeSheet(id) {
   const models = S.boot.models;
@@ -1062,7 +1086,7 @@ async function pageReview(params = {}) {
 }
 async function nextCard() {
   const r = await api('review_next', { deck_id: S.review.deck });
-  S.review.cur = r; S.review.shown = false; S.review.start = Date.now();
+  S.review.cur = r; S.review.shown = false; S.review.pick = null; S.review.start = Date.now();
   $('#rv-counts').innerHTML = `<span class="tag accent">${r.counts.new} new</span> <span class="tag good">${r.counts.due} to review</span>`;
   $('#rv-undo').disabled = !S.review.history.length;
   refreshBadge();
@@ -1076,7 +1100,8 @@ async function nextCard() {
 }
 function exampleHtml(note, blank) {
   const lang = note.lang, surf = note.surface || note.lemma;
-  if (note.segs && note.segs.length) {
+  const segHit = (note.segs || []).some(sg => (sg.w || []).some(w => w.k === note.lemma));
+  if (note.segs && note.segs.length && segHit) {
     return note.segs.map(sg => {
       const hit = (sg.w || []).some(w => w.k === note.lemma);
       if (hit && blank) return `<span class="blank">${'　'.repeat(Math.min(3, Math.max(1, sg.t.length)))}</span>`;
@@ -1097,7 +1122,14 @@ function drawCard() {
   if (kind === 'recognition') front = `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;
   if (kind === 'production') front = `<div class="meaning notr">${esc(note.meaning)}</div><div class="faint">${esc(note.pos || '')}</div>`;
   if (kind === 'listening') front = `<button class="icon-btn filled" id="rv-play" style="width:84px;height:84px">${icon('speaker', 34)}</button><div class="muted" style="margin-top:12px">What word do you hear?</div>`;
-  if (kind === 'cloze') front = `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, !shown)}</div><div class="muted" style="margin-top:8px">${esc(note.meaning)}</div>`;
+  if (kind === 'cloze') {
+    const ch = note.choices, pick = S.review.pick;
+    front = `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, !shown)}</div><div class="muted" style="margin-top:8px">${esc(note.meaning)}</div>
+      ${ch && ch.options.length > 1 ? `<div class="mcq">${ch.options.map((o, i) => {
+        const st = pick == null && !shown ? '' : o === ch.answer ? 'right' : o === pick ? 'wrong' : 'dim';
+        return `<button class="mcq-opt ${st}" data-opt="${i}" ${pick != null || shown ? 'disabled' : ''}><span class="kbd">${i + 1}</span><span lang="${lang}">${esc(o)}</span></button>`;
+      }).join('')}</div>` : ''}`;
+  }
   if (kind === 'sentence') front = `<div class="example ${ruby}" lang="${lang}" style="font-size:calc(30px * var(--scale))">${note.segs && note.segs.length ? note.segs.map(sg => segHtml({ ...sg, w: null }, lang)).join('') : esc(note.lemma)}</div>`;
   if (kind === 'scene') front = `${note.image_url ? `<img class="card-img" src="${media(note.image_url)}">` : ''}<button class="icon-btn filled" id="rv-play" style="width:64px;height:64px">${icon('speaker', 28)}</button><div class="muted" style="margin-top:10px">What's being said?</div>`;
   const back = note.kind === 'sentence' ? `<hr>${kind === 'scene' ? `<div class="example ${ruby}" lang="${lang}">${note.segs && note.segs.length ? note.segs.map(sg => segHtml({ ...sg, w: null }, lang)).join('') : esc(note.lemma)}</div>` : ''}
@@ -1114,7 +1146,7 @@ function drawCard() {
       ${note.song_title ? `<div class="song-ref">${icon('music', 14).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-2px"')} ${esc(note.song_title)}${note.song_artist ? ' · ' + esc(note.song_artist) : ''}</div>` : ''}
     </div>
     ${shown ? `<div class="answer-row">
-      ${[[1, 'again', 'Again'], [2, 'hard', 'Hard'], [3, 'good', 'Good'], [4, 'easy', 'Easy']].map(([n, c, l]) => `<button class="btn ${c}" data-r="${n}"><span>${l}</span><small>${card.preview[n]}</small><span class="kbd">${n}</span></button>`).join('')}</div>`
+      ${[[1, 'again', 'Again'], [2, 'hard', 'Hard'], [3, 'good', 'Good'], [4, 'easy', 'Easy']].map(([n, c, l]) => `<button class="btn ${c} ${S.review.pick != null && kind === 'cloze' && n === (S.review.pick === note.choices?.answer ? 3 : 1) ? 'suggest' : ''}" data-r="${n}"><span>${l}</span><small>${card.preview[n]}</small><span class="kbd">${n}</span></button>`).join('')}</div>`
       : `<div style="display:flex;justify-content:center;margin-top:18px"><button class="btn primary big" id="rv-show" style="min-width:280px">Show answer <span class="kbd" style="margin-left:6px">Space</span></button></div>`}`;
   const clip = $('#clip');
   if (note.audio_url) { clip.src = media(note.audio_url); }
@@ -1123,9 +1155,12 @@ function drawCard() {
   if ((kind === 'listening' || kind === 'scene') && !shown) setTimeout(() => clip.play().catch(() => { }), 150);
   if (shown && note.audio_url && kind !== 'listening' && kind !== 'scene') { clip.currentTime = 0; clip.play().catch(() => { }); }
   $('#rv-show') && ($('#rv-show').onclick = reveal);
+  $$('[data-opt]').forEach(b => b.onclick = () => pickOption(+b.dataset.opt));
   $$('[data-r]').forEach(b => b.onclick = () => rate(+b.dataset.r));
 }
 function reveal() { S.review.shown = true; drawCard(); }
+// fill-in cards: choosing one of the four words shows the answer (right in green, a wrong pick in red)
+function pickOption(i) { const ch = S.review.cur?.note?.choices; if (!ch || S.review.pick != null || S.review.shown) return; S.review.pick = ch.options[i]; reveal(); }
 async function rate(n) {
   const { card } = S.review.cur;
   const before = await api('card_state', { card_id: card.id });
@@ -1142,6 +1177,7 @@ async function undo() {
 document.addEventListener('keydown', e => {
   if (S.page !== 'review' || !S.review?.cur?.card || e.target.closest('input,textarea') || $('.scrim')) return;
   if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); if (!S.review.shown) reveal(); else rate(3); }
+  if (!S.review.shown && S.review.cur.card.kind === 'cloze' && S.review.cur.note.choices && ['1', '2', '3', '4'].includes(e.key)) return pickOption(+e.key - 1);
   if (S.review.shown && ['1', '2', '3', '4'].includes(e.key)) rate(+e.key);
   if (e.key === 'r') $('#clip').play();
   if (e.key === 'z' && (e.ctrlKey || e.metaKey)) undo();

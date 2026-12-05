@@ -683,5 +683,9 @@
  "Downloaded. Ready to install.": "下載完成，可以安裝了。",
  "Couldn't download the update: {x}": "無法下載更新：{x}",
  "There's no update to download.": "沒有可下載的更新。",
- "Download the update first.": "請先下載更新。"
+ "Download the update first.": "請先下載更新。",
+ "More": "更多",
+ "Downloading the video…": "正在下載影片…",
+ "Write the subtitles from the sound again": "根據聲音重新寫出字幕",
+ "Its audio and lyrics are removed. Cards you made from it stay in your decks.": "它的音訊和歌詞會被刪除。用它做的卡片會留在你的卡組裡。"
 }

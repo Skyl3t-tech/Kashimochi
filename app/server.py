@@ -1411,13 +1411,44 @@ class Api:
         note["image_url"] = f"/media/frames/{urllib.parse.quote(note['image'])}" if note.get("image") else ""
         if (note.get("audio") or "").startswith("anki_"):
             note["audio_url"] = f"/media/clips/{urllib.parse.quote(note['audio'])}"
-        line = None
-        if note.get("song_id") is not None and note.get("line_idx") is not None:
-            line = self.store.one("SELECT segs FROM lines WHERE song_id = ? AND idx = ?", (note["song_id"], note["line_idx"]))
-        note["segs"] = json.loads(line["segs"]) if line else []
+        # the card's own line, as it was when the card was made (the song's lyrics may have been redone since,
+        # and the line at the same position can then be a different one)
+        note["segs"] = []
+        if note.get("example"):
+            try:
+                note["segs"] = self.lang(note["lang"]).analyze(note["example"])
+            except Exception:
+                note["segs"] = []
+        if card["kind"] == "cloze":
+            note["choices"] = self._cloze_choices(note)
         return {"card": {"id": card["id"], "kind": card["kind"], "new": card["reps"] == 0,
                          "preview": srs.preview(card["fsrs"], self.settings.get("retention") or 0.9)},
                 "note": note, "counts": counts}
+
+    def _cloze_choices(self, note):
+        """Four words for a fill-in card: the one in the line, and three others of the same language to pick from."""
+        import random
+        answer = note.get("surface") or next((sg["t"] for sg in note["segs"] for w in sg.get("w") or [] if w.get("k") == note["lemma"]), note["lemma"])
+        seen = {answer, note["lemma"]}
+        in_line = lambda w: w in (note.get("example") or "")  # noqa: E731  words seen in the line are too easy to rule out
+        pool = []
+        rows = self.store.q("SELECT lemma, tags, pos FROM notes WHERE lang = ? AND kind = 'word' AND id != ? ORDER BY RANDOM() LIMIT 60",
+                            (note["lang"], note["id"]))
+        same_pos = [r for r in rows if note.get("pos") and r["pos"] == note["pos"]]
+        for r in same_pos + rows:  # words of the same kind first, so the wrong answers aren't obviously wrong
+            w = tag_surface(r["tags"]) or r["lemma"]
+            if w and w not in seen and not in_line(w):
+                seen.add(w)
+                pool.append(w)
+        if len(pool) < 3 and note.get("song_id") is not None:  # few cards yet: words from the same song
+            for l in self.store.lines(note["song_id"]):
+                for sg in l["segs"]:
+                    if sg.get("w") and len(sg["t"]) >= 2 and sg["t"] not in seen and not in_line(sg["t"]):
+                        seen.add(sg["t"])
+                        pool.append(sg["t"])
+        picks = pool[:3] + [answer]
+        random.shuffle(picks)
+        return {"options": picks, "answer": answer}
 
     def answer(self, card_id, rating, ms=None):
         c = self.store.one("SELECT * FROM cards WHERE id = ?", (card_id,))

@@ -683,5 +683,9 @@
  "Downloaded. Ready to install.": "다운로드 완료. 설치할 수 있습니다.",
  "Couldn't download the update: {x}": "업데이트를 다운로드하지 못했습니다: {x}",
  "There's no update to download.": "다운로드할 업데이트가 없습니다.",
- "Download the update first.": "먼저 업데이트를 다운로드하세요."
+ "Download the update first.": "먼저 업데이트를 다운로드하세요.",
+ "More": "더 보기",
+ "Downloading the video…": "동영상 다운로드 중…",
+ "Write the subtitles from the sound again": "소리에서 자막을 다시 받아 적기",
+ "Its audio and lyrics are removed. Cards you made from it stay in your decks.": "오디오와 가사가 삭제됩니다. 이걸로 만든 카드는 덱에 남습니다."
 }

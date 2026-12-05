@@ -683,5 +683,9 @@
  "Downloaded. Ready to install.": "Téléchargé. Prêt à installer.",
  "Couldn't download the update: {x}": "Impossible de télécharger la mise à jour : {x}",
  "There's no update to download.": "Il n'y a pas de mise à jour à télécharger.",
- "Download the update first.": "Téléchargez d'abord la mise à jour."
+ "Download the update first.": "Téléchargez d'abord la mise à jour.",
+ "More": "Plus",
+ "Downloading the video…": "Téléchargement de la vidéo…",
+ "Write the subtitles from the sound again": "Réécrire les sous-titres à partir du son",
+ "Its audio and lyrics are removed. Cards you made from it stay in your decks.": "Son audio et ses paroles sont supprimés. Les cartes créées à partir d'elle restent dans vos paquets."
 }
