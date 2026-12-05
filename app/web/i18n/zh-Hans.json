@@ -1037,5 +1037,6 @@
  "Delete this tag from every song": "从所有歌曲中删除这个标签",
  "Delete the tag \"{x}\"?": "删除标签“{x}”？",
  "It comes off {n} songs. The songs stay.": "它会从 {n} 首歌中移除。歌曲保留。",
- "Tag deleted.": "标签已删除。"
+ "Tag deleted.": "标签已删除。",
+ "It starts as soon as the song is ready.": "歌曲一准备好就开始。"
 }

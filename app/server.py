@@ -140,6 +140,7 @@ VOCAL_MODEL = MODELS / "vocals" / "htdemucs_ft_vocals_fp16weights.onnx"
 VOCAL_MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx/resolve/main/htdemucs_ft_vocals_fp16weights.onnx"
 VOCAL_MODEL_SHA256 = "0cbe651f535415c9d26a7bb614f7d322dd5a080fa0298f2e50f478030a994dce"
 VOCAL_MODEL_SIZE = 165612636
+SEP_SILENCE = int(os.environ.get("LYRICARDS_SEP_SILENCE") or 300)  # seconds without any news from a voice separation before it counts as stuck
 VOCALS_DIR = DATA / "vocals"
 TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice alone, and a .json about it
 KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
@@ -235,6 +236,7 @@ class Api:
         # two lines of work: downloads (light, one after another) and transcriptions (heavy;
         # how many run together is the "parallel" setting, 1 by default)
         self.tq, self.tcond, self.running = [], threading.Condition(), set()
+        self.sep_lock = threading.Lock()
         threading.Thread(target=self._worker, daemon=True).start()
         for _ in range(3):
             threading.Thread(target=self._transcriber, daemon=True).start()
@@ -245,6 +247,12 @@ class Api:
             else:
                 self.store.save_song(s["id"], status="queued", step="Waiting to download...")
                 self.jobs.put(("song", s["id"], {}))
+        # karaoke versions that were being made (or waiting for their song) when the app closed
+        def resume_karaoke():
+            time.sleep(4)
+            for r in self.store.q("SELECT id FROM songs WHERE auto_kara = 1 AND status = 'ready' ORDER BY created"):
+                self._auto_karaoke(r["id"])
+        threading.Thread(target=resume_karaoke, daemon=True).start()
 
     # ------------------------------------------------------------------ helpers
     def lang(self, code):
@@ -1302,20 +1310,46 @@ class Api:
         voice, music, sing = VOCALS_DIR / f"{sid}.flac", KARAOKE_DIR / f"{sid}.m4a", KARAOKE_DIR / f"{sid}.voice.m4a"
         device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
         args = [python(), str(APP / "separate.py"), str(src), str(voice), str(VOCAL_MODEL), device, str(os.getpid()), str(music), str(sing)]
-        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                             errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-        self.active[sid] = p
-        tail = []
-        for line in p.stdout:
-            line = line.rstrip()
-            if line.startswith("@@ "):
-                _, frac, eta, text = line.split(" ", 3)
-                if report:
-                    report(float(frac), float(eta), text)
-            elif line:
-                tail.append(line)
-        code = p.wait()
-        self.active.pop(sid, None)
+        # one separation at a time: two at once share the graphics card's memory and can stall each other
+        if not self.sep_lock.acquire(blocking=False):
+            if report:
+                report(0, -1, "Waiting for another song's voice separation...")
+            self.sep_lock.acquire()
+        try:
+            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                 errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+            self.active[f"{sid}|sep"] = p
+            tail, last, hung = [], [time.time()], []
+
+            def watch():  # no news for SEP_SILENCE seconds: it's stuck, so it's stopped (and the song can try again)
+                while p.poll() is None:
+                    time.sleep(5)
+                    if time.time() - last[0] > SEP_SILENCE:
+                        hung.append(True)
+                        try:
+                            p.kill()
+                        except Exception:
+                            pass
+                        return
+            threading.Thread(target=watch, daemon=True).start()
+            for line in p.stdout:
+                last[0] = time.time()
+                line = line.rstrip()
+                if line.startswith("@@ "):
+                    _, frac, eta, text = line.split(" ", 3)
+                    if report:
+                        report(float(frac), float(eta), text)
+                elif line:
+                    tail.append(line)
+            code = p.wait()
+            self.active.pop(f"{sid}|sep", None)
+        finally:
+            self.sep_lock.release()
+        if hung:
+            print("separation stopped responding:", sid, "\n".join(tail[-5:]))
+            for f in (voice, music, sing):
+                f.unlink(missing_ok=True)
+            raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart Lyricards")
         if code != 0 or not voice.exists():
             print("separation failed:", "\n".join(tail[-5:]))
             for f in (voice, music, sing):
@@ -1356,7 +1390,11 @@ class Api:
             raise UserError("Download the voice separation model first (Settings › Clean vocals).")
         if id in self.kara:
             return True
+        if s.get("status") in ("working", "queued"):  # the song is still being made: its karaoke version comes right after
+            self.store.save_song(id, auto_kara=1)
+            return {"waiting": True}
         self.kara[id] = {"progress": 0, "eta": None, "step": "Starting…"}
+        self.store.save_song(id, auto_kara=1)  # until it's done: made again if Lyricards closes before
 
         def report(frac, eta, text):
             st = self.kara.get(id)
@@ -1372,12 +1410,14 @@ class Api:
                 stopped = self.kara.pop(id, {}).get("stopped")
                 if stopped:
                     raise UserError("Stopped.")
-                self.store.save_song(id, view="karaoke")
+                self.store.save_song(id, view="karaoke", auto_kara=0)
                 self.events.emit("kara", id=id, done=True)
                 self._queue_keys(id, [1, -1, 2, -2])  # the keys most often used, ready before they're asked for
                 threading.Thread(target=lambda: (self.pitch(id), self._retime_after_karaoke(id)), daemon=True).start()  # the melody (score), finer timing
             except Exception as e:
                 stopped = self.kara.pop(id, {}).get("stopped")
+                self.store.save_song(id, auto_kara=0)
+                print("karaoke:", id, e)
                 for f in KARAOKE_DIR.glob(f"{id}.*"):
                     f.unlink(missing_ok=True)
                 self.events.emit("kara", id=id, stopped=True) if stopped else self.events.emit("kara", id=id, error=f"Couldn't make the karaoke version: {e}")
@@ -1943,7 +1983,7 @@ class Api:
     def stop_karaoke(self, id):
         if id in self.kara:
             self.kara[id]["stopped"] = True
-            p = self.active.get(id)
+            p = self.active.get(f"{id}|sep")
             if p:
                 try:
                     p.kill()

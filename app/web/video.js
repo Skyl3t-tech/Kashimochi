@@ -259,7 +259,6 @@ function pageVideo(data) {
           <input type="range" id="v-seek" min="0" max="1000" value="0">
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
-          <button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" ${data.karaoke_view ? 'hidden' : ''} id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
           <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
@@ -412,12 +411,6 @@ function setupVideo(d) {
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
   applySubLook(); bindSubDrag(); bindGuide(); bindKey();
   $('#v-look').onclick = e => { e.stopPropagation(); lookPop(); };
-  if ($('#v-kara')) $('#v-kara').onclick = async () => {
-    const on = S.boot.settings.onscreen_lyrics !== 'karaoke';
-    S.boot.settings = await api('settings_update', { values: { onscreen_lyrics: on ? 'karaoke' : 'standard' } });
-    $('#v-kara').classList.toggle('on', on);
-    S.vid.ka = S.vid.shown = undefined; highlightVideoLine(true);
-  };
   vv.ondblclick = e => { e.preventDefault(); videoFull(); };
   v.onplay = v.onpause = () => { pp.innerHTML = icon(v.paused ? 'play' : 'pause', 26); if (v.paused) savePosition(true); };
   v.ontimeupdate = () => {
@@ -467,7 +460,6 @@ document.addEventListener('keydown', e => {
   else if (k === 't') $('#v-tr').click();
   else if (k === 'r') shadowLine();
   else if (k === 'f') videoFull();
-  else if (k === 'k') $('#v-kara')?.click();
   else if (e.key === '-' || e.key === '_') subSize(-1);
   else if (e.key === '+' || e.key === '=') subSize(1);
   else if (e.key === 'Escape' && S.vid.full) videoFull(false);
@@ -554,7 +546,6 @@ function bindViewSwitch(id) {
     const wantVideo = !!d.video && (view === 'video' || view === 'karaoke');
     if (wantVideo !== !!$('#vv')) return pageSong({ id, preload: d });
     if ($('#vv')) {  // same video page: karaoke lyrics on or off
-      if ($('#v-kara')) $('#v-kara').hidden = d.karaoke_view;
       S.vid.ka = S.vid.shown = undefined; highlightVideoLine(true);
     } else { drawLyrics(); highlightNow(true); }
   });

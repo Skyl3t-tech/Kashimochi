@@ -60,7 +60,8 @@ async function startKaraoke(id) {
       setKaraState(id);
       return;
     }
-    await call('make_karaoke', { id });
+    const r = await call('make_karaoke', { id });
+    if (r && r.waiting) { if (s) s.kara_busy = null; setKaraState(id); toast(tr('It starts as soon as the song is ready.')); }
   } catch (e) { if (s) s.kara_busy = null; setKaraState(id); }
 }
 S.listeners.kara.push(m => {
@@ -296,7 +297,9 @@ function singLoop() {
   // the last 3 seconds before a line that comes after a gap: ● ● ●, one goes out each second
   const left = gap ? gap.to - t : 0;
   // the lyrics come in 5 seconds before the singing (at the start, and after a long break)
-  $('#vsub')?.classList.toggle('away', !!(gap && left > 5));
+  // …and go away after the last line, in the outro
+  const outro = sg.last > 0 && t > sg.last + 1.5;
+  $('#vsub')?.classList.toggle('away', !!(gap && left > 5) || outro);
   const count = $('#s-count');
   count.hidden = !(gap && left <= 3 && left > 0);
   if (!count.hidden) {

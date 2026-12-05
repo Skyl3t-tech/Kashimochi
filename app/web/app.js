@@ -2234,7 +2234,8 @@ async function karaokeSheet(id) {
     sh.close();
     const box = $('#kara-box'); if (box) { box.innerHTML = karaBar({ progress: 0 }); bindKara(); }
     if (!v.have) { S.vocKaraoke = id; $('#kara-eta') && ($('#kara-eta').textContent = tr('Downloading the voice model…')); await call('download_vocal_model'); return; }
-    await call('make_karaoke', { id });
+    const r = await call('make_karaoke', { id });
+    if (r && r.waiting) { if (box) box.innerHTML = ''; toast(tr('It starts as soon as the song is ready.')); }
   };
 }
 S.listeners.kara = [m => {

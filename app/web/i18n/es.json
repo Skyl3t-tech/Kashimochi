@@ -1037,5 +1037,6 @@
  "Delete this tag from every song": "Quitar esta etiqueta de todas las canciones",
  "Delete the tag \"{x}\"?": "¿Eliminar la etiqueta «{x}»?",
  "It comes off {n} songs. The songs stay.": "Se quita de {n} canciones. Las canciones se quedan.",
- "Tag deleted.": "Etiqueta eliminada."
+ "Tag deleted.": "Etiqueta eliminada.",
+ "It starts as soon as the song is ready.": "Empieza en cuanto la canción esté lista."
 }

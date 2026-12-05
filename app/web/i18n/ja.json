@@ -1037,5 +1037,6 @@
  "Delete this tag from every song": "このタグをすべての曲から削除",
  "Delete the tag \"{x}\"?": "タグ「{x}」を削除しますか？",
  "It comes off {n} songs. The songs stay.": "{n} 曲から外れます。曲は残ります。",
- "Tag deleted.": "タグを削除しました。"
+ "Tag deleted.": "タグを削除しました。",
+ "It starts as soon as the song is ready.": "曲の準備ができたらすぐに始まります。"
 }

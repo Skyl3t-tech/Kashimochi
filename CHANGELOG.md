@@ -19,13 +19,13 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Leaving a song (Study) or the singing screen while it plays keeps it playing in a small player in a corner: the video or cover with the line being sung, play/pause, a progress bar, back to the song, close. Drag it anywhere and resize it from its top-left corner; it remembers where you put it.
 
 **Karaoke versions**
-- Lyricards takes the singer's voice out and keeps the music, once per song. In Study, songs have a third choice next to Video and Audio: **Karaoke**; switching between them never stops the song.
+- Lyricards takes the singer's voice out and keeps the music, once per song. In Study, songs have a third choice next to Video and Audio: **Karaoke**; switching between them never stops the song. (It replaces the Karaoke lyrics button on the video player.)
 - **Guide vocal**: keep some of the singer's voice (0–100%) while learning a song.
 - **Key**: sing up to 6 semitones higher or lower. The keys around the one you use are prepared ahead, so changing key is almost instant.
 - **Automatic timing**: once the karaoke version is made, each word is timed again on the clean, separated voice, and the fill is lined up with the singing by itself (a sync you set yourself is kept).
 
 **While you sing**
-- The title and artist show at the start. The lyrics appear 5 seconds before the singing starts (and again after a long break), with three dots counting down the last 3 seconds; during long breaks a bar shows the time left, and a long intro or break can be skipped (button or S).
+- The title and artist show at the start. The lyrics appear 5 seconds before the singing starts (and again after a long break), with three dots counting down the last 3 seconds; during long breaks a bar shows the time left, and a long intro or break can be skipped (button or S). After the last line, the lyrics fade away for the outro.
 - **Pitch** (P): with the microphone on, the singer's melody scrolls as notes and a dot shows where your voice is; the notes you hit light up. Any octave counts.
 
 **Microphone, takes and Studio**
@@ -47,6 +47,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Start over** (song menu): makes a song again as if it had just been added (sound, video, lyrics, timings, translations, karaoke version). Your cards, takes and playlists stay.
 
 **Fixes**
+- A karaoke version could stay stuck on "Making": voice separations now run one at a time, one that stops responding is stopped with a message (so it can be tried again), one asked for while its song is still being made starts right after, and one that was under way when Lyricards closed starts again when it opens.
 - The "Get Ollama" button in the first-run setup works again.
 
 ## 1.4.0
