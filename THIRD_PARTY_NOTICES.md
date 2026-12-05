@@ -64,3 +64,5 @@ The app's interface font and the icon's lettering (かしもち) are M PLUS Roun
 ## Services you can connect
 
 DeepL, Microsoft Translator, LRCLIB, Jellyfin and AnkiConnect are used only when you set them up, under their own terms.
+
+Reading lyrics shown in a video uses PaddleOCR's PP-OCRv6 and PP-OCRv5 (Korean) text models (PaddlePaddle authors, Apache License 2.0), in the ONNX form published by RapidOCR (RapidAI, Apache License 2.0). They are downloaded the first time this is used, not shipped with the app.

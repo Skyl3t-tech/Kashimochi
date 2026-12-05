@@ -268,7 +268,7 @@ def norm(text):
     return [c.lower() for c in text if c.isalnum()]
 
 
-def align(lines, words):
+def align(lines, words, fill=True):
     """Gives untimed lines start and end times by matching their characters against the
     transcription's (words: [{w, s, e}]). Lines that can't be matched sit between their neighbours."""
     if not words:
@@ -307,7 +307,8 @@ def align(lines, words):
             line["start"] = line["end"] = None
         elif line["start"] is not None:
             last = line["start"]
-    fill_gaps(out, words[-1]["e"] if words else None)
+    if fill:
+        fill_gaps(out, words[-1]["e"] if words else None)
     return out
 
 

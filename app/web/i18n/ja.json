@@ -1106,5 +1106,16 @@
  "Final chorus": "ラストサビ",
  "Interlude": "間奏",
  "Rap": "ラップ",
- "Post-chorus": "サビ後"
+ "Post-chorus": "サビ後",
+ "From the video's text": "動画の文字から",
+ "Video's text": "動画の文字",
+ "No lyrics found in the video's picture.": "動画の画面に歌詞が見つかりませんでした。",
+ "Check them below; the times are when each line shows, then fitted to the singing.": "下で確認してください。時間は各行が表示されたときで、歌声に合わせて調整されます。",
+ "Put them below": "下に入れる",
+ "Some videos show the lyrics on screen. Kashimochi can read them, in the song's own script, with the time each line appears.": "画面に歌詞が表示される動画があります。Kashimochi はそれを曲の文字で、各行が出るタイミングと一緒に読み取れます。",
+ "Read the video": "動画を読み取る",
+ "The first time, the text reader is downloaded (about 30 MB).": "初回は文字認識モデルをダウンロードします（約30 MB）。",
+ "Reading the video…": "動画を読み取り中…",
+ "Downloading the text reader…": "文字認識モデルをダウンロード中…",
+ "Read {n} lines from the video.": "動画から{n}行を読み取りました。"
 }

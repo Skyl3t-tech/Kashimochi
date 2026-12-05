@@ -1088,16 +1088,17 @@ function lyricsSheet(tab = 'paste') {
   const s = S.song.song, id = s.id;
   const sh = sheet(`<h2>Lyrics</h2><p class="muted">If the transcription isn&#39;t right, search lyrics sites, use a page you found, synced lyrics from LRCLIB, or paste them. They're timed to the song automatically.</p>
     <div class="seg" style="margin-top:14px" id="ltabs">
-      <button data-t="paste">${'Paste or edit'}</button><button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button><button data-t="lrclib">LRCLIB</button></div>
+      <button data-t="paste">${'Paste or edit'}</button><button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button><button data-t="lrclib">LRCLIB</button>${s.video ? `<button data-t="video">${tr("From the video's text")}</button>` : ''}</div>
     <div id="lbody" style="margin-top:16px"></div>
     <div class="field" style="margin-top:16px"><label>Lyrics (one line per line; [mm:ss] time tags are kept)</label><textarea class="input" id="ltext" lang="${s.lang}" placeholder="Lyrics…"></textarea></div>
     <div class="actions"><span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true });
-  let source = 'Pasted', page = '';
+  let source = 'Pasted', page = '', retime = false;
   api('lyrics_text', { id }).then(t => { if (!$('#ltext', sh.el).value) $('#ltext', sh.el).value = t; });
   const showTab = t => {
     $$('#ltabs button', sh.el).forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const body = $('#lbody', sh.el);
-    if (t === 'paste') { body.innerHTML = `<div class="hint">Paste the lyrics, or fix the ones below. Lines without time tags get their timing from the transcription.</div>`; source = 'Pasted'; }
+    if (t === 'paste') { body.innerHTML = `<div class="hint">Paste the lyrics, or fix the ones below. Lines without time tags get their timing from the transcription.</div>`; source = 'Pasted'; retime = false; }
+    if (t === 'video') videoTextTab(body, sh, s, (src) => { source = src; page = ''; retime = true; });
     if (t === 'page') {
       body.innerHTML = `<div class="row"><input class="input" id="purl" placeholder="Link to the lyrics page you found (e.g. on Genius, Bugs, Uta-Net, Mojim…)" value="${esc(s.lyrics_page || '')}"><button class="btn tonal" id="pget">${icon('download', 18)} Get</button></div>
         <div class="faint" style="font-size:13px;margin:8px 6px 0">The lyrics block is found on the page and put below so you can check it.</div>`;
@@ -1145,12 +1146,41 @@ function lyricsSheet(tab = 'paste') {
     $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing…';
     const stop = busyNote();
     try {
-      const fresh = await call('use_lyrics', { id, text, source, page });
+      const fresh = await call('use_lyrics', { id, text, source, page, retime: retime && /^\[\d/.test(text) });
       if (!fresh) throw new Error('not saved');
       sh.close(); S.selectedSong = null; await pageSong({ id, preload: fresh }); toast('Lyrics updated.');
     } catch (e) { $('#lsave', sh.el).disabled = false; $('#lsave', sh.el).textContent = 'Use these lyrics'; }
     finally { stop(); }
   };
+}
+
+// lyrics burnt into the video's picture, read with text recognition
+async function videoTextTab(body, sh, s, chosen) {
+  const id = s.id;
+  const ts = t => { const m = Math.floor(t / 60), x = t - m * 60; return `[${String(m).padStart(2, '0')}:${x.toFixed(2).padStart(5, '0')}]`; };
+  const show = lines => {
+    if (!lines.length) { body.querySelector('#vt-res').innerHTML = `<div class="faint" style="padding:10px">${tr("No lyrics found in the video's picture.")}</div>`; return; }
+    body.querySelector('#vt-res').innerHTML = `<div class="row" style="gap:10px;align-items:center"><span class="tag good">${plural(lines.length, 'line')}</span><span class="faint" style="flex:1;font-size:13px">${tr('Check them below; the times are when each line shows, then fitted to the singing.')}</span><button class="btn tonal small" id="vt-use">${tr('Put them below')}</button></div>
+      <div class="vt-list" lang="${s.lang}">${lines.slice(0, 6).map(l => `<div><span class="mono faint">${fmtTime(l.start)}</span> ${esc(l.text)}</div>`).join('')}${lines.length > 6 ? '<div class="faint">…</div>' : ''}</div>`;
+    const put = () => { $('#ltext', sh.el).value = lines.map(l => ts(l.start) + l.text).join('\n'); chosen(tr("Video's text")); $('#lsrc', sh.el).textContent = tr("From the video's text"); };
+    $('#vt-use', body).onclick = put;
+    put();
+  };
+  body.innerHTML = `<div class="hint">${tr("Some videos show the lyrics on screen. Kashimochi can read them, in the song's own script, with the time each line appears.")}</div>
+    <div class="row" style="margin-top:10px;gap:10px;align-items:center"><button class="btn tonal" id="vt-go">${icon('subtitles', 18)} ${tr('Read the video')}</button><span class="faint" id="vt-note" style="font-size:13px"></span></div>
+    <div id="vt-res" style="margin-top:10px"></div>`;
+  const st = await api('video_text_status', { id }).catch(() => ({}));
+  if (!st.models) $('#vt-note', body).textContent = tr('The first time, the text reader is downloaded (about 30 MB).');
+  const listen = m => {
+    if (m.id !== id || !body.isConnected) return;
+    const n = $('#vt-note', body);
+    if (m.done || m.error) { $('#vt-go', body).disabled = false; n.textContent = tr(m.step).replace('{n}', (m.lines || []).length); if (m.lines) show(m.lines); }
+    else n.textContent = `${Math.round((m.progress || 0) * 100)}% · ${tr(m.step)}`;
+  };
+  S.listeners.ocr = (S.listeners.ocr || []).filter(f => f.vt !== 1).concat(Object.assign(listen, { vt: 1 }));
+  if (st.busy) { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); }
+  else if (st.lines) show(st.lines);
+  $('#vt-go', body).onclick = async () => { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); try { await call('read_video_text', { id }); } catch (e) { $('#vt-go', body).disabled = false; } };
 }
 
 // ---------- word sheet ----------

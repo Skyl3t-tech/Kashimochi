@@ -20,6 +20,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Everything about recording is in one menu next to the microphone: record a take, pitch lane, hear yourself, takes and Studio. It turns red while recording.
 - **Speed** (in the Mix menu): slow a song down to practise without changing its key. Takes are recorded at normal speed.
 
+**Lyrics from the video's picture**
+- Many videos show the lyrics on screen. Lyrics › **From the video's text** reads them, in the song's own script (romanisation and translations on screen are left out), with the time each line appears; then the timing is fitted to the singing when the transcription matches.
+- The text reader (PaddleOCR's models, about 30 MB) is downloaded the first time.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

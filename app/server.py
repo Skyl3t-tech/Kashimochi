@@ -2290,20 +2290,30 @@ class Api:
         with ThreadPoolExecutor(4) as ex:
             return list(ex.map(one, sites))
 
-    def use_lyrics(self, id, text, source="Pasted", page=""):
+    def use_lyrics(self, id, text, source="Pasted", page="", retime=False):
         t0 = time.time()
         try:
-            return self._use_lyrics(id, text, source, page)
+            return self._use_lyrics(id, text, source, page, retime)
         finally:
             print(f"use_lyrics {id}: {time.time() - t0:.2f}s")  # in the log, to see where saving an edit spends its time
 
-    def _use_lyrics(self, id, text, source, page):
+    def _use_lyrics(self, id, text, source, page, retime=False):
         lines = lyr.plain_to_lines(text)
         if not lines:
             raise UserError("There are no lyrics in that text.")
         timed = all(l["start"] is not None for l in lines)
         words = self.store.transcript(id)
-        if not timed and words:
+        if timed and retime and words:
+            # times read off the video say when a line is on screen; the singing inside that window is more exact
+            sung = lyr.align([{**l, "start": None, "end": None} for l in lines], words, fill=False)
+            n = 0
+            for l, a in zip(lines, sung):
+                if a["start"] is not None and l["start"] - 1.5 <= a["start"] <= max(l["end"] or 0, l["start"] + 8) + 0.5:
+                    l["start"], l["end"] = a["start"], a["end"]
+                    n += 1
+            if n:
+                source += " (timed from the singing)"
+        elif not timed and words:
             lines = lyr.align(lines, words)
             source += " (timed from the transcription)"
         elif not timed:
@@ -2345,6 +2355,55 @@ class Api:
         path = folder / (re.sub(r'[<>:"/\\|?*]', "_", s["title"])[:120] + f".{s.get('lang') or 'xx'}.srt")
         path.write_text(body, encoding="utf-8")
         return {"path": str(path)}
+
+    # ---------- lyrics burnt into the video
+
+    def _video_file(self, s):
+        if s and s.get("video"):
+            f = vid.VIDEOS / s["video"]
+            if f.exists():
+                return f
+        return None
+
+    def video_text_status(self, id):
+        import ocr
+        s = self.store.song(id)
+        job = getattr(self, "_ocr", {}).get(id)
+        return {"video": bool(self._video_file(s)), "models": ocr.have(s.get("lang")), "busy": bool(job and job.get("busy")),
+                "lines": job.get("lines") if job else None}
+
+    def read_video_text(self, id):
+        """Reads the lyrics shown in the song's video, in the background ("ocr" events);
+        the lines come back in the last event and from video_text_status."""
+        import ocr
+        s = self.store.song(id)
+        path = self._video_file(s)
+        if not path:
+            raise UserError("This song has no video to read.")
+        self._ocr = getattr(self, "_ocr", {})
+        if self._ocr.get(id, {}).get("busy"):
+            return True
+        job = self._ocr[id] = {"busy": True, "lines": None}
+        lang = s.get("lang") or ""
+
+        def work():
+            try:
+                if not ocr.have(lang):
+                    ocr.download(lang, lambda f: self.events.emit("ocr", id=id, progress=f * 0.1, step="Downloading the text reader…"))
+                t0 = time.time()
+                lines = ocr.read_video(path, lang, report=lambda f: self.events.emit(
+                    "ocr", id=id, progress=0.1 + f * 0.9, step="Reading the video…"))
+                print(f"ocr {id}: {len(lines)} lines in {time.time() - t0:.0f}s")
+                job["lines"] = lines
+                self.events.emit("ocr", id=id, done=True, lines=lines,
+                                 step="Read {n} lines from the video." if lines else "No lyrics found in the video's picture.")
+            except Exception as e:
+                traceback.print_exc()
+                self.events.emit("ocr", id=id, error=True, step=f"Couldn't read the video: {e}")
+            finally:
+                job["busy"] = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
 
     def lyrics_text(self, id, timed=False):
         lines = self.store.lines(id)

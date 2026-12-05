@@ -1106,5 +1106,16 @@
  "Final chorus": "最后副歌",
  "Interlude": "间奏",
  "Rap": "说唱",
- "Post-chorus": "后副歌"
+ "Post-chorus": "后副歌",
+ "From the video's text": "从视频里的文字",
+ "Video's text": "视频文字",
+ "No lyrics found in the video's picture.": "视频画面中没有找到歌词。",
+ "Check them below; the times are when each line shows, then fitted to the singing.": "请在下面检查；时间是每行出现的时间，再按歌声调整。",
+ "Put them below": "放到下面",
+ "Some videos show the lyrics on screen. Kashimochi can read them, in the song's own script, with the time each line appears.": "有些视频在画面上显示歌词。Kashimochi 可以按歌曲本身的文字读取，并记下每行出现的时间。",
+ "Read the video": "读取视频",
+ "The first time, the text reader is downloaded (about 30 MB).": "第一次会下载文字识别模型（约 30 MB）。",
+ "Reading the video…": "正在读取视频…",
+ "Downloading the text reader…": "正在下载文字识别模型…",
+ "Read {n} lines from the video.": "从视频读取了 {n} 行。"
 }

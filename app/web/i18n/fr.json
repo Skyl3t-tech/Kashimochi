@@ -1106,5 +1106,16 @@
  "Final chorus": "Refrain final",
  "Interlude": "Interlude",
  "Rap": "Rap",
- "Post-chorus": "Post-refrain"
+ "Post-chorus": "Post-refrain",
+ "From the video's text": "Depuis le texte de la vidéo",
+ "Video's text": "Texte de la vidéo",
+ "No lyrics found in the video's picture.": "Aucune parole trouvée dans l'image de la vidéo.",
+ "Check them below; the times are when each line shows, then fitted to the singing.": "Vérifiez-les ci-dessous ; les temps sont ceux où chaque ligne s'affiche, puis ajustés au chant.",
+ "Put them below": "Les mettre ci-dessous",
+ "Some videos show the lyrics on screen. Kashimochi can read them, in the song's own script, with the time each line appears.": "Certaines vidéos affichent les paroles à l'écran. Kashimochi peut les lire, dans l'écriture de la chanson, avec le moment où chaque ligne apparaît.",
+ "Read the video": "Lire la vidéo",
+ "The first time, the text reader is downloaded (about 30 MB).": "La première fois, le lecteur de texte est téléchargé (environ 30 Mo).",
+ "Reading the video…": "Lecture de la vidéo…",
+ "Downloading the text reader…": "Téléchargement du lecteur de texte…",
+ "Read {n} lines from the video.": "{n} lignes lues dans la vidéo."
 }
