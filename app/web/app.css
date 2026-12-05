@@ -730,3 +730,7 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 .vbox.sq-open .nx-card, .vbox.sq-open .up-next { right: calc(min(340px, 42%) + 30px); }
 .menu.sq-key .icon-btn { width: 36px; height: 36px; padding: 0; justify-content: center; background: var(--surface-2); font-size: 18px; }
 .menu.sq-key .btn { justify-content: center; padding: 8px 12px; }
+.sq-row { min-width: 0; }
+.sq-row .sq-t { overflow: hidden; }
+.sq-row .sq-t > b, .sq-row .sq-t > div { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sq-row .sq-t .nm-alt { display: inline; }
