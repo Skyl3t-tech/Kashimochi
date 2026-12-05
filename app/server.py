@@ -502,7 +502,7 @@ class Api:
                             forms[li] = L.word_forms(by_idx[li]["text"])
                         got = forms[li].get(w["lemma"])
                         if got:
-                            w["form"], w["kind"], w["how"] = got
+                            w["form"], w["kind"], w["how"], w["parts"] = got
             except Exception:
                 traceback.print_exc()
         try:
@@ -1325,15 +1325,15 @@ class Api:
                     clip = media.cut_clip(AUDIO / s["audio"], line["start"], line["end"], f"{song_id}-{line['idx']}.mp3")
                 except Exception:
                     clip = ""
-            form, fpos, how = (L.word_forms(line["text"]).get(lemma) if line else None) or (surface or lemma, "", "")
+            form, fpos, how, parts = (L.word_forms(line["text"]).get(lemma) if line else None) or (surface or lemma, "", "", "")
             pos = pos_kind(it.get("pos") or fpos or (entries[0]["pos"] if entries else ""))
             image = self.line_frame(song_id, line["idx"]) if line and s.get("video") else ""
             nid = self.store.x(
                 "INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, song_id, line_idx, "
-                "audio, tags, created, modified, kind, image, translation, form, form_how, fmt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,2)",
+                "audio, tags, created, modified, kind, image, translation, form, form_how, form_parts, fmt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,2)",
                 (deck_id, s["lang"], lemma, reading, meaning, pos, line["text"] if line else "",
                  L.romanize(line["text"]) if line else "", song_id, line["idx"] if line else None, clip,
-                 surface_tag(surface), time.time(), time.time(), "word", image, line.get("tr", "") if line else "", form, how))
+                 surface_tag(surface), time.time(), time.time(), "word", image, line.get("tr", "") if line else "", form, how, parts))
             self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
             added += 1
         self.events.emit("decks")
@@ -1393,9 +1393,9 @@ class Api:
         s = self.store.song(song_id)
         line = self.store.one("SELECT text FROM lines WHERE song_id = ? AND idx = ?", (song_id, line_idx)) if line_idx is not None else None
         if not s or not line:
-            return {"form": lemma, "pos": "", "how": ""}
-        form, pos, how = self.lang(s["lang"]).word_forms(line["text"]).get(lemma) or (lemma, "", "")
-        return {"form": form, "pos": pos, "how": how}
+            return {"form": lemma, "pos": "", "how": "", "parts": ""}
+        form, pos, how, parts = self.lang(s["lang"]).word_forms(line["text"]).get(lemma) or (lemma, "", "", "")
+        return {"form": form, "pos": pos, "how": how, "parts": parts}
 
     # ------------------------------------------------------------------ the card format: word as in the lyrics + dictionary form + type
     def format_status(self):
@@ -1412,7 +1412,7 @@ class Api:
         if got:
             return got
         surf = tag_surface(n.get("tags")) or n["lemma"]
-        return (surf, "", "")
+        return (surf, "", "", "")
 
     def format_preview(self, limit=4):
         """A few older cards as they are, and as they'd look in the new format."""
@@ -1420,8 +1420,8 @@ class Api:
                             "AND lang IN ('ko', 'ja') ORDER BY created DESC LIMIT ?", (limit,))
         out = []
         for n in rows:
-            form, pos, how = self._form_for(n)
-            out.append({"lang": n["lang"], "lemma": n["lemma"], "meaning": n["meaning"], "form": form, "pos": pos or pos_kind(n["pos"]), "how": how})
+            form, pos, how, parts = self._form_for(n)
+            out.append({"lang": n["lang"], "lemma": n["lemma"], "meaning": n["meaning"], "form": form, "pos": pos or pos_kind(n["pos"]), "how": how, "parts": parts})
         return out
 
     def format_update(self):
@@ -1429,10 +1429,10 @@ class Api:
         rows = self.store.q("SELECT * FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
                             "AND lang IN ('ko', 'ja')")
         for n in rows:
-            form, pos, how = self._form_for(n)
+            form, pos, how, parts = self._form_for(n)
             # the kind of word as used in the line, else the dictionary's, made plain; the old one is kept for Revert
-            self.store.x("UPDATE notes SET form = ?, form_how = ?, fmt = 2, fmt_pending = 1, pos_old = pos, pos = ?, pos_auto = 1 WHERE id = ?",
-                         (form, how, pos or pos_kind(n["pos"]), n["id"]))
+            self.store.x("UPDATE notes SET form = ?, form_how = ?, form_parts = ?, fmt = 2, fmt_pending = 1, pos_old = pos, pos = ?, pos_auto = 1 WHERE id = ?",
+                         (form, how, parts, pos or pos_kind(n["pos"]), n["id"]))
         self.events.emit("decks")
         return {"updated": len(rows)}
 
@@ -2446,6 +2446,14 @@ class Api:
             f.unlink(missing_ok=True)
         if sys.platform == "darwin" and not self.settings.get("setup_done") and not self.settings.get("ui_lang_set"):
             self.settings.update({"ui_lang": mac_ui_lang(), "ui_lang_set": True})  # there's no installer to ask on a Mac
+        def fill_parts():  # cards already in the new format: note Korean contractions (날 = 나 + 를) once
+            for n in self.store.q("SELECT id, lang, lemma, example FROM notes WHERE fmt >= 2 AND lang = 'ko' AND form_parts IS NULL AND COALESCE(example, '') != ''"):
+                try:
+                    got = self.lang("ko").word_forms(n["example"]).get(n["lemma"])
+                    self.store.x("UPDATE notes SET form_parts = ? WHERE id = ?", (got[3] if got else "", n["id"]))
+                except Exception:
+                    traceback.print_exc()
+        threading.Thread(target=fill_parts, daemon=True).start()
         if not self.settings.get("ja_readings_v2"):  # Japanese readings were improved (私 → わたし…): redo them once
             def redo():
                 for row in self.store.q("SELECT id FROM songs WHERE lang = 'ja' AND status = 'ready'"):

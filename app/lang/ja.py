@@ -123,7 +123,7 @@ class Japanese(Language):
                     how = "negative" if any(e.startswith(("な", "ぬ", "ず")) for e in ends) else how
             lemma = self.lemma_of(w)
             if lemma not in out:
-                out[lemma] = (form, kind, how)
+                out[lemma] = (form, kind, how, "")
         return out
 
     def romanize(self, text):

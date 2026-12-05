@@ -529,3 +529,6 @@ body.vfull-on { overflow: hidden; }
 .dict-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 14px; }
 .dict-sub b { font-size: 17px; }
 .dict-sub .wtype { margin-top: 0; }
+.contr { margin-top: 6px; font-size: 14px; color: var(--text-2); display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.dict-sub + .contr, .list-row .contr, .fmt-prev .contr { justify-content: flex-start; }
+.contr .tag.soft { background: var(--surface-2); color: var(--text-2); }

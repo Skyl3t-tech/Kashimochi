@@ -10,6 +10,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **Cards: the word as it is in the lyrics**
 - Korean and Japanese cards, the stand-out words list and the word window now show the word as it appears in the song (떨림, 만날, 探してる, 美しかった) with its dictionary form (떨리다, 만나다, 探す, 美しい) and its type: noun, verb, adjective, adverb… plus how it's used when that helps (noun form, past, negative…).
+- Korean contractions are explained: 날 = 나 + 를, 난 = 나 + 는, 내 = 나 + 의, 그건 = 그거 + 는, 뭘 = 뭐 + 를…
 - Review one kind of word at a time: Nouns, Verbs, Adjectives, Adverbs, Other words or Sentences, next to the deck choice. Decks can be filtered the same way.
 - Cards you already have can be updated to the new format from the Decks page, with a preview first. After updating, **Revert** puts them back as they were, **Save** keeps the new format. Your progress on each card doesn't change.
 

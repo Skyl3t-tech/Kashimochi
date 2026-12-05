@@ -709,7 +709,7 @@ async function drawWords() {
     <div class="word-list">${list.length ? list.map((w, i) => `${tab === 'picks' && i === picked.length && rest.length ? '<div class="section-title" style="margin:14px 8px 4px">More words from the song</div>' : ''}
       <div class="word-row" data-k="${esc(w.lemma)}">
         ${tab === 'picks' ? `<button class="check ${S.selected.has(w.lemma) ? 'on' : ''}">${icon('check', 15)}</button>` : ''}
-        <div style="min-width:0"><div class="w" lang="${d.song.lang}">${esc(w.form || w.lemma)}${w.form && w.form !== w.lemma ? ` <span class="w-dict">${esc(w.lemma)}</span>` : ''}${w.kind ? ` <span class="w-kind">${esc(POS_LABEL[posKind(w.kind)] || w.kind)}</span>` : ''}</div><div class="g notr" data-g="${esc(w.lemma)}"></div></div>
+        <div style="min-width:0"><div class="w" lang="${d.song.lang}">${esc(w.form || w.lemma)}${w.form && w.form !== w.lemma ? ` <span class="w-dict">${esc(w.lemma)}</span>` : ''}${w.kind ? ` <span class="w-kind">${esc(POS_LABEL[posKind(w.kind)] || w.kind)}</span>` : ''}${w.parts ? ` <span class="w-dict">${esc(w.parts.split(' = ')[0])}</span>` : ''}</div><div class="g notr" data-g="${esc(w.lemma)}"></div></div>
         <span class="n">${w.count > 1 ? `×${w.count}` : ''} ${w.status === 'ignored' ? '<span class="tag">ignored</span>' : ''}</span></div>`).join('') :
       `<div class="empty" style="padding:30px 10px">${tab === 'picks' ? 'You know every word here! 🎉' : 'None yet.'}</div>`}</div>
     ${tab === 'picks' && list.length ? `<div class="side-actions">
@@ -757,7 +757,7 @@ async function refreshWords() {
   const glosses = Object.fromEntries(S.song.words.map(w => [w.lemma, [w._gloss, w._reading]]));
   fresh.words.forEach(w => { if (glosses[w.lemma]) [w._gloss, w._reading] = glosses[w.lemma]; });
   S.song.words = fresh.words; S.song.song = fresh.song;
-  S.selected = new Set([...S.selected].filter(k => fresh.words.find(w => w.lemma === k && w.status === 'new')));
+  S.selected = new Set([...(S.selected || [])].filter(k => fresh.words.find(w => w.lemma === k && w.status === 'new')));
   if (S.song.song.kind === 'video') { S.song.wordMap = Object.fromEntries(S.song.words.map(w => [w.lemma, w])); drawVideoPane(); highlightVideoLine(true); return; }
   drawLyrics(); drawWords(); highlightNow(true);
 }
@@ -984,7 +984,7 @@ async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
       ${lemmas.length > 1 ? `<div class="chips" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="chip ${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
       <div class="dict-head"><span class="w" lang="${lang}">${esc(f && f.form ? f.form : k)}</span>${f && f.form && f.form !== k ? '' : `<span class="r">${esc(r.reading || '')}</span>`}
         <span class="spacer"></span>${statusTag(r.status)}</div>
-      ${f && (f.form !== k || f.pos) ? `<div class="dict-sub">${f.form !== k ? `<span class="faint">Dictionary form</span> <b lang="${lang}">${esc(k)}</b> <span class="faint">${esc(r.reading || '')}</span>` : ''}${typeChips(f.pos, f.how)}</div>` : ''}
+      ${f && (f.form !== k || f.pos || f.parts) ? `<div class="dict-sub">${f.form !== k ? `<span class="faint">Dictionary form</span> <b lang="${lang}">${esc(k)}</b> <span class="faint">${esc(r.reading || '')}</span>` : ''}${typeChips(f.pos, f.how)}</div>${contrLine(f.parts, lang)}` : ''}
       ${r.entries.length ? r.entries.map(e => `<div class="entry notr">${e.head !== k || e.reading ? `<div class="faint" lang="${lang}">${esc(e.head)}${e.reading && lang !== 'ko' ? ' · ' + esc(e.reading) : e.reading ? ' · ' + esc(e.reading) : ''}${e.pos ? ' · ' + esc(e.pos) : ''}</div>` : ''}
         <ol>${e.glosses.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>`).join('') :
         `<div class="entry muted">Not in the dictionary. You can still add it and write the meaning yourself.</div>`}
@@ -1027,13 +1027,13 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
     const r = await api('word', { lang, lemma: k, reading: hint || null });
     const li = lineIdx ?? w?.lines[0];
     const f = await api('word_form', { song_id: d.song.id, line_idx: li ?? null, lemma: k }).catch(() => ({}));
-    return { lemma: k, hint, reading: r.reading, meaning: r.entries[0] ? r.entries[0].glosses.slice(0, 3).join('; ') : '', line_idx: li, pos: f.pos || w?.pos || '', form: f.form || k, how: f.how || '', options: r.entries.slice(0, 8), picked: r.entries.length ? [0] : [] };
+    return { lemma: k, hint, reading: r.reading, meaning: r.entries[0] ? r.entries[0].glosses.slice(0, 3).join('; ') : '', line_idx: li, pos: f.pos || w?.pos || '', form: f.form || k, how: f.how || '', parts: f.parts || '', options: r.entries.slice(0, 8), picked: r.entries.length ? [0] : [] };
   }));
   const sh = sheet(`<h2>Add ${plural(rows.length, 'card')}</h2><p class="muted">Check the meanings. Each word gets the lyric line and its audio as an example.</p>
     <div class="row" style="margin:16px 0 6px"><div class="field" style="flex:1"><label>Deck</label><select class="input" id="deck">
       ${decks.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
     <div class="list" style="max-height:46vh;overflow-y:auto">${rows.map((r, i) => `<div class="list-row" style="align-items:flex-start">
-      <div style="width:170px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.form)}</div>${r.form !== r.lemma ? `<div class="faint" style="font-size:13px"><span lang="${lang}">${esc(r.lemma)}</span></div>` : ''}<div class="faint" style="font-size:13px">${esc(r.reading)}</div>${typeChips(r.pos, r.how)}</div>
+      <div style="width:170px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.form)}</div>${r.form !== r.lemma ? `<div class="faint" style="font-size:13px"><span lang="${lang}">${esc(r.lemma)}</span></div>` : ''}<div class="faint" style="font-size:13px">${esc(r.reading)}</div>${typeChips(r.pos, r.how)}${contrLine(r.parts, lang)}</div>
       <div style="flex:1" class="stack">
       ${r.options.length > 1 ? `<div class="faint" style="font-size:13px">${r.options.length} meanings — click to add or remove them:</div><div class="defs notr">${r.options.map((o, j) => `<button class="def ${r.picked.includes(j) ? 'on' : ''}" data-i="${i}" data-o="${j}"><span class="n">${j + 1}</span><span class="t">${esc(o.glosses.slice(0, 3).join('; '))}${o.pos ? ` <span class="faint">${esc(o.pos)}</span>` : ''}</span><span class="ck">${icon('check', 14)}</span></button>`).join('')}</div>` : ''}
       <textarea class="input notr" data-i="${i}" data-f="meaning" rows="${Math.max(1, r.picked.length)}" placeholder="Meaning" style="min-height:0;resize:vertical">${esc(r.meaning)}</textarea></div></div>`).join('')}</div>
@@ -1129,7 +1129,7 @@ function drawCard() {
   const ruby = rdg(lang, 'ruby') ? '' : 'no-ruby';
   let front = '';
   const nf = newFmt(note);
-  if (kind === 'recognition') front = nf ? `<div class="big-word" lang="${lang}">${esc(note.form)}</div>${typeChips(note.pos, note.form_how)}` : `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;
+  if (kind === 'recognition') front = nf ? `<div class="big-word" lang="${lang}">${esc(note.form)}</div>${typeChips(note.pos, note.form_how)}${contrLine(note.form_parts, lang)}` : `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;
   if (kind === 'production') front = `<div class="meaning notr">${esc(note.meaning)}</div>${nf ? typeChips(note.pos, note.form_how) : `<div class="faint">${esc(POS_LABEL[note.pos] || note.pos || '')}</div>`}`;
   if (kind === 'listening') front = `<button class="icon-btn filled" id="rv-play" style="width:84px;height:84px">${icon('speaker', 34)}</button><div class="muted" style="margin-top:12px">What word do you hear?</div>`;
   if (kind === 'cloze') {
@@ -1146,7 +1146,7 @@ function drawCard() {
     <div class="example-ro">${esc(note.reading || '')}</div><div class="meaning notr">${esc(note.meaning || note.translation || '')}</div>
     ${kind === 'sentence' && note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:220px">` : ''}
     ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}` :
-    nf ? `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.form)}</div>${kind === 'production' ? '' : typeChips(note.pos, note.form_how)}`}${dictLine(note) || `<div class="reading">${esc(note.reading || '')}</div>`}
+    nf ? `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.form)}</div>${kind === 'production' ? '' : typeChips(note.pos, note.form_how) + contrLine(note.form_parts, lang)}`}${kind === 'production' ? contrLine(note.form_parts, lang) : ''}${dictLine(note) || `<div class="reading">${esc(note.reading || '')}</div>`}
     <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:14px">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
     ${kind !== 'cloze' && note.example ? `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, false)}</div><div class="example-ro">${esc(note.example_reading || '')}</div>` : ''}
     ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}` :
@@ -1366,7 +1366,7 @@ async function formatSheet(box) {
   const sh = sheet(`<h2>Update your cards to the new format?</h2><p class="muted">The word as it is in the lyrics comes first, with its dictionary form and its type (noun, verb, adjective…). The type also lets you review one kind of word at a time.</p>
     <table class="table fmt-prev"><thead><tr><th>Now</th><th>New format</th></tr></thead><tbody>${ex.map(n => `<tr>
       <td><div class="word" lang="${n.lang}">${esc(n.lemma)}</div><div class="faint notr" style="font-size:13px">${esc(n.meaning)}</div></td>
-      <td><div class="word" lang="${n.lang}">${esc(n.form)}</div>${n.form !== n.lemma ? `<div class="faint" style="font-size:13px"><span>Dictionary form</span> <span lang="${n.lang}">${esc(n.lemma)}</span></div>` : ''}${typeChips(n.pos, n.how)}</td></tr>`).join('')}</tbody></table>
+      <td><div class="word" lang="${n.lang}">${esc(n.form)}</div>${n.form !== n.lemma ? `<div class="faint" style="font-size:13px"><span>Dictionary form</span> <span lang="${n.lang}">${esc(n.lemma)}</span></div>` : ''}${typeChips(n.pos, n.how)}${contrLine(n.parts, n.lang)}</td></tr>`).join('')}</tbody></table>
     <div class="faint" style="font-size:13px;margin-top:10px">Your progress on each card stays the same. After updating, you can revert it if you don't like it.</div>
     <div class="actions"><button class="btn" data-close>Not now</button><button class="btn primary" id="fmt-go">Update my cards</button></div>`, { wide: true });
   $('#fmt-go', sh.el).onclick = async () => { const r = await call('format_update'); sh.close(); toast(`${plural(r.updated, 'card')} updated.`); formatBanner(box); };
@@ -1719,6 +1719,8 @@ const newFmt = n => n && n.kind !== 'sentence' && n.fmt >= 2 && n.form;
 // "Verb · past" chips for a word
 const posKind = p => { p = (p || '').toLowerCase(); return ['na-adjective', 'pronoun', 'adverb', 'adjective', 'auxiliary', 'verb', 'noun', 'determiner', 'name'].find(k => p.includes(k)) || p.split(',')[0].trim(); };
 const typeChips = (pos, how) => (pos = posKind(pos)) || how ? `<span class="wtype">${pos ? `<span class="tag">${esc(POS_LABEL[pos] || pos)}</span>` : ''}${how ? `<span class="tag soft">${esc(HOW_LABEL[how] || how)}</span>` : ''}</span>` : '';
+// Korean words written together with their particle: 날 = 나 + 를
+const contrLine = (parts, lang = 'ko') => parts ? `<div class="contr"><span class="tag soft">Contraction</span> <span lang="${lang}">${esc(parts)}</span></div>` : '';
 // the dictionary form under a word, when it's written differently in the lyrics
 const dictLine = n => n.form && n.form !== n.lemma ? `<div class="dict-form"><span class="faint">Dictionary form</span> <b lang="${n.lang}">${esc(n.lemma)}</b>${n.reading ? ` <span class="faint">${esc(n.reading)}</span>` : ''}</div>` : '';
 const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];

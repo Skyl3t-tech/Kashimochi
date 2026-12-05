@@ -42,7 +42,7 @@ class Language:
         out = {}
         for sg in self.analyze(text):
             for w in sg.get("w") or []:
-                out.setdefault(w["k"], (w["k"] if w["k"] in sg["t"] else sg["t"], w.get("p", ""), ""))
+                out.setdefault(w["k"], (w["k"] if w["k"] in sg["t"] else sg["t"], w.get("p", ""), "", ""))
         return out
 
     def romanize(self, text):

@@ -57,7 +57,7 @@ class Store:
                "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT"),
                          # the word as it is in the lyrics, and how (e.g. "noun form"); fmt 2 shows them, fmt 1 is the older lemma-only card;
                          # fmt_pending marks cards just updated (until kept or reverted), pos_auto a part of speech filled in by that update
-                         ("form", "TEXT"), ("form_how", "TEXT"), ("fmt", "INTEGER DEFAULT 1"), ("fmt_pending", "INTEGER"), ("pos_auto", "INTEGER"), ("pos_old", "TEXT")],
+                         ("form", "TEXT"), ("form_how", "TEXT"), ("form_parts", "TEXT"), ("fmt", "INTEGER DEFAULT 1"), ("fmt_pending", "INTEGER"), ("pos_auto", "INTEGER"), ("pos_old", "TEXT")],
                "cards": [("buried", "TEXT")]}
         for table, cols in add.items():
             have = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}

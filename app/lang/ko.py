@@ -121,9 +121,30 @@ class Korean(Language):
                     how = "describing form"  # 향한 맘, 예쁜 입술
                 elif any(t.tag == "EP" and t.form in ("었", "았", "였", "ㅆ") for t in tags):
                     how = "past"
+            parts = self._contraction(text, tokens, start, end, word_end)
             if lemma not in out and self.in_script(form):
-                out[lemma] = (form, pos, how)
+                out[lemma] = (form, pos, how, parts)
         return out
+
+    @staticmethod
+    def _contraction(text, tokens, start, end, word_end):
+        """A word written together with its particle, e.g. 날 = 나 + 를, 그건 = 그거 + 은, 내 = 나 + 의, 내가 = 나 + 가."""
+        word = next((t for t in tokens if t.start == start and not t.tag.startswith(("J", "E", "S"))), None)
+        if word is None or word.tag not in ("NP", "NNG", "NNB", "NNP"):
+            return ""
+        parts = [t for t in tokens if t.tag.startswith("J") and start <= t.start < word_end]
+        if not parts:
+            return ""
+        p = parts[0]
+        written = text[start:start + word.len]
+        squeezed = p.start < start + word.len  # the particle is inside the word's last syllable (날, 그건, 내)
+        if not squeezed and written == word.form:
+            return ""  # written in full (너를, 나의): nothing to explain
+        last = word.form[-1]
+        coda = 0xAC00 <= ord(last) <= 0xD7A3 and (ord(last) - 0xAC00) % 28 != 0
+        full = {"ᆯ": "을" if coda else "를", "ᆫ": "은" if coda else "는"}.get(p.form, p.form)
+        joined = text[start:p.start + max(p.len, 1)] if squeezed else text[start:p.start + p.len]
+        return f"{word.form} + {full} = {joined}"
 
     def romanize(self, text):
         return romanize_hangul(text)
