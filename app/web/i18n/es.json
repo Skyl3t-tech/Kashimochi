@@ -840,5 +840,15 @@
  "Sing or speak: the bar moves with your voice": "Canta o habla: la barra se mueve con tu voz",
  "The chosen microphone isn't available: using the default one.": "El micrófono elegido no está disponible: se usa el predeterminado.",
  "Delay when hearing yourself: about {n} ms": "Retraso al escucharte: unos {n} ms",
- "Remove the music adds some": "Quitar la música añade algo"
+ "Remove the music adds some": "Quitar la música añade algo",
+ "Pitch and score (P): the notes to sing and where your voice is": "Tono y puntuación (P): las notas que cantar y dónde está tu voz",
+ "Score": "Puntuación",
+ "Amazing!": "¡Increíble!",
+ "Great singing!": "¡Muy bien cantado!",
+ "Nice!": "¡Bien!",
+ "Keep practising!": "¡Sigue practicando!",
+ "You sang {n}% of the melody in tune.": "Cantaste afinado el {n} % de la melodía.",
+ "Your best: {n}.": "Tu récord: {n}.",
+ "Your best so far!": "¡Tu mejor puntuación!",
+ "Sing again": "Cantar otra vez"
 }

@@ -840,5 +840,15 @@
  "Sing or speak: the bar moves with your voice": "唱歌或說話：條會隨你的聲音移動",
  "The chosen microphone isn't available: using the default one.": "所選麥克風無法使用：改用預設麥克風。",
  "Delay when hearing yourself: about {n} ms": "聽到自己的延遲：約 {n} 毫秒",
- "Remove the music adds some": "去掉音樂會增加一些"
+ "Remove the music adds some": "去掉音樂會增加一些",
+ "Pitch and score (P): the notes to sing and where your voice is": "音準與得分 (P)：要唱的音和你的聲音位置",
+ "Score": "得分",
+ "Amazing!": "太棒了！",
+ "Great singing!": "唱得很好！",
+ "Nice!": "不錯！",
+ "Keep practising!": "繼續練習！",
+ "You sang {n}% of the melody in tune.": "你唱準了 {n}% 的旋律。",
+ "Your best: {n}.": "你的最佳：{n}。",
+ "Your best so far!": "新的最佳成績！",
+ "Sing again": "再唱一次"
 }

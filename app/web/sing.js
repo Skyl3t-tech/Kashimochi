@@ -143,6 +143,7 @@ async function pageSing({ id }) {
         <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
         <div class="sing-break" id="s-break" hidden><span class="faint">${icon('music', 16)}</span><div class="bar"><i></i></div><span class="mono" id="s-break-t"></span></div>
         <button class="btn tonal sing-skip" id="s-skip" hidden></button>
+        <canvas class="sing-pitch" id="s-pitch" hidden></canvas>
         <div class="sing-rec" id="s-recind" hidden><b>●</b> REC <span class="mono" id="s-rect">0:00</span></div>
         ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">
           <h2>Make the karaoke version</h2><p class="muted">Lyricards takes the singer's voice out and keeps the music. It's made once for this song.</p>
@@ -156,7 +157,8 @@ async function pageSing({ id }) {
         ${guideCtl(d)}${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
           <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('sliders')}</button></span>
-          <button class="icon-btn rec" id="s-rec" title="Record a take (R)" ${ready ? '' : 'disabled'}>${icon('record')}</button></span>
+          <button class="icon-btn rec" id="s-rec" title="Record a take (R)" ${ready ? '' : 'disabled'}>${icon('record')}</button>
+          <button class="icon-btn ${S.boot.settings.sing_pitch !== false ? 'on' : ''}" id="s-pt" title="Pitch and score (P): the notes to sing and where your voice is">${icon('chart')}</button></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
         ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
@@ -184,7 +186,9 @@ async function pageSing({ id }) {
   $('#v-ro').onclick = async () => { await setRdg(lang, 'ro', !rdg(lang, 'ro')); $('#v-ro').classList.toggle('on', rdg(lang, 'ro')); singLyrics(true); };
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
   p.onplay = p.onpause = () => { setIcon(); if (p.paused) { savePosition(true); takeStop(); } };
-  p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); };
+  p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); pitchRun(); };
+  $('#s-pt').onclick = () => { const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt').classList.toggle('on', on); };
+  pitchLoad(id);
   $('#s-mic').onclick = () => S.mic ? micOff() : micOn();
   $('#s-micset').onclick = e => { e.stopPropagation(); micPop(); };
   $('#s-rec').onclick = () => S.take ? takeStop() : takeStart();
@@ -198,7 +202,7 @@ async function pageSing({ id }) {
     singLyrics();
     savePosition();
   };
-  p.onended = () => takeStop();
+  p.onended = () => { takeStop(); pitchEnd(); };
   seek.oninput = () => { p.currentTime = seek.value / 1000 * (p.duration || s.duration); };
   setIcon();
   singLyrics(true);
@@ -226,6 +230,8 @@ function singLoop() {
   $('#s-title').hidden = !titleOn;
   // the last 3 seconds before a line that comes after a gap: ● ● ●, one goes out each second
   const left = gap ? gap.to - t : 0;
+  // the lyrics come in 5 seconds before the singing (at the start, and after a long break)
+  $('#vsub')?.classList.toggle('away', !!(gap && left > 5));
   const count = $('#s-count');
   count.hidden = !(gap && left <= 3 && left > 0);
   if (!count.hidden) {
@@ -274,6 +280,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') subSize(1);
   else if (k === 's' && !$('#s-skip')?.hidden) $('#s-skip').click();
   else if (k === 'm') $('#s-mic')?.click();
+  else if (k === 'p') $('#s-pt')?.click();
   else if (k === 'r') $('#s-rec')?.click();
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
@@ -505,4 +512,107 @@ async function drawMicSettings() {
   $('#ms-mon').onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
   $('#ms-echo').oninput = e => { $('#ms-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
   $('#ms-vol').oninput = e => { $('#ms-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
+}
+
+// ---------------------------------------------------------------- pitch and score
+// The singer's melody (worked out once by the app from the separated voice) scrolls as notes; your voice, heard
+// through the microphone, is the dot. A note counts as sung when you're within a semitone of it, in any octave
+// (so anyone can sing along with any singer). The score is the share of the melody you sang.
+const PT = { ref: null, notes: [], trail: [] };
+async function pitchLoad(id) {
+  PT.ref = null; PT.notes = []; PT.trail = []; PT.id = id; pitchRun();
+  try { const r = await api('pitch', { id }); if (PT.id !== id || !r) return; PT.ref = r; PT.notes = notesOf(r); PT.voiced = r.frames.filter(Boolean).length; }
+  catch (e) { }
+}
+function pitchRun() { PT.run = { hits: 0, ref: 0, last: -1 }; PT.hitAt = new Uint8Array(PT.ref ? PT.ref.frames.length : 0); }
+function notesOf(ref) {
+  const f = ref.frames, out = []; let cur = null;
+  for (let i = 0; i < f.length; i++) {
+    const v = f[i] / 10;
+    if (!v) { cur = null; continue; }
+    if (cur && Math.abs(v - cur.m) < 0.7) { cur.i1 = i; cur.sum += v; cur.n++; cur.m = cur.sum / cur.n; }
+    else { cur = { i0: i, i1: i, sum: v, n: 1, m: v }; out.push(cur); }
+  }
+  return out.filter(n => n.i1 - n.i0 >= 3).map(n => ({ i0: n.i0, i1: n.i1, m: Math.round(n.m) }));
+}
+// YIN on the microphone (brought down to about 16 kHz): the note being sung, or 0
+function detectPitch(buf, rate) {
+  const ds = Math.max(1, Math.round(rate / 16000)), sr = rate / ds, n = Math.floor(buf.length / ds);
+  const x = PT.x && PT.x.length === n ? PT.x : (PT.x = new Float32Array(n));
+  let e = 0;
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < ds; k++) s += buf[i * ds + k]; x[i] = s / ds; e += x[i] * x[i]; }
+  if (Math.sqrt(e / n) < 0.008) return 0;
+  const tmin = Math.floor(sr / 1000), tmax = Math.min(Math.floor(sr / 70), Math.floor(n / 2)), W = n - tmax;
+  const dn = PT.dn && PT.dn.length === tmax + 2 ? PT.dn : (PT.dn = new Float32Array(tmax + 2));
+  let cum = 0; dn[0] = 1;
+  for (let t = 1; t <= tmax; t++) { let s = 0; for (let i = 0; i < W; i++) { const v = x[i] - x[i + t]; s += v * v; } cum += s; dn[t] = cum ? s * t / cum : 1; }
+  let tau = -1;
+  for (let t = tmin; t < tmax; t++) if (dn[t] < 0.15) { while (t + 1 < tmax && dn[t + 1] < dn[t]) t++; tau = t; break; }
+  if (tau < 1) return 0;
+  const y0 = dn[tau - 1], y1 = dn[tau], y2 = dn[tau + 1], den = y0 - 2 * y1 + y2;
+  const tt = den ? tau + 0.5 * (y0 - y2) / den : tau;
+  return tt > 0 ? 69 + 12 * Math.log2(sr / tt / 440) : 0;
+}
+function pitchLoop() {
+  requestAnimationFrame(pitchLoop);
+  const cv = document.getElementById('s-pitch');
+  const show = S.page === 'sing' && cv && PT.ref && S.mic && S.boot.settings.sing_pitch !== false;
+  if (cv) cv.hidden = !show;
+  if (!show) return;
+  const p = player(), hop = PT.ref.hop, t = p.currentTime - (S.song.song.sync || 0);
+  const key = S.song.stems_key ? (S.song.karaoke?.key || 0) : 0;
+  const refAt = i => { const v = PT.ref.frames[i]; return v ? v / 10 + key : 0; };
+  const idx = Math.round(t / hop), ref = refAt(idx);
+  // your voice, brought to the octave of the melody
+  S.mic.analyser.getFloatTimeDomainData(S.mic.buf);
+  let me = detectPitch(S.mic.buf, S.mic.ctx.sampleRate);
+  const target = ref || PT.lastRef || 60;
+  if (me) me += 12 * Math.round((target - me) / 12);
+  if (ref) PT.lastRef = ref;
+  const hit = !!(ref && me && Math.abs(me - ref) <= 1);
+  if (!p.paused && idx !== PT.run.last && idx >= 0) {
+    PT.run.last = idx;
+    if (ref) { PT.run.ref++; if (hit) { PT.run.hits++; PT.hitAt[idx] = 1; } }
+    PT.trail.push({ t, m: me, hit });
+  }
+  PT.trail = PT.trail.filter(x => x.t > t - 2 && x.t <= t + 0.05);
+  // draw: 6 seconds, the playhead at a quarter
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const span = 6, x0 = W * 0.25, pps = W / span, tA = t - span * 0.25, tB = tA + span;
+  const vis = PT.notes.filter(n => n.i1 * hop >= tA && n.i0 * hop <= tB);
+  let lo = Math.min(...vis.map(n => n.m + key), (me || 99)), hi = Math.max(...vis.map(n => n.m + key), (me || 0));
+  if (!isFinite(lo) || !isFinite(hi) || lo > hi) { lo = (PT.lo ?? 55); hi = (PT.hi ?? 67); }
+  if (hi - lo < 12) { const mid = (hi + lo) / 2; lo = mid - 6; hi = mid + 6; }
+  PT.lo = PT.lo == null ? lo - 1 : PT.lo + (lo - 1 - PT.lo) * 0.08; PT.hi = PT.hi == null ? hi + 1 : PT.hi + (hi + 1 - PT.hi) * 0.08;
+  const y = m => 8 + (H - 16) * (1 - (m - PT.lo) / (PT.hi - PT.lo)), bh = Math.max(5, (H - 16) / (PT.hi - PT.lo) * 0.7);
+  const X = tt => x0 + (tt - t) * pps;
+  const fill = getComputedStyle(document.documentElement).getPropertyValue('--k-fill').trim() || '#ffd84d';
+  for (const n of vis) {
+    const m = n.m + key, yy = y(m) - bh / 2;
+    c.fillStyle = 'rgba(255,255,255,.28)'; roundRect(c, X(n.i0 * hop), yy, (n.i1 - n.i0 + 1) * hop * pps, bh, bh / 2); c.fill();
+    c.fillStyle = fill;  // the parts you sang
+    for (let i = n.i0; i <= n.i1; i++) if (PT.hitAt[i]) c.fillRect(X(i * hop), yy, hop * pps + 0.5, bh);
+  }
+  c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(x0 - 1, 0, 2, H);
+  for (const d of PT.trail) if (d.m) { c.fillStyle = d.hit ? '#3ddc84' : 'rgba(255,120,110,.85)'; c.beginPath(); c.arc(X(d.t), y(d.m), 2.6, 0, 7); c.fill(); }
+  if (me) { c.fillStyle = hit ? '#3ddc84' : '#ff786e'; c.beginPath(); c.arc(x0, y(me), 6, 0, 7); c.fill(); }
+  if (PT.run.ref > 25) {
+    c.font = '700 15px system-ui, sans-serif'; c.textAlign = 'right'; c.fillStyle = '#fff';
+    c.fillText(`${tr('Score')} ${Math.round(PT.run.hits / PT.run.ref * 100)}`, W - 14, 22);
+  }
+}
+function roundRect(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+requestAnimationFrame(pitchLoop);
+// the end of the song: the score, if you sang enough of it
+async function pitchEnd() {
+  const r = PT.run; if (!r || !PT.voiced || r.ref < PT.voiced * 0.3 || S.page !== 'sing') return;
+  const score = Math.round(r.hits / r.ref * 100), id = S.song.song.id;
+  const best = await api('save_score', { id, score }).catch(() => null);
+  const word = score >= 90 ? 'Amazing!' : score >= 75 ? 'Great singing!' : score >= 55 ? 'Nice!' : 'Keep practising!';
+  sheet(`<div style="text-align:center"><div class="faint">${esc(S.song.song.title)}</div><div class="score-big">${score}</div><h2>${tr(word)}</h2>
+    <p class="muted">${tr('You sang {n}% of the melody in tune.').replace('{n}', score)}${best != null && best > score ? ' ' + tr('Your best: {n}.').replace('{n}', Math.round(best)) : best != null && score >= best ? ' ' + tr('Your best so far!') : ''}</p></div>
+    <div class="actions"><button class="btn" data-close>Close</button><button class="btn primary" id="sc-again">${icon('replay', 18)} Sing again</button></div>`);
+  $('#sc-again').onclick = () => { $$('.scrim').forEach(x => x.remove()); player().currentTime = 0; pitchRun(); player().play(); };
 }

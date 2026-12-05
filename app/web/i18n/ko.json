@@ -840,5 +840,15 @@
  "Sing or speak: the bar moves with your voice": "노래하거나 말해 보세요: 목소리에 맞춰 막대가 움직입니다",
  "The chosen microphone isn't available: using the default one.": "선택한 마이크를 쓸 수 없어 기본 마이크를 사용합니다.",
  "Delay when hearing yourself: about {n} ms": "내 목소리가 들리기까지 지연: 약 {n} ms",
- "Remove the music adds some": "음악 제거를 켜면 조금 늘어납니다"
+ "Remove the music adds some": "음악 제거를 켜면 조금 늘어납니다",
+ "Pitch and score (P): the notes to sing and where your voice is": "음정과 점수 (P): 불러야 할 음과 내 목소리의 위치",
+ "Score": "점수",
+ "Amazing!": "놀라워요!",
+ "Great singing!": "정말 잘 불렀어요!",
+ "Nice!": "좋아요!",
+ "Keep practising!": "계속 연습해요!",
+ "You sang {n}% of the melody in tune.": "멜로디의 {n}%를 정확한 음정으로 불렀습니다.",
+ "Your best: {n}.": "최고 기록: {n}.",
+ "Your best so far!": "최고 기록 갱신!",
+ "Sing again": "다시 부르기"
 }

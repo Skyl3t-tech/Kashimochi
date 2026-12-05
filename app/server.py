@@ -997,6 +997,7 @@ class Api:
                 self.store.save_song(id, view="karaoke")
                 self.events.emit("kara", id=id, done=True)
                 self._queue_keys(id, [1, -1, 2, -2])  # the keys most often used, ready before they're asked for
+                threading.Thread(target=lambda: self.pitch(id), daemon=True).start()  # the melody, for the score
             except Exception as e:
                 stopped = self.kara.pop(id, {}).get("stopped")
                 for f in KARAOKE_DIR.glob(f"{id}.*"):
@@ -1275,6 +1276,36 @@ class Api:
             print("studio export failed:", err[-400:])
             raise UserError("Couldn't make the mix.")
         return {"path": str(out), "url": f"/media/takes/{out.name}"}
+
+    # ------------------------------------------------------------------ pitch: how well you sing the melody
+    def pitch(self, id):
+        """The singer's melody (from the separated voice), one MIDI note per 20 ms (x10, 0 = none). Made once."""
+        voice = KARAOKE_DIR / f"{id}.voice.m4a"
+        if not voice.exists():
+            return None
+        cache = KARAOKE_DIR / f"{id}.pitch.json"
+        if cache.exists() and cache.stat().st_mtime >= voice.stat().st_mtime:
+            try:
+                return json.loads(cache.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
+        import numpy as np
+        import pitch as P
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(voice), "-ac", "1", "-ar", str(P.SR),
+                            "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        m = P.track(np.frombuffer(p.stdout, np.float32))
+        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
+        cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        return out
+
+    def save_score(self, id, score):
+        """A finished song's score; returns the best one so far."""
+        s = self.store.song(id)
+        if not s:
+            return None
+        best = max(float(score or 0), float(s.get("best_score") or 0))
+        self.store.save_song(id, best_score=round(best, 1))
+        return best
 
     def stop_karaoke(self, id):
         if id in self.kara:
