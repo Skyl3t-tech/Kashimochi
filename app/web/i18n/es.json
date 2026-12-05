@@ -177,7 +177,7 @@
  "Jellyfin turned down the API key. Check it in Settings.": "Jellyfin rechazó la clave API. Revísala en Ajustes.",
  "Karaoke highlighting": "Resaltado karaoke",
  "Keep at least one card type.": "Deja al menos un tipo de tarjeta.",
- "Key": "Clave",
+ "Key": "Tono",
  "Key and region": "Clave y región",
  "Known": "Conocida",
  "known": "conocidas",
@@ -750,5 +750,8 @@
  "Download the voice separation model first (Settings › Clean vocals).": "Primero descarga el modelo de separación de voz (Ajustes › Voz limpia).",
  "This song has no sound yet.": "Esta canción aún no tiene sonido.",
  "Guide vocal": "Voz guía",
- "How much of the singer's voice to keep in Karaoke": "Cuánta voz del cantante conservar en Karaoke"
+ "How much of the singer's voice to keep in Karaoke": "Cuánta voz del cantante conservar en Karaoke",
+ "Sing higher or lower: changes the key of the music and the guide vocal": "Canta más agudo o más grave: cambia el tono de la música y de la voz guía",
+ "Couldn't change the key: {x}": "No se pudo cambiar el tono: {x}",
+ "Make the karaoke version first.": "Primero crea la versión karaoke."
 }

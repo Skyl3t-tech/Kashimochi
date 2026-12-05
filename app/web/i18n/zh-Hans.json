@@ -177,7 +177,7 @@
  "Jellyfin turned down the API key. Check it in Settings.": "Jellyfin 拒绝了该 API 密钥，请在设置中检查。",
  "Karaoke highlighting": "卡拉 OK 高亮",
  "Keep at least one card type.": "请至少保留一种卡片类型。",
- "Key": "密钥",
+ "Key": "调",
  "Key and region": "密钥和区域",
  "Known": "已认识",
  "known": "已认识",
@@ -750,5 +750,8 @@
  "Download the voice separation model first (Settings › Clean vocals).": "请先下载人声分离模型（设置 › 人声分离）。",
  "This song has no sound yet.": "这首歌还没有声音。",
  "Guide vocal": "引导人声",
- "How much of the singer's voice to keep in Karaoke": "卡拉OK中保留多少歌手的声音"
+ "How much of the singer's voice to keep in Karaoke": "卡拉OK中保留多少歌手的声音",
+ "Sing higher or lower: changes the key of the music and the guide vocal": "唱高一点或低一点：改变音乐和引导人声的调",
+ "Couldn't change the key: {x}": "无法变调：{x}",
+ "Make the karaoke version first.": "请先制作卡拉OK版本。"
 }

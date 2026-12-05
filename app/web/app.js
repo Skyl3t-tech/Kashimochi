@@ -545,14 +545,20 @@ const isClip = d => (d?.song?.kind || 'song') === 'video';
 const songClock = () => (S.song && !isClip(S.song) && S.page === 'song') ? player() : ($('#vv') || player());
 function loadSong(d, scrollFn) {
   const p = player(), vo = voiceEl();
-  const music = d.stems ? d.stems.music : d.audio, voice = d.stems ? d.stems.voice : '';
+  const st = (d.karaoke_view && d.stems_key) || d.stems;
+  const music = st ? st.music : d.audio, voice = st ? st.voice : '';
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) { applyMix(); return false; }
-  const same = p.dataset.song === d.song.id, t = same && !isNaN(p.currentTime) ? p.currentTime : null, playing = same && !p.paused;
+  const same = p.dataset.song === d.song.id, w = same && p._want;  // _want: a reload still on its way
+  const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
+  p._want = t == null ? null : { t, playing };
   if (voice) vo.src = media(voice); else { vo.pause(); vo.removeAttribute('src'); vo.load(); }
   if (t == null) { p.playbackRate = 1; resumeAt(p, d, scrollFn); }
-  else p.addEventListener('loadedmetadata', () => { p.currentTime = t; if (playing) p.play().catch(() => { }); }, { once: true });
+  else p.addEventListener('loadedmetadata', () => {
+    if (p.dataset.key !== key) return;
+    p._want = null; p.currentTime = t; if (playing) p.play().catch(() => { });
+  }, { once: true });
   applyMix();
   return true;
 }
@@ -561,6 +567,44 @@ function guideCtl(d) {
   const g = Math.round((S.boot.settings.guide_vocal ?? 0) * 100);
   return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${g}"><span class="mono faint guide-v">${g}%</span></span>`;
 }
+// Karaoke key: −6 to +6 semitones, each made once and kept
+const keyText = k => k > 0 ? `+${k}` : `${k}`;
+function keyCtl(d) {
+  const k = d.karaoke?.key || 0;
+  return `<span class="key-ctl" ${d.karaoke_view ? '' : 'hidden'} title="Sing higher or lower: changes the key of the music and the guide vocal"><span class="faint">Key</span><button class="icon-btn small key-dn" ${k <= -6 ? 'disabled' : ''}>−</button><span class="mono key-v">${keyText(k)}</span><button class="icon-btn small key-up" ${k >= 6 ? 'disabled' : ''}>+</button></span>`;
+}
+function showKey(k, busy) {
+  $$('.key-v').forEach(x => { x.textContent = keyText(k); x.classList.toggle('busy', !!busy); });
+  $$('.key-dn').forEach(x => x.disabled = k <= -6); $$('.key-up').forEach(x => x.disabled = k >= 6);
+}
+async function refreshStems(id) {
+  if (S.song?.song?.id !== id) return;
+  try {
+    const d = await api('song', { id });
+    if (S.song?.song?.id !== id) return;
+    S.song.stems = d.stems; S.song.stems_key = d.stems_key; S.song.karaoke = d.karaoke;
+    showKey(d.karaoke?.key || 0); loadSong(S.song);
+  } catch (e) { toast(e.message, 'bad'); }
+}
+let keyT;
+function bindKey() {
+  const step = n => () => {
+    const d = S.song, id = d.song.id, k = Math.max(-6, Math.min(6, (d.karaoke?.key || 0) + n));
+    d.karaoke.key = k; showKey(k, true);
+    clearTimeout(keyT); keyT = setTimeout(() => sendKey(id, k), 600);  // a few clicks in a row: only the last key is made
+  };
+  const sendKey = async (id, k) => {
+    try {
+      const r = await api('set_key', { id, semi: k });
+      if (r.ready) refreshStems(id);
+    } catch (e) { toast(e.message, 'bad'); showKey(k); }
+  };
+  $$('.key-dn').forEach(b => b.onclick = step(-1)); $$('.key-up').forEach(b => b.onclick = step(1));
+}
+S.listeners.key = [m => {
+  if (m.error) toast(m.error, 'bad');
+  if (S.song?.song?.id === m.id) refreshStems(m.id);
+}];
 let guideT;
 function bindGuide() {
   $$('.guide-range').forEach(r => r.oninput = () => {
@@ -672,7 +716,7 @@ async function pageSong({ id, preload }) {
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'} above the words">${rubyGlyph(s.lang)}</button>` : ''}
           ${syncCtl()}
           <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="roman" title="Romanization under each line"><span style="font-weight:700;font-size:13px">Aa</span></button>
-          ${guideCtl(data)}
+          ${guideCtl(data)}${keyCtl(data)}
         </div>` : ''}
       </div>
       <div class="side"><div class="card" id="words-card"></div></div>
@@ -854,7 +898,7 @@ function setupPlayer(d) {
   const lang = d.song.lang;
   const toggle = async (k, btn) => { await setRdg(lang, k, !rdg(lang, k)); btn.classList.toggle('on', rdg(lang, k)); $('#lyrics').classList.toggle('no-ruby', !rdg(lang, 'ruby')); if (k === 'ro') { drawLyrics(); highlightNow(true); } };
   if ($('#ruby')) $('#ruby').onclick = e => toggle('ruby', e.currentTarget);
-  bindSync(); bindGuide();
+  bindSync(); bindGuide(); bindKey();
   $('#roman').onclick = e => toggle('ro', e.currentTarget);
   setIcon();
 }

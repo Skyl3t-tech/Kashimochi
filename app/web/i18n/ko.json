@@ -750,5 +750,8 @@
  "Download the voice separation model first (Settings › Clean vocals).": "먼저 목소리 분리 모델을 다운로드하세요 (설정 › 보컬 분리).",
  "This song has no sound yet.": "이 노래에는 아직 소리가 없습니다.",
  "Guide vocal": "가이드 보컬",
- "How much of the singer's voice to keep in Karaoke": "노래방 모드에서 남길 가수 목소리의 양"
+ "How much of the singer's voice to keep in Karaoke": "노래방 모드에서 남길 가수 목소리의 양",
+ "Sing higher or lower: changes the key of the music and the guide vocal": "더 높게 또는 낮게 부르기: 음악과 가이드 보컬의 키를 바꿉니다",
+ "Couldn't change the key: {x}": "키를 바꿀 수 없습니다: {x}",
+ "Make the karaoke version first.": "먼저 노래방 버전을 만드세요."
 }

@@ -261,7 +261,7 @@ function pageVideo(data) {
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" ${data.karaoke_view ? 'hidden' : ''} id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
-          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>
+          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
@@ -407,7 +407,7 @@ function setupVideo(d) {
   vv.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
-  applySubLook(); bindSubDrag(); bindGuide();
+  applySubLook(); bindSubDrag(); bindGuide(); bindKey();
   $('#v-look').onclick = e => { e.stopPropagation(); lookPop(); };
   if ($('#v-kara')) $('#v-kara').onclick = async () => {
     const on = S.boot.settings.onscreen_lyrics !== 'karaoke';
@@ -545,9 +545,9 @@ function bindViewSwitch(id) {
     if (view === 'karaoke' && !d?.karaoke?.ready) return karaokeSheet(id);
     api('set_view', { id, view });
     d.song.view = view; d.karaoke_view = view === 'karaoke';
-    applyMix();
+    applyMix(); if ((view === 'video' || view === 'karaoke') === !!$('#vv') || !d.video) loadSong(d);
     $$('#view-sw button').forEach(x => x.classList.toggle('on', x === b));
-    $$('.guide-ctl').forEach(x => x.hidden = !d.karaoke_view);
+    $$('.guide-ctl, .key-ctl').forEach(x => x.hidden = !d.karaoke_view);
     const wantVideo = !!d.video && (view === 'video' || view === 'karaoke');
     if (wantVideo !== !!$('#vv')) return pageSong({ id, preload: d });
     if ($('#vv')) {  // same video page: karaoke lyrics on or off

@@ -750,5 +750,8 @@
  "Download the voice separation model first (Settings › Clean vocals).": "先に音声分離モデルをダウンロードしてください（設定 › ボーカル抽出）。",
  "This song has no sound yet.": "この曲にはまだ音声がありません。",
  "Guide vocal": "ガイドボーカル",
- "How much of the singer's voice to keep in Karaoke": "カラオケで残す歌手の声の量"
+ "How much of the singer's voice to keep in Karaoke": "カラオケで残す歌手の声の量",
+ "Sing higher or lower: changes the key of the music and the guide vocal": "高く・低く歌う：音楽とガイドボーカルのキーを変えます",
+ "Couldn't change the key: {x}": "キーを変更できませんでした：{x}",
+ "Make the karaoke version first.": "先にカラオケ版を作成してください。"
 }

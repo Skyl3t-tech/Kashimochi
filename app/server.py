@@ -498,6 +498,12 @@ class Api:
         if kara:
             # once made, the song plays from its two parts: the voice's volume makes it the original or the karaoke
             out["stems"] = {"music": f"/media/karaoke/{id}.m4a", "voice": f"/media/karaoke/{id}.voice.m4a"}
+            # Karaoke can be in another key (made once per key); Video and Audio stay in the song's own key
+            key = int(s.get("kara_key") or 0)
+            if key and self._key_ready(id, key):
+                tag = self._key_tag(key)
+                out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a", "voice": f"/media/karaoke/{id}{tag}.voice.m4a"}
+        out["karaoke"]["key"] = int(s.get("kara_key") or 0) if kara else 0
         out["karaoke_view"] = bool(kara) and s.get("view") == "karaoke"
         out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
@@ -986,6 +992,74 @@ class Api:
                 self.events.emit("kara", id=id, stopped=True) if stopped else self.events.emit("kara", id=id, error=f"Couldn't make the karaoke version: {e}")
         threading.Thread(target=work, daemon=True).start()
         return True
+
+    @staticmethod
+    def _key_tag(semi):
+        return f".k{'+' if semi > 0 else '-'}{abs(semi)}"
+
+    def _key_ready(self, sid, semi):
+        base = KARAOKE_DIR / f"{sid}.m4a"
+        files = [KARAOKE_DIR / f"{sid}{self._key_tag(semi)}{x}.m4a" for x in ("", ".voice")]
+        return base.exists() and all(f.exists() and f.stat().st_mtime >= base.stat().st_mtime for f in files)
+
+    def _shift(self, src, out, semi):
+        """The same sound, semi semitones higher or lower, at the same speed."""
+        ratio = 2 ** (semi / 12)
+        ff = media.tool("ffmpeg")
+        tries = [f"rubberband=pitch={ratio:.6f}:formant=preserved",
+                 f"asetrate=44100*{ratio:.6f},aresample=44100,atempo={1 / ratio:.6f}"]
+        for af in tries:
+            code, _, err = media.run([ff, "-v", "error", "-nostdin", "-y", "-i", str(src), "-af", af,
+                                      "-ar", "44100", "-c:a", "aac", "-b:a", "192k", str(out)], timeout=900)
+            if code == 0 and out.exists():
+                return
+            print("key change:", af.split("=")[0], err[-200:])
+        out.unlink(missing_ok=True)
+        raise RuntimeError("ffmpeg couldn't change the key")
+
+    def set_key(self, id, semi):
+        """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept."""
+        semi = max(-6, min(6, int(semi)))
+        s = self.store.song(id)
+        if not s or not self._karaoke_ready(id, s):
+            raise UserError("Make the karaoke version first.")
+        if semi == 0 or self._key_ready(id, semi):
+            self.store.save_song(id, kara_key=semi)
+            return {"ready": True, "key": semi}
+        job = f"{id}|key"
+        if job in self.kara:
+            self.kara[job]["want"] = semi
+            return {"ready": False, "key": semi}
+        self.kara[job] = {"want": semi}
+
+        def work():
+            want = semi
+            while True:
+                tag = self._key_tag(want)
+                try:
+                    for x in ("", ".voice"):
+                        tmp = KARAOKE_DIR / f"{id}{tag}{x}.part.m4a"
+                        self._shift(KARAOKE_DIR / f"{id}{x}.m4a", tmp, want)
+                        os.replace(tmp, KARAOKE_DIR / f"{id}{tag}{x}.m4a")
+                    err = None
+                except Exception as e:
+                    for f in KARAOKE_DIR.glob(f"{id}{tag}*"):
+                        f.unlink(missing_ok=True)
+                    err = f"Couldn't change the key: {e}"
+                latest = self.kara[job]["want"]
+                if latest != want and latest != 0 and not self._key_ready(id, latest):
+                    want = latest  # asked for another key meanwhile: make that one
+                    continue
+                self.kara.pop(job, None)
+                if err:
+                    self.events.emit("key", id=id, key=want, error=err)
+                else:
+                    if latest == want or latest == 0 or self._key_ready(id, latest):
+                        self.store.save_song(id, kara_key=latest)
+                    self.events.emit("key", id=id, key=latest, done=True)
+                return
+        threading.Thread(target=work, daemon=True).start()
+        return {"ready": False, "key": semi}
 
     def stop_karaoke(self, id):
         if id in self.kara:

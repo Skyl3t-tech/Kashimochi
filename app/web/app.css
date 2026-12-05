@@ -536,3 +536,8 @@ body.vfull-on { overflow: hidden; }
 .guide-ctl[hidden] { display: none; }
 .guide-ctl input[type=range] { width: 110px; flex: none; order: 0; margin: 0; }
 .vcontrols .guide-ctl input[type=range] { width: 110px; flex: none; order: 0; margin: 0; }
+.key-ctl { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; padding: 0 6px; }
+.key-ctl[hidden] { display: none; }
+.key-ctl .key-v { min-width: 2.2em; text-align: center; }
+.key-ctl .key-v.busy { opacity: .45; animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .3; } to { opacity: .8; } }
