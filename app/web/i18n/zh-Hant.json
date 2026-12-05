@@ -850,5 +850,6 @@
  "You sang {n}% of the melody in tune.": "你唱準了 {n}% 的旋律。",
  "Your best: {n}.": "你的最佳：{n}。",
  "Your best so far!": "新的最佳成績！",
- "Sing again": "再唱一次"
+ "Sing again": "再唱一次",
+ "It shows up ready to sing once its lyrics and karaoke version are done.": "歌詞和卡拉OK版本完成後即可演唱。"
 }

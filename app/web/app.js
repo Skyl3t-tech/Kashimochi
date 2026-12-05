@@ -180,6 +180,7 @@ function connectEvents() {
     if (m.type === 'song') onSongEvent(m);
     if (m.type === 'songs' && S.page === 'library') loadSongs().then(drawSongGrid);
     if (m.type === 'songs' && S.page === 'home') pageHome();
+    if (m.type === 'songs' && S.page === 'karaoke') loadSongs().then(() => S.kdraw && S.kdraw());
     if (m.type === 'decks') refreshBadge();
     if (m.type === 'lrclib' && S.song && S.song.song.id === m.id)
       toast('Synced lyrics for this song were found on LRCLIB.', '', { label: 'Have a look', run: () => lyricsSheet('lrclib') });
@@ -196,7 +197,7 @@ function onSongEvent(m) {
     if (step && m.step) step.textContent = m.step;
     if (bar && m.progress != null) { bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
     tickLive();
-    if (['ready', 'failed', 'stopped'].includes(m.status)) loadSongs().then(drawSongGrid);
+    if (['ready', 'failed', 'stopped'].includes(m.status)) loadSongs().then(() => { drawSongGrid(); if (S.page === 'karaoke' && S.kdraw) S.kdraw(); });
   }
   if (S.page === 'song' && S.params.id === m.id) {
     if (m.status === 'renamed' || m.status === 'duplicate') { go('song', { id: m.replaced_by }); return; }
@@ -381,7 +382,7 @@ function addFormHtml() {
     <div class="af-ask"></div></div>`;
 }
 // root: the element holding addFormHtml(); goBtn: the Add button; leave(): called before going elsewhere; added(r): after a song is added
-function bindAddForm(root, goBtn, { leave = () => {}, added = () => {} } = {}) {
+function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = {} } = {}) {
   let lang = 'auto', kind = 'detect';
   const q = sel => $(sel, root), url_ = q('.af-url');
   const desc = { detect: 'Checks the link first. If it looks like a regular video, you can choose what to do with it', song: 'Downloads it and writes down the lyrics', video: 'Opens Make video clips: you mark the parts you want, and each becomes a clip to study' };
@@ -390,7 +391,7 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {} } = {}) {
   setKind(kind);
   bindChips(root, '.sl .chip', b => lang = b.dataset.lang);
   const asSong = async url => {
-    const r = await call('add_song', { url, lang }); if (!r) return;
+    const r = await call('add_song', { url, lang, ...extra }); if (!r) return;
     if (r.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
     else toast('Added. It will be ready in a few minutes.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
     url_.value = ''; q('.af-ask').innerHTML = '';
@@ -2045,7 +2046,7 @@ async function drawVocals() {
 S.listeners.vocals = [m => {
   if (S.vocKaraoke) {  // the model downloaded for a karaoke version: carry on with it (Clean vocals stays as it was)
     const id = S.vocKaraoke;
-    if (m.done) { S.vocKaraoke = null; call('make_karaoke', { id }); (S.karaWait || []).forEach(x => call('make_karaoke', { id: x })); S.karaWait = []; return; }
+    if (m.done) { S.vocKaraoke = null; if (id !== '-') call('make_karaoke', { id }); (S.karaWait || []).forEach(x => call('make_karaoke', { id: x })); S.karaWait = []; return; }
     if (m.error) { S.vocKaraoke = null; S.karaWait = []; const b = $('#kara-box'); if (b) b.innerHTML = ''; toast(m.step, 'bad'); return; }
     const e = $('#kara-eta'), f = $('#kara-fill'); if (f) f.style.width = Math.round((m.progress || 0) * 100) + '%';
     if (e) e.textContent = `${tr('Downloading the voice model…')} ${Math.round((m.progress || 0) * 100)}%${m.eta > 0 ? ' · ' + tr(etaWords(m.eta)) : ''}`;

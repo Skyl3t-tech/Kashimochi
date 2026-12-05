@@ -18,7 +18,8 @@ $$('#sec-sw button').forEach(b => b.onclick = () => {
 });
 
 // ---------------------------------------------------------------- the songs to sing
-function singable(s) { return (s.kind || 'song') !== 'video' && s.status === 'ready' && s.audio; }
+const songBusy = s => ['working', 'queued'].includes(s.status);
+function singable(s) { return (s.kind || 'song') !== 'video' && !String(s.id).startsWith('pending-x') && ((s.status === 'ready' && s.audio) || songBusy(s)); }
 function karaTile(s) {
   return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
     <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}
@@ -27,11 +28,13 @@ function karaTile(s) {
     <div class="meta">
       <div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${esc(s.title)}</div>
       <div class="artist notr">${esc(s.artist || '')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
-      <div class="foot"><span class="k-state">${karaState(s)}</span><span class="spacer"></span><span class="faint mono">${fmtTime(s.duration)}</span></div>
+      <div class="foot"><span class="k-state">${karaState(s)}</span><span class="spacer"></span><span class="faint mono">${s.duration ? fmtTime(s.duration) : ""}</span></div>
     </div></div>`;
 }
 // the card's karaoke state: ready, being made (with its progress), or a button that makes it
 function karaState(s, m) {
+  // still being downloaded and written down: the same progress as in the Library, then the karaoke version
+  if (songBusy(s)) return `<span class="k-busy"><span class="step ellipsis faint">${esc(s.step || 'Waiting…')}</span>${progressBar(s)}</span>`;
   if (s.kara) return `<span class="tag good">${tr('Ready to sing')}</span>`;
   const b = m || s.kara_busy;
   if (b) {
@@ -95,16 +98,22 @@ async function pageKaraoke() {
       `<div class="card empty" style="grid-column:1/-1"><div class="big">🎤</div>${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
     $$('#k-grid .k-tile').forEach(t => {
       const s = S.songs.find(x => x.id === t.dataset.id);
-      t.onclick = e => { if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
+      t.onclick = e => { if (songBusy(s)) return toast('It shows up ready to sing once its lyrics and karaoke version are done.'); if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
       t.oncontextmenu = e => { e.preventDefault(); karaTileMenu({ x: e.clientX, y: e.clientY }, s); };
     });
   };
+  S.kdraw = draw;
   $('#k-q').oninput = draw;
   $$('#k-f button').forEach(b => b.onclick = () => { f = b.dataset.f; $$('#k-f button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('#k-add').onclick = () => {
     const sh = sheet(`<h2>Add a song</h2><div id="k-addf">${addFormHtml()}</div>
       <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancel</button><button class="btn primary" id="k-add-go">${icon('plus', 18)} Add</button></div>`);
-    bindAddForm($('#k-addf'), $('#k-add-go'), { leave: () => sh.close?.(), added: () => { sh.close?.(); $('.scrim')?.remove(); toast('Added. It shows up here once its lyrics are ready.'); } });
+    // added from here: its karaoke version is made as soon as its lyrics are ready (the voice model first, if needed)
+    bindAddForm($('#k-addf'), $('#k-add-go'), { extra: { karaoke: true }, leave: () => sh.close?.(), added: async () => {
+      sh.close?.(); $('.scrim')?.remove();
+      await loadSongs(); draw();
+      try { const v = await api('vocals_status'); if (!v.have && !S.vocKaraoke) { S.vocKaraoke = '-'; api('download_vocal_model'); } } catch (e) { }  // '-': the app makes the version itself
+    } });
   };
   draw();
 }

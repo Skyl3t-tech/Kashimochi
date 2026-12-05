@@ -850,5 +850,6 @@
  "You sang {n}% of the melody in tune.": "メロディの {n}% を正しい音程で歌えました。",
  "Your best: {n}.": "自己ベスト：{n}。",
  "Your best so far!": "自己ベスト更新！",
- "Sing again": "もう一度歌う"
+ "Sing again": "もう一度歌う",
+ "It shows up ready to sing once its lyrics and karaoke version are done.": "歌詞とカラオケ版ができると歌えるようになります。"
 }

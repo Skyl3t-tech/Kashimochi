@@ -305,7 +305,7 @@ class Api:
         cache = {}
         return [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
 
-    def add_song(self, url, lang="auto", tags=None):
+    def add_song(self, url, lang="auto", tags=None, karaoke=False):
         url = (url or "").strip()
         if not re.match(r"^https?://", url):
             raise UserError("Paste a link that starts with http:// or https://")
@@ -315,9 +315,12 @@ class Api:
             sid = have[key]
             if tags:
                 self._add_tags(sid, tags)
+            if karaoke:
+                self._auto_karaoke(sid, force=True)
             return {"id": sid, "existing": True}
         tmp_id = "pending-" + secrets.token_hex(4)
         self.store.save_song(tmp_id, url=url, title=url, lang=lang, status="queued", tags=json.dumps(tags or [], ensure_ascii=False),
+                             auto_kara=1 if karaoke else 0,
                              step="Waiting to download..." if self.active else "Starting...")
         self.events.emit("songs")
         self.jobs.put(("song", tmp_id, {}))
@@ -676,6 +679,24 @@ class Api:
 
     def _done(self, sid):
         self.live.pop(sid, None)
+        self._auto_karaoke(sid)
+
+    def _auto_karaoke(self, sid, force=False):
+        """A song added from the Karaoke section gets its karaoke version as soon as it's ready."""
+        s = self.store.song(sid)
+        if not s or not (force or s.get("auto_kara")) or s.get("status") != "ready" or not s.get("audio"):
+            return
+        if not VOCAL_MODEL.exists():  # waits for the voice model (downloading)
+            if force:
+                self.store.save_song(sid, auto_kara=1)
+            return
+        self.store.save_song(sid, auto_kara=0)
+        if self._karaoke_ready(sid, s) or sid in self.kara:
+            return
+        try:
+            self.make_karaoke(sid)
+        except Exception as e:
+            print("auto karaoke:", e)
 
     def _queue_transcription(self, sid, model):
         with self.tcond:
@@ -773,13 +794,15 @@ class Api:
                 if existing and existing.get("status") == "ready":
                     if tags:
                         self._add_tags(real, tags)
+                    if s.get("auto_kara"):
+                        self._auto_karaoke(real, force=True)
                     self.store.delete_song(sid)
                     self.events.emit("songs")
                     self.events.emit("song", id=sid, status="duplicate", replaced_by=real)
                     return
                 self.store.delete_song(sid)
                 self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working",
-                                     tags=json.dumps(tags, ensure_ascii=False))
+                                     tags=json.dumps(tags, ensure_ascii=False), auto_kara=s.get("auto_kara") or 0)
                 self.events.emit("song", id=sid, status="renamed", replaced_by=real)
                 self.live[real] = self.live.pop(sid, {"started": time.time()})
                 sid = real
@@ -2913,6 +2936,8 @@ class Api:
                     raise RuntimeError("the download was damaged, try again")
                 part.replace(VOCAL_MODEL)
                 self.events.emit("vocals", done=True, step="The vocals model is ready.")
+                for r in self.store.q("SELECT id FROM songs WHERE auto_kara = 1 AND status = 'ready'"):
+                    self._auto_karaoke(r["id"])  # songs added from Karaoke that were waiting for the model
             except Exception as e:
                 part.unlink(missing_ok=True)
                 self.events.emit("vocals", error=True, step=f"Couldn't download the vocals model: {e}")

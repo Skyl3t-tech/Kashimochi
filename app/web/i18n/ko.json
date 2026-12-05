@@ -850,5 +850,6 @@
  "You sang {n}% of the melody in tune.": "멜로디의 {n}%를 정확한 음정으로 불렀습니다.",
  "Your best: {n}.": "최고 기록: {n}.",
  "Your best so far!": "최고 기록 갱신!",
- "Sing again": "다시 부르기"
+ "Sing again": "다시 부르기",
+ "It shows up ready to sing once its lyrics and karaoke version are done.": "가사와 노래방 버전이 완성되면 부를 수 있습니다."
 }
