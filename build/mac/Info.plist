@@ -13,7 +13,7 @@
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Lyricards records your voice for shadowing practice, so you can compare it with the original line.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Lyricards records your voice when you sing in Karaoke or practise shadowing.</string>
   <key>NSHumanReadableCopyright</key><string>Lyricards, free software under the GPL-3.0 licence</string>
 </dict>
 </plist>

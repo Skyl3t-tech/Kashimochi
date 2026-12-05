@@ -133,7 +133,7 @@ async function pageSing({ id }) {
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 style="font-size:26px">${esc(s.title)}</h1><div class="artist">${esc(s.artist || '')}</div></div>
       <div class="stack" style="align-items:flex-end;gap:10px"><div id="kara-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div>
+        <div class="row" style="gap:8px"><button class="btn tonal" id="s-takes" title="Your recorded takes of this song">${icon('record', 18)} Takes</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
@@ -143,6 +143,7 @@ async function pageSing({ id }) {
         <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
         <div class="sing-break" id="s-break" hidden><span class="faint">${icon('music', 16)}</span><div class="bar"><i></i></div><span class="mono" id="s-break-t"></span></div>
         <button class="btn tonal sing-skip" id="s-skip" hidden></button>
+        <div class="sing-rec" id="s-recind" hidden><b>●</b> REC <span class="mono" id="s-rect">0:00</span></div>
         ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">
           <h2>Make the karaoke version</h2><p class="muted">Lyricards takes the singer's voice out and keeps the music. It's made once for this song.</p>
           <button class="btn primary" id="sing-make">${icon('mic', 18)} Make it</button></div></div>`}
@@ -153,6 +154,9 @@ async function pageSing({ id }) {
         <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
         <input type="range" id="v-seek" min="0" max="1000" value="0">
         ${guideCtl(d)}${keyCtl(d)}
+        <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
+          <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('sliders')}</button></span>
+          <button class="icon-btn rec" id="s-rec" title="Record a take (R)" ${ready ? '' : 'disabled'}>${icon('record')}</button></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
         ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
@@ -179,7 +183,12 @@ async function pageSing({ id }) {
   if ($('#v-ruby')) $('#v-ruby').onclick = async () => { await setRdg(lang, 'ruby', !rdg(lang, 'ruby')); const on = rdg(lang, 'ruby'); $('#v-ruby').classList.toggle('on', on); $('#vsub').classList.toggle('no-ruby', !on); };
   $('#v-ro').onclick = async () => { await setRdg(lang, 'ro', !rdg(lang, 'ro')); $('#v-ro').classList.toggle('on', rdg(lang, 'ro')); singLyrics(true); };
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
-  p.onplay = p.onpause = () => { setIcon(); if (p.paused) savePosition(true); };
+  p.onplay = p.onpause = () => { setIcon(); if (p.paused) { savePosition(true); takeStop(); } };
+  p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); };
+  $('#s-mic').onclick = () => S.mic ? micOff() : micOn();
+  $('#s-micset').onclick = e => { e.stopPropagation(); micPop(); };
+  $('#s-rec').onclick = () => S.take ? takeStop() : takeStart();
+  $('#s-takes').onclick = () => takesSheet(id);
   p.ontimeupdate = () => {
     if (S.page !== 'sing') return;
     const dur = p.duration || s.duration || 1;
@@ -188,7 +197,7 @@ async function pageSing({ id }) {
     singLyrics();
     savePosition();
   };
-  p.onended = null;
+  p.onended = () => takeStop();
   seek.oninput = () => { p.currentTime = seek.value / 1000 * (p.duration || s.duration); };
   setIcon();
   singLyrics(true);
@@ -263,8 +272,162 @@ document.addEventListener('keydown', e => {
   else if (e.key === '-' || e.key === '_') subSize(-1);
   else if (e.key === '+' || e.key === '=') subSize(1);
   else if (k === 's' && !$('#s-skip')?.hidden) $('#s-skip').click();
+  else if (k === 'm') $('#s-mic')?.click();
+  else if (k === 'r') $('#s-rec')?.click();
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
   else return;
   e.stopImmediatePropagation();
 }, true);
+
+// ---------------------------------------------------------------- the microphone
+// Your voice goes through a small effects chain: dry + reverb + echo. You can hear it (with headphones: through
+// speakers the microphone hears them too), and a take records exactly that, then is mixed with the music.
+function micSettings() {
+  const st = S.boot.settings;
+  return { monitor: !!st.mic_monitor, echo: st.mic_echo ?? 0.3, clean: st.mic_clean ?? true, device: st.mic_device || '', vol: st.mic_vol ?? 1 };
+}
+function saveMic(v) {
+  Object.assign(S.boot.settings, v);
+  clearTimeout(S.micT); S.micT = setTimeout(() => api('settings_update', { values: v }).then(x => S.boot.settings = x).catch(() => { }), 400);
+}
+function impulse(ctx, secs = 2.2, decay = 2.6) {
+  const n = Math.round(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+  return b;
+}
+async function micOn() {
+  const ms = micSettings();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: ms.device ? { exact: ms.device } : undefined,
+      echoCancellation: ms.clean, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (e) { toast('No microphone available (or it was not allowed).', 'bad'); return false; }
+  micOff(true);
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const src = ctx.createMediaStreamSource(stream), input = ctx.createGain(), bus = ctx.createGain();
+  const rev = ctx.createConvolver(); rev.buffer = impulse(ctx);
+  const revGain = ctx.createGain(), delay = ctx.createDelay(1), fb = ctx.createGain(), echoGain = ctx.createGain();
+  delay.delayTime.value = 0.28; fb.gain.value = 0.32;
+  const analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  const monitor = ctx.createGain(), rec = ctx.createMediaStreamDestination();
+  src.connect(input); input.connect(analyser); input.connect(bus);
+  input.connect(rev); rev.connect(revGain); revGain.connect(bus);
+  input.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(echoGain); echoGain.connect(bus);
+  bus.connect(monitor); monitor.connect(ctx.destination); bus.connect(rec);
+  S.mic = { ctx, stream, input, revGain, echoGain, monitor, rec, analyser, buf: new Float32Array(2048) };
+  micApply();
+  $$('.mic-ctl').forEach(x => x.classList.add('on'));
+  return true;
+}
+function micApply() {
+  const m = S.mic; if (!m) return;
+  const ms = micSettings();
+  m.input.gain.value = ms.vol;
+  m.revGain.gain.value = 0.55 * ms.echo; m.echoGain.gain.value = 0.35 * ms.echo;
+  m.monitor.gain.value = ms.monitor ? 1 : 0;
+}
+function micOff(quiet) {
+  if (S.take) takeStop();
+  const m = S.mic; if (!m) return;
+  m.stream.getTracks().forEach(t => t.stop());
+  m.ctx.close().catch(() => { });
+  S.mic = null;
+  if (!quiet) $$('.mic-ctl').forEach(x => x.classList.remove('on'));
+}
+// the level of your voice, under the microphone button
+function micLoop() {
+  requestAnimationFrame(micLoop);
+  if (S.mic && S.page !== 'sing' && !S.take) return micOff();
+  const el = document.getElementById('s-level'); if (!el || !S.mic) return;
+  S.mic.analyser.getFloatTimeDomainData(S.mic.buf);
+  let peak = 0; for (const v of S.mic.buf) peak = Math.max(peak, Math.abs(v));
+  el.style.width = Math.min(100, Math.sqrt(peak) * 110).toFixed(0) + '%';
+  el.classList.toggle('hot', peak > 0.9);
+  if (S.take) { const t = (performance.now() - S.take.t0) / 1000; const x = document.getElementById('s-rect'); if (x) x.textContent = fmtTime(t); }
+}
+requestAnimationFrame(micLoop);
+async function micPop(refresh) {
+  const old = $('.mic-pop');
+  if (old && !refresh) { old.remove(); return; }
+  old?.remove();
+  const ms = micSettings();
+  let devs = [];
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) { }
+  const pop = document.createElement('div');
+  pop.className = 'vlook-pop mic-pop';
+  pop.innerHTML = `<label class="row" style="gap:10px;cursor:pointer"><input type="checkbox" id="mp-mon" ${ms.monitor ? 'checked' : ''}> <b>Hear yourself</b></label>
+    <div class="faint" style="margin:4px 0 0 26px">With headphones. Through speakers the microphone hears them too.</div>
+    <div class="t" style="margin-top:14px">Echo <span class="mono faint" id="mp-ev">${Math.round(ms.echo * 100)}%</span></div>
+    <input type="range" id="mp-echo" min="0" max="100" step="5" value="${Math.round(ms.echo * 100)}">
+    <div class="t" style="margin-top:12px">Microphone volume <span class="mono faint" id="mp-vv">${Math.round(ms.vol * 100)}%</span></div>
+    <input type="range" id="mp-vol" min="20" max="300" step="10" value="${Math.round(ms.vol * 100)}">
+    <label class="row" style="gap:10px;cursor:pointer;margin-top:12px"><input type="checkbox" id="mp-clean" ${ms.clean ? 'checked' : ''}> <b>Remove the music from the microphone</b></label>
+    <div class="faint" style="margin:4px 0 0 26px">For speakers. With headphones, turn it off for a cleaner voice.</div>
+    ${devs.length > 1 ? `<div class="t" style="margin-top:12px">Microphone</div><select class="input" id="mp-dev">${devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === ms.device ? 'selected' : ''}>${esc(d.label || 'Microphone ' + (i + 1))}</option>`).join('')}</select>` : ''}`;
+  $('.mic-wrap').appendChild(pop);
+  hydrate(pop);
+  $$('input[type=range]', pop).forEach(fillRange);
+  pop.onclick = e => e.stopPropagation();
+  $('#mp-mon', pop).onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
+  $('#mp-echo', pop).oninput = e => { $('#mp-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
+  $('#mp-vol', pop).oninput = e => { $('#mp-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
+  $('#mp-clean', pop).onchange = e => { saveMic({ mic_clean: e.target.checked }); if (S.mic && !S.take) micOn(); };
+  if ($('#mp-dev', pop)) $('#mp-dev', pop).onchange = e => { saveMic({ mic_device: e.target.value }); if (S.mic && !S.take) micOn(); };
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
+
+// ---------------------------------------------------------------- takes
+// A take records your voice (with its echo) from where the song is; it stops on pause, a jump or the end of the
+// song, and is then mixed with the music you sang over, in its key.
+async function takeStart() {
+  if (!S.mic && !(await micOn())) return;
+  const p = player(), m = S.mic;
+  const rec = new MediaRecorder(m.rec.stream), chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  S.take = { rec, chunks, id: S.song.song.id, starting: true, t0: performance.now() };
+  rec.onstart = () => {
+    S.take.start = p.currentTime; S.take.t0 = performance.now();
+    // how late your voice reaches the recording: the sound going out, plus the microphone coming in
+    S.take.offset = (m.ctx.baseLatency || 0) + (m.ctx.outputLatency || 0) + (m.stream.getAudioTracks()[0]?.getSettings().latency || 0.01);
+    S.take.starting = false;
+  };
+  rec.start(1000);
+  if (p.paused) await p.play().catch(() => { });
+  $('#s-rec')?.classList.add('on'); if ($('#s-recind')) $('#s-recind').hidden = false;
+}
+async function takeStop() {
+  const tk = S.take; if (!tk) return;
+  S.take = null;
+  $('#s-rec')?.classList.remove('on'); if ($('#s-recind')) $('#s-recind').hidden = true;
+  const dur = (performance.now() - tk.t0) / 1000;
+  if (tk.rec.state !== 'inactive') { const done = new Promise(r => tk.rec.onstop = r); tk.rec.stop(); await done; }
+  if (dur < 2 || tk.start == null) return toast('Too short to keep.');
+  const type = tk.rec.mimeType || 'audio/webm';
+  const blob = new Blob(tk.chunks, { type });
+  const ext = type.includes('mp4') ? '.m4a' : type.includes('ogg') ? '.ogg' : '.webm';
+  toast('Saving the take…');
+  try {
+    const token = await upload(new File([blob], 'take' + ext, { type }));
+    const t = await api('save_take', { id: tk.id, token, start: tk.start, offset: tk.offset, duration: dur });
+    toast('Take saved.', '', { label: 'Listen', run: () => takesSheet(tk.id, t.name) });
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function takesSheet(id, play) {
+  const list = await api('takes', { id });
+  const sh = sheet(`<h2>Your takes</h2>
+    ${list.length ? `<div class="takes">${list.map(t => `<div class="take" data-n="${esc(t.name)}">
+      <div class="row" style="gap:10px"><b>${esc(new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
+        ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
+        <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button><button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button></div>
+      <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>` :
+      `<p class="muted">No takes yet. Press the record button (or R) while singing: your voice is recorded with its echo, then mixed with the music.</p>`}
+    <div class="actions"><button class="btn primary" data-close>Close</button></div>`, { wide: true, onClose: () => $$('.take audio').forEach(a => a.pause()) });
+  $$('.take', sh.el).forEach(el => {
+    const t = list.find(x => x.name === el.dataset.n), a = $('audio', el);
+    a.onplay = () => { player().pause(); $$('.take audio', sh.el).forEach(x => x !== a && x.pause()); };
+    $('[data-show]', el).onclick = () => api('show_in_folder', { path: t.path });
+    $('[data-del]', el).onclick = async () => { if (await confirmSheet('Delete this take?', 'The recording is removed from your computer.', 'Delete', true)) { await call('delete_take', { name: t.name }); el.remove(); } };
+    if (t.name === play) a.play().catch(() => { });
+  });
+}

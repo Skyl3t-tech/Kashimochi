@@ -140,6 +140,7 @@ VOCAL_MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx/re
 VOCAL_MODEL_SHA256 = "0cbe651f535415c9d26a7bb614f7d322dd5a080fa0298f2e50f478030a994dce"
 VOCAL_MODEL_SIZE = 165612636
 VOCALS_DIR = DATA / "vocals"
+TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice alone, and a .json about it
 KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
 ORT_GPU = "onnxruntime-gpu==1.24.4"  # the last line of builds made for CUDA 12, like the transcription's libraries
 
@@ -1103,6 +1104,62 @@ class Api:
         self.key_want[id] = semi
         self._queue_keys(id, [semi] + near, first=True)
         return {"ready": False, "key": semi}
+
+    # ------------------------------------------------------------------ takes (your singing, recorded)
+    def save_take(self, id, token, start=0.0, offset=0.0, duration=0.0):
+        """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
+        offset: how late the voice reached the recording (sound out + microphone in), cut from its start."""
+        up = self.uploads.pop(token, None)
+        s = self.store.song(id)
+        if not up or not s:
+            raise UserError("The recording didn't arrive.")
+        src = Path(up["path"])
+        key = int(s.get("kara_key") or 0) if self._karaoke_ready(id, s) else 0
+        if self._karaoke_ready(id, s):
+            music = KARAOKE_DIR / (f"{id}{self._key_tag(key)}.m4a" if key and self._key_ready(id, key) else f"{id}.m4a")
+        else:
+            music = AUDIO / s["audio"]
+        TAKES_DIR.mkdir(parents=True, exist_ok=True)
+        name = f"{id}-{time.strftime('%Y%m%d-%H%M%S')}"
+        out, voice = TAKES_DIR / f"{name}.m4a", TAKES_DIR / f"{name}.voice{src.suffix or '.webm'}"
+        shutil.copyfile(src, voice)
+        src.unlink(missing_ok=True)
+        start, offset = max(0.0, float(start or 0)), max(0.0, min(1.0, float(offset or 0)))
+        graph = (f"[0:a]volume=0.85[m];[1:a]atrim=start={offset:.3f},asetpts=PTS-STARTPTS,volume=1.6[v];"
+                 "[m][v]amix=inputs=2:duration=shortest:normalize=0,alimiter=limit=0.95[out]")
+        code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-ss", f"{start:.3f}", "-i", str(music),
+                                  "-i", str(voice), "-filter_complex", graph, "-map", "[out]", "-c:a", "aac", "-b:a", "192k",
+                                  str(out)], timeout=600)
+        if code != 0 or not out.exists():
+            print("take failed:", err[-300:])
+            raise UserError("Couldn't save the take.")
+        dur = max(0.0, float(duration or 0) - offset)
+        meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start,
+                "duration": round(dur, 2), "key": key, "created": time.time(), "voice": voice.name}
+        (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        return self._take_out(meta)
+
+    def _take_out(self, m):
+        return {**m, "url": f"/media/takes/{m['name']}.m4a", "path": str(TAKES_DIR / f"{m['name']}.m4a")}
+
+    def takes(self, id=None):
+        """Your takes, newest first: all of them, or one song's."""
+        out = []
+        for f in TAKES_DIR.glob("*.json") if TAKES_DIR.exists() else []:
+            try:
+                m = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if (not id or m.get("song") == id) and (TAKES_DIR / f"{m['name']}.m4a").exists():
+                out.append(self._take_out(m))
+        return sorted(out, key=lambda m: -m.get("created", 0))
+
+    def delete_take(self, name):
+        if not re.fullmatch(r"[\w.\-]+", name or ""):
+            raise UserError("Not a take.")
+        for f in TAKES_DIR.glob(f"{name}.*"):
+            f.unlink(missing_ok=True)
+        return True
 
     def stop_karaoke(self, id):
         if id in self.kara:
@@ -3010,7 +3067,7 @@ class Handler(BaseHTTPRequestHandler):
                 path = self.api.local_files.get(name.split(".")[0])
                 return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
             base = {"audio": AUDIO, "clips": CLIPS, "covers": COVERS, "videos": vid.VIDEOS, "sources": vid.SOURCES,
-                    "frames": vid.FRAMES, "karaoke": KARAOKE_DIR}.get(kind)
+                    "frames": vid.FRAMES, "karaoke": KARAOKE_DIR, "takes": TAKES_DIR}.get(kind)
             if not base or "/" in name or "\\" in name or name.startswith("."):
                 return self._send(404, "not found", "text/plain")
             return self._file(base / name)

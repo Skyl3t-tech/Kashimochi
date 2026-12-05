@@ -584,3 +584,24 @@ body.vfull-on { overflow: hidden; }
 .k-bar { display: block; flex: 1; height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
 .k-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
 .k-tile .foot .spacer { flex: 0 0 4px; }
+/* microphone and takes */
+.mic-ctl { display: inline-flex; align-items: center; gap: 2px; }
+.mic-meter { width: 0; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; transition: width .2s; }
+.mic-ctl.on .mic-meter { width: 46px; margin: 0 4px; }
+.mic-meter i { display: block; height: 100%; width: 0; background: var(--good, #2bb673); }
+.mic-meter i.hot { background: var(--bad, #e5484d); }
+.mic-ctl.on #s-mic { background: var(--accent-2); color: var(--accent); }
+.mic-ctl:not(.on) #s-micset { display: none; }
+#s-rec { color: var(--bad, #e5484d); }
+#s-rec.on { background: var(--bad, #e5484d); color: #fff; animation: recpulse 1.2s ease-in-out infinite alternate; }
+@keyframes recpulse { from { box-shadow: 0 0 0 0 rgba(229,72,77,.5); } to { box-shadow: 0 0 0 6px rgba(229,72,77,0); } }
+.sing-rec { position: absolute; left: 18px; top: 18px; z-index: 2; background: rgba(0,0,0,.55); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+.sing-rec b { color: #ff5a5f; animation: sfade 1s ease-in-out infinite alternate; }
+.sing-rec[hidden] { display: none; }
+.mic-pop { width: 320px; }
+.takes { display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow: auto; margin-top: 8px; }
+.take { background: var(--surface-2); border-radius: 14px; padding: 10px 14px; }
+.take audio { width: 100%; margin-top: 6px; height: 36px; }
+.sing .vcontrols { gap: 4px; }
+.sing .vcontrols .guide-ctl input[type=range] { width: 84px; }
+.sing .vcontrols .guide-ctl, .sing .vcontrols .key-ctl { padding: 0 4px; }
