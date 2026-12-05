@@ -247,7 +247,7 @@ function pageVideo(data) {
     ${data.video ? `<div class="video-body">
       <div id="vstage">
         <div class="vbox" id="vbox">
-          <video id="vv" src="${media(data.video)}" preload="auto"></video>
+          <video id="vv" src="${media(data.video)}" preload="auto" ${isSong ? 'muted' : ''}></video>
           <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}" title="Drag to move the lyrics"></div>
         </div>
         <div class="vcontrols">
@@ -259,8 +259,9 @@ function pageVideo(data) {
           <input type="range" id="v-seek" min="0" max="1000" value="0">
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
-          ${data.karaoke_view ? '' : `<button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>`}
+          <button class="chip ${st.onscreen_lyrics === 'karaoke' ? 'on' : ''}" ${data.karaoke_view ? 'hidden' : ''} id="v-kara" title="Karaoke lyrics on the video: two staggered lines (K)">${icon('music', 14)} Karaoke</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
+          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
@@ -318,7 +319,7 @@ function drawVideoPane() {
   $$('.vline', pane).forEach(el => {
     el.onclick = e => {
       const w = e.target.closest('.seg-w');
-      if (w) { e.stopPropagation(); $('#vv').pause(); return wordSheet(JSON.parse(w.dataset.ks), +el.dataset.idx, JSON.parse(w.dataset.rs || '[]')); }
+      if (w) { e.stopPropagation(); songClock().pause(); return wordSheet(JSON.parse(w.dataset.ks), +el.dataset.idx, JSON.parse(w.dataset.rs || '[]')); }
       if (e.target.closest('[data-add]')) return;
       playLine(+el.dataset.idx);
     };
@@ -344,7 +345,7 @@ function drawVideoSub(idx) {
   box.onclick = e => {
     if (hidden) { (S.vid.revealed ||= new Set()).add(idx); drawVideoSub(idx); return; }
     const w = e.target.closest('.seg-w');
-    if (w) { $('#vv').pause(); wordSheet(JSON.parse(w.dataset.ks), idx, JSON.parse(w.dataset.rs || '[]')); }
+    if (w) { songClock().pause(); wordSheet(JSON.parse(w.dataset.ks), idx, JSON.parse(w.dataset.rs || '[]')); }
   };
 }
 // karaoke-style on-screen lyrics: two lines, the upper one on the left and the lower one on the right;
@@ -370,11 +371,12 @@ function drawKaraokeSub(a, timed) {
   box.onclick = e => {
     if (hidden) { (S.vid.revealed ||= new Set()).add(-2); drawKaraokeSub(a, timed); return; }
     const w = e.target.closest('.seg-w'), line = e.target.closest('.vsub-line');
-    if (w && line) { $('#vv').pause(); wordSheet(JSON.parse(w.dataset.ks), +line.dataset.idx, JSON.parse(w.dataset.rs || '[]')); }
+    if (w && line) { songClock().pause(); wordSheet(JSON.parse(w.dataset.ks), +line.dataset.idx, JSON.parse(w.dataset.rs || '[]')); }
   };
 }
 function highlightVideoLine(force) {
-  const v = $('#vv'); if (!v) return;
+  if (!$('#vv')) return;
+  const v = songClock();
   const { idx, inside } = lineAt(v.currentTime);
   const shown = inside ? idx : -1;
   if (S.boot.settings.onscreen_lyrics === 'karaoke' || S.song?.karaoke_view) {
@@ -389,21 +391,23 @@ function highlightVideoLine(force) {
   }
 }
 function playLine(idx) {
-  const v = $('#vv'), l = S.song.lines.find(x => x.idx === idx);
+  const v = $('#vv') && songClock(), l = S.song.lines.find(x => x.idx === idx);
   if (!v || !l || l.start == null) return;
   S.vid.stopAt = S.vid.autoPause ? l.end + 0.15 : null;
   v.currentTime = Math.max(0, l.start - 0.05);
   v.play();
 }
 function setupVideo(d) {
-  const v = $('#vv'), seek = $('#v-seek'), pp = $('#v-pp');
-  player().pause();
-  resumeAt(v, d, () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  // a song's clock is its sound (#player), its video follows; a clip plays from its own video
+  const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
+  const scroll = () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  if (isClip(d)) { player().pause(); resumeAt(vv, d, scroll); }
+  else if (!loadSong(d, scroll)) { vv.currentTime = player().currentTime || 0; setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
-  v.onclick = () => pp.click();
+  vv.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
-  applySubLook(); bindSubDrag();
+  applySubLook(); bindSubDrag(); bindGuide();
   $('#v-look').onclick = e => { e.stopPropagation(); lookPop(); };
   if ($('#v-kara')) $('#v-kara').onclick = async () => {
     const on = S.boot.settings.onscreen_lyrics !== 'karaoke';
@@ -411,7 +415,7 @@ function setupVideo(d) {
     $('#v-kara').classList.toggle('on', on);
     S.vid.ka = S.vid.shown = undefined; highlightVideoLine(true);
   };
-  v.ondblclick = e => { e.preventDefault(); videoFull(); };
+  vv.ondblclick = e => { e.preventDefault(); videoFull(); };
   v.onplay = v.onpause = () => { pp.innerHTML = icon(v.paused ? 'play' : 'pause', 26); if (v.paused) savePosition(true); };
   v.ontimeupdate = () => {
     const dur = v.duration || d.song.duration || 1;
@@ -450,7 +454,7 @@ function setupVideo(d) {
 }
 document.addEventListener('keydown', e => {
   if (S.page !== 'song' || !$('#vv') || e.target.closest('input,textarea,select') || $('.scrim')) return;
-  const v = $('#vv'), k = e.key.toLowerCase();
+  const v = songClock(), k = e.key.toLowerCase();
   if (e.code === 'Space') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
   else if (k === 'a') $('#v-prev').click();
   else if (k === 'd') $('#v-next').click();
@@ -472,7 +476,7 @@ document.addEventListener('keydown', e => {
 
 // shadowing: hear the line, say it, hear both
 async function shadowLine() {
-  const v = $('#vv'); if (!v) return;
+  const v = $('#vv') && songClock(); if (!v) return;
   let { idx } = lineAt(v.currentTime);
   const l = S.song.lines.find(x => x.idx === idx) || S.song.lines[0];
   if (!l) return;
@@ -533,17 +537,23 @@ function viewSwitch(current, data) {
   const opts = [...(s.video ? [['video', 'film', 'Video']] : []), ['audio', 'music', 'Audio'], ['karaoke', 'mic', 'Karaoke']];
   return `<div class="seg" id="view-sw">${opts.map(([v, ic, l]) => `<button data-v="${v}" class="${current === v ? 'on' : ''}" ${v === 'karaoke' ? 'title="The song without the singer, with the lyrics lighting up"' : ''}>${icon(ic, 15)} ${l}</button>`).join('')}</div>`;
 }
+// Video / Audio / Karaoke: the song keeps playing; only the voice's volume and, when needed, the layout change
 function bindViewSwitch(id) {
-  $$('#view-sw button').forEach(b => b.onclick = async () => {
+  $$('#view-sw button').forEach(b => b.onclick = () => {
     if (b.classList.contains('on')) return;
-    if (b.dataset.v === 'karaoke' && !S.song?.karaoke?.ready) return karaokeSheet(id);
-    const el = $('#vv') || player();
-    const t = el && !isNaN(el.currentTime) ? el.currentTime : 0;
-    el?.pause?.();
-    await api('save_position', { id, t });
-    await api('set_view', { id, view: b.dataset.v });
-    player().dataset.song = '';  // the player reloads and picks up at the saved spot
-    pageSong({ id });
+    const view = b.dataset.v, d = S.song;
+    if (view === 'karaoke' && !d?.karaoke?.ready) return karaokeSheet(id);
+    api('set_view', { id, view });
+    d.song.view = view; d.karaoke_view = view === 'karaoke';
+    applyMix();
+    $$('#view-sw button').forEach(x => x.classList.toggle('on', x === b));
+    $$('.guide-ctl').forEach(x => x.hidden = !d.karaoke_view);
+    const wantVideo = !!d.video && (view === 'video' || view === 'karaoke');
+    if (wantVideo !== !!$('#vv')) return pageSong({ id, preload: d });
+    if ($('#vv')) {  // same video page: karaoke lyrics on or off
+      if ($('#v-kara')) $('#v-kara').hidden = d.karaoke_view;
+      S.vid.ka = S.vid.shown = undefined; highlightVideoLine(true);
+    } else { drawLyrics(); highlightNow(true); }
   });
 }
 S.listeners.song = [m => {
@@ -565,7 +575,7 @@ function videoFull(on = !S.vid?.full) {
   const wake = () => {
     st?.classList.remove('idle');
     clearTimeout(S.vid.idleT);
-    S.vid.idleT = setTimeout(() => { if (S.vid.full && !$('#vv')?.paused && !st.querySelector('.vcontrols:hover')) st.classList.add('idle'); }, 2500);
+    S.vid.idleT = setTimeout(() => { if (S.vid.full && !songClock()?.paused && !st.querySelector('.vcontrols:hover')) st.classList.add('idle'); }, 2500);
   };
   if (on) { st.onmousemove = wake; wake(); } else if (st) { st.onmousemove = null; st.classList.remove('idle'); }
   setTimeout(() => highlightVideoLine(true), 50);

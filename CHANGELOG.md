@@ -6,6 +6,8 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **Karaoke**
 - Songs have a third choice next to Video and Audio: **Karaoke**. Lyricards takes the singer's voice out and keeps the music, then plays the song (with its video, when it has one) with the two-line karaoke lyrics lighting up as they're sung. It's made once per song, with a progress bar and time left; if Clean vocals already ran on a song, its karaoke version is ready at once.
+- Switch between Video, Audio and Karaoke at any time: the song keeps playing from the same spot, with no pause.
+- **Guide vocal** slider in Karaoke: keep some of the singer's voice (0–100%) to help while learning a song.
 
 ## 1.4.0
 

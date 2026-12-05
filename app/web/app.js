@@ -534,11 +534,71 @@ function renameTagSheet(name) {
 
 // ================================================================ SONG
 const player = () => $('#player');
+const voiceEl = () => $('#voice');
 function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePosition(true); }
+// ---------- the song's sound ----------
+// A song plays from #player: its original sound, or once the karaoke version exists, the music without the voice,
+// with the voice alone on #voice following it. The voice's volume makes it the original song (Video, Audio) or
+// the karaoke (the guide vocal level), so switching between them never stops the song. A song's video plays muted
+// and follows #player too.
+const isClip = d => (d?.song?.kind || 'song') === 'video';
+const songClock = () => (S.song && !isClip(S.song) && S.page === 'song') ? player() : ($('#vv') || player());
+function loadSong(d, scrollFn) {
+  const p = player(), vo = voiceEl();
+  const music = d.stems ? d.stems.music : d.audio, voice = d.stems ? d.stems.voice : '';
+  const key = `${d.song.id}|${music}`;
+  if (p.dataset.key === key) { applyMix(); return false; }
+  const same = p.dataset.song === d.song.id, t = same && !isNaN(p.currentTime) ? p.currentTime : null, playing = same && !p.paused;
+  p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
+  if (voice) vo.src = media(voice); else { vo.pause(); vo.removeAttribute('src'); vo.load(); }
+  if (t == null) { p.playbackRate = 1; resumeAt(p, d, scrollFn); }
+  else p.addEventListener('loadedmetadata', () => { p.currentTime = t; if (playing) p.play().catch(() => { }); }, { once: true });
+  applyMix();
+  return true;
+}
+// Karaoke: how much of the singer's voice to keep (0 = none), to help while learning a song
+function guideCtl(d) {
+  const g = Math.round((S.boot.settings.guide_vocal ?? 0) * 100);
+  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${g}"><span class="mono faint guide-v">${g}%</span></span>`;
+}
+let guideT;
+function bindGuide() {
+  $$('.guide-range').forEach(r => r.oninput = () => {
+    S.boot.settings.guide_vocal = +r.value / 100; applyMix();
+    $$('.guide-range').forEach(x => { x.value = r.value; fillRange(x); }); $$('.guide-v').forEach(x => x.textContent = r.value + '%');
+    clearTimeout(guideT); guideT = setTimeout(() => api('settings_update', { values: { guide_vocal: S.boot.settings.guide_vocal } }), 400);
+  });
+}
+function applyMix() {
+  const vo = voiceEl();
+  vo.volume = S.song?.karaoke_view ? Math.max(0, Math.min(1, +(S.boot.settings.guide_vocal ?? 0))) : 1;
+}
+// the voice and the video keep up with the music
+function followSound() {
+  requestAnimationFrame(followSound);
+  if (typeof S === 'undefined' || !S.boot) return;
+  const p = player(), vo = voiceEl();
+  if (vo.getAttribute('src')) {
+    if (p.paused !== vo.paused) p.paused ? vo.pause() : vo.play().catch(() => { });
+    if (vo.playbackRate !== p.playbackRate) vo.playbackRate = p.playbackRate;
+    if (!p.seeking && Math.abs(vo.currentTime - p.currentTime) > (p.paused ? 0.02 : 0.08)) vo.currentTime = p.currentTime;
+  }
+  const vv = $('#vv');
+  if (vv && S.page === 'song' && S.song && !isClip(S.song) && p.dataset.song === S.song.song.id) {
+    vv.muted = true;
+    if (vv.playbackRate !== p.playbackRate) vv.playbackRate = p.playbackRate;
+    if (p.paused && !vv.paused) vv.pause();
+    if (!p.paused && vv.paused && vv.readyState >= 2) vv.play().catch(() => { });
+    const dt = vv.currentTime - p.currentTime;
+    if (!vv.seeking && Math.abs(dt) > (p.paused ? 0.04 : 0.25)) vv.currentTime = p.currentTime;
+  }
+}
+requestAnimationFrame(followSound);
 // remembers where you were in a song or clip (saved every few seconds, on pause and when leaving)
 function savePosition(now) {
-  const el = $('#vv') || (player().dataset.song && player());
-  const id = $('#vv') ? S.song?.song.id : player().dataset.song;
+  const vvClock = $('#vv') && S.song && isClip(S.song);
+  const el = vvClock ? $('#vv') : (player().dataset.song && player());
+  const id = vvClock ? S.song?.song.id : player().dataset.song;
   if (!el || !id || isNaN(el.currentTime)) return;
   const t = el.currentTime;
   if (!now && S.lastSaved && S.lastSaved.id === id && Math.abs(S.lastSaved.t - t) < 4) return;
@@ -612,6 +672,7 @@ async function pageSong({ id, preload }) {
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'} above the words">${rubyGlyph(s.lang)}</button>` : ''}
           ${syncCtl()}
           <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="roman" title="Romanization under each line"><span style="font-weight:700;font-size:13px">Aa</span></button>
+          ${guideCtl(data)}
         </div>` : ''}
       </div>
       <div class="side"><div class="card" id="words-card"></div></div>
@@ -764,10 +825,7 @@ async function refreshWords() {
 }
 function setupPlayer(d) {
   const p = player(), seek = $('#seek');
-  if (p.dataset.song !== d.song.id) {
-    p.src = media(d.audio); p.dataset.song = d.song.id; p.playbackRate = 1;
-    resumeAt(p, d, () => { highlightNow(true); $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
-  }
+  loadSong(d, () => { highlightNow(true); $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   const lines = $$('#lyrics .line');
   const pp = $('#pp');
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
@@ -796,7 +854,7 @@ function setupPlayer(d) {
   const lang = d.song.lang;
   const toggle = async (k, btn) => { await setRdg(lang, k, !rdg(lang, k)); btn.classList.toggle('on', rdg(lang, k)); $('#lyrics').classList.toggle('no-ruby', !rdg(lang, 'ruby')); if (k === 'ro') { drawLyrics(); highlightNow(true); } };
   if ($('#ruby')) $('#ruby').onclick = e => toggle('ruby', e.currentTarget);
-  bindSync();
+  bindSync(); bindGuide();
   $('#roman').onclick = e => toggle('ro', e.currentTarget);
   setIcon();
 }
@@ -1955,7 +2013,7 @@ S.listeners.kara = [m => {
   const box = $('#kara-box'); if (!box) return;
   if (m.stopped) { box.innerHTML = ''; toast('Stopped.'); return; }
   if (m.error) { box.innerHTML = ''; toast(m.error, 'bad'); return; }
-  if (m.done) { box.innerHTML = ''; toast('The karaoke version is ready.'); const el = $('#vv') || player(); const t = el && !isNaN(el.currentTime) ? el.currentTime : 0; el?.pause?.(); api('save_position', { id: m.id, t }).then(() => { player().dataset.song = ''; pageSong({ id: m.id }); }); return; }
+  if (m.done) { box.innerHTML = ''; toast('The karaoke version is ready.'); pageSong({ id: m.id }); return; }
   if (!$('#kara-fill')) { box.innerHTML = karaBar(m); bindKara(); }
   const pct = Math.round((m.progress || 0) * 100);
   $('#kara-fill').style.width = pct + '%';

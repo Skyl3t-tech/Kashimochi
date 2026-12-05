@@ -748,5 +748,7 @@
  "Putting the music on the video…": "音楽を動画に合わせています…",
  "Couldn't make the karaoke version: {x}": "カラオケ版を作れませんでした：{x}",
  "Download the voice separation model first (Settings › Clean vocals).": "先に音声分離モデルをダウンロードしてください（設定 › ボーカル抽出）。",
- "This song has no sound yet.": "この曲にはまだ音声がありません。"
+ "This song has no sound yet.": "この曲にはまだ音声がありません。",
+ "Guide vocal": "ガイドボーカル",
+ "How much of the singer's voice to keep in Karaoke": "カラオケで残す歌手の声の量"
 }

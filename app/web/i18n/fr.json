@@ -748,5 +748,7 @@
  "Putting the music on the video…": "Ajout de la musique à la vidéo…",
  "Couldn't make the karaoke version: {x}": "Impossible de créer la version karaoké : {x}",
  "Download the voice separation model first (Settings › Clean vocals).": "Téléchargez d'abord le modèle de séparation de la voix (Paramètres › Voix isolée).",
- "This song has no sound yet.": "Cette chanson n'a pas encore de son."
+ "This song has no sound yet.": "Cette chanson n'a pas encore de son.",
+ "Guide vocal": "Voix guide",
+ "How much of the singer's voice to keep in Karaoke": "Quantité de voix du chanteur à garder en mode Karaoké"
 }

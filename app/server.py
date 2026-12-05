@@ -474,8 +474,8 @@ class Api:
         if s.get("thumb"):
             (COVERS / s["thumb"]).unlink(missing_ok=True)
         (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
-        for ext in (".m4a", ".mp4"):
-            (KARAOKE_DIR / f"{id}{ext}").unlink(missing_ok=True)
+        for f in KARAOKE_DIR.glob(f"{id}.*") if KARAOKE_DIR.exists() else []:
+            f.unlink(missing_ok=True)
         self.store.delete_song(id)
         self.events.emit("songs")
         return True
@@ -495,14 +495,10 @@ class Api:
         out["translation"], out["tr_choice"] = label, choice
         kara = self._karaoke_ready(id, s)
         out["karaoke"] = {"ready": bool(kara), "busy": self.kara.get(id)}
-        if s.get("view") == "karaoke" and kara:
-            # karaoke: the music without the singer, on its own or with the video
-            out["karaoke_view"] = True
-            out["audio"] = f"/media/karaoke/{id}.m4a"
-            if s.get("video"):
-                mp4 = self._karaoke_video(id, s)
-                if mp4:
-                    out["video"] = f"/media/karaoke/{mp4.name}"
+        if kara:
+            # once made, the song plays from its two parts: the voice's volume makes it the original or the karaoke
+            out["stems"] = {"music": f"/media/karaoke/{id}.m4a", "voice": f"/media/karaoke/{id}.voice.m4a"}
+        out["karaoke_view"] = bool(kara) and s.get("view") == "karaoke"
         out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
@@ -908,9 +904,9 @@ class Api:
         src = AUDIO / s["audio"]
         VOCALS_DIR.mkdir(parents=True, exist_ok=True)
         KARAOKE_DIR.mkdir(parents=True, exist_ok=True)
-        voice, music = VOCALS_DIR / f"{sid}.flac", KARAOKE_DIR / f"{sid}.m4a"
+        voice, music, sing = VOCALS_DIR / f"{sid}.flac", KARAOKE_DIR / f"{sid}.m4a", KARAOKE_DIR / f"{sid}.voice.m4a"
         device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
-        args = [python(), str(APP / "separate.py"), str(src), str(voice), str(VOCAL_MODEL), device, str(os.getpid()), str(music)]
+        args = [python(), str(APP / "separate.py"), str(src), str(voice), str(VOCAL_MODEL), device, str(os.getpid()), str(music), str(sing)]
         p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                              errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
         self.active[sid] = p
@@ -927,14 +923,16 @@ class Api:
         self.active.pop(sid, None)
         if code != 0 or not voice.exists():
             print("separation failed:", "\n".join(tail[-5:]))
-            voice.unlink(missing_ok=True)
-            music.unlink(missing_ok=True)
+            for f in (voice, music, sing):
+                f.unlink(missing_ok=True)
             raise RuntimeError(next((x[3:] for x in reversed(tail) if x.startswith("!! ")), "the separation didn't finish"))
-        return music.exists()
+        return music.exists() and sing.exists()
 
     def _karaoke_ready(self, sid, s):
-        f = KARAOKE_DIR / f"{sid}.m4a"
-        if s.get("audio") and f.exists() and (AUDIO / s["audio"]).exists() and f.stat().st_mtime >= (AUDIO / s["audio"]).stat().st_mtime:
+        """The song's two parts (music, voice), when they've been made from its current sound."""
+        f, v = KARAOKE_DIR / f"{sid}.m4a", KARAOKE_DIR / f"{sid}.voice.m4a"
+        if s.get("audio") and f.exists() and v.exists() and (AUDIO / s["audio"]).exists() \
+                and f.stat().st_mtime >= (AUDIO / s["audio"]).stat().st_mtime:
             return f
         return None
 
@@ -976,9 +974,6 @@ class Api:
             self.events.emit("kara", id=id, progress=0, eta=None, step="Starting…")
             try:
                 self._separate(id, s, report)
-                if s.get("video"):
-                    self.events.emit("kara", id=id, progress=0.97, eta=None, step="Putting the music on the video…")
-                    self._karaoke_video(id, s)
                 stopped = self.kara.pop(id, {}).get("stopped")
                 if stopped:
                     raise UserError("Stopped.")
@@ -986,8 +981,8 @@ class Api:
                 self.events.emit("kara", id=id, done=True)
             except Exception as e:
                 stopped = self.kara.pop(id, {}).get("stopped")
-                for ext in (".m4a", ".mp4"):
-                    (KARAOKE_DIR / f"{id}{ext}").unlink(missing_ok=True)
+                for f in KARAOKE_DIR.glob(f"{id}.*"):
+                    f.unlink(missing_ok=True)
                 self.events.emit("kara", id=id, stopped=True) if stopped else self.events.emit("kara", id=id, error=f"Couldn't make the karaoke version: {e}")
         threading.Thread(target=work, daemon=True).start()
         return True

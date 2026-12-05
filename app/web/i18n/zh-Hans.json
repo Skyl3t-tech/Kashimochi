@@ -748,5 +748,7 @@
  "Putting the music on the video…": "正在把音乐放到视频上…",
  "Couldn't make the karaoke version: {x}": "无法制作卡拉 OK 版：{x}",
  "Download the voice separation model first (Settings › Clean vocals).": "请先下载人声分离模型（设置 › 人声分离）。",
- "This song has no sound yet.": "这首歌还没有声音。"
+ "This song has no sound yet.": "这首歌还没有声音。",
+ "Guide vocal": "引导人声",
+ "How much of the singer's voice to keep in Karaoke": "卡拉OK中保留多少歌手的声音"
 }

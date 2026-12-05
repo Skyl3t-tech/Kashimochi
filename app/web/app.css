@@ -532,3 +532,7 @@ body.vfull-on { overflow: hidden; }
 .contr { margin-top: 6px; font-size: 14px; color: var(--text-2); display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .dict-sub + .contr, .list-row .contr, .fmt-prev .contr { justify-content: flex-start; }
 .contr .tag.soft { background: var(--surface-2); color: var(--text-2); }
+.guide-ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 0 6px; }
+.guide-ctl[hidden] { display: none; }
+.guide-ctl input[type=range] { width: 110px; flex: none; order: 0; margin: 0; }
+.vcontrols .guide-ctl input[type=range] { width: 110px; flex: none; order: 0; margin: 0; }

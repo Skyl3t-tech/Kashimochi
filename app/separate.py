@@ -1,9 +1,10 @@
 """Clean vocals: separates the singing from the music before transcription, so Whisper hears the voice
 more clearly (better lyrics and word timings). Runs in its own process, like transcribe.py:
 
-    python separate.py <audio in> <vocals out .flac> <model .onnx> <device auto|cpu|cuda> <parent pid> [<music out .m4a>]
+    python separate.py <audio in> <vocals out .flac> <model .onnx> <device auto|cpu|cuda> <parent pid> [<music out .m4a> <voice out .m4a>]
 
-With a music path, it also saves the song without the voice (the mix minus the separated vocals) for karaoke.
+With the last two paths, it also saves the song as two parts at full quality, for karaoke: the music without the
+voice (the mix minus the separated vocals), and the voice alone. Played together they make the original song.
 
 Model: the vocals specialist of Meta's HT-Demucs v4 fine-tuned bag (htdemucs_ft), exported to ONNX by
 StemSplit (huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx). The chunking below follows their
@@ -83,6 +84,7 @@ def main():
     if len(sys.argv) > 5 and sys.argv[5] != "0":
         watch_parent(int(sys.argv[5]))
     music = sys.argv[6] if len(sys.argv) > 6 else ""
+    voice_hq = sys.argv[7] if len(sys.argv) > 7 else ""
     import numpy as np
     say(0, -1, "Separating the vocals: loading...")
     mix = load(src)
@@ -134,6 +136,13 @@ def main():
                            input=rest.tobytes(), capture_output=True, creationflags=NO_WINDOW)
         if p.returncode != 0:
             raise RuntimeError("couldn't save the music: " + p.stderr.decode("utf-8", "replace")[-300:])
+    if voice_hq:
+        sing = np.clip(out, -1, 1).T.astype(np.float32).copy()
+        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
+                            "-i", "-", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(voice_hq)],
+                           input=sing.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+        if p.returncode != 0:
+            raise RuntimeError("couldn't save the voice: " + p.stderr.decode("utf-8", "replace")[-300:])
     say(1, 0, "Vocals separated.")
 
 
