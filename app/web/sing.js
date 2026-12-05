@@ -307,6 +307,8 @@ async function micOn() {
   micOff(true);
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const src = ctx.createMediaStreamSource(stream), input = ctx.createGain(), bus = ctx.createGain();
+  // one channel: some microphones send two different ones (the voice on one side only); heard on both sides
+  input.channelCount = 1; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
   const rev = ctx.createConvolver(); rev.buffer = impulse(ctx);
   const revGain = ctx.createGain(), delay = ctx.createDelay(1), fb = ctx.createGain(), echoGain = ctx.createGain();
   delay.delayTime.value = 0.28; fb.gain.value = 0.32;
@@ -411,7 +413,8 @@ async function takeStop() {
   try {
     const token = await upload(new File([blob], 'take' + ext, { type }));
     const t = await api('save_take', { id: tk.id, token, start: tk.start, offset: tk.offset, duration: dur });
-    toast('Take saved.', '', { label: 'Listen', run: () => takesSheet(tk.id, t.name) });
+    if (t.bleed > 0.25) bleedWarn();
+    else toast('Take saved.', '', { label: 'Listen', run: () => takesSheet(tk.id, t.name) });
   } catch (e) { toast(e.message, 'bad'); }
 }
 async function takesSheet(id, play) {
@@ -432,4 +435,15 @@ async function takesSheet(id, play) {
     $('[data-del]', el).onclick = async () => { if (await confirmSheet('Delete this take?', 'The recording is removed from your computer.', 'Delete', true)) { await call('delete_take', { name: t.name }); el.remove(); } };
     if (t.name === play) a.play().catch(() => { });
   });
+}
+
+// the microphone recorded the music too: say how to avoid it
+function bleedWarn() {
+  sheet(`<h2>The microphone also recorded the music</h2>
+    <p class="muted">Your take is saved, but the music can be heard twice in it: once as the karaoke, once through the microphone.</p>
+    <ul class="muted" style="line-height:1.7;padding-left:20px">
+      <li>Sing with headphones, so the microphone only hears you.</li>
+      <li>With speakers, turn on <b>Remove the music from the microphone</b> in the microphone settings (next to the microphone button).</li>
+      <li>If your microphone setting picks up what the computer plays (a "Stereo Mix" or loopback input, or some headsets), choose another one there.</li></ul>
+    <div class="actions"><button class="btn primary" data-close>OK</button></div>`);
 }

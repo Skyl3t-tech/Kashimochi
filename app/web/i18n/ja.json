@@ -818,5 +818,12 @@
  "Layer your takes: ad-libs, harmonies": "テイクを重ねる：アドリブ、ハモリ",
  "Couldn't make the mix.": "ミックスを作成できませんでした。",
  "Nothing to hear: every track is muted.": "何も聞こえません：すべてのトラックがミュートです。",
- "Main vocal": "メインボーカル"
+ "Main vocal": "メインボーカル",
+ "The microphone also recorded the music": "マイクが音楽も録音しました",
+ "Your take is saved, but the music can be heard twice in it: once as the karaoke, once through the microphone.": "テイクは保存されましたが、音楽が二重に聞こえます：カラオケとして一度、マイク経由でもう一度。",
+ "Sing with headphones, so the microphone only hears you.": "ヘッドホンで歌えば、マイクはあなたの声だけを拾います。",
+ "With speakers, turn on": "スピーカーの場合は、",
+ "in the microphone settings (next to the microphone button).": "をマイク設定（マイクボタンの隣）でオンにしてください。",
+ "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "選んだマイクがパソコンの再生音を拾う場合（「ステレオミキサー」やループバック入力、一部のヘッドセット）、そこで別のマイクを選んでください。",
+ "OK": "OK"
 }

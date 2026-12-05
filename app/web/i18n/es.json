@@ -818,5 +818,12 @@
  "Layer your takes: ad-libs, harmonies": "Superpón tus tomas: ad-libs, armonías",
  "Couldn't make the mix.": "No se pudo crear la mezcla.",
  "Nothing to hear: every track is muted.": "Nada que oír: todas las pistas están silenciadas.",
- "Main vocal": "Voz principal"
+ "Main vocal": "Voz principal",
+ "The microphone also recorded the music": "El micrófono también grabó la música",
+ "Your take is saved, but the music can be heard twice in it: once as the karaoke, once through the microphone.": "Tu toma está guardada, pero la música se oye dos veces: una como karaoke y otra por el micrófono.",
+ "Sing with headphones, so the microphone only hears you.": "Canta con auriculares, para que el micrófono solo te oiga a ti.",
+ "With speakers, turn on": "Con altavoces, activa",
+ "in the microphone settings (next to the microphone button).": "en los ajustes del micrófono (junto al botón del micrófono).",
+ "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "Si el micrófono elegido capta lo que suena en el ordenador (una entrada «Mezcla estéreo» o de bucle, o algunos auriculares), elige otro allí.",
+ "OK": "OK"
 }

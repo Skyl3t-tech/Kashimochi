@@ -818,5 +818,12 @@
  "Layer your takes: ad-libs, harmonies": "테이크를 겹치기: 애드리브, 화음",
  "Couldn't make the mix.": "믹스를 만들 수 없습니다.",
  "Nothing to hear: every track is muted.": "들을 것이 없습니다: 모든 트랙이 음소거되었습니다.",
- "Main vocal": "메인 보컬"
+ "Main vocal": "메인 보컬",
+ "The microphone also recorded the music": "마이크가 음악도 녹음했습니다",
+ "Your take is saved, but the music can be heard twice in it: once as the karaoke, once through the microphone.": "테이크는 저장되었지만 음악이 두 번 들립니다: 노래방 음악으로 한 번, 마이크로 한 번.",
+ "Sing with headphones, so the microphone only hears you.": "헤드폰을 끼고 부르면 마이크가 목소리만 녹음합니다.",
+ "With speakers, turn on": "스피커를 쓴다면",
+ "in the microphone settings (next to the microphone button).": "를 마이크 설정(마이크 버튼 옆)에서 켜세요.",
+ "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "선택한 마이크가 컴퓨터 소리를 잡는다면(“스테레오 믹스”나 루프백 입력, 일부 헤드셋) 거기서 다른 마이크를 고르세요.",
+ "OK": "확인"
 }

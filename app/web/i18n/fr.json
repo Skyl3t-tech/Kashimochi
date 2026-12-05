@@ -818,5 +818,12 @@
  "Layer your takes: ad-libs, harmonies": "Superposez vos prises : ad-libs, harmonies",
  "Couldn't make the mix.": "Impossible de créer le mix.",
  "Nothing to hear: every track is muted.": "Rien à entendre : toutes les pistes sont muettes.",
- "Main vocal": "Voix principale"
+ "Main vocal": "Voix principale",
+ "The microphone also recorded the music": "Le micro a aussi enregistré la musique",
+ "Your take is saved, but the music can be heard twice in it: once as the karaoke, once through the microphone.": "Votre prise est enregistrée, mais la musique s'y entend deux fois : une fois en karaoké, une fois par le micro.",
+ "Sing with headphones, so the microphone only hears you.": "Chantez avec un casque, pour que le micro n'entende que vous.",
+ "With speakers, turn on": "Avec des haut-parleurs, activez",
+ "in the microphone settings (next to the microphone button).": "dans les réglages du micro (à côté du bouton du micro).",
+ "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "Si le micro choisi capte ce que joue l'ordinateur (une entrée « Mixage stéréo » ou de bouclage, ou certains casques), choisissez-en un autre là.",
+ "OK": "OK"
 }

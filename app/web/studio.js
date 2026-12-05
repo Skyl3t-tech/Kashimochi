@@ -102,19 +102,20 @@ function studioPlay(from = ST.t) {
     if (!buf || dur <= 0) return;
     const src = ctx.createBufferSource(); src.buffer = buf;
     const g = ctx.createGain(); g.gain.value = gain;
+    if (pan !== null) { g.channelCount = 1; g.channelCountMode = 'explicit'; g.channelInterpretation = 'speakers'; }  // a voice: one channel
     let node = src; node.connect(g); node = g;
-    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); node = p; }
+    if (pan !== null && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); node = p; }
     node.connect(ctx.destination);
     src.start(when, offset, dur);
     ST.srcs.push({ src, g, node });
   };
   const m = ST.proj.music;
-  if (heard(m) && ST.bufs.music) add(ST.bufs.music, m.vol, 0, t0, from, ST.bufs.music.duration - from);
+  if (heard(m) && ST.bufs.music) add(ST.bufs.music, m.vol, null, t0, from, ST.bufs.music.duration - from);
   for (const l of ST.proj.layers) {
     const b = ST.bufs[l.voice]; if (!b || !heard(l)) continue;
     const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
     const late = Math.max(0, from - l.at);
-    add(b, l.vol * 1.6, l.pan, t0 + Math.max(0, l.at - from), ts + late, len - late);
+    add(b, l.vol * 1.6, l.pan || 0, t0 + Math.max(0, l.at - from), ts + late, len - late);
   }
   ST.playing = true; ST.start = { ctx: t0, t: from };
   $('#st-pp').innerHTML = icon('pause', 26);
@@ -283,6 +284,7 @@ async function studioRecStop() {
   try {
     const token = await upload(new File([new Blob(r.chunks, { type })], 'layer' + ext, { type }));
     const t = await api('save_take', { id: ST.id, token, start: r.from, offset: r.offset, duration: dur });
+    if (t.bleed > 0.25) bleedWarn();
     ST.d.takes.unshift(t);
     await addLayer(t.name, tr('Layer') + ' ' + (ST.proj.layers.length + 1));
     toast('New layer added.');

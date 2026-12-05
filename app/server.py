@@ -1125,7 +1125,8 @@ class Api:
         shutil.copyfile(src, voice)
         src.unlink(missing_ok=True)
         start, offset = max(0.0, float(start or 0)), max(0.0, min(1.0, float(offset or 0)))
-        graph = (f"[0:a]volume=0.85[m];[1:a]atrim=start={offset:.3f},asetpts=PTS-STARTPTS,volume=1.6[v];"
+        graph = (f"[0:a]aformat=channel_layouts=stereo,volume=0.85[m];[1:a]atrim=start={offset:.3f},asetpts=PTS-STARTPTS,"
+                 "aformat=channel_layouts=mono,aformat=channel_layouts=stereo,volume=1.6[v];"
                  "[m][v]amix=inputs=2:duration=shortest:normalize=0,alimiter=limit=0.95[out]")
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-ss", f"{start:.3f}", "-i", str(music),
                                   "-i", str(voice), "-filter_complex", graph, "-map", "[out]", "-c:a", "aac", "-b:a", "192k",
@@ -1136,8 +1137,35 @@ class Api:
         dur = max(0.0, float(duration or 0) - offset)
         meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start, "offset": round(offset, 4),
                 "duration": round(dur, 2), "key": key, "created": time.time(), "voice": voice.name}
+        meta["bleed"] = self._bleed(voice, music, start)
         (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         return self._take_out(meta)
+
+    def _bleed(self, voice, music, start):
+        """How much the microphone recorded the music as well (0 to 1): the voice compared with the music it was sung over."""
+        try:
+            import numpy as np
+
+            def pcm(f, ss=0.0, t=None):
+                p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{ss:.3f}", "-i", str(f),
+                                    *(["-t", f"{t:.3f}"] if t else []), "-ac", "1", "-ar", "8000", "-f", "f32le", "-"],
+                                   capture_output=True, timeout=120, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+                return np.frombuffer(p.stdout, np.float32)
+            v = pcm(voice, 0, 30)
+            m = pcm(music, max(0.0, start - 0.5), 31.5)
+            n = min(len(v), len(m) - 8000)
+            if n < 8000 * 3:
+                return None
+            v = v[:n] - v[:n].mean()
+            best = 0.0
+            for lag in range(0, 8000, 16):  # the music can reach the microphone up to a second later
+                w = m[lag:lag + n]
+                c = float(np.dot(v, w) / (np.sqrt(np.dot(v, v) * np.dot(w, w)) + 1e-9))
+                best = max(best, c)
+            return round(best, 3)
+        except Exception as e:
+            print("bleed check:", e)
+            return None
 
     def _take_out(self, m):
         return {**m, "url": f"/media/takes/{m['name']}.m4a", "path": str(TAKES_DIR / f"{m['name']}.m4a")}

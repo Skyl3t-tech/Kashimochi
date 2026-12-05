@@ -818,5 +818,12 @@
  "Layer your takes: ad-libs, harmonies": "疊加你的錄音：即興、和聲",
  "Couldn't make the mix.": "無法製作混音。",
  "Nothing to hear: every track is muted.": "沒有聲音：所有音軌都已靜音。",
- "Main vocal": "主唱"
+ "Main vocal": "主唱",
+ "The microphone also recorded the music": "麥克風也錄到了音樂",
+ "Your take is saved, but the music can be heard twice in it: once as the karaoke, once through the microphone.": "錄音已儲存，但音樂會聽到兩遍：一遍是伴奏，一遍來自麥克風。",
+ "Sing with headphones, so the microphone only hears you.": "戴耳機唱歌，麥克風就只會錄到你的聲音。",
+ "With speakers, turn on": "使用喇叭時，請在麥克風設定（麥克風按鈕旁）中開啟",
+ "in the microphone settings (next to the microphone button).": "。",
+ "If your microphone setting picks up what the computer plays (a \"Stereo Mix\" or loopback input, or some headsets), choose another one there.": "如果所選麥克風會錄到電腦播放的聲音（「立體聲混音」或回送輸入、某些耳麥），請在那裡換一個。",
+ "OK": "好"
 }
