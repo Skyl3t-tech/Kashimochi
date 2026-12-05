@@ -97,6 +97,34 @@ class Korean(Language):
             segs.append(seg)
         return segs
 
+    def word_forms(self, text):
+        """Each word of the line as it's written there (without the particles after it): lemma -> (form, part of speech).
+        떨림을 -> 떨림 (from 떨리다), 끓이면 -> 끓이면 (from 끓이다)."""
+        tokens = self.kiwi.tokenize(text)
+        words = self.words_of(tokens)
+        out = {}
+        for n, (start, end, lemma, pos, _) in enumerate(words):
+            m = re.search(r"\S+", text[start:])
+            word_end = start + (m.end() if m else 0)
+            nxt = next((w[0] for w in words[n + 1:] if start < w[0] < word_end), word_end)  # 눈치채: 눈치 stops where 채 starts
+            stop = start
+            for t in tokens:
+                if start <= t.start < nxt and not t.tag.startswith(("J", "S")):
+                    stop = max(stop, t.start + t.len)  # the last piece that isn't a particle or punctuation
+            form = text[start:max(stop, end)]
+            tags = [t for t in tokens if start <= t.start < max(stop, end)]
+            how = ""
+            if pos in ("verb", "adjective"):
+                if any(t.tag == "ETN" for t in tags):
+                    how = "noun form"  # 떨림, 사랑하기
+                elif any(t.tag == "ETM" for t in tags):
+                    how = "describing form"  # 향한 맘, 예쁜 입술
+                elif any(t.tag == "EP" and t.form in ("었", "았", "였", "ㅆ") for t in tags):
+                    how = "past"
+            if lemma not in out and self.in_script(form):
+                out[lemma] = (form, pos, how)
+        return out
+
     def romanize(self, text):
         return romanize_hangul(text)
 

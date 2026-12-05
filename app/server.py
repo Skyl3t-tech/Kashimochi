@@ -36,7 +36,7 @@ from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
 from translators import LocalLLM, Microsoft, TranslateError
 from anki import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
 from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, ROOT, env, python
-from store import Settings, Store
+from store import Settings, Store, pos_kind
 
 WEB = APP / "web"
 EXTRA_DICTS = DATA / "dicts"
@@ -105,6 +105,10 @@ def mac_ui_lang():
         return "zh-Hant" if any(x in first for x in ("Hant", "TW", "HK", "MO")) else "zh-Hans"
     return first[:2] if first[:2] in ("fr", "ja", "ko", "es") else "en"
 
+
+# kinds of words, for focused review sessions (parts of speech as the analyzers name them)
+WORD_GROUPS = {"nouns": ["noun", "pronoun", "name"], "verbs": ["verb", "auxiliary"], "adjectives": ["adjective", "na-adjective"],
+               "adverbs": ["adverb"]}
 
 MUSIC_HOSTS = ("music.youtube.com", "soundcloud.com", "bandcamp.com", "spotify.com", "music.apple.com")
 MUSIC_WORDS = re.compile(r"(\bm/?v\b|official (audio|video|music video)|music video|\blyrics?\b|lyric video|\bcover\b|live clip|"
@@ -1308,14 +1312,15 @@ class Api:
                     clip = media.cut_clip(AUDIO / s["audio"], line["start"], line["end"], f"{song_id}-{line['idx']}.mp3")
                 except Exception:
                     clip = ""
-            pos = it.get("pos") or (entries[0]["pos"] if entries else "")
+            form, fpos, how = (L.word_forms(line["text"]).get(lemma) if line else None) or (surface or lemma, "", "")
+            pos = pos_kind(it.get("pos") or fpos or (entries[0]["pos"] if entries else ""))
             image = self.line_frame(song_id, line["idx"]) if line and s.get("video") else ""
             nid = self.store.x(
                 "INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, song_id, line_idx, "
-                "audio, tags, created, modified, kind, image, translation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "audio, tags, created, modified, kind, image, translation, form, form_how, fmt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,2)",
                 (deck_id, s["lang"], lemma, reading, meaning, pos, line["text"] if line else "",
                  L.romanize(line["text"]) if line else "", song_id, line["idx"] if line else None, clip,
-                 surface_tag(surface), time.time(), time.time(), "word", image, line.get("tr", "") if line else ""))
+                 surface_tag(surface), time.time(), time.time(), "word", image, line.get("tr", "") if line else "", form, how))
             self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
             added += 1
         self.events.emit("decks")
@@ -1370,9 +1375,90 @@ class Api:
         start = srs.iso(srs.today_start_utc())
         return self.store.one("SELECT COUNT(*) n FROM cards WHERE first_review >= ?", (start,))["n"]
 
-    def queue_counts(self, deck_id=None):
+    def word_form(self, song_id, line_idx, lemma):
+        """How a word appears in a line (for the Add cards window): its form there, part of speech, and how."""
+        s = self.store.song(song_id)
+        line = self.store.one("SELECT text FROM lines WHERE song_id = ? AND idx = ?", (song_id, line_idx)) if line_idx is not None else None
+        if not s or not line:
+            return {"form": lemma, "pos": "", "how": ""}
+        form, pos, how = self.lang(s["lang"]).word_forms(line["text"]).get(lemma) or (lemma, "", "")
+        return {"form": form, "pos": pos, "how": how}
+
+    # ------------------------------------------------------------------ the card format: word as in the lyrics + dictionary form + type
+    def format_status(self):
+        old = self.store.one("SELECT COUNT(*) n FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
+                             "AND lang IN ('ko', 'ja')")["n"]
+        pending = self.store.one("SELECT COUNT(*) n FROM notes WHERE fmt_pending = 1")["n"]
+        return {"old": old, "pending": pending}
+
+    def _form_for(self, n):
+        try:
+            got = self.lang(n["lang"]).word_forms(n["example"]).get(n["lemma"])
+        except Exception:
+            got = None
+        if got:
+            return got
+        surf = tag_surface(n.get("tags")) or n["lemma"]
+        return (surf, "", "")
+
+    def format_preview(self, limit=4):
+        """A few older cards as they are, and as they'd look in the new format."""
+        rows = self.store.q("SELECT * FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
+                            "AND lang IN ('ko', 'ja') ORDER BY created DESC LIMIT ?", (limit,))
+        out = []
+        for n in rows:
+            form, pos, how = self._form_for(n)
+            out.append({"lang": n["lang"], "lemma": n["lemma"], "meaning": n["meaning"], "form": form, "pos": pos or pos_kind(n["pos"]), "how": how})
+        return out
+
+    def format_update(self):
+        """Older Korean and Japanese cards -> the new format. Kept as 'pending' until format_keep or format_revert."""
+        rows = self.store.q("SELECT * FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
+                            "AND lang IN ('ko', 'ja')")
+        for n in rows:
+            form, pos, how = self._form_for(n)
+            # the kind of word as used in the line, else the dictionary's, made plain; the old one is kept for Revert
+            self.store.x("UPDATE notes SET form = ?, form_how = ?, fmt = 2, fmt_pending = 1, pos_old = pos, pos = ?, pos_auto = 1 WHERE id = ?",
+                         (form, how, pos or pos_kind(n["pos"]), n["id"]))
+        self.events.emit("decks")
+        return {"updated": len(rows)}
+
+    def format_keep(self):
+        self.store.x("UPDATE notes SET fmt_pending = NULL, pos_auto = NULL, pos_old = NULL WHERE fmt_pending = 1")
+        return True
+
+    def format_revert(self):
+        self.store.x("UPDATE notes SET pos = COALESCE(pos_old, '') WHERE fmt_pending = 1 AND pos_auto = 1")
+        self.store.x("UPDATE notes SET fmt = 1, fmt_pending = NULL, pos_auto = NULL, pos_old = NULL WHERE fmt_pending = 1")
+        self.events.emit("decks")
+        return True
+
+    def _review_where(self, deck_id=None, group=None):
+        where, args = ("AND n.deck_id = ?", [deck_id]) if deck_id else ("", [])
+        if group == "sentences":
+            where += " AND n.kind = 'sentence'"
+        elif group in WORD_GROUPS:
+            kinds = WORD_GROUPS[group]
+            where += f" AND n.kind = 'word' AND pos_kind(n.pos) IN ({','.join('?' * len(kinds))})"
+            args += kinds
+        elif group == "other":
+            known = [k for ks in WORD_GROUPS.values() for k in ks]
+            where += f" AND n.kind = 'word' AND pos_kind(n.pos) NOT IN ({','.join('?' * len(known))})"
+            args += known
+        return where, args
+
+    def review_groups(self, deck_id=None):
+        """How many cards are waiting today in each kind of word (for the Review filters)."""
+        out = {}
+        for g in [*WORD_GROUPS, "other", "sentences"]:
+            c = self.queue_counts(deck_id, g)
+            out[g] = c["due"] + c["new"]
+        return out
+
+    def queue_counts(self, deck_id=None, group=None):
         now = srs.iso(srs.now())
-        where, args = ("AND n.deck_id = ?", (deck_id,)) if deck_id else ("", ())
+        where, args = self._review_where(deck_id, group)
+        args = tuple(args)
         due = self.store.one(f"SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') "
                              f"AND c.reps > 0 AND c.due <= ? {where}", (now, *args))["n"]
         new_left = max(0, int(self.settings.get("new_per_day") or 20) - self._new_today())
@@ -1380,16 +1466,16 @@ class Api:
                              f"AND c.reps = 0 {where}", args)["n"]
         return {"due": due, "new": min(new, new_left), "new_total": new}
 
-    def review_next(self, deck_id=None, skip=None):
+    def review_next(self, deck_id=None, skip=None, group=None):
         now = srs.iso(srs.now())
-        where, args = ("AND n.deck_id = ?", [deck_id]) if deck_id else ("", [])
+        where, args = self._review_where(deck_id, group)
         skip_sql = f"AND c.id NOT IN ({','.join('?' * len(skip))})" if skip else ""
         skip_args = list(skip or [])
         cands = self.store.q(f"SELECT c.*, n.lang || ':' || n.lemma wkey FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps > 0 "
                              f"AND c.due <= ? {where} {skip_sql} ORDER BY c.due LIMIT 8", (now, *args, *skip_args))
         last = getattr(self, "_last_lemma", None)
         card = next((x for x in cands if x["wkey"] != last), cands[0] if cands else None)
-        counts = self.queue_counts(deck_id)
+        counts = self.queue_counts(deck_id, group)
         if not card and counts["new"] > 0:
             # new cards: one word at a time, in the order they were added (recognition before cloze)
             order = "CASE c.kind WHEN 'recognition' THEN 0 WHEN 'listening' THEN 1 WHEN 'cloze' THEN 2 ELSE 3 END"

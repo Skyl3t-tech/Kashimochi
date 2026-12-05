@@ -1023,13 +1023,15 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
     const w = d.words.find(x => x.lemma === k);
     const hint = hints[k] || w?.r || '';
     const r = await api('word', { lang, lemma: k, reading: hint || null });
-    return { lemma: k, hint, reading: r.reading, meaning: r.entries[0] ? r.entries[0].glosses.slice(0, 3).join('; ') : '', line_idx: lineIdx ?? w?.lines[0], pos: w?.pos || '', options: r.entries.slice(0, 8), picked: r.entries.length ? [0] : [] };
+    const li = lineIdx ?? w?.lines[0];
+    const f = await api('word_form', { song_id: d.song.id, line_idx: li ?? null, lemma: k }).catch(() => ({}));
+    return { lemma: k, hint, reading: r.reading, meaning: r.entries[0] ? r.entries[0].glosses.slice(0, 3).join('; ') : '', line_idx: li, pos: f.pos || w?.pos || '', form: f.form || k, how: f.how || '', options: r.entries.slice(0, 8), picked: r.entries.length ? [0] : [] };
   }));
   const sh = sheet(`<h2>Add ${plural(rows.length, 'card')}</h2><p class="muted">Check the meanings. Each word gets the lyric line and its audio as an example.</p>
     <div class="row" style="margin:16px 0 6px"><div class="field" style="flex:1"><label>Deck</label><select class="input" id="deck">
       ${decks.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
     <div class="list" style="max-height:46vh;overflow-y:auto">${rows.map((r, i) => `<div class="list-row" style="align-items:flex-start">
-      <div style="width:150px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.lemma)}</div><div class="faint" style="font-size:13px">${esc(r.reading)}</div></div>
+      <div style="width:170px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.form)}</div>${r.form !== r.lemma ? `<div class="faint" style="font-size:13px"><span lang="${lang}">${esc(r.lemma)}</span></div>` : ''}<div class="faint" style="font-size:13px">${esc(r.reading)}</div>${typeChips(r.pos, r.how)}</div>
       <div style="flex:1" class="stack">
       ${r.options.length > 1 ? `<div class="faint" style="font-size:13px">${r.options.length} meanings — click to add or remove them:</div><div class="defs notr">${r.options.map((o, j) => `<button class="def ${r.picked.includes(j) ? 'on' : ''}" data-i="${i}" data-o="${j}"><span class="n">${j + 1}</span><span class="t">${esc(o.glosses.slice(0, 3).join('; '))}${o.pos ? ` <span class="faint">${esc(o.pos)}</span>` : ''}</span><span class="ck">${icon('check', 14)}</span></button>`).join('')}</div>` : ''}
       <textarea class="input notr" data-i="${i}" data-f="meaning" rows="${Math.max(1, r.picked.length)}" placeholder="Meaning" style="min-height:0;resize:vertical">${esc(r.meaning)}</textarea></div></div>`).join('')}</div>
@@ -1072,20 +1074,25 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
 async function pageReview(params = {}) {
   const navAt = S.nav;
   const decks = await api('decks');
-  S.review = { deck: params.deck ?? S.review?.deck ?? null, shown: false, history: [], start: 0 };
+  S.review = { deck: params.deck ?? S.review?.deck ?? null, group: S.review?.group || null, shown: false, history: [], start: 0 };
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Review</h1><div class="sub" id="rv-counts"></div></div>
     <div class="end"><button class="icon-btn" id="rv-undo" title="Undo (Ctrl+Z)" disabled>${icon('undo')}</button></div></div>
     <div class="review-wrap">
       <div class="chips" style="margin-bottom:18px" id="rv-decks"><button class="chip ${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
         ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}">${esc(d.name)} <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
+      <div class="chips" style="margin:-8px 0 18px" id="rv-groups">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.review.group || '') === k ? 'on' : ''}" data-g="${k}">${l} <span class="faint" data-gc="${k}"></span></button>`).join('')}</div>
+      <div id="fmt-banner"></div>
       <div id="rv-card"></div></div></div>`;
   bindChips($('#main'), '#rv-decks .chip', b => { S.review.deck = b.dataset.d ? +b.dataset.d : null; nextCard(); });
+  bindChips($('#main'), '#rv-groups .chip', b => { S.review.group = b.dataset.g || null; nextCard(); });
+  formatBanner($('#fmt-banner'));
   $('#rv-undo').onclick = undo;
   nextCard();
 }
 async function nextCard() {
-  const r = await api('review_next', { deck_id: S.review.deck });
+  const r = await api('review_next', { deck_id: S.review.deck, group: S.review.group });
+  api('review_groups', { deck_id: S.review.deck }).then(g => Object.entries(g).forEach(([k, n]) => { const el = $(`[data-gc="${k}"]`); if (el) el.textContent = n || ''; }));
   S.review.cur = r; S.review.shown = false; S.review.pick = null; S.review.start = Date.now();
   $('#rv-counts').innerHTML = `<span class="tag accent">${r.counts.new} new</span> <span class="tag good">${r.counts.due} to review</span>`;
   $('#rv-undo').disabled = !S.review.history.length;
@@ -1119,8 +1126,9 @@ function drawCard() {
   const kindLabel = S.boot.kinds[kind];
   const ruby = rdg(lang, 'ruby') ? '' : 'no-ruby';
   let front = '';
-  if (kind === 'recognition') front = `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;
-  if (kind === 'production') front = `<div class="meaning notr">${esc(note.meaning)}</div><div class="faint">${esc(note.pos || '')}</div>`;
+  const nf = newFmt(note);
+  if (kind === 'recognition') front = nf ? `<div class="big-word" lang="${lang}">${esc(note.form)}</div>${typeChips(note.pos, note.form_how)}` : `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;
+  if (kind === 'production') front = `<div class="meaning notr">${esc(note.meaning)}</div>${nf ? typeChips(note.pos, note.form_how) : `<div class="faint">${esc(POS_LABEL[note.pos] || note.pos || '')}</div>`}`;
   if (kind === 'listening') front = `<button class="icon-btn filled" id="rv-play" style="width:84px;height:84px">${icon('speaker', 34)}</button><div class="muted" style="margin-top:12px">What word do you hear?</div>`;
   if (kind === 'cloze') {
     const ch = note.choices, pick = S.review.pick;
@@ -1135,6 +1143,10 @@ function drawCard() {
   const back = note.kind === 'sentence' ? `<hr>${kind === 'scene' ? `<div class="example ${ruby}" lang="${lang}">${note.segs && note.segs.length ? note.segs.map(sg => segHtml({ ...sg, w: null }, lang)).join('') : esc(note.lemma)}</div>` : ''}
     <div class="example-ro">${esc(note.reading || '')}</div><div class="meaning notr">${esc(note.meaning || note.translation || '')}</div>
     ${kind === 'sentence' && note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:220px">` : ''}
+    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}` :
+    nf ? `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.form)}</div>${kind === 'production' ? '' : typeChips(note.pos, note.form_how)}`}${dictLine(note) || `<div class="reading">${esc(note.reading || '')}</div>`}
+    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:14px">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
+    ${kind !== 'cloze' && note.example ? `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, false)}</div><div class="example-ro">${esc(note.example_reading || '')}</div>` : ''}
     ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}` :
     `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.lemma)}</div>`}<div class="reading">${esc(note.reading || '')}</div>
     <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:14px">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
@@ -1197,6 +1209,7 @@ async function pageDecks() {
       <div class="row" style="margin-top:18px"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
       <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
       `<div class="card empty"><div class="big">🗂️</div>No decks yet. Add words from a song, or import an Anki deck.</div>`}
+    <div id="fmt-banner"></div>
     <div class="section-title">Anki</div>
     <div class="card"><div class="row"><div><h2>${anki.ok ? 'Connected to Anki' : 'Anki isn\'t connected'}</h2>
       <div class="muted">${anki.ok ? `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.` : 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.'}</div></div>
@@ -1208,6 +1221,7 @@ async function pageDecks() {
   $('#imp').onclick = importApkg;
   $('#anki-retry') && ($('#anki-retry').onclick = pageDecks);
   $('#from-anki') && ($('#from-anki').onclick = () => fromAnkiSheet(anki.decks));
+  formatBanner($('#fmt-banner'));
 }
 function newDeckSheet() {
   let lang = S.boot.languages[0].code;
@@ -1299,6 +1313,7 @@ async function pageDeck({ id }) {
       <div class="chips" id="kinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${d.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
     <div class="card"><div class="row" style="margin-bottom:8px"><h2>Words</h2><span class="spacer"></span>
       <div style="width:280px;position:relative"><input class="input" id="dq" placeholder="Search" value="${esc(S.deckQ)}" style="padding-left:46px"><span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span></div></div>
+      <div class="chips" id="dgroups" style="margin:4px 0 12px">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.deckGroup || '') === k ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>
       <div id="ntable"></div></div></div>`;
   $('#rev').onclick = () => go('review', { deck: id });
   $('#exp').onclick = async () => { const r = await call('export_deck', { id }); toast(`Saved ${plural(r.count, 'word')} to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); };
@@ -1317,6 +1332,7 @@ async function pageDeck({ id }) {
     await call('update_deck', { id, kinds });
   });
   $('#dq').oninput = e => { S.deckQ = e.target.value; drawNotes(d); };
+  bindChips($('#main'), '#dgroups .chip', b => { S.deckGroup = b.dataset.g || null; drawNotes(d); });
   drawNotes(d);
 }
 function strength(cards) {
@@ -1324,11 +1340,40 @@ function strength(cards) {
   const lv = s >= 90 ? 5 : s >= 21 ? 4 : s >= 7 ? 3 : s >= 2 ? 2 : cards.some(c => c.reps) ? 1 : 0;
   return `<span class="strength" title="${cards.some(c => c.reps) ? 'Remembered for about ' + Math.round(s) + ' days' : 'Not studied yet'}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</span>`;
 }
+const noteGroup = n => n.kind === 'sentence' ? 'sentences' : ({ noun: 'nouns', pronoun: 'nouns', name: 'nouns', verb: 'verbs', auxiliary: 'verbs', adjective: 'adjectives', 'na-adjective': 'adjectives', adverb: 'adverbs' }[posKind(n.pos)] || 'other');
+// older cards (dictionary form only) -> the new format, with a look first, and Keep / Revert after
+async function formatBanner(box) {
+  if (!box) return;
+  const st = await api('format_status').catch(() => null);
+  if (!st) return;
+  if (st.pending) {
+    box.innerHTML = `<div class="card fmt-banner"><div style="flex:1"><b>${plural(st.pending, 'card')} updated to the new format</b>
+      <div class="muted">Each card now shows the word as it is in the lyrics, its dictionary form and its type. Keep it, or go back to how they were.</div></div>
+      <button class="btn" id="fmt-revert">${icon('undo', 18)} Revert</button><button class="btn primary" id="fmt-keep">${icon('check', 18)} Save</button></div>`;
+    $('#fmt-revert', box).onclick = async () => { await call('format_revert'); toast('Your cards are back to how they were.'); S.page === 'review' ? pageReview() : go(S.page, S.params); };
+    $('#fmt-keep', box).onclick = async () => { await call('format_keep'); box.innerHTML = ''; toast('Saved.'); };
+  } else if (st.old) {
+    box.innerHTML = `<div class="card fmt-banner"><div style="flex:1"><b>Update ${plural(st.old, 'card')} to the new format?</b>
+      <div class="muted">Cards made before now show only the dictionary form. You can revert it if you don't like it.</div></div>
+      <button class="btn tonal" id="fmt-see">See the change</button></div>`;
+    $('#fmt-see', box).onclick = () => formatSheet(box);
+  } else box.innerHTML = '';
+}
+async function formatSheet(box) {
+  const ex = await api('format_preview');
+  const sh = sheet(`<h2>Update your cards to the new format?</h2><p class="muted">The word as it is in the lyrics comes first, with its dictionary form and its type (noun, verb, adjective…). The type also lets you review one kind of word at a time.</p>
+    <table class="table fmt-prev"><thead><tr><th>Now</th><th>New format</th></tr></thead><tbody>${ex.map(n => `<tr>
+      <td><div class="word" lang="${n.lang}">${esc(n.lemma)}</div><div class="faint notr" style="font-size:13px">${esc(n.meaning)}</div></td>
+      <td><div class="word" lang="${n.lang}">${esc(n.form)}</div>${n.form !== n.lemma ? `<div class="faint" style="font-size:13px"><span>Dictionary form</span> <span lang="${n.lang}">${esc(n.lemma)}</span></div>` : ''}${typeChips(n.pos, n.how)}</td></tr>`).join('')}</tbody></table>
+    <div class="faint" style="font-size:13px;margin-top:10px">Your progress on each card stays the same. After updating, you can revert it if you don't like it.</div>
+    <div class="actions"><button class="btn" data-close>Not now</button><button class="btn primary" id="fmt-go">Update my cards</button></div>`, { wide: true });
+  $('#fmt-go', sh.el).onclick = async () => { const r = await call('format_update'); sh.close(); toast(`${plural(r.updated, 'card')} updated.`); formatBanner(box); };
+}
 function drawNotes(d) {
   const q = (S.deckQ || '').toLowerCase();
-  const list = S.deckNotes.filter(n => !q || (n.lemma + n.meaning + (n.reading || '')).toLowerCase().includes(q));
+  const list = S.deckNotes.filter(n => (!S.deckGroup || noteGroup(n) === S.deckGroup) && (!q || (n.lemma + (n.form || '') + n.meaning + (n.reading || '')).toLowerCase().includes(q)));
   $('#ntable').innerHTML = list.length ? `<table class="table"><thead><tr><th>Word</th><th>Meaning</th><th>From</th><th>Strength</th><th></th></tr></thead><tbody>
-    ${list.map(n => `<tr data-n="${n.id}"><td style="width:22%"><div class="word" lang="${d.lang}">${esc(n.lemma)}</div><div class="faint" style="font-size:13px">${esc(n.reading || '')}</div></td>
+    ${list.map(n => `<tr data-n="${n.id}"><td style="width:22%"><div class="word" lang="${d.lang}">${esc(newFmt(n) ? n.form : n.lemma)}</div>${newFmt(n) && n.form !== n.lemma ? `<div class="faint" style="font-size:13px" lang="${d.lang}">${esc(n.lemma)}</div>` : ''}<div class="faint" style="font-size:13px">${esc(n.reading || '')}</div>${n.kind !== 'sentence' ? typeChips(n.pos, newFmt(n) ? n.form_how : '') : ''}</td>
       <td><input class="cell-edit" data-f="meaning" value="${esc(n.meaning)}"></td>
       <td style="width:22%" class="faint ellipsis">${esc(n.song_title || '')}</td>
       <td style="width:90px">${strength(n.cards)}${n.cards.some(c => c.suspended === 1) ? ' <span class="tag">paused</span>' : ''}</td>
@@ -1663,6 +1708,17 @@ const TR_INFO = {
 };
 const TR_NOTE = 'Each song is translated once and then kept, and a song is usually around 1,000 characters, so the free amounts last for hundreds of songs. When a free amount runs out, translations stop: nothing is charged unless you upgrade yourself.';
 const trInfoHtml = k => { const i = TR_INFO[k]; return `<div class="tr-info"><div><b>Cost</b> ${i.cost}</div><div><b>Good at</b> ${i.good}</div><div><b>Keep in mind</b> ${i.mind}</div></div>`; };
+// kinds of words: their names on cards, and the groups for focused review sessions
+const POS_LABEL = { noun: 'Noun', verb: 'Verb', adjective: 'Adjective', 'na-adjective': 'Na-adjective', adverb: 'Adverb', pronoun: 'Pronoun',
+  determiner: 'Determiner', name: 'Name', auxiliary: 'Auxiliary verb', root: 'Root', word: 'Word' };
+const HOW_LABEL = { 'noun form': 'noun form', 'describing form': 'describing form', past: 'past', negative: 'negative', 'te-form': 'te-form', ongoing: '-ing (ongoing)' };
+const REVIEW_GROUPS = [['', 'All kinds'], ['nouns', 'Nouns'], ['verbs', 'Verbs'], ['adjectives', 'Adjectives'], ['adverbs', 'Adverbs'], ['other', 'Other words'], ['sentences', 'Sentences']];
+const newFmt = n => n && n.kind !== 'sentence' && n.fmt >= 2 && n.form;
+// "Verb · past" chips for a word
+const posKind = p => { p = (p || '').toLowerCase(); return ['na-adjective', 'pronoun', 'adverb', 'adjective', 'auxiliary', 'verb', 'noun', 'determiner', 'name'].find(k => p.includes(k)) || p.split(',')[0].trim(); };
+const typeChips = (pos, how) => (pos = posKind(pos)) || how ? `<span class="wtype">${pos ? `<span class="tag">${esc(POS_LABEL[pos] || pos)}</span>` : ''}${how ? `<span class="tag soft">${esc(HOW_LABEL[how] || how)}</span>` : ''}</span>` : '';
+// the dictionary form under a word, when it's written differently in the lyrics
+const dictLine = n => n.form && n.form !== n.lemma ? `<div class="dict-form"><span class="faint">Dictionary form</span> <b lang="${n.lang}">${esc(n.lemma)}</b>${n.reading ? ` <span class="faint">${esc(n.reading)}</span>` : ''}</div>` : '';
 const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
 const LLM_CHOICES = [['qwen3:4b', 'Light', 'qwen3:4b, about 2.5 GB. For computers without a strong graphics card'], ['qwen3:8b', 'Recommended', 'qwen3:8b, about 5 GB'], ['qwen3:14b', 'Best', 'qwen3:14b, about 9 GB. Needs a strong graphics card']];

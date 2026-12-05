@@ -515,3 +515,12 @@ body.vfull-on { overflow: hidden; }
 .answer-row .btn.suggest { outline: 3px solid var(--accent); outline-offset: 2px; }
 .song-tile .tile-more { flex: none; width: 32px; height: 32px; margin: -4px -8px 0 0; color: var(--text-2); }
 .song-tile .tile-more:hover { background: var(--surface-2); color: var(--text); }
+/* word type and form on cards */
+.wtype { display: inline-flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.wtype .tag.soft { background: var(--surface-2); color: var(--text-2); }
+.dict-form { margin-top: 10px; font-size: 15px; }
+.dict-form b { font-size: 18px; margin: 0 4px; }
+.fmt-banner { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+#rv-card ~ .fmt-banner, .review-wrap .fmt-banner { margin-top: 0; }
+.fmt-prev td { vertical-align: top; }
+.chip.small { padding: 5px 12px; font-size: 13px; }

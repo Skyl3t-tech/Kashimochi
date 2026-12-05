@@ -29,6 +29,15 @@ CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, card_id INTEGER, rati
 """
 
 
+def pos_kind(pos):
+    """A dictionary's part of speech ("Ichidan verb, intransitive verb", "noun, counter") -> one plain kind (verb, noun…)."""
+    p = (pos or "").lower()
+    for kind in ("na-adjective", "pronoun", "adverb", "adjective", "auxiliary", "verb", "noun", "determiner", "name"):
+        if kind in p:
+            return kind
+    return p.split(",")[0].strip()
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path)
@@ -36,6 +45,7 @@ class Store:
         self.lock = threading.RLock()
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
+        self.db.create_function("pos_kind", 1, pos_kind, deterministic=True)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
         self.migrate()
@@ -44,7 +54,10 @@ class Store:
         """Columns added after the first version."""
         add = {"songs": [("kind", "TEXT DEFAULT 'song'"), ("video", "TEXT"), ("source_id", "TEXT"), ("clip_start", "REAL"),
                          ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL")],
-               "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT")],
+               "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT"),
+                         # the word as it is in the lyrics, and how (e.g. "noun form"); fmt 2 shows them, fmt 1 is the older lemma-only card;
+                         # fmt_pending marks cards just updated (until kept or reverted), pos_auto a part of speech filled in by that update
+                         ("form", "TEXT"), ("form_how", "TEXT"), ("fmt", "INTEGER DEFAULT 1"), ("fmt_pending", "INTEGER"), ("pos_auto", "INTEGER"), ("pos_old", "TEXT")],
                "cards": [("buried", "TEXT")]}
         for table, cols in add.items():
             have = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}

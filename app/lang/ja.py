@@ -91,6 +91,41 @@ class Japanese(Language):
             segs.append({"t": text[pos:]})
         return segs
 
+    def word_forms(self, text):
+        """Each word of the line as it's written there, with its endings: lemma -> (form, part of speech).
+        探してる -> 探してる (from 探す), すれ違い -> すれ違い (from すれ違う)."""
+        words = list(self.tagger(text))
+        out = {}
+        for i, w in enumerate(words):
+            f = w.feature
+            kind = POS.get(f.pos1)
+            if not kind or f.pos2 == "数詞" or not self.in_script(w.surface):
+                continue
+            form, how, ends = w.surface, "", []
+            if kind in ("verb", "adjective"):  # the endings that follow it in the line: 探し+て+る, 歌わ+ない, 寂し+さ
+                for nx in words[i + 1:]:
+                    g = nx.feature
+                    if g.pos1 == "接尾辞" and g.pos2 == "名詞的" and nx.surface in ("さ", "み", "げ"):
+                        form += nx.surface
+                        how = "noun form"
+                        break
+                    if g.pos1 == "助動詞" or (g.pos1 == "助詞" and g.pos2 == "接続助詞" and nx.surface in ("て", "で", "ちゃ", "じゃ")) \
+                            or (g.pos1 in ("動詞", "形容詞") and g.pos2 == "非自立可能"):
+                        form += nx.surface
+                        ends.append(nx.surface)
+                    else:
+                        break
+                if not how:
+                    how = "ongoing" if any(e in ("てる", "でる", "いる", "る") for e in ends) and ends[0] in ("て", "で", "てる", "でる") else \
+                        "negative" if any(e.startswith(("な", "ぬ", "ず")) for e in ends) else \
+                        "past" if any(e in ("た", "だ") for e in ends) else \
+                        "te-form" if ends and ends[0] in ("て", "で") else ""
+                    how = "negative" if any(e.startswith(("な", "ぬ", "ず")) for e in ends) else how
+            lemma = self.lemma_of(w)
+            if lemma not in out:
+                out[lemma] = (form, kind, how)
+        return out
+
     def romanize(self, text):
         words = list(self.tagger(text))
         return " ".join(romaji(k) if (k := sung_kana(words, i)) else w.surface for i, w in enumerate(words))

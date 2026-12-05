@@ -37,6 +37,14 @@ class Language:
         """One line of lyrics -> segments (see the module docstring)."""
         raise NotImplementedError
 
+    def word_forms(self, text):
+        """lemma -> (the word as written in the line, part of speech). Languages without inflection: the lemma itself."""
+        out = {}
+        for sg in self.analyze(text):
+            for w in sg.get("w") or []:
+                out.setdefault(w["k"], (w["k"] if w["k"] in sg["t"] else sg["t"], w.get("p", ""), ""))
+        return out
+
     def romanize(self, text):
         return ""
 
