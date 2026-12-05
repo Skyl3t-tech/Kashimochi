@@ -909,5 +909,17 @@
  "Delete the playlist": "プレイリストを削除",
  "Delete this playlist?": "このプレイリストを削除しますか？",
  "Its songs stay in your library.": "曲はライブラリに残ります。",
- "This playlist is gone.": "このプレイリストはもうありません。"
+ "This playlist is gone.": "このプレイリストはもうありません。",
+ "Microphone handled by": "マイクの処理",
+ "Lyricards takes the sound straight from the sound card: less delay when you hear yourself, and only the input you sing into. The window's microphone is the simpler way, if the other doesn't work for you.": "Lyricards がサウンドカードから直接音を取り込みます：自分の声が聞こえるまでの遅延が少なく、歌う入力だけを使います。うまく動かない場合は、ウィンドウのマイクを使う簡単な方法もあります。",
+ "Lyricards (less delay)": "Lyricards（遅延が少ない）",
+ "The window": "ウィンドウ",
+ "Input {n}": "入力 {n}",
+ "Inputs 1+2": "入力 1+2",
+ "{x} has {n} inputs: pick the one your microphone is plugged into.": "{x} には {n} 個の入力があります：マイクを挿している入力を選んでください。",
+ "Use ASIO": "ASIO を使う",
+ "For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Lyricards starts again.": "ASIO ドライバーのあるオーディオインターフェース（Focusrite、Steinberg、Behringer など）向け：遅延が最も少なくなります。自分の声はインターフェースの出力から聞こえます。Lyricards の次回起動時に有効になります。",
+ "Takes effect when Lyricards starts again.": "Lyricards の次回起動時に有効になります。",
+ "Microphone and input: Settings › Karaoke and microphone.": "マイクと入力：設定 › カラオケとマイク。",
+ "Couldn't open the microphone: {x}": "マイクを開けませんでした：{x}"
 }

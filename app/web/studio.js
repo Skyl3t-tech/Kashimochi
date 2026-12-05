@@ -260,6 +260,15 @@ async function addLayer(take, name) {
 // The mix plays from where you are while the microphone records; the new take becomes a layer at that place.
 async function studioRecStart() {
   if (!S.mic && !(await micOn())) return;
+  if (S.mic.native) {
+    const from = ST.t;
+    ST.rec = { native: true, t0: performance.now(), from };
+    const ctx = studioCtx();
+    try { await api('mic_record_start', { id: ST.id, start: from, out_latency: (ctx.baseLatency || 0) + (ctx.outputLatency || 0) }); }
+    catch (e) { ST.rec = null; return toast(e.message, 'bad'); }
+    studioPlay(from); $('#s-rec').classList.add('on');
+    return;
+  }
   const m = S.mic, rec = new MediaRecorder(m.rec.stream), chunks = [];
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   const from = ST.t;
@@ -277,6 +286,18 @@ async function studioRecStop() {
   $('#s-rec')?.classList.remove('on');
   if (ST.playing) { ST.t = studioNow(); studioStopSources(); ST.playing = false; if ($('#st-pp')) $('#st-pp').innerHTML = icon('play', 26); }
   const dur = (performance.now() - r.t0) / 1000;
+  if (r.native) {
+    if (dur < 1.5) { api('mic_record_stop', { save: false }).catch(() => { }); return toast('Too short to keep.'); }
+    toast('Saving the take…');
+    try {
+      const t = await api('mic_record_stop'); if (!t) return toast('Too short to keep.');
+      if (t.bleed > 0.25) bleedWarn();
+      ST.d.takes.unshift(t);
+      await addLayer(t.name, tr('Layer') + ' ' + (ST.proj.layers.length + 1));
+      toast('New layer added.');
+    } catch (e) { toast(e.message, 'bad'); }
+    return;
+  }
   if (r.rec.state !== 'inactive') { const done = new Promise(x => r.rec.onstop = x); r.rec.stop(); await done; }
   if (dur < 1) return toast('Too short to keep.');
   const type = r.rec.mimeType || 'audio/webm', ext = type.includes('mp4') ? '.m4a' : type.includes('ogg') ? '.ogg' : '.webm';

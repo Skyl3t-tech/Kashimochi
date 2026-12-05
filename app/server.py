@@ -1463,15 +1463,67 @@ class Api:
         shutil.copyfile(f, out)
         return {"path": str(out)}
 
+    # ------------------------------------------------------------------ the app's own microphone (audio_engine)
+    def _engine(self):
+        if getattr(self, "_eng", None) is None:
+            if self.settings.get("mic_asio") and os.name == "nt":
+                os.environ["SD_ENABLE_ASIO"] = "1"  # read when the audio library loads: takes effect at the next start
+            import audio_engine
+            self._eng = audio_engine.Engine(lambda kind, **kw: self.events.emit(kind, **kw))
+        return self._eng
+
+    def mic_devices(self):
+        try:
+            return self._engine().devices()
+        except Exception as e:
+            return {"available": False, "error": str(e), "devices": []}
+
+    def mic_start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
+        try:
+            return self._engine().start(device, channels, monitor, echo, vol)
+        except Exception as e:
+            print("mic start:", e)
+            raise UserError(f"Couldn't open the microphone: {e}")
+
+    def mic_set(self, monitor=None, echo=None, vol=None):
+        return self._engine().set(monitor, echo, vol)
+
+    def mic_stop(self):
+        if getattr(self, "_eng", None):
+            self._eng.stop()
+        return True
+
+    def mic_record_start(self, id, start, out_latency=0.0):
+        """Starts writing your voice (song time: start). out_latency: how late the window plays the music."""
+        TAKES_DIR.mkdir(parents=True, exist_ok=True)
+        path = TAKES_DIR / f"rec-{secrets.token_hex(4)}.wav"
+        info = self._engine().record_start(path)
+        self._rec = {"id": id, "start": float(start), "offset": float(info["in"] or 0) + float(out_latency or 0), "path": path}
+        return True
+
+    def mic_record_stop(self, save=True):
+        """Stops writing; the take is then mixed and listed like the window's."""
+        r, self._rec = getattr(self, "_rec", None), None
+        got = self._engine().record_stop()
+        if not r or not got:
+            return None
+        if not save or got["duration"] < 1.5:
+            Path(got["path"]).unlink(missing_ok=True)
+            return None
+        try:
+            return self.save_take(r["id"], start=r["start"], offset=r["offset"], duration=got["duration"], src_path=got["path"])
+        finally:
+            Path(got["path"]).unlink(missing_ok=True)
+
     # ------------------------------------------------------------------ takes (your singing, recorded)
-    def save_take(self, id, token, start=0.0, offset=0.0, duration=0.0):
+    def save_take(self, id, token=None, start=0.0, offset=0.0, duration=0.0, src_path=None):
         """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
         offset: how late the voice reached the recording (sound out + microphone in), cut from its start."""
-        up = self.uploads.pop(token, None)
+        up = self.uploads.pop(token, None) if token else None
         s = self.store.song(id)
-        if not up or not s:
+        if not s or (not up and not src_path):
             raise UserError("The recording didn't arrive.")
-        src = Path(up["path"])
+        src = Path(src_path) if src_path else Path(up["path"])
         key = int(s.get("kara_key") or 0) if self._karaoke_ready(id, s) else 0
         if self._karaoke_ready(id, s):
             music = KARAOKE_DIR / (f"{id}{self._key_tag(key)}.m4a" if key and self._key_ready(id, key) else f"{id}.m4a")
@@ -1480,7 +1532,16 @@ class Api:
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         name = f"{id}-{time.strftime('%Y%m%d-%H%M%S')}"
         out, voice = TAKES_DIR / f"{name}.m4a", TAKES_DIR / f"{name}.voice{src.suffix or '.webm'}"
-        shutil.copyfile(src, voice)
+        if src.suffix.lower() == ".wav":  # the app's own recording: kept as .m4a, much smaller
+            voice = TAKES_DIR / f"{name}.voice.m4a"
+            code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(src), "-c:a", "aac",
+                                      "-b:a", "192k", str(voice)], timeout=600)
+            if code != 0:
+                print("take voice:", err[-200:])
+                voice = TAKES_DIR / f"{name}.voice.wav"
+                shutil.copyfile(src, voice)
+        else:
+            shutil.copyfile(src, voice)
         src.unlink(missing_ok=True)
         start, offset = max(0.0, float(start or 0)), max(0.0, min(1.0, float(offset or 0)))
         graph = (f"[0:a]aformat=channel_layouts=stereo,volume=0.85[m];[1:a]atrim=start={offset:.3f},asetpts=PTS-STARTPTS,"

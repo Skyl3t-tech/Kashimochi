@@ -909,5 +909,17 @@
  "Delete the playlist": "删除播放列表",
  "Delete this playlist?": "删除这个播放列表？",
  "Its songs stay in your library.": "其中的歌曲会留在你的歌曲库中。",
- "This playlist is gone.": "这个播放列表已不存在。"
+ "This playlist is gone.": "这个播放列表已不存在。",
+ "Microphone handled by": "麦克风处理方式",
+ "Lyricards takes the sound straight from the sound card: less delay when you hear yourself, and only the input you sing into. The window's microphone is the simpler way, if the other doesn't work for you.": "Lyricards 直接从声卡获取声音：听到自己的延迟更低，并且只用你唱歌的那个输入。如果这种方式不行，也可以用窗口的麦克风。",
+ "Lyricards (less delay)": "Lyricards（延迟更低）",
+ "The window": "窗口",
+ "Input {n}": "输入 {n}",
+ "Inputs 1+2": "输入 1+2",
+ "{x} has {n} inputs: pick the one your microphone is plugged into.": "{x} 有 {n} 个输入：选择插麦克风的那个。",
+ "Use ASIO": "使用 ASIO",
+ "For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Lyricards starts again.": "适用于带 ASIO 驱动的音频接口（Focusrite、Steinberg、Behringer 等）：延迟最低。你会从接口的输出听到自己的声音。下次启动 Lyricards 时生效。",
+ "Takes effect when Lyricards starts again.": "下次启动 Lyricards 时生效。",
+ "Microphone and input: Settings › Karaoke and microphone.": "麦克风和输入：设置 › 卡拉OK与麦克风。",
+ "Couldn't open the microphone: {x}": "无法打开麦克风：{x}"
 }

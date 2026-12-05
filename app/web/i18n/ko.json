@@ -909,5 +909,17 @@
  "Delete the playlist": "플레이리스트 삭제",
  "Delete this playlist?": "이 플레이리스트를 삭제할까요?",
  "Its songs stay in your library.": "노래는 라이브러리에 남습니다.",
- "This playlist is gone.": "이 플레이리스트는 더 이상 없습니다."
+ "This playlist is gone.": "이 플레이리스트는 더 이상 없습니다.",
+ "Microphone handled by": "마이크 처리",
+ "Lyricards takes the sound straight from the sound card: less delay when you hear yourself, and only the input you sing into. The window's microphone is the simpler way, if the other doesn't work for you.": "Lyricards가 사운드 카드에서 직접 소리를 받습니다: 내 목소리를 들을 때 지연이 적고, 노래하는 입력만 씁니다. 잘 안 되면 창의 마이크를 쓰는 간단한 방법도 있습니다.",
+ "Lyricards (less delay)": "Lyricards (지연 적음)",
+ "The window": "창",
+ "Input {n}": "입력 {n}",
+ "Inputs 1+2": "입력 1+2",
+ "{x} has {n} inputs: pick the one your microphone is plugged into.": "{x}에 입력이 {n}개 있습니다: 마이크를 꽂은 입력을 고르세요.",
+ "Use ASIO": "ASIO 사용",
+ "For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Lyricards starts again.": "ASIO 드라이버가 있는 오디오 인터페이스(Focusrite, Steinberg, Behringer 등)용: 지연이 가장 적습니다. 내 목소리는 인터페이스 출력으로 들립니다. Lyricards를 다시 시작하면 적용됩니다.",
+ "Takes effect when Lyricards starts again.": "Lyricards를 다시 시작하면 적용됩니다.",
+ "Microphone and input: Settings › Karaoke and microphone.": "마이크와 입력: 설정 › 노래방과 마이크.",
+ "Couldn't open the microphone: {x}": "마이크를 열 수 없습니다: {x}"
 }

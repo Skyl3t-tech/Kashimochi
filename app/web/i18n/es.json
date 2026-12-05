@@ -909,5 +909,17 @@
  "Delete the playlist": "Eliminar la lista",
  "Delete this playlist?": "¿Eliminar esta lista?",
  "Its songs stay in your library.": "Sus canciones siguen en tu biblioteca.",
- "This playlist is gone.": "Esta lista ya no existe."
+ "This playlist is gone.": "Esta lista ya no existe.",
+ "Microphone handled by": "Micrófono gestionado por",
+ "Lyricards takes the sound straight from the sound card: less delay when you hear yourself, and only the input you sing into. The window's microphone is the simpler way, if the other doesn't work for you.": "Lyricards toma el sonido directamente de la tarjeta de sonido: menos retraso al escucharte, y solo la entrada en la que cantas. El micrófono de la ventana es la opción sencilla, si la otra no te funciona.",
+ "Lyricards (less delay)": "Lyricards (menos retraso)",
+ "The window": "La ventana",
+ "Input {n}": "Entrada {n}",
+ "Inputs 1+2": "Entradas 1+2",
+ "{x} has {n} inputs: pick the one your microphone is plugged into.": "{x} tiene {n} entradas: elige aquella donde está conectado el micrófono.",
+ "Use ASIO": "Usar ASIO",
+ "For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Lyricards starts again.": "Para interfaces de audio con controlador ASIO (Focusrite, Steinberg, Behringer…): el menor retraso. Te escuchas por las salidas de la interfaz. Se aplica al volver a abrir Lyricards.",
+ "Takes effect when Lyricards starts again.": "Se aplica al volver a abrir Lyricards.",
+ "Microphone and input: Settings › Karaoke and microphone.": "Micrófono y entrada: Ajustes › Karaoke y micrófono.",
+ "Couldn't open the microphone: {x}": "No se pudo abrir el micrófono: {x}"
 }

@@ -672,3 +672,4 @@ body.vfull-on { overflow: hidden; }
 .pa-list { max-height: 55vh; overflow: auto; margin-top: 12px; display: flex; flex-direction: column; }
 .pa-row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .pa-row:hover { background: var(--surface-2); }
+.mic-pop [hidden] { display: none !important; }
