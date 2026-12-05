@@ -1428,23 +1428,28 @@ async function pageSettings() {
     </div>
     <div class="section-title">Translations</div>
     <div class="card">
+      <div class="muted" style="font-size:13.5px;margin-bottom:6px">${TR_NOTE}</div>
       <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Translate into</div></div><div class="c"><div class="seg" id="dl-target">${[['EN-US', 'English'], ['EN-GB', 'English (UK)'], ['FR', 'French']].map(([k, l]) => `<button data-v="${k}" class="${st.deepl_target === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Translate new songs and clips automatically</div><div class="d">Off: translate a song when you pick a service on its Translation button</div></div><div class="c">${sw('deepl_auto', st.deepl_auto)}</div></div>
     </div>
     <div class="card">
-      <h2>Local AI</h2><div class="muted" style="font-size:13.5px">Free and private: an AI model runs on your PC through Ollama, using your graphics card. Gives the most natural phrasing; slower than the online services.</div>
+      <h2>Local AI (Ollama)</h2><div class="muted" style="font-size:13.5px">${TR_INFO.llm.what}</div>${trInfoHtml('llm')}
       <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">Checking…</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
-      <div class="setting"><div><div class="t">Model</div><div class="d">qwen3:8b (about 5 GB) is a good balance; qwen3:14b is better and needs more graphics memory</div></div>
+      <div class="setting"><div><div class="t">Model</div><div class="d">${LLM_CHOICES.map(([id, l, d]) => `<b>${l}</b> <span>${d}</span>`).join('<br>')}</div></div>
         <div class="c"><input class="input" id="llm-model" value="${esc(st.llm_model || 'qwen3:8b')}" list="llm-models" style="width:200px"><datalist id="llm-models"><option value="qwen3:8b"><option value="qwen3:14b"><option value="qwen3:4b"></datalist></div></div>
     </div>
     <div class="card">
-      <h2>Microsoft Translator</h2><div class="muted" style="font-size:13.5px">Free plan: 2 million characters a month. Create a Translator resource (Free F0 tier) in the Azure portal, then copy a key and its location from Keys and Endpoint.</div>
+      <h2>Microsoft Translator</h2><div class="muted" style="font-size:13.5px">${TR_INFO.ms.what}</div>${trInfoHtml('ms')}
+      <ol class="tr-steps"><li>Sign in to the Azure portal (or create a free Azure account).</li><li>Create a resource: search for Translator, and pick the Free F0 pricing tier.</li><li>Open the new resource › Keys and Endpoint, and copy KEY 1 and the Location/Region here.</li></ol>
+      <div class="row" style="gap:8px;margin:2px 0 6px"><button class="btn small tonal" data-open="https://portal.azure.com/">${icon('globe', 15)} Azure portal</button><button class="btn small" data-open="https://azure.microsoft.com/pricing/details/translator/">Prices</button></div>
       <div class="setting"><div><div class="t">Key and region</div><div class="d" id="ms-state"></div></div>
         <div class="c"><input class="input" id="ms-key" type="password" value="${esc(st.ms_key)}" placeholder="Key" style="width:240px"><input class="input" id="ms-region" value="${esc(st.ms_region)}" placeholder="Region, e.g. westeurope" style="width:180px"><button class="btn" id="ms-test">Test</button></div></div>
     </div>
     <div class="card">
-      <h2>DeepL</h2><div class="muted" style="font-size:13.5px">The free API Developer plan gives 1,000,000 characters in total (one time).</div>
+      <h2>DeepL</h2><div class="muted" style="font-size:13.5px">${TR_INFO.deepl.what}</div>${trInfoHtml('deepl')}
+      <ol class="tr-steps"><li>On DeepL's API page, sign up for the free API plan (not the DeepL Translator app plans).</li><li>Open your account › API Keys and copy the key here.</li></ol>
+      <div class="row" style="gap:8px;margin:2px 0 6px"><button class="btn small tonal" data-open="https://www.deepl.com/pro-api">${icon('globe', 15)} DeepL API</button><button class="btn small" data-open="https://support.deepl.com/hc/en-us/articles/360021200939">Plans and limits</button></div>
       <div class="setting"><div><div class="t">API key</div><div class="d" id="dl-usage"></div></div>
         <div class="c"><input class="input" id="dl-key" type="password" value="${esc(st.deepl_key)}" placeholder="xxxxxxxx-…:fx" style="width:300px"><button class="btn" id="dl-test">Test</button></div></div>
     </div>
@@ -1517,7 +1522,8 @@ async function pageSettings() {
   slider('#npd', '#npdv', 'new_per_day');
   slider('#ret', '#retv', 'retention', x => x / 100, x => x + '%');
   $('#model').onchange = e => save({ model: e.target.value });
-  const showUsage = async () => { if (!S.boot.settings.deepl_key) return; const u = await api('deepl_usage'); $('#dl-usage').textContent = u.ok ? `This month: ${u.used.toLocaleString()} of ${u.limit.toLocaleString()} characters used.` : u.error; };
+  const showUsage = async () => { if (!S.boot.settings.deepl_key) return; const u = await api('deepl_usage'); $('#dl-usage').textContent = u.ok ? `Used so far: ${u.used.toLocaleString()} of ${u.limit.toLocaleString()} characters.` : u.error; };
+  $$('[data-open]').forEach(b => b.onclick = () => api('open_url', { url: b.dataset.open }));
   $('#dl-key').onchange = async e => { await save({ deepl_key: e.target.value.trim() }); showUsage(); };
   $('#dl-test').onclick = async () => { await save({ deepl_key: $('#dl-key').value.trim() }); const u = await api('deepl_usage'); toast(u.ok ? 'DeepL is connected.' : u.error, u.ok ? '' : 'bad'); showUsage(); };
   $$('#dl-target button').forEach(b => b.onclick = () => { $$('#dl-target button').forEach(x => x.classList.toggle('on', x === b)); save({ deepl_target: b.dataset.v }); });
@@ -1561,7 +1567,7 @@ async function pageSettings() {
   window.go = (p, params) => { S.prevPage = S.page !== 'song' ? S.page : S.prevPage; origGo(p, params); };
   go('home');
   refreshBadge();
-  if (!S.boot.settings.setup_done) setupWizard();
+  if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
   else if (S.boot.settings.update_check) checkUpdate(false);
 })();
 
@@ -1569,20 +1575,67 @@ async function checkUpdate(manual) {
   if (!manual) { const last = +localStorage.getItem('lyricards-upd') || 0; if (Date.now() - last < 86400000) return; localStorage.setItem('lyricards-upd', Date.now()); }
   try {
     const r = await api('check_update');
-    if (r.newer) toast(`Lyricards ${r.latest} is available.`, '', { label: 'Get it', run: () => api('open_url', { url: r.url }) }, 8000);
+    if (r.newer && manual) updateSheet(r);
+    else if (r.newer) toast(`Lyricards ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
     else if (manual) { toast(r.url ? 'You have the latest version.' : 'Update checks start once the app is published.'); }
   } catch (e) { if (manual) toast(e.message, 'bad'); }
+}
+// a new version: what's in it, then download and install without leaving the app
+function updateSheet(r) {
+  const mb = r.file ? Math.round(r.file.size / 1e6) : 0;
+  const how = isMac() ? 'Lyricards closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
+    : 'Lyricards closes, installs the new version and opens again. Your songs, decks and settings stay.';
+  const sh = sheet(`<h2>Lyricards ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
+    ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
+    <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:13px">${how}</div>` : `<div class="faint" style="font-size:13px">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
+    <div class="actions"><button class="btn" data-close>Later</button>${r.can_install
+      ? `<button class="btn primary" id="upd-go">${icon('download', 18)} Download and install${mb ? ` (${mb} MB)` : ''}</button>`
+      : `<button class="btn primary" id="upd-page">${icon('globe', 18)} Open the release page</button>`}</div>`, { wide: true });
+  $('#upd-page', sh.el) && ($('#upd-page', sh.el).onclick = () => { api('open_url', { url: r.url }); sh.close(); });
+  const go = $('#upd-go', sh.el);
+  if (!go) return;
+  const box = $('#upd-box', sh.el);
+  const ready = () => {
+    box.innerHTML = `<div class="ask-box"><b>Ready to install</b><div class="muted" style="margin-top:4px">${how}</div></div>`;
+    go.disabled = false; go.innerHTML = `${icon('sync', 18)} Install and restart`;
+    go.onclick = async () => { go.disabled = true; go.textContent = 'Closing…'; await call('install_update'); };
+  };
+  S.listeners.upd = [m => {
+    if (!$('#upd-bar', sh.el)) return;
+    if (m.error) { box.innerHTML = `<div class="ask-box bad">${esc(m.step)}</div>`; go.disabled = false; go.innerHTML = `${icon('download', 18)} Try again`; return; }
+    if (m.done) return ready();
+    $('#upd-bar div', sh.el).style.width = (m.progress * 100).toFixed(1) + '%';
+    $('#upd-step', sh.el).textContent = m.step + (m.eta > 0 ? ' · ' + etaWords(m.eta) : '');
+  }];
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = 'Downloading…';
+    box.innerHTML = `<div class="progress" id="upd-bar"><div style="width:0"></div></div><div class="faint" id="upd-step" style="font-size:13px;margin-top:8px">Starting…</div>`;
+    if (!(await call('download_update'))) { go.disabled = false; go.innerHTML = `${icon('download', 18)} Download and install`; }
+  };
 }
 
 // ---------- first run ----------
 const isMac = () => S.boot?.platform === 'darwin';
+// the three translation services, explained the same way in the tour and in Settings
+const TR_INFO = {
+  llm: { name: 'Local AI (Ollama)', what: 'An AI that runs on your computer.', cost: 'Free, no limit. No account or key.',
+    good: 'Private and works offline. Understands lyrics well.', mind: 'A one-time download of 2.5 to 9 GB. Slower than the online services, faster with a good graphics card.' },
+  deepl: { name: 'DeepL', what: 'An online translation service.', cost: 'Free: 1,000,000 characters in total for a new account (API Developer plan). Older API Free accounts: 500,000 a month. More needs the paid API Growth plan.',
+    good: 'Very natural translations, fast.', mind: 'Needs a DeepL account and its API key. Sign-up may ask for a bank card.' },
+  ms: { name: 'Microsoft Translator', what: 'An online translation service, part of Microsoft Azure.', cost: 'Free: 2 million characters every month (Free F0 tier). Only charged if you choose the paid S1 tier.',
+    good: 'Fast, with the most free translation.', mind: 'Needs an Azure account and a Translator key. Azure sign-up asks for a bank card to check who you are.' },
+};
+const TR_NOTE = 'Each song is translated once and then kept, and a song is usually around 1,000 characters, so the free amounts last for hundreds of songs. When a free amount runs out, translations stop: nothing is charged unless you upgrade yourself.';
+const trInfoHtml = k => { const i = TR_INFO[k]; return `<div class="tr-info"><div><b>Cost</b> ${i.cost}</div><div><b>Good at</b> ${i.good}</div><div><b>Keep in mind</b> ${i.mind}</div></div>`; };
 const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
 const LLM_CHOICES = [['qwen3:4b', 'Light', 'qwen3:4b, about 2.5 GB. For computers without a strong graphics card'], ['qwen3:8b', 'Recommended', 'qwen3:8b, about 5 GB'], ['qwen3:14b', 'Best', 'qwen3:14b, about 9 GB. Needs a strong graphics card']];
 const UI_LANGS = [['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['es', 'Español']];
 async function setupWizard() {
   const st = S.boot.settings;
-  let step = 0;
+  // after the app language changes, the page reloads in the new language and the tour comes back at the same step
+  let step = +(sessionStorage.getItem('lyricards-wz') || 0);
+  sessionStorage.removeItem('lyricards-wz');
   const steps = ['welcome', 'levels', 'model', 'translate', 'ollama', 'done'];
   let olTimer = null, olReady = false;
   const save = v => api('settings_update', { values: v }).then(x => S.boot.settings = x);
@@ -1612,12 +1665,9 @@ async function setupWizard() {
     }
     if (k === 'translate') {
       const llm = await api('llm_status').catch(() => ({}));
-      box.innerHTML = `<h2>Translations</h2><p class="muted">Lines can be translated by a free AI running on your computer (Ollama), or by DeepL or Microsoft with a key from their websites. Each song can switch.</p>
-        <div class="stack" style="margin-top:14px">
-          <label class="setting" style="cursor:pointer"><div><div class="t">Local AI (Ollama)</div><div class="d">${llm.running ? 'Ollama is running on this computer.' : 'Free and private. If you pick it, the next step helps you install it.'}</div></div><div class="c"><input type="radio" name="wt" value="llm" ${st.tr_default === 'llm' ? 'checked' : ''}></div></label>
-          <label class="setting" style="cursor:pointer"><div><div class="t">DeepL</div><div class="d">Natural translations. Needs a DeepL API key (Settings → Translations).</div></div><div class="c"><input type="radio" name="wt" value="deepl" ${st.tr_default === 'deepl' ? 'checked' : ''}></div></label>
-          <label class="setting" style="cursor:pointer"><div><div class="t">Microsoft Translator</div><div class="d">Needs a key from Azure (Settings → Translations).</div></div><div class="c"><input type="radio" name="wt" value="ms" ${st.tr_default === 'ms' ? 'checked' : ''}></div></label>
-        </div><div class="faint" style="margin-top:10px;font-size:13px">Songs whose videos have English subtitles use those, whatever you pick here.</div>${nav()}`;
+      box.innerHTML = `<h2>Translations</h2><p class="muted">Pick how lines are translated. You can change it any time in Settings, and each song can switch.</p>
+        <div class="stack" style="margin-top:12px;gap:8px">${['llm', 'deepl', 'ms'].map(k => `<label class="setting tr-pick" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${TR_INFO[k].name}${k === 'llm' && llm.running ? ' <span class="tag good">Running on this computer</span>' : ''}</div><div class="d">${TR_INFO[k].what}</div>${trInfoHtml(k)}</div><div class="c"><input type="radio" name="wt" value="${k}" ${st.tr_default === k ? 'checked' : ''}></div></label>`).join('')}</div>
+        <div class="faint" style="margin-top:10px;font-size:13px"><div>${TR_NOTE}</div><div style="margin-top:4px">Songs whose videos have English subtitles use those, whatever you pick here.</div></div>${nav()}`;
       $$('[name=wt]', box).forEach(r => r.onchange = () => save({ tr_default: r.value }));
     }
     if (k === 'ollama') {
@@ -1651,12 +1701,12 @@ async function setupWizard() {
     $('#wb', box) && ($('#wb', box).onclick = () => { step--; if (steps[step] === 'ollama' && S.boot.settings.tr_default !== 'llm') step--; draw(); });
     $('#wskip', box) && ($('#wskip', box).onclick = () => { save({ setup_done: true }); sh.close(); });
     $('#wn', box).onclick = async () => {
-      if (k === 'welcome' && $('#wl', box).value !== S.boot.settings.ui_lang) { await save({ ui_lang: $('#wl', box).value }); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); }
       if (k === 'levels') { const lv = { ...(st.level || {}) }; $$('[data-lv]', box).forEach(g => lv[g.dataset.lv] = $('.on', g)?.dataset.v || 'beginner'); await save({ level: lv }); }
       if (k === 'done') { await save({ setup_done: true }); return sh.close(); }
       step++; if (steps[step] === 'ollama' && S.boot.settings.tr_default !== 'llm') step++;
       draw();
     };
+    if ($('#wl', box)) $('#wl', box).onchange = async e => { await save({ ui_lang: e.target.value, ui_lang_set: true }); sessionStorage.setItem('lyricards-wz', step); location.reload(); };
     $$('[data-lv] button', box).forEach(b => b.onclick = () => $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b)));
     if (k === 'done') { $('#wadd', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); addSongSheet(); }; $('#wbatch', box).onclick = () => { save({ setup_done: true }); sh.close(); go('library'); batchSheet(); }; }
   };
@@ -1718,7 +1768,8 @@ function mdLite(src) {
     table = null;
     const h = line.match(/^(#{1,3}) (.*)/);
     if (h) out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`);
-    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+    else if (/^\s*[-*] /.test(line)) out.push(`<p class="md-li">• ${inline(line.replace(/^\s*[-*] /, '').replace(/\*\*/g, ''))}</p>`);
+    else if (line.trim()) out.push(`<p>${inline(line.replace(/\*\*/g, ''))}</p>`);
   }
   const html = out.map(x => Array.isArray(x) ? `<table class="tbl">${x.map((r, i) => `<tr>${r.map(c => i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('')}</tr>`).join('')}</table>` : x).join('');
   setTimeout(() => $$('.md a[data-url]').forEach(a => a.onclick = e => { e.preventDefault(); api('open_url', { url: a.dataset.url }); }), 0);
@@ -1760,7 +1811,7 @@ function busyNote() {
 async function drawVocals() {
   const box = $('#voc-c'); if (!box) return;
   const v = await api('vocals_status'), mb = Math.round(v.size / 1048576);
-  box.innerHTML = !v.have ? `<button class="btn tonal" id="voc-dl" ${v.busy ? 'disabled' : ''}>${icon('download', 18)} ${tr('Download the model ({n} MB)').replace('{n}', mb)}</button>`
+  box.innerHTML = !v.have ? `<button class="btn tonal" id="voc-dl" ${v.busy ? 'disabled' : ''}>${icon('download', 18)} Download the model (${mb} MB)</button>`
     : `${S.boot.gpu.ready && !v.gpu ? `<button class="btn small" id="voc-gpu" title="Lets clean vocals use the graphics card">${icon('chip', 16)} Graphics card support</button>` : ''}<label class="switch"><input type="checkbox" id="voc-on" ${v.on ? 'checked' : ''}><span></span></label>`;
   if ($('#voc-dl')) $('#voc-dl').onclick = () => { api('download_vocal_model'); $('#voc-dl').disabled = true; $('#voc-step').textContent = tr('Starting…'); };
   if ($('#voc-on')) $('#voc-on').onchange = e => api('settings_update', { values: { clean_vocals: e.target.checked } }).then(x => S.boot.settings = x);

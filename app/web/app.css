@@ -495,3 +495,10 @@ body.vfull-on { overflow: hidden; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--accent); animation: spin 0.9s linear infinite; display: inline-block; }
 .wnav { display: flex; align-items: center; justify-content: center; gap: 10px; margin: -6px 0 10px; }
 .wnav .mono { font-size: 13px; min-width: 56px; text-align: center; }
+/* translation services explained */
+.tr-info { display: grid; gap: 3px; margin: 8px 0 4px; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.tr-info b { color: var(--text); font-weight: 600; margin-right: 4px; }
+.tr-pick { align-items: flex-start; }
+.tr-steps { margin: 8px 0 8px; padding-left: 20px; font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
+.upd-notes { margin-top: 12px; max-height: 280px; overflow: auto; background: var(--surface-2); border-radius: 14px; padding: 4px 16px; font-size: 13.5px; }
+.md .md-li { margin: 2px 0 2px 4px; }

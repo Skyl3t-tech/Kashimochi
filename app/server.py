@@ -35,7 +35,7 @@ import video as vid
 from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
 from translators import LocalLLM, Microsoft, TranslateError
 from anki import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
-from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, env, python
+from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, ROOT, env, python
 from store import Settings, Store
 
 WEB = APP / "web"
@@ -71,6 +71,27 @@ class Events:
 class UserError(Exception):
     pass
 
+
+
+UPDATE_FILES = {"win32": "Lyricards-Setup.exe", "darwin": "Lyricards-mac.dmg"}
+# Mac: once the app has closed, swap Lyricards.app for the one in the new disk image and open it again.
+# If the app's folder can't be written to, the disk image opens instead, for dragging into Applications.
+MAC_UPDATE_SCRIPT = r"""#!/bin/bash
+PID="$1"; APP="$2"; DMG="$3"
+for i in $(seq 1 60); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
+MNT=$(mktemp -d)
+if ! hdiutil attach -nobrowse -quiet -mountpoint "$MNT" "$DMG"; then open "$DMG"; exit 1; fi
+if [ -w "$(dirname "$APP")" ] && [ -d "$MNT/Lyricards.app" ]; then
+  rm -rf "$APP.old" && mv "$APP" "$APP.old" && ditto "$MNT/Lyricards.app" "$APP" && rm -rf "$APP.old"
+  [ -d "$APP" ] || mv "$APP.old" "$APP"
+  hdiutil detach -quiet "$MNT"
+  xattr -dr com.apple.quarantine "$APP" 2>/dev/null
+  open "$APP"
+else
+  hdiutil detach -quiet "$MNT"
+  open "$DMG"
+fi
+"""
 
 
 def mac_ui_lang():
@@ -2364,7 +2385,7 @@ class Api:
         return True
 
     def check_update(self):
-        """The newest release on GitHub, compared with this version."""
+        """The newest release on GitHub, compared with this version, with the file for this computer."""
         if not GITHUB_REPO:
             return {"newer": False, "latest": VERSION, "url": ""}
         try:
@@ -2376,8 +2397,84 @@ class Api:
             raise UserError(f"Couldn't check for updates ({e}).")
         latest = (rel.get("tag_name") or "").lstrip("vV")
         num = lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3])  # noqa: E731
-        return {"newer": bool(latest) and num(latest) > num(VERSION), "latest": latest or VERSION,
-                "url": rel.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases", "notes": (rel.get("body") or "")[:2000]}
+        want = UPDATE_FILES.get(sys.platform)
+        asset = next((a for a in rel.get("assets") or [] if a.get("name") == want), None)
+        return {"newer": bool(latest) and num(latest) > num(VERSION), "latest": latest or VERSION, "current": VERSION,
+                "url": rel.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases", "notes": (rel.get("body") or "")[:4000],
+                "file": asset and {"name": asset["name"], "url": asset["browser_download_url"], "size": asset.get("size") or 0},
+                "can_install": bool(asset) and self._can_self_update()}
+
+    def _can_self_update(self):
+        if os.name == "nt":
+            return (ROOT / "Lyricards.exe").exists()  # an installed copy (not running from the source code)
+        if sys.platform == "darwin":
+            return ROOT.parent.parent.suffix == ".app"
+        return False
+
+    def download_update(self):
+        """Downloads the new version's installer (Windows) or disk image (Mac) in the background."""
+        info = self.check_update()
+        if not info["newer"] or not info["file"]:
+            raise UserError("There's no update to download.")
+        if getattr(self, "_upd_busy", False):
+            return True
+        self._upd_busy = True
+        f = info["file"]
+        folder = DATA / "updates"
+
+        def work():
+            try:
+                shutil.rmtree(folder, ignore_errors=True)
+                folder.mkdir(parents=True, exist_ok=True)
+                part, done_path = folder / (f["name"] + ".part"), folder / f["name"]
+                req = urllib.request.Request(f["url"], headers={"User-Agent": "Lyricards"})
+                t0, got, last = time.time(), 0, 0
+                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
+                    total = int(r.headers.get("Content-Length") or f["size"] or 0)
+                    while True:
+                        chunk = r.read(1 << 20)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        got += len(chunk)
+                        if time.time() - last > 0.4:
+                            last = time.time()
+                            speed = got / max(0.1, last - t0)
+                            frac = got / total if total else 0
+                            self.events.emit("upd", progress=frac, eta=(total - got) / speed if total and speed else -1,
+                                             step=f"Downloading Lyricards {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
+                if total and got < total:
+                    raise RuntimeError("the download stopped early")
+                part.replace(done_path)
+                self._upd_file = done_path
+                self.events.emit("upd", progress=1, done=True, step="Downloaded. Ready to install.")
+            except Exception as e:
+                self.events.emit("upd", error=True, step=f"Couldn't download the update: {e}")
+            finally:
+                self._upd_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def install_update(self):
+        """Closes the app, installs the downloaded version and opens it again."""
+        path = getattr(self, "_upd_file", None)
+        if not path or not Path(path).exists():
+            raise UserError("Download the update first.")
+        if os.name == "nt":
+            # the installer replaces the program (your songs, decks and models stay), then opens Lyricards again
+            subprocess.Popen([str(path), "/S", "/UPDATE"], close_fds=True,
+                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        elif sys.platform == "darwin":
+            app = ROOT.parent.parent
+            script = Path(path).with_name("install.sh")
+            script.write_text(MAC_UPDATE_SCRIPT, encoding="utf-8")
+            subprocess.Popen(["/bin/bash", str(script), str(os.getpid()), str(app), str(path)], start_new_session=True, close_fds=True)
+        else:
+            raise UserError("Install the update from the download page.")
+        quit_app = self.hooks.get("quit")
+        if quit_app:
+            threading.Timer(1.0, quit_app).start()
+        return True
 
     def ytdlp_version(self):
         try:

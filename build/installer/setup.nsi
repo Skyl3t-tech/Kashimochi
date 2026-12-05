@@ -17,6 +17,7 @@ VIAddVersionKey "FileDescription" "Lyricards setup"
 VIAddVersionKey "FileVersion" "1.3.0"
 VIAddVersionKey "LegalCopyright" "© 2026 Skyl3t-tech · GPL-3.0"
 ShowInstDetails show
+Var Existing
 Var Dlg
 Var LangCombo
 Var ModelCombo
@@ -42,14 +43,21 @@ Page custom OptionsPage OptionsLeave
 
 Function .onInit
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards" "InstallLocation"
+  StrCpy $Existing "0"
   ${If} $0 != ""
     StrCpy $INSTDIR $0
+    ; already installed: this is an update, so the app's language and speech model stay as they are
+    IfFileExists "$0\Lyricards.exe" 0 +2
+      StrCpy $Existing "1"
   ${EndIf}
   StrCpy $UiLang "en"
   StrCpy $Model "turbo"
 FunctionEnd
 
 Function OptionsPage
+  ${If} $Existing == "1"
+    Abort
+  ${EndIf}
   !insertmacro MUI_HEADER_TEXT "Options" "The app's language, and the speech model that writes down lyrics."
   nsDialogs::Create 1018
   Pop $Dlg
@@ -128,10 +136,13 @@ Section "Lyricards"
   File /r "..\stage\dicts"
   CreateDirectory "$INSTDIR\models"
   CreateDirectory "$INSTDIR\data"
-  FileOpen $0 "$INSTDIR\data\install.json" w
-  FileWrite $0 '{"ui_lang": "$UiLang", "model": "$Model"}'
-  FileClose $0
-  ${If} $Model != ""
+  ${If} $Existing != "1"
+    FileOpen $0 "$INSTDIR\data\install.json" w
+    FileWrite $0 '{"ui_lang": "$UiLang", "model": "$Model"}'
+    FileClose $0
+  ${EndIf}
+  ${If} $Existing != "1"
+  ${AndIf} $Model != ""
   ${AndIfNot} ${FileExists} "$INSTDIR\models\$Model\model.bin"
     DetailPrint "Downloading the speech model ($Model). This can take a few minutes..."
     nsExec::ExecToLog '"$INSTDIR\python\python.exe" -u "$INSTDIR\app\fetch_model.py" $Model'
@@ -152,6 +163,13 @@ Section "Lyricards"
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${KEY}" "EstimatedSize" $0
+  ; started by the app's own updater: open Lyricards again when done
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\Lyricards.exe"'
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"
