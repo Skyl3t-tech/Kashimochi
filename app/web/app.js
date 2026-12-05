@@ -591,7 +591,7 @@ function bindKey() {
   const step = n => () => {
     const d = S.song, id = d.song.id, k = Math.max(-6, Math.min(6, (d.karaoke?.key || 0) + n));
     d.karaoke.key = k; showKey(k, true);
-    clearTimeout(keyT); keyT = setTimeout(() => sendKey(id, k), 600);  // a few clicks in a row: only the last key is made
+    clearTimeout(keyT); keyT = setTimeout(() => sendKey(id, k), 400);  // a few clicks in a row: only the last key is made
   };
   const sendKey = async (id, k) => {
     try {

@@ -227,6 +227,7 @@ class Api:
         self.stopped = set()
         self.vdl = {}  # songs whose video is being downloaded: progress, time left
         self.kara = {}  # songs whose karaoke version is being made: progress, time left
+        self.key_q, self.key_worker, self.key_want, self.key_lock = {}, {}, {}, threading.Lock()  # karaoke keys being made
         self.closing = False
         self._first_run()
         # two lines of work: downloads (light, one after another) and transcriptions (heavy;
@@ -505,6 +506,12 @@ class Api:
                 out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a", "voice": f"/media/karaoke/{id}{tag}.voice.m4a"}
         out["karaoke"]["key"] = int(s.get("kara_key") or 0) if kara else 0
         out["karaoke_view"] = bool(kara) and s.get("view") == "karaoke"
+        if out["karaoke_view"] and id not in self.kara:
+            k = out["karaoke"]["key"]
+            if k and not self._key_ready(id, k):  # its key isn't made (yet, or anymore): make it first, it loads when ready
+                self.key_want[id] = k
+                self._queue_keys(id, [k], first=True)
+            self._queue_keys(id, [k + 1, k - 1] + ([1, -1, 2, -2] if k == 0 else []))
         out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
@@ -985,6 +992,7 @@ class Api:
                     raise UserError("Stopped.")
                 self.store.save_song(id, view="karaoke")
                 self.events.emit("kara", id=id, done=True)
+                self._queue_keys(id, [1, -1, 2, -2])  # the keys most often used, ready before they're asked for
             except Exception as e:
                 stopped = self.kara.pop(id, {}).get("stopped")
                 for f in KARAOKE_DIR.glob(f"{id}.*"):
@@ -1017,48 +1025,80 @@ class Api:
         out.unlink(missing_ok=True)
         raise RuntimeError("ffmpeg couldn't change the key")
 
+    def _make_key(self, sid, semi):
+        """Music and voice in the new key, both at once."""
+        tag, errs = self._key_tag(semi), []
+
+        def one(x):
+            tmp = KARAOKE_DIR / f"{sid}{tag}{x}.part.m4a"
+            try:
+                self._shift(KARAOKE_DIR / f"{sid}{x}.m4a", tmp, semi)
+                os.replace(tmp, KARAOKE_DIR / f"{sid}{tag}{x}.m4a")
+            except Exception as e:
+                tmp.unlink(missing_ok=True)
+                errs.append(e)
+        ts = [threading.Thread(target=one, args=(x,), daemon=True) for x in ("", ".voice")]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        if errs:
+            for f in KARAOKE_DIR.glob(f"{sid}{tag}*"):
+                f.unlink(missing_ok=True)
+            raise errs[0]
+
+    def _queue_keys(self, sid, keys, first=False):
+        """Keys made in the background, one song at a time: the one asked for comes first, then those around it."""
+        with self.key_lock:
+            q = self.key_q.setdefault(sid, [])
+            for k in (reversed(keys) if first else keys):
+                if k == 0 or not -6 <= k <= 6 or self._key_ready(sid, k):
+                    continue
+                if k in q:
+                    q.remove(k)
+                q.insert(0, k) if first else q.append(k)
+            if self.key_worker.get(sid) or not q:
+                return
+            self.key_worker[sid] = True
+        threading.Thread(target=self._key_work, args=(sid,), daemon=True).start()
+
+    def _key_work(self, sid):
+        while True:
+            with self.key_lock:
+                q = self.key_q.get(sid) or []
+                if not q:
+                    self.key_worker.pop(sid, None)
+                    return
+                semi = q.pop(0)
+            try:
+                if not self._key_ready(sid, semi):
+                    self._make_key(sid, semi)
+                err = None
+            except Exception as e:
+                err = f"Couldn't change the key: {e}"
+            want = self.key_want.get(sid)
+            if want == semi:  # the key the singer is waiting for
+                self.key_want.pop(sid, None)
+                if err:
+                    self.events.emit("key", id=sid, key=semi, error=err)
+                else:
+                    self.store.save_song(sid, kara_key=semi)
+                    self.events.emit("key", id=sid, key=semi, done=True)
+            elif err:
+                print(err)
+
     def set_key(self, id, semi):
         """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept."""
         semi = max(-6, min(6, int(semi)))
         s = self.store.song(id)
         if not s or not self._karaoke_ready(id, s):
             raise UserError("Make the karaoke version first.")
+        near = [semi + 1, semi - 1] if semi else []
         if semi == 0 or self._key_ready(id, semi):
+            self.key_want.pop(id, None)
             self.store.save_song(id, kara_key=semi)
+            self._queue_keys(id, near)  # ready for the next click
             return {"ready": True, "key": semi}
-        job = f"{id}|key"
-        if job in self.kara:
-            self.kara[job]["want"] = semi
-            return {"ready": False, "key": semi}
-        self.kara[job] = {"want": semi}
-
-        def work():
-            want = semi
-            while True:
-                tag = self._key_tag(want)
-                try:
-                    for x in ("", ".voice"):
-                        tmp = KARAOKE_DIR / f"{id}{tag}{x}.part.m4a"
-                        self._shift(KARAOKE_DIR / f"{id}{x}.m4a", tmp, want)
-                        os.replace(tmp, KARAOKE_DIR / f"{id}{tag}{x}.m4a")
-                    err = None
-                except Exception as e:
-                    for f in KARAOKE_DIR.glob(f"{id}{tag}*"):
-                        f.unlink(missing_ok=True)
-                    err = f"Couldn't change the key: {e}"
-                latest = self.kara[job]["want"]
-                if latest != want and latest != 0 and not self._key_ready(id, latest):
-                    want = latest  # asked for another key meanwhile: make that one
-                    continue
-                self.kara.pop(job, None)
-                if err:
-                    self.events.emit("key", id=id, key=want, error=err)
-                else:
-                    if latest == want or latest == 0 or self._key_ready(id, latest):
-                        self.store.save_song(id, kara_key=latest)
-                    self.events.emit("key", id=id, key=latest, done=True)
-                return
-        threading.Thread(target=work, daemon=True).start()
+        self.key_want[id] = semi
+        self._queue_keys(id, [semi] + near, first=True)
         return {"ready": False, "key": semi}
 
     def stop_karaoke(self, id):
