@@ -815,9 +815,9 @@ class Api:
         self.analyze(id)
         return self.song(id)
 
-    def update_song(self, id, title=None, artist=None, genre=None, title_latin=None, artist_latin=None):
+    def update_song(self, id, title=None, artist=None, genre=None, title_native=None, artist_native=None):
         fields = {k: v.strip() for k, v in (("title", title), ("artist", artist), ("genre", genre),
-                                            ("title_latin", title_latin), ("artist_latin", artist_latin)) if v is not None}
+                                            ("title_native", title_native), ("artist_native", artist_native)) if v is not None}
         if fields.get("title") == "":
             fields.pop("title")  # a song always keeps a main title
         self.store.save_song(id, **fields)
@@ -825,7 +825,7 @@ class Api:
         return True
 
     def romanize_names(self, id, title="", artist=""):
-        """The title and artist written in the alphabet, from how they're written in the song's language."""
+        """The title and artist written in the alphabet, from how they're written in the song's native script."""
         s = self.store.song(id) or {}
         code = s.get("lang") or ""
         if code not in languages.LANGUAGES:
@@ -1176,7 +1176,7 @@ class Api:
     def _check_lrclib(self, sid):
         s = self.store.song(sid)
         try:
-            found = lyr.lrclib_search(s["title"], s.get("artist") or "", s.get("duration"))
+            found = self._lrclib_names(s)
         except Exception:
             return
         good = [f for f in found if f["synced"] and (not s.get("duration") or abs((f["duration"] or 0) - s["duration"]) < 8)]
@@ -2043,10 +2043,20 @@ class Api:
                 pass
 
     # ------------------------------------------------------------------ other lyrics sources
+    def _lrclib_names(self, s):
+        """LRCLIB, with the song's native-script names first when it has them, then its names in the alphabet."""
+        tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist"))]
+        found = []
+        for title, artist in dict.fromkeys((t.strip(), (a or "").strip()) for t, a in tries if t and t.strip()):
+            found = lyr.lrclib_search(title, artist, s.get("duration"))
+            if found:
+                break
+        return found
+
     def lrclib(self, id):
         s = self.store.song(id)
         try:
-            return lyr.lrclib_search(s["title"], s.get("artist") or "", s.get("duration"))
+            return self._lrclib_names(s)
         except Exception as e:
             raise UserError(f"Couldn't search LRCLIB ({e}).")
 

@@ -3,19 +3,20 @@ const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// Song names: the main title and artist (as written in the song's language) and, if given, written in the alphabet.
-// Settings › Look › Song names picks which show: both (either first), or only one.
+// Song names: the title and artist in the alphabet (the main ones) and, if given, in the song's native script
+// (kana and kanji, Chinese characters, hangul). Settings › Look › Song names picks which show: both (either first),
+// or only one.
 function nameParts(s, k) {
-  const main = (s && s[k]) || (k === 'title' ? (s && s.url) || '' : ''), lat = (s && s[k + '_latin']) || '';
+  const alpha = (s && s[k]) || (k === 'title' ? (s && s.url) || '' : ''), nat = (s && s[k + '_native']) || '';
   const m = (typeof S !== 'undefined' && S.boot?.settings?.song_names) || 'both';
-  if (!lat || lat === main) return [main, ''];
-  if (!main || m === 'latin') return [lat, ''];
-  if (m === 'native') return [main, ''];
-  return m === 'latin_first' ? [lat, main] : [main, lat];
+  if (!nat || nat === alpha) return [alpha, ''];
+  if (!alpha || m === 'native') return [nat, ''];
+  if (m === 'latin') return [alpha, ''];
+  return m === 'latin_first' ? [alpha, nat] : [nat, alpha];
 }
 const nm = (s, k = 'title') => nameParts(s, k)[0];
 const nmH = (s, k = 'title') => { const [a, b] = nameParts(s, k); return esc(a) + (b ? ` <span class="nm-alt">${esc(b)}</span>` : ''); };
-const nmAll = s => [s.title, s.title_latin, s.artist, s.artist_latin].filter(Boolean).join(' ');
+const nmAll = s => [s.title, s.title_native, s.artist, s.artist_native].filter(Boolean).join(' ');
 const LANG_LABEL = { ko: '한국어', ja: '日本語', zh: '中文', auto: 'Auto' };
 const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese' };
 // readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
@@ -993,14 +994,17 @@ async function reanalyze(id) {
 function editSongInfo(song, after) {
   const s = song && song.id ? song : S.song.song;
   const native = ['ko', 'ja', 'zh'].includes(s.lang);
+  const hasNative = t => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(t || '');
+  // a title still in the native script (as most sites give it) starts the native fields
+  const tn = s.title_native || (hasNative(s.title) ? s.title : ''), an = s.artist_native || (hasNative(s.artist) ? s.artist : '');
   const sh = sheet(`<h2>Song details</h2><div class="stack" style="margin-top:14px">
-    <div class="field"><label>Title</label><input class="input notr" id="t" lang="${esc(s.lang || '')}" value="${esc(s.title)}"></div>
-    <div class="field"><label>Artist</label><input class="input notr" id="a" lang="${esc(s.lang || '')}" value="${esc(s.artist || '')}"></div>
-    ${native ? `<div class="hint" style="margin:-4px 4px 0">${tr('As written in the song\'s language (hangul, kana and kanji, or Chinese characters).')}</div>` : ''}
-    <div class="section-title" style="margin:6px 0 -4px">${tr('In the alphabet (optional)')}</div>
-    <div class="field"><label>Title in the alphabet</label><input class="input notr" id="tl" value="${esc(s.title_latin || '')}"></div>
-    <div class="field"><label>Artist in the alphabet</label><div class="row" style="gap:8px"><input class="input notr" id="al" value="${esc(s.artist_latin || '')}" style="flex:1">
-      ${native ? `<button class="btn tonal" id="nm-fill" title="${tr('Write the names above in the alphabet')}">${icon('sparkle', 16)} ${tr('Fill in')}</button>` : ''}</div></div>
+    <div class="field"><label>${tr('Title')} <span class="faint">${tr('(alphabet)')}</span></label><input class="input notr" id="t" value="${esc(s.title)}"></div>
+    <div class="field"><label>${tr('Artist')} <span class="faint">${tr('(alphabet)')}</span></label><input class="input notr" id="a" value="${esc(s.artist || '')}"></div>
+    ${native ? `<div class="section-title" style="margin:6px 0 -4px">${tr('Native script (optional)')}</div>
+    <div class="hint" style="margin:0 4px">${tr('As written in the song\'s language: kana and kanji, Chinese characters, hangul…')}</div>
+    <div class="field"><label>Title</label><input class="input notr" id="tn" lang="${esc(s.lang)}" value="${esc(tn)}"></div>
+    <div class="field"><label>Artist</label><div class="row" style="gap:8px"><input class="input notr" id="an" lang="${esc(s.lang)}" value="${esc(an)}" style="flex:1">
+      <button class="btn tonal" id="nm-fill" title="${tr('Write the native names in the alphabet, in the fields above')}">${icon('sparkle', 16)} ${tr('Write in the alphabet')}</button></div></div>` : ''}
     <div class="field"><label>Genre</label><div class="row" style="gap:8px"><input class="input" id="g" value="${esc(s.genre || '')}" list="genres" placeholder="${tr('e.g. K-Pop')}" style="flex:1">
       <button class="btn tonal" id="g-find">${icon('search', 16)} ${tr('Look it up')}</button></div>
       <datalist id="genres">${[...new Set((S.songs || []).map(x => x.genre).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist></div></div>
@@ -1010,9 +1014,9 @@ function editSongInfo(song, after) {
   if (fill) fill.onclick = async () => {
     fill.disabled = true;
     try {
-      const r = await api('romanize_names', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value });
-      if (r.title) $('#tl', sh.el).value = r.title;
-      if (r.artist) $('#al', sh.el).value = r.artist;
+      const r = await api('romanize_names', { id: s.id, title: $('#tn', sh.el).value, artist: $('#an', sh.el).value });
+      if (r.title) $('#t', sh.el).value = r.title;
+      if (r.artist) $('#a', sh.el).value = r.artist;
       if (!r.title && !r.artist) toast("Nothing to write in the alphabet.");
     } catch (e) { toast(e.message, 'bad'); }
     fill.disabled = false;
@@ -1026,7 +1030,7 @@ function editSongInfo(song, after) {
   $('#ok', sh.el).onclick = async () => {
     if (!$('#t', sh.el).value.trim()) { toast(tr('A song needs a title.'), 'bad'); return; }
     await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value, genre: $('#g', sh.el).value,
-      title_latin: $('#tl', sh.el).value, artist_latin: $('#al', sh.el).value });
+      ...(native ? { title_native: $('#tn', sh.el).value, artist_native: $('#an', sh.el).value } : {}) });
     sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id });
   };
 }
@@ -1066,7 +1070,7 @@ function lyricsSheet(tab = 'paste') {
       $('#purl', sh.el).onkeydown = e => { if (e.key === 'Enter') $('#pget', sh.el).click(); };
     }
     if (t === 'sites') {
-      body.innerHTML = `<div class="row"><input class="input" id="st" value="${esc(s.title)}" placeholder="Title"><input class="input" id="sa" value="${esc(s.artist || '')}" placeholder="Artist"><button class="btn tonal" id="sgo">${icon('search', 18)} Search</button></div>
+      body.innerHTML = `<div class="row"><input class="input" id="st" value="${esc(s.title_native || s.title)}" placeholder="Title"><input class="input" id="sa" value="${esc(s.artist_native || s.artist || '')}" placeholder="Artist"><button class="btn tonal" id="sgo">${icon('search', 18)} Search</button></div>
         <div class="faint" style="font-size:13px;margin:8px 6px 0">Searches the lyrics sites switched on for ${LANG_NAME[s.lang] || 'this language'} (Settings → Lyrics sites). The title in its original script finds more.</div><div id="sres" class="list" style="margin-top:10px"></div>`;
       const search = async () => {
         $('#sres', sh.el).innerHTML = '<div class="faint" style="padding:10px">Searching the sites…</div>';
@@ -1082,7 +1086,7 @@ function lyricsSheet(tab = 'paste') {
       $('#sgo', sh.el).onclick = search; search();
     }
     if (t === 'lrclib') {
-      body.innerHTML = `<div class="row"><input class="input" id="lt" value="${esc(s.title)}" placeholder="Title"><input class="input" id="la" value="${esc(s.artist || '')}" placeholder="Artist"><button class="btn tonal" id="lgo">${icon('search', 18)} Search</button></div><div id="lres" class="list" style="margin-top:10px"><div class="faint" style="padding:10px">Searching…</div></div>`;
+      body.innerHTML = `<div class="row"><input class="input" id="lt" value="${esc(s.title_native || s.title)}" placeholder="Title"><input class="input" id="la" value="${esc(s.artist_native || s.artist || '')}" placeholder="Artist"><button class="btn tonal" id="lgo">${icon('search', 18)} Search</button></div><div id="lres" class="list" style="margin-top:10px"><div class="faint" style="padding:10px">Searching…</div></div>`;
       const search = async () => {
         $('#lres', sh.el).innerHTML = '<div class="faint" style="padding:10px">Searching…</div>';
         try {
@@ -1624,8 +1628,8 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Dark' }[t]}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Colour</div></div><div class="c" id="accent">${['blue', 'violet', 'green', 'coral', 'gold'].map(a => `<button data-v="${a}" title="${a}" style="width:34px;height:34px;border-radius:50%;border:3px solid ${st.accent === a ? 'var(--text)' : 'transparent'};cursor:pointer;background:${{ blue: '#3e7bfa', violet: '#7c5cf5', green: '#1ca46b', coral: '#f2665a', gold: '#d6930f' }[a]}"></button>`).join('')}</div></div>
-      <div class="setting"><div><div class="t">Song names</div><div class="d">On the cards and song pages: as written in the song's language, in the alphabet, or both. Set a song's names in its menu › Edit the details.</div></div>
-        <div class="c"><select class="input" id="song-names" style="width:260px">${[['both', 'Both (song\'s language first)'], ['latin_first', 'Both (alphabet first)'], ['native', 'Only the song\'s language'], ['latin', 'Only the alphabet']].map(([k, l]) => `<option value="${k}" ${(st.song_names || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="setting"><div><div class="t">Song names</div><div class="d">On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.</div></div>
+        <div class="c"><select class="input" id="song-names" style="width:260px">${[['both', 'Both (native script first)'], ['latin_first', 'Both (alphabet first)'], ['native', 'Only the native script'], ['latin', 'Only the alphabet']].map(([k, l]) => `<option value="${k}" ${(st.song_names || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Text size</div><div class="d">Lyrics and cards</div></div><div class="c" style="width:260px"><input type="range" min="80" max="140" step="5" value="${st.font_size}" id="fs"><span class="mono" id="fsv" style="width:46px">${st.font_size}%</span></div></div>
     </div>
     <div class="section-title">Lyrics</div>
