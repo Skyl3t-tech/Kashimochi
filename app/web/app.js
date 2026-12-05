@@ -1796,7 +1796,7 @@ async function pageSettings() {
   $('#rep').onclick = async () => { const r = await api('problem_report'); try { await navigator.clipboard.writeText(r.text); toast('Report copied. Paste it into your bug report.'); } catch { sheet(`<h2>Problem report</h2><textarea class="input" style="min-height:360px" readonly>${esc(r.text)}</textarea><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); } };
   $('#logs').onclick = () => api('open_logs');
   $('#tour').onclick = () => setupWizard();
-  $('#gh').onclick = () => api('open_url', { url: 'https://github.com/Skyl3t-tech/lyricards' });
+  $('#gh').onclick = () => api('open_url', { url: 'https://github.com/Skyl3t-tech/Kashimochi' });
   $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };
   $('#site-add').onclick = () => siteSheet();
   $('#site-reset').onclick = async () => { S.boot.settings = await api('settings_update', { values: { lyric_sites: null } }); drawSites(); };
