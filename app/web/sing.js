@@ -302,7 +302,7 @@ async function micOn() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: ms.device ? { exact: ms.device } : undefined,
-      echoCancellation: ms.clean, noiseSuppression: false, autoGainControl: false, channelCount: ms.channel === 'both' ? 1 : 2 } });
+      echoCancellation: ms.clean, noiseSuppression: false, autoGainControl: false, channelCount: ms.channel === 'both' ? 1 : 2, latency: 0 } });
   } catch (e) {
     if (ms.device) {  // the chosen microphone isn't there any more (unplugged, renamed): the default one
       saveMic({ mic_device: '' }); toast("The chosen microphone isn't available: using the default one.");
@@ -311,7 +311,11 @@ async function micOn() {
     toast('No microphone available (or it was not allowed).', 'bad'); return false;
   }
   micOff(true);
-  const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  // hearing yourself: as little delay as the sound system allows (the smallest buffer, no resampling)
+  const rate = stream.getAudioTracks()[0]?.getSettings().sampleRate;
+  let ctx;
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0, ...(rate ? { sampleRate: rate } : {}) }); }
+  catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); }
   const src = ctx.createMediaStreamSource(stream), input = ctx.createGain(), bus = ctx.createGain();
   // one channel: some microphones send two different ones (the voice on one side only); heard on both sides
   input.channelCount = 1; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
@@ -331,6 +335,12 @@ async function micOn() {
   micApply();
   $$('.mic-ctl').forEach(x => x.classList.add('on'));
   return true;
+}
+// how late you hear yourself: the microphone coming in, plus the sound going out (in ms)
+function micDelay() {
+  const m = S.mic; if (!m) return null;
+  const inLat = m.stream.getAudioTracks()[0]?.getSettings().latency || 0;
+  return Math.round(((m.ctx.baseLatency || 0) + (m.ctx.outputLatency || 0) + inLat) * 1000);
 }
 function micApply() {
   const m = S.mic; if (!m) return;
@@ -369,7 +379,7 @@ async function micPop(refresh) {
   const pop = document.createElement('div');
   pop.className = 'vlook-pop mic-pop';
   pop.innerHTML = `<label class="row" style="gap:10px;cursor:pointer"><input type="checkbox" id="mp-mon" ${ms.monitor ? 'checked' : ''}> <b>Hear yourself</b></label>
-    <div class="faint" style="margin:4px 0 0 26px">With headphones. Through speakers the microphone hears them too.</div>
+    <div class="faint" style="margin:4px 0 0 26px">With headphones. Through speakers the microphone hears them too.${S.mic ? ' ' + tr('Delay when hearing yourself: about {n} ms').replace('{n}', micDelay()) + '.' : ''}</div>
     <div class="t" style="margin-top:14px">Echo <span class="mono faint" id="mp-ev">${Math.round(ms.echo * 100)}%</span></div>
     <input type="range" id="mp-echo" min="0" max="100" step="5" value="${Math.round(ms.echo * 100)}">
     <div class="t" style="margin-top:12px">Microphone volume <span class="mono faint" id="mp-vv">${Math.round(ms.vol * 100)}%</span></div>
@@ -473,7 +483,7 @@ async function drawMicSettings() {
     <div class="setting"><div><div class="t">Microphone</div><div class="d">${named ? 'The one you sing into' : 'Allow the microphone once to see the names of your microphones'}</div></div>
       <div class="c">${named ? `<select class="input notr" id="ms-dev" style="width:320px"><option value="">${tr('Default microphone')}</option>${devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === ms.device ? 'selected' : ''}>${esc(d.label || 'Microphone ' + (i + 1))}</option>`).join('')}</select>`
         : `<button class="btn tonal" id="ms-allow">${icon('mic', 18)} Show my microphones</button>`}</div></div>
-    <div class="setting"><div><div class="t">Test it</div><div class="d">Sing or speak: the bar moves with your voice</div></div>
+    <div class="setting"><div><div class="t">Test it</div><div class="d">Sing or speak: the bar moves with your voice</div>${S.mic ? `<div class="d">${tr('Delay when hearing yourself: about {n} ms').replace('{n}', micDelay())}${ms.clean ? ' · ' + tr('Remove the music adds some') : ''}</div>` : ''}</div>
       <div class="c"><span class="mic-ctl ${S.mic ? 'on' : ''}" style="gap:10px"><button class="btn small tonal" id="ms-test">${S.mic ? tr('Stop') : tr('Test')}</button><span class="mic-meter" style="width:180px"><i id="s-level"></i></span></span></div></div>
     <div class="setting"><div><div class="t">Microphone input</div><div class="d">With an audio interface (two inputs), pick the one your microphone is plugged into.</div></div>
       <div class="c"><div class="seg" id="ms-ch">${[['both', 'Both'], ['1', 'Input 1'], ['2', 'Input 2']].map(([k, l]) => `<button data-c="${k}" class="${ms.channel === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>

@@ -838,5 +838,7 @@
  "Default microphone": "Micro par défaut",
  "Test it": "Le tester",
  "Sing or speak: the bar moves with your voice": "Chantez ou parlez : la barre bouge avec votre voix",
- "The chosen microphone isn't available: using the default one.": "Le micro choisi n'est pas disponible : le micro par défaut est utilisé."
+ "The chosen microphone isn't available: using the default one.": "Le micro choisi n'est pas disponible : le micro par défaut est utilisé.",
+ "Delay when hearing yourself: about {n} ms": "Délai pour vous entendre : environ {n} ms",
+ "Remove the music adds some": "Retirer la musique en ajoute un peu"
 }

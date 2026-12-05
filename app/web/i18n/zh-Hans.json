@@ -838,5 +838,7 @@
  "Default microphone": "默认麦克风",
  "Test it": "测试",
  "Sing or speak: the bar moves with your voice": "唱歌或说话：条会随你的声音移动",
- "The chosen microphone isn't available: using the default one.": "所选麦克风不可用：改用默认麦克风。"
+ "The chosen microphone isn't available: using the default one.": "所选麦克风不可用：改用默认麦克风。",
+ "Delay when hearing yourself: about {n} ms": "听到自己的延迟：约 {n} 毫秒",
+ "Remove the music adds some": "去掉音乐会增加一些"
 }

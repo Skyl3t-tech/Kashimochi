@@ -838,5 +838,7 @@
  "Default microphone": "기본 마이크",
  "Test it": "테스트하기",
  "Sing or speak: the bar moves with your voice": "노래하거나 말해 보세요: 목소리에 맞춰 막대가 움직입니다",
- "The chosen microphone isn't available: using the default one.": "선택한 마이크를 쓸 수 없어 기본 마이크를 사용합니다."
+ "The chosen microphone isn't available: using the default one.": "선택한 마이크를 쓸 수 없어 기본 마이크를 사용합니다.",
+ "Delay when hearing yourself: about {n} ms": "내 목소리가 들리기까지 지연: 약 {n} ms",
+ "Remove the music adds some": "음악 제거를 켜면 조금 늘어납니다"
 }

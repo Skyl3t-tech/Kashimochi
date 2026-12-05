@@ -838,5 +838,7 @@
  "Default microphone": "既定のマイク",
  "Test it": "テスト",
  "Sing or speak: the bar moves with your voice": "歌うか話してください：声に合わせてバーが動きます",
- "The chosen microphone isn't available: using the default one.": "選んだマイクが見つかりません：既定のマイクを使います。"
+ "The chosen microphone isn't available: using the default one.": "選んだマイクが見つかりません：既定のマイクを使います。",
+ "Delay when hearing yourself: about {n} ms": "自分の声が聞こえるまでの遅延：約 {n} ms",
+ "Remove the music adds some": "音楽の除去で少し増えます"
 }
