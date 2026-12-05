@@ -2020,8 +2020,8 @@ async function drawVocals() {
 S.listeners.vocals = [m => {
   if (S.vocKaraoke) {  // the model downloaded for a karaoke version: carry on with it (Clean vocals stays as it was)
     const id = S.vocKaraoke;
-    if (m.done) { S.vocKaraoke = null; call('make_karaoke', { id }); return; }
-    if (m.error) { S.vocKaraoke = null; const b = $('#kara-box'); if (b) b.innerHTML = ''; toast(m.step, 'bad'); return; }
+    if (m.done) { S.vocKaraoke = null; call('make_karaoke', { id }); (S.karaWait || []).forEach(x => call('make_karaoke', { id: x })); S.karaWait = []; return; }
+    if (m.error) { S.vocKaraoke = null; S.karaWait = []; const b = $('#kara-box'); if (b) b.innerHTML = ''; toast(m.step, 'bad'); return; }
     const e = $('#kara-eta'), f = $('#kara-fill'); if (f) f.style.width = Math.round((m.progress || 0) * 100) + '%';
     if (e) e.textContent = `${tr('Downloading the voice model…')} ${Math.round((m.progress || 0) * 100)}%${m.eta > 0 ? ' · ' + tr(etaWords(m.eta)) : ''}`;
     return;

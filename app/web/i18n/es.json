@@ -769,5 +769,7 @@
  "takes the singer's voice out and keeps the music. It's made once for this song.": "quita la voz del cantante y conserva la música. Se crea una vez para esta canción.",
  "Size of the lyrics (- and +)": "Tamaño de la letra (- y +)",
  "Skip the intro": "Saltar la intro",
- "Skip to the next line": "Saltar a la siguiente línea"
+ "Skip to the next line": "Saltar a la siguiente línea",
+ "Making the karaoke version…": "Creando la versión karaoke…",
+ "Takes the singer's voice out, once for this song": "Quita la voz del cantante, una sola vez para esta canción"
 }

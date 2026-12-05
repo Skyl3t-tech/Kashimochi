@@ -769,5 +769,7 @@
  "takes the singer's voice out and keeps the music. It's made once for this song.": "会去掉歌手的声音，保留音乐。每首歌只需制作一次。",
  "Size of the lyrics (- and +)": "歌词大小（- 和 +）",
  "Skip the intro": "跳过前奏",
- "Skip to the next line": "跳到下一句"
+ "Skip to the next line": "跳到下一句",
+ "Making the karaoke version…": "正在制作卡拉OK版本…",
+ "Takes the singer's voice out, once for this song": "去掉歌手的声音，每首歌只需一次"
 }

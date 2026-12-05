@@ -276,6 +276,8 @@ class Api:
             out["live"] = self.live[s["id"]]
         out["cards"] = self.store.one("SELECT COUNT(*) n FROM notes WHERE song_id = ?", (s["id"],))["n"]
         out["kara"] = (s.get("kind") or "song") == "song" and bool(self._karaoke_ready(s["id"], s))
+        if s["id"] in self.kara:
+            out["kara_busy"] = {k: v for k, v in self.kara[s["id"]].items() if k != "stopped"}
         return out
 
     # ------------------------------------------------------------------ boot

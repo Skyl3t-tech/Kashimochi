@@ -769,5 +769,7 @@
  "takes the singer's voice out and keeps the music. It's made once for this song.": "가 가수의 목소리를 빼고 음악만 남깁니다. 이 노래에 대해 한 번만 만들어집니다.",
  "Size of the lyrics (- and +)": "가사 크기 (- 및 +)",
  "Skip the intro": "전주 건너뛰기",
- "Skip to the next line": "다음 가사로 건너뛰기"
+ "Skip to the next line": "다음 가사로 건너뛰기",
+ "Making the karaoke version…": "노래방 버전 만드는 중…",
+ "Takes the singer's voice out, once for this song": "가수의 목소리를 뺍니다 (이 노래에 대해 한 번만)"
 }

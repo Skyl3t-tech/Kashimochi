@@ -27,9 +27,54 @@ function karaTile(s) {
     <div class="meta">
       <div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${esc(s.title)}</div>
       <div class="artist notr">${esc(s.artist || '')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
-      <div class="foot">${s.kara ? `<span class="tag good">Ready to sing</span>` : `<span class="tag">Needs a karaoke version</span>`}<span class="spacer"></span><span class="faint mono">${fmtTime(s.duration)}</span></div>
+      <div class="foot"><span class="k-state">${karaState(s)}</span><span class="spacer"></span><span class="faint mono">${fmtTime(s.duration)}</span></div>
     </div></div>`;
 }
+// the card's karaoke state: ready, being made (with its progress), or a button that makes it
+function karaState(s, m) {
+  if (s.kara) return `<span class="tag good">${tr('Ready to sing')}</span>`;
+  const b = m || s.kara_busy;
+  if (b) {
+    const pct = Math.round((b.progress || 0) * 100);
+    return `<span class="k-busy"><span class="row" style="gap:8px"><span class="k-bar"><i style="width:${pct}%"></i></span><span class="mono faint">${pct}%</span></span><span class="faint ellipsis">${b.model ? tr('Downloading the voice model…') : tr('Making the karaoke version…')}</span></span>`;
+  }
+  return `<button class="tag k-make" data-make title="${tr('Takes the singer\'s voice out, once for this song')}">${icon('mic', 13)} ${tr('Make the karaoke version')}</button>`;
+}
+function setKaraState(id, m) {
+  const s = S.songs.find(x => x.id === id), el = $(`.k-tile[data-id="${CSS.escape(id)}"] .k-state`);
+  if (!s || !el) return;
+  el.innerHTML = karaState(s, m);
+}
+async function startKaraoke(id) {
+  const s = S.songs.find(x => x.id === id);
+  setKaraState(id, { progress: 0 });
+  try {
+    const v = await api('vocals_status');
+    if (!v.have) {  // the separation model first (once), then the karaoke versions asked for meanwhile
+      if (S.vocKaraoke) (S.karaWait ||= []).push(id);
+      else { S.vocKaraoke = id; await call('download_vocal_model'); }
+      if (s) s.kara_busy = { progress: 0, model: true };
+      setKaraState(id);
+      return;
+    }
+    await call('make_karaoke', { id });
+  } catch (e) { if (s) s.kara_busy = null; setKaraState(id); }
+}
+S.listeners.kara.push(m => {
+  const s = S.songs?.find(x => x.id === m.id); if (!s) return;
+  if (m.done) { s.kara = true; s.kara_busy = null; }
+  else if (m.error || m.stopped) s.kara_busy = null;
+  else s.kara_busy = m;
+  if (S.page === 'karaoke') setKaraState(m.id);
+});
+S.listeners.vocals.push(m => {
+  if (S.page !== 'karaoke') return;
+  [S.vocKaraoke, ...(S.karaWait || [])].filter(Boolean).forEach(id => {
+    const s = S.songs.find(x => x.id === id); if (!s || s.kara) return;
+    s.kara_busy = m.error ? null : { progress: m.progress || 0, model: true };
+    setKaraState(id);
+  });
+});
 async function pageKaraoke() {
   const navAt = S.nav;
   await loadSongs();
@@ -50,7 +95,7 @@ async function pageKaraoke() {
       `<div class="card empty" style="grid-column:1/-1"><div class="big">🎤</div>${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
     $$('#k-grid .k-tile').forEach(t => {
       const s = S.songs.find(x => x.id === t.dataset.id);
-      t.onclick = e => { if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
+      t.onclick = e => { if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
       t.oncontextmenu = e => { e.preventDefault(); karaTileMenu({ x: e.clientX, y: e.clientY }, s); };
     });
   };

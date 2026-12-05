@@ -575,3 +575,12 @@ body.vfull-on { overflow: hidden; }
 .sing-break .bar { width: min(320px, 30vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; }
 .sing-break .bar i { display: block; height: 100%; background: var(--k-fill, #ffd84d); }
 .sing-skip { position: absolute; right: 18px; top: 18px; z-index: 2; }
+.k-make { border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; font-weight: 600; background: var(--accent-2); color: var(--accent); }
+.k-make:hover { filter: brightness(.95); }
+.k-make .ic { width: 13px; height: 13px; }
+.k-state { flex: 1; min-width: 0; }
+.k-busy { display: flex; flex-direction: column; gap: 4px; font-size: 12px; min-width: 0; width: 100%; }
+.k-busy > .row { width: 100%; }
+.k-bar { display: block; flex: 1; height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.k-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.k-tile .foot .spacer { flex: 0 0 4px; }
