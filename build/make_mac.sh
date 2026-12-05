@@ -86,6 +86,7 @@ mkdir -p build/dmg && cp -a "$APP" build/dmg/ && ln -s /Applications build/dmg/A
 # the app itself opens (a window on the build machine's screen) and keeps running
 open "$APP" && sleep 25
 if pgrep -f "Lyricards.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
+screencapture -x build/mac-screenshot.png || true
 tail -20 "$HOME/Library/Application Support/Lyricards/data/log.txt" 2>/dev/null || true
 pkill -f "Lyricards.app/Contents/MacOS/python3" || true
 sleep 2
