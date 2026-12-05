@@ -6,6 +6,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **Karaoke**
 - The app now has two sections, switched at the top of the side bar: **Study** (everything from before) and **Karaoke**. Karaoke lists your songs ready to sing and opens them in a simple singing screen: big two-line lyrics over the video (or the cover), guide vocal, key, lyrics size and full screen — no word cards or translations to get in the way. Each section remembers where you were.
+- When singing: the song's title and artist show at the start; during music without singing, a bar shows the time left and the next line is already on screen; three dots count down the last 3 seconds before singing starts again; a long intro or break can be skipped (button or S).
 - In Study, songs have a third choice next to Video and Audio: **Karaoke**. Lyricards takes the singer's voice out and keeps the music, then plays the song (with its video, when it has one) with the two-line karaoke lyrics lighting up as they're sung. It's made once per song, with a progress bar and time left; if Clean vocals already ran on a song, its karaoke version is ready at once.
 - Switch between Video, Audio and Karaoke at any time: the song keeps playing from the same spot, with no pause.
 - **Guide vocal** slider in Karaoke: keep some of the singer's voice (0–100%) to help while learning a song.

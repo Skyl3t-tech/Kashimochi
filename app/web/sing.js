@@ -94,6 +94,10 @@ async function pageSing({ id }) {
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
         ${d.video ? `<video id="vv" src="${media(d.video)}" preload="auto" muted></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
         <div class="vsub kara ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}"></div>
+        <div class="sing-title" id="s-title" hidden><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist || '')}</div></div>
+        <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
+        <div class="sing-break" id="s-break" hidden><span class="faint">${icon('music', 16)}</span><div class="bar"><i></i></div><span class="mono" id="s-break-t"></span></div>
+        <button class="btn tonal sing-skip" id="s-skip" hidden></button>
         ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">
           <h2>Make the karaoke version</h2><p class="muted">Lyricards takes the singer's voice out and keeps the music. It's made once for this song.</p>
           <button class="btn primary" id="sing-make">${icon('mic', 18)} Make it</button></div></div>`}
@@ -144,6 +148,58 @@ async function pageSing({ id }) {
   setIcon();
   singLyrics(true);
 }
+// ---------- intro and breaks ----------
+// The title card shows at the start; when there's a gap of music before the next line, a bar shows how long is
+// left, the next line already shows, three dots count down its last 3 seconds, and a long gap can be skipped.
+const SING_GAP = 5, SING_SKIP = 10;
+function singGaps() {
+  const timed = S.song.lines.filter(l => l.start != null).sort((x, y) => x.start - y.start);
+  const gaps = [];
+  let prev = 0;
+  timed.forEach((l, i) => { if (l.start - prev >= SING_GAP) gaps.push({ from: prev, to: l.start, intro: i === 0 }); prev = Math.max(prev, l.end ?? l.start); });
+  return { gaps, first: timed[0]?.start ?? 0 };
+}
+function singLoop() {
+  requestAnimationFrame(singLoop);
+  if (S.page !== 'sing' || !S.song?.lines || !$('#s-count')) return;
+  const sg = S.sing ||= {};
+  if (sg.song !== S.song.song.id) Object.assign(sg, { song: S.song.song.id }, singGaps());
+  const p = player(), t = p.currentTime - (S.song.song.sync || 0);
+  const gap = sg.gaps.find(g => t >= g.from - 0.05 && t < g.to);
+  // title card: the first seconds, gone before the singing starts
+  const titleOn = t < Math.min(8, Math.max(2.5, sg.first - 3)) && (p.currentTime > 0 || p.paused);
+  $('#s-title').hidden = !titleOn;
+  // the last 3 seconds before a line that comes after a gap: ● ● ●, one goes out each second
+  const left = gap ? gap.to - t : 0;
+  const count = $('#s-count');
+  count.hidden = !(gap && left <= 3 && left > 0);
+  if (!count.hidden) {
+    [...count.children].forEach((d, i) => d.classList.toggle('on', i < Math.ceil(left)));
+    // just above the start of the line about to be sung
+    const line = $('#vsub .kara-row.cur .vsub-line'), box = $('#vbox');
+    if (line && box) {
+      const r = line.getBoundingClientRect(), R = box.getBoundingClientRect();
+      count.style.left = (r.left - R.left + 6) + 'px'; count.style.top = (r.top - R.top - 30) + 'px';
+    }
+  }
+  // a longer gap: a bar with the time left until the next line
+  const br = $('#s-break');
+  br.hidden = !(gap && gap.to - gap.from >= 8 && left > 3 && !titleOn);
+  if (!br.hidden) {
+    br.querySelector('i').style.width = ((t - gap.from) / (gap.to - gap.from) * 100).toFixed(1) + '%';
+    $('#s-break-t').textContent = fmtTime(Math.ceil(left));
+  }
+  // skip the intro or a long break: lands 3 seconds before the line, on the countdown
+  const sk = $('#s-skip'), canSkip = gap && gap.to - gap.from >= SING_SKIP && left > 5;
+  sk.hidden = !canSkip;
+  if (canSkip) {
+    const label = gap.intro ? tr('Skip the intro') : tr('Skip to the next line');
+    if (sk.dataset.l !== label) { sk.dataset.l = label; sk.innerHTML = `${icon('next', 18)} ${esc(label)}`; }
+    sk.onclick = () => { p.currentTime = gap.to - 3 + (S.song.song.sync || 0); };
+  }
+}
+requestAnimationFrame(singLoop);
+
 // the two staggered karaoke lines; here a click on a word doesn't open its card
 function singLyrics(force) {
   if (S.page !== 'sing' || !S.song) return;
@@ -161,6 +217,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && S.vid.full) videoFull(false);
   else if (e.key === '-' || e.key === '_') subSize(-1);
   else if (e.key === '+' || e.key === '=') subSize(1);
+  else if (k === 's' && !$('#s-skip')?.hidden) $('#s-skip').click();
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
   else return;

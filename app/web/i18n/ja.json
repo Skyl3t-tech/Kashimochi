@@ -767,5 +767,7 @@
  "Make the karaoke version": "カラオケ版を作成",
  "Lyricards takes the singer's voice out and keeps the music. It's made once for this song.": "Lyricards は歌手の声を取り除き、音楽を残します。この曲につき一度だけ作成されます。",
  "takes the singer's voice out and keeps the music. It's made once for this song.": "は歌手の声を取り除き、音楽を残します。この曲につき一度だけ作成されます。",
- "Size of the lyrics (- and +)": "歌詞のサイズ（- と +）"
+ "Size of the lyrics (- and +)": "歌詞のサイズ（- と +）",
+ "Skip the intro": "イントロをスキップ",
+ "Skip to the next line": "次の歌詞へスキップ"
 }
