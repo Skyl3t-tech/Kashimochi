@@ -8,6 +8,18 @@ The text under each version is what goes in the GitHub release notes, and what t
 - The whole app is softer, rounder and brighter, with a rounded font (M PLUS Rounded 1c) and squishy buttons; a little mochi keeps you company on empty pages.
 - **Flavours** (Settings › Look): Sakura, Matcha, Yuzu, Ube, Sora and Kinako, each in light or **Kurogoma** (dark). Or pick your own colour, and set how round the corners are.
 
+**The Studio, grown up**
+- **Tempo and key**: the Studio works out the song's tempo, beats and key. Type the tempo or tap it if it's off.
+- **Grid**: beats and bars on the timeline, like a music app; moving things snaps to the beat.
+- **Sections**: mark Intro, Verse 1, Pre-chorus, Chorus… (or your own names); rename, move or delete them.
+- **Outro**: set where the song really ends. The lyrics fade and "Up next" shows from there.
+- **Fix the lyrics' timing**: drag a line or its edges on the grid; double-click to change its words.
+- **Notes and scoring**: the melody shows as notes; score a take to see your voice over it and how many notes you hit.
+
+**Singing screen**
+- Everything about recording is in one menu next to the microphone: record a take, pitch lane, hear yourself, takes and Studio. It turns red while recording.
+- **Speed** (in the Mix menu): slow a song down to practise without changing its key. Takes are recorded at normal speed.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

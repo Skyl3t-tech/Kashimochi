@@ -181,7 +181,7 @@ async function pageSing({ id }) {
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div></div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="s-takes" title="Your recorded takes of this song">${icon('record', 18)} Takes</button><button class="btn tonal" id="s-studio" title="Layer your takes: ad-libs, harmonies">${icon('sliders', 18)} Studio</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
+        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
@@ -204,9 +204,7 @@ async function pageSing({ id }) {
         <input type="range" id="v-seek" min="0" max="1000" value="0">
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
-          <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('headphones')}</button></span>
-          <button class="icon-btn rec" id="s-rec" title="Record a take (R)" ${ready ? '' : 'disabled'}>${icon('record')}</button>
-          <button class="icon-btn ${S.boot.settings.sing_pitch !== false ? 'on' : ''}" id="s-pt" title="Pitch (P): the notes to sing and where your voice is">${icon('chart')}</button></span>
+          <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: position, background and sync">${icon('subtitles')}</button></span>
         ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
@@ -236,14 +234,11 @@ async function pageSing({ id }) {
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
   p.onplay = p.onpause = () => { setIcon(); if (p.paused) { savePosition(true); takeStop(); } };
   p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); pitchRun(); };
-  $('#s-pt').onclick = () => { const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt').classList.toggle('on', on); };
+  const ready0 = ready; $('#s-recmenu').onclick = e => { e.stopPropagation(); recPop(id, ready0); };
   pitchLoad(id);
   if (ready) api('retime_check', { id }).catch(() => { });
   $('#s-mic').onclick = () => S.mic ? micOff() : micOn();
-  $('#s-micset').onclick = e => { e.stopPropagation(); micPop(); };
-  $('#s-rec').onclick = () => S.take ? takeStop() : takeStart();
-  $('#s-takes').onclick = () => takesSheet(id);
-  $('#s-studio').onclick = () => go('studio', { id });
+
   $('#s-mix').onclick = e => { e.stopPropagation(); mixPop(); };
   $('#s-help').onclick = () => shortcutsSheet();
   $('#s-q').onclick = () => sqToggle();
@@ -282,7 +277,8 @@ function singGaps() {
   const gaps = [];
   let prev = 0;
   timed.forEach((l, i) => { if (l.start - prev >= SING_GAP) gaps.push({ from: prev, to: l.start, intro: i === 0 }); prev = Math.max(prev, l.end ?? l.start); });
-  return { gaps, first: timed[0]?.start ?? 0, last: Math.max(0, ...timed.map(l => l.end ?? l.start)) };
+  const outro = S.song.song.outro;  // set in the Studio: the song's end starts there
+  return { gaps, first: timed[0]?.start ?? 0, last: outro != null ? Math.max(0, outro - 1) : Math.max(0, ...timed.map(l => l.end ?? l.start)) };
 }
 function singLoop() {
   requestAnimationFrame(singLoop);
@@ -379,11 +375,11 @@ document.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') subSize(1);
   else if (k === 's' && !$('#s-skip')?.hidden) $('#s-skip').click();
   else if (k === 'm') $('#s-mic')?.click();
-  else if (k === 'p') $('#s-pt')?.click();
+  else if (k === 'p') togglePitch();
   else if (e.key === '?') shortcutsSheet();
   else if (k === 'n' && queue().length) queueNext();
   else if (k === 'q') sqToggle();
-  else if (k === 'r') $('#s-rec')?.click();
+  else if (k === 'r') { if (S.take) takeStop(); else if (S.song?.karaoke_view) takeStart(); }
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
   else return;
@@ -543,7 +539,30 @@ async function micPop(refresh) {
 function outLatency() {
   try { if (!S.outCtx) S.outCtx = new (window.AudioContext || window.webkitAudioContext)(); return (S.outCtx.baseLatency || 0) + (S.outCtx.outputLatency || 0); } catch (e) { return 0.02; }
 }
+function recInd(on) { $('#s-rec')?.classList.toggle('on', on); $('#s-recmenu')?.classList.toggle('rec-on', on); const r = $('#rp-rec'); if (r) r.innerHTML = on ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`; }
+function togglePitch() { const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt')?.classList.toggle('on', on); const c = $('#rp-pt'); if (c) c.checked = on; }
+// everything about recording, in one menu: record a take, the pitch lane, the microphone's settings, takes, Studio
+function recPop(id, ready) {
+  const old = $('.rec-pop'); if (old) { old.remove(); return; }
+  $('.mic-pop')?.remove();
+  const pop = document.createElement('div'); pop.className = 'vlook-pop rec-pop';
+  pop.innerHTML = `<button class="btn ${S.take ? 'danger' : 'primary'} rp-big" id="rp-rec" ${ready ? '' : 'disabled'}>${S.take ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`}</button>
+    ${S.player_speed && S.player_speed !== 1 ? `<div class="faint" style="margin:6px 2px 0">${tr('Takes are recorded at normal speed.')}</div>` : ''}
+    <label class="row rp-row"><span>${icon('chart', 18)}</span><span style="flex:1">${tr('Pitch lane')} <span class="kbd">P</span></span><label class="switch"><input type="checkbox" id="rp-pt" ${S.boot.settings.sing_pitch !== false ? 'checked' : ''}><span></span></label></label>
+    <button class="rp-row" id="rp-mic"><span>${icon('headphones', 18)}</span><span style="flex:1">${tr('Hear yourself, echo, microphone…')}</span></button>
+    <button class="rp-row" id="rp-takes"><span>${icon('music', 18)}</span><span style="flex:1">${tr('Takes of this song')}</span></button>
+    <button class="rp-row" id="rp-studio"><span>${icon('sliders', 18)}</span><span style="flex:1">${tr('Studio')}</span><span class="faint" style="font-size:12px">${tr('layers, grid, lyrics timing')}</span></button>`;
+  $('.rec-wrap').appendChild(pop); hydrate(pop);
+  pop.onclick = e => e.stopPropagation();
+  $('#rp-rec', pop).onclick = () => { if (S.take) takeStop(); else { pop.remove(); takeStart(); } };
+  $('#rp-pt', pop).onchange = () => togglePitch();
+  $('#rp-mic', pop).onclick = () => { pop.remove(); micPop(); };
+  $('#rp-takes', pop).onclick = () => { pop.remove(); takesSheet(id); };
+  $('#rp-studio', pop).onclick = () => { pop.remove(); go('studio', { id }); };
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
 async function takeStart() {
+  if (player().playbackRate !== 1) { player().playbackRate = 1; S.player_speed = 1; toast(tr('Back to normal speed to record.')); }
   if (!S.mic && !(await micOn())) return;
   const p = player(), m = S.mic;
   if (m.native) {
@@ -552,7 +571,7 @@ async function takeStart() {
     catch (e) { S.take = null; return toast(e.message, 'bad'); }
     S.take.start = p.currentTime; S.take.starting = false;
     if (p.paused) await p.play().catch(() => { });
-    $('#s-rec')?.classList.add('on'); if ($('#s-recind')) $('#s-recind').hidden = false;
+    recInd(true); if ($('#s-recind')) $('#s-recind').hidden = false;
     return;
   }
   const rec = new MediaRecorder(m.rec.stream), chunks = [];
@@ -566,12 +585,12 @@ async function takeStart() {
   };
   rec.start(1000);
   if (p.paused) await p.play().catch(() => { });
-  $('#s-rec')?.classList.add('on'); if ($('#s-recind')) $('#s-recind').hidden = false;
+  recInd(true); if ($('#s-recind')) $('#s-recind').hidden = false;
 }
 async function takeStop() {
   const tk = S.take; if (!tk) return;
   S.take = null;
-  $('#s-rec')?.classList.remove('on'); if ($('#s-recind')) $('#s-recind').hidden = true;
+  recInd(false); if ($('#s-recind')) $('#s-recind').hidden = true;
   const dur = (performance.now() - tk.t0) / 1000;
   if (tk.native) {
     if (dur < 2) { api('mic_record_stop', { save: false }).catch(() => { }); return toast('Too short to keep.'); }
@@ -868,13 +887,16 @@ function mixPop(refresh) {
   const pop = document.createElement('div'); pop.className = 'vlook-pop mix-pop';
   pop.innerHTML = `<div class="t">Music <span class="mono faint" id="mx-mv">${mv}%</span></div><input type="range" id="mx-m" min="0" max="100" step="5" value="${mv}">
     <div class="t" style="margin-top:14px">Guide vocal <span class="mono faint" id="mx-gv">${gv}%</span></div><input type="range" id="mx-g" min="0" max="100" step="5" value="${gv}">
-    <div class="faint" style="margin-top:4px">How much of the singer's voice to keep</div>`;
+    <div class="faint" style="margin-top:4px">How much of the singer's voice to keep</div>
+    <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="mx-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="mx-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
+    <div class="faint" style="margin-top:4px">${tr('Slower to practise; the key stays the same')}</div>`;
   $('.mix-wrap').appendChild(pop); hydrate(pop);
   $$('input[type=range]', pop).forEach(fillRange);
   pop.onclick = e => e.stopPropagation();
   const save = v => { Object.assign(S.boot.settings, v); applyMix(); clearTimeout(S.mixT); S.mixT = setTimeout(() => api('settings_update', { values: v }).catch(() => { }), 400); };
   $('#mx-m', pop).oninput = e => { fillRange(e.target); $('#mx-mv').textContent = e.target.value + '%'; save({ music_vol: +e.target.value / 100 }); };
   $('#mx-g', pop).oninput = e => { fillRange(e.target); $('#mx-gv').textContent = e.target.value + '%'; save({ guide_vocal: +e.target.value / 100 }); };
+  $('#mx-s', pop).oninput = e => { fillRange(e.target); $('#mx-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
 function shortcutsSheet() {

@@ -1842,13 +1842,13 @@ class Api:
         """Your takes, newest first: all of them, or one song's."""
         out = []
         for f in TAKES_DIR.glob("*.json") if TAKES_DIR.exists() else []:
-            if f.name.endswith(".studio.json"):
+            if f.name.endswith((".studio.json", ".pitch.json")):
                 continue
             try:
                 m = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if (not id or m.get("song") == id) and (TAKES_DIR / f"{m['name']}.m4a").exists():
+            if m.get("name") and (not id or m.get("song") == id) and (TAKES_DIR / f"{m['name']}.m4a").exists():
                 out.append(self._take_out(m))
         return sorted(out, key=lambda m: -m.get("created", 0))
 
@@ -1954,6 +1954,90 @@ class Api:
         if not voice.exists():
             return None
         cache = KARAOKE_DIR / f"{id}.pitch.json"
+        if cache.exists() and cache.stat().st_mtime >= voice.stat().st_mtime:
+            try:
+                return json.loads(cache.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
+        import numpy as np
+        import pitch as P
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(voice), "-ac", "1", "-ar", str(P.SR),
+                            "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        m = P.track(np.frombuffer(p.stdout, np.float32))
+        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
+        cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        return out
+
+    # ------------------------------------------------------------------ studio: grid, sections, outro, lyric timing
+    def analyze_song(self, id, force=False):
+        """The song's tempo, first beat and key (worked out once; the person can change them in the Studio)."""
+        s = self.store.song(id)
+        if not s or not s.get("audio"):
+            raise UserError("This song has no sound yet.")
+        if s.get("bpm") and not force:
+            return {"bpm": s["bpm"], "beat0": s.get("beat0") or 0, "key": s.get("song_key")}
+        import numpy as np
+        import analysis as A
+        src = self._studio_music(id, s, 0)
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(src), "-ac", "1", "-ar", str(A.SR),
+                            "-t", "240", "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW,
+                           stdin=subprocess.DEVNULL)
+        bpm, beat0 = A.tempo(np.frombuffer(p.stdout, np.float32))
+        key = None
+        pt = self.pitch(id)
+        if pt:
+            key = A.key(pt["frames"])[0]
+        self.store.save_song(id, bpm=bpm or 0, beat0=beat0 or 0, song_key=key)
+        return {"bpm": bpm or 0, "beat0": beat0 or 0, "key": key}
+
+    def song_meta(self, id, values):
+        """The Studio's notes on a song: tempo, first beat, key, outro (seconds, or None) and sections [{t, name}]."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song is no longer in the library.")
+        out = {}
+        for k in ("bpm", "beat0", "outro"):
+            if k in values:
+                out[k] = None if values[k] is None else round(float(values[k]), 3)
+        if "key" in values:
+            out["song_key"] = values["key"] or None
+        if "sections" in values:
+            secs = sorted(({"t": round(float(x["t"]), 2), "name": str(x.get("name") or "")[:40]} for x in values["sections"] or []),
+                          key=lambda x: x["t"])
+            out["sections"] = json.dumps(secs, ensure_ascii=False)
+        if out:
+            self.store.save_song(id, **out)
+        return True
+
+    def set_line_times(self, id, changes):
+        """Lines moved or stretched in the Studio: [{idx, start, end}]. The karaoke fill follows (it's worked out
+        from the line's time and what was heard in it)."""
+        lines = self.store.lines(id)
+        by = {l["idx"]: l for l in lines}
+        for c in changes or []:
+            l = by.get(int(c["idx"]))
+            if l is None:
+                continue
+            st, en = max(0.0, float(c["start"])), float(c["end"])
+            if en - st < 0.2:
+                en = st + 0.2
+            self.store.x("UPDATE lines SET start = ?, end = ? WHERE song_id = ? AND idx = ?", (round(st, 2), round(en, 2), id, l["idx"]))
+        self.events.emit("timing", id=id)
+        return True
+
+    def notes_of(self, id):
+        """The singer's melody as notes [[start, end, midi]] for the Studio's note lane."""
+        import analysis as A
+        pt = self.pitch(id)
+        return A.notes(pt["frames"], pt["hop"]) if pt else []
+
+    def take_pitch(self, id, take):
+        """A take's (or layer's) sung pitch, MIDI x10 per 20 ms, dated from the take's own start. Made once."""
+        t = next((x for x in self.takes(id) if x["name"] == take), None)
+        if not t:
+            raise UserError("Not a take.")
+        voice = TAKES_DIR / t["voice"]
+        cache = voice.with_suffix(".pitch.json")
         if cache.exists() and cache.stat().st_mtime >= voice.stat().st_mtime:
             try:
                 return json.loads(cache.read_text(encoding="utf-8"))

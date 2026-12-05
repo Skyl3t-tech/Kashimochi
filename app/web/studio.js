@@ -2,8 +2,9 @@
 // A song's takes as layers over the music: main vocal, ad-libs, harmonies. Each layer has its volume, pan,
 // mute and solo, can be moved in time and trimmed, and a new layer can be recorded while hearing the others.
 // Everything plays in the window (Web Audio); the final mix is made by the app as one file.
-const ST = { pps: 40 };  // pixels per second on the timeline
-const LANE_H = 76;
+const ST = { pps: 40, grid: true };  // pixels per second on the timeline
+const LANE_H = 76, SEC_H = 30, LYR_H = 34, NOTE_H = 120;
+const SECTION_NAMES = ['Intro', 'Verse 1', 'Pre-chorus', 'Chorus', 'Verse 2', 'Bridge', 'Chorus 2', 'Final chorus', 'Interlude', 'Rap', 'Post-chorus'];
 
 async function pageStudio({ id }) {
   const navAt = S.nav;
@@ -13,7 +14,9 @@ async function pageStudio({ id }) {
   player().pause();
   studioStop();
   S.song = song;
-  Object.assign(ST, { id, d, song, proj: d.project, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60 });
+  Object.assign(ST, { id, d, song, proj: d.project, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], sel: null, selPitch: null, scores: {} });
+  let secs = []; try { secs = JSON.parse(song.song.sections || '[]'); } catch (e) { }
+  ST.meta = { bpm: song.song.bpm || 0, beat0: song.song.beat0 || 0, key: song.song.song_key || '', outro: song.song.outro ?? null, sections: secs };
   ST.proj.layers.forEach(l => { if (l.name === 'Main vocal') l.name = tr('Main vocal'); });
   const s = song.song;
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
@@ -33,11 +36,22 @@ async function pageStudio({ id }) {
       <span class="spacer"></span>
       <span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="160" step="5" value="${ST.pps}" style="width:140px">
     </div>
+    <div class="st-tools card">
+      <label class="row" style="gap:6px"><span class="faint">${tr('Tempo')}</span><input class="input st-num" type="number" id="st-bpm" min="40" max="240" step="0.1" value="${ST.meta.bpm ? Math.round(ST.meta.bpm * 10) / 10 : ''}" placeholder="—"><span class="faint">BPM</span></label>
+      <button class="btn small" id="st-tap" title="${tr('Tap along with the beat to set the tempo')}">${tr('Tap')}</button>
+      <span class="faint">${tr('Key')}</span><b class="notr" id="st-keyname">${esc(ST.meta.key || '—')}</b>
+      <button class="btn small" id="st-detect" title="${tr('Work out the tempo, the beats and the key again')}">${icon('sparkle', 15)} ${tr('Detect')}</button>
+      <label class="row" style="gap:6px" title="${tr('Beats and bars on the timeline; moving things snaps to them')}"><span class="faint">${tr('Grid')}</span><label class="switch"><input type="checkbox" id="st-grid" ${ST.grid ? 'checked' : ''}><span></span></label></label>
+      <span class="mono faint" id="st-bar"></span>
+      <span class="spacer"></span>
+      <button class="btn small tonal" id="st-sec-add">${icon('plus', 15)} ${tr('Section')}</button>
+      <button class="btn small" id="st-outro" title="${tr('Where the song ends: the lyrics fade and the next song is announced from there')}">${tr('Outro here')}</button>
+    </div>
     <div class="st-body card">
       <div class="st-heads" id="st-heads"></div>
       <div class="st-scroll" id="st-scroll"><div class="st-canvas" id="st-canvas"></div></div>
     </div>
-    <div class="faint" style="margin-top:10px;font-size:13px">Drag a layer to move it, drag its edges to trim it. Click the ruler to jump there. Space plays, R records a new layer from where you are.</div>
+    <div class="faint" style="margin-top:10px;font-size:13px">Drag a layer or a lyric line to move it, drag its edges to trim or re-time it; double-click a line to change its words. Click the ruler to jump there. Space plays, R records a new layer from where you are.</div>
   </div>`;
   $('#back').onclick = () => go('sing', { id });
   $('#st-pp').onclick = () => ST.playing ? studioPause() : studioPlay();
@@ -61,8 +75,54 @@ async function pageStudio({ id }) {
     } catch (e) { toast(e.message, 'bad'); }
     b.disabled = false; b.innerHTML = old;
   };
+  $('#st-bpm').onchange = e => { ST.meta.bpm = Math.max(0, +e.target.value || 0); saveMeta({ bpm: ST.meta.bpm }); drawStudio(); };
+  $('#st-tap').onclick = tapTempo;
+  $('#st-detect').onclick = () => detectGrid(true);
+  $('#st-grid').onchange = e => { ST.grid = e.target.checked; drawStudio(); };
+  $('#st-sec-add').onclick = e => menu(e.currentTarget, SECTION_NAMES.map(n => ({ label: tr(n), run: () => addSection(tr(n)) }))
+    .concat(['-', { label: tr('Other name…'), icon: 'edit', run: async () => { const n = await askText(tr('Section name'), ''); if (n) addSection(n); } }]));
+  $('#st-outro').onclick = () => { ST.meta.outro = snap(ST.t); saveMeta({ outro: ST.meta.outro }); drawStudio(); toast(tr('The outro starts here.')); };
   drawStudio();
+  api('notes_of', { id }).then(n => { ST.notes = n || []; if (S.page === 'studio') drawStudio(); }).catch(() => { });
+  if (!ST.meta.bpm) detectGrid(false);
   await loadBuffers();
+}
+
+// ---------- grid: tempo, beats, key ----------
+const beatLen = () => ST.meta.bpm > 0 ? 60 / ST.meta.bpm : 0;
+function snap(t) {  // to the nearest half beat, when the grid is on
+  const b = beatLen(); if (!ST.grid || !b) return Math.max(0, t);
+  const h = b / 2; return Math.max(0, ST.meta.beat0 + Math.round((t - ST.meta.beat0) / h) * h);
+}
+async function detectGrid(force) {
+  const b = $('#st-detect'); if (b) b.disabled = true;
+  try {
+    const r = await api('analyze_song', { id: ST.id, force });
+    Object.assign(ST.meta, { bpm: r.bpm || 0, beat0: r.beat0 || 0, key: r.key || '' });
+    if (S.page === 'studio') { $('#st-bpm').value = ST.meta.bpm ? Math.round(ST.meta.bpm * 10) / 10 : ''; $('#st-keyname').textContent = ST.meta.key || '—'; drawStudio(); }
+    if (force) toast(r.bpm ? tr('Tempo {x} BPM').replace('{x}', Math.round(r.bpm)) + (r.key ? ' · ' + r.key : '') : tr('No clear beat found. Type the tempo, or tap it.'));
+  } catch (e) { if (force) toast(e.message, 'bad'); }
+  if (b) b.disabled = false;
+}
+function tapTempo() {
+  const now = performance.now(); ST.taps = (ST.taps || []).filter(x => now - x < 3000); ST.taps.push(now);
+  if (ST.taps.length >= 4) {
+    const d = (ST.taps[ST.taps.length - 1] - ST.taps[0]) / (ST.taps.length - 1);
+    ST.meta.bpm = Math.round(60000 / d * 10) / 10;
+    ST.meta.beat0 = ST.playing ? (studioNow() % (d / 1000)) : ST.meta.beat0;
+    $('#st-bpm').value = ST.meta.bpm; saveMeta({ bpm: ST.meta.bpm, beat0: ST.meta.beat0 }); drawStudio();
+  }
+}
+let metaT;
+function saveMeta(v) { clearTimeout(metaT); Object.assign(ST.pendingMeta ||= {}, v); metaT = setTimeout(() => { const x = ST.pendingMeta; ST.pendingMeta = null; api('song_meta', { id: ST.id, values: x }).catch(e => toast(e.message, 'bad')); }, 300); }
+function addSection(name) {
+  ST.meta.sections.push({ t: snap(ST.t), name }); ST.meta.sections.sort((a, b) => a.t - b.t);
+  saveMeta({ sections: ST.meta.sections }); drawStudio();
+}
+function barText(t) {
+  const b = beatLen(); if (!b) return '';
+  const n = Math.floor((t - ST.meta.beat0) / b + 1e-6);
+  return n < 0 ? '' : `${tr('Bar')} ${Math.floor(n / 4) + 1} · ${(n % 4) + 1}`;
 }
 
 // ---------- sound ----------
@@ -154,7 +214,7 @@ function trackHead(x, i) {
     <div class="row" style="gap:6px">${isMusic ? `<b>${tr('Music')}</b>` : `<input class="st-name" value="${esc(x.name)}" spellcheck="false">`}
       <span class="spacer"></span>
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
-      ${isMusic ? '' : `<button class="icon-btn" data-del title="Remove this layer (the take stays)" style="width:26px;height:26px">${icon('close', 14)}</button>`}</div>
+      ${isMusic ? '' : `<button class="st-btn score ${ST.sel === i ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${ST.scores[i] != null ? ST.scores[i] + '%' : '♪'}</button><button class="icon-btn" data-del title="Remove this layer (the take stays)" style="width:26px;height:26px">${icon('close', 14)}</button>`}</div>
     <div class="row st-knobs"><span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
       ${isMusic ? '' : `<span class="faint" title="Left / right">L</span><input type="range" data-p min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
   </div>`;
@@ -162,13 +222,20 @@ function trackHead(x, i) {
 function drawStudio() {
   if (!$('#st-canvas')) return;
   const W = Math.ceil(ST.dur * ST.pps) + 200, lines = ST.song.lines.filter(l => l.start != null);
-  $('#st-heads').innerHTML = `<div class="st-ruler-h"></div><div class="st-lyr-h faint">${tr('Lyrics')}</div>` + trackHead(ST.proj.music, -1) + ST.proj.layers.map(trackHead).join('');
+  const sc = ST.sel != null ? ST.scores[ST.sel] : null;
+  $('#st-heads').innerHTML = `<div class="st-ruler-h"></div><div class="st-lyr-h faint" style="height:${SEC_H}px">${tr('Sections')}</div>
+    <div class="st-lyr-h faint" style="height:${LYR_H}px">${tr('Lyrics')}</div>
+    <div class="st-lyr-h st-notes-h" style="height:${NOTE_H}px"><div><div class="faint">${tr('Notes')}</div>${sc != null ? `<div class="st-score"><b>${sc}%</b> ${tr('of the notes hit')}</div><div class="faint" style="font-size:11px">${esc(ST.proj.layers[ST.sel]?.name || '')}</div>` : `<div class="faint" style="font-size:11px">${tr('The melody to sing. Score a layer to see your voice over it.')}</div>`}</div></div>`
+    + trackHead(ST.proj.music, -1) + ST.proj.layers.map(trackHead).join('');
   const tick = ST.pps >= 60 ? 1 : ST.pps >= 25 ? 5 : 10;
   let ruler = '';
   for (let t = 0; t <= ST.dur; t += tick) ruler += `<span style="left:${t * ST.pps}px">${fmtTime(t)}</span>`;
   $('#st-canvas').style.width = W + 'px';
   $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${ruler}</div>
-    <div class="st-lyr">${lines.map(l => `<div class="st-line" style="left:${l.start * ST.pps}px;width:${Math.max(8, (l.end - l.start) * ST.pps)}px" title="${esc(l.text)}">${esc(l.text)}</div>`).join('')}</div>
+    ${gridHtml(W)}
+    <div class="st-secs" style="height:${SEC_H}px">${ST.meta.sections.map((x, i) => `<div class="st-sec" data-i="${i}" style="left:${x.t * ST.pps}px">${esc(x.name)}</div>`).join('')}${ST.meta.outro != null ? `<div class="st-sec outro" style="left:${ST.meta.outro * ST.pps}px">${tr('Outro')}</div>` : ''}</div>
+    <div class="st-lyr" style="height:${LYR_H}px">${lines.map(l => `<div class="st-line" data-idx="${l.idx}" style="left:${l.start * ST.pps}px;width:${Math.max(8, (l.end - l.start) * ST.pps)}px" title="${esc(l.text)}"><span lang="${ST.song.song.lang}">${esc(l.text)}</span><i class="edge l"></i><i class="edge r"></i></div>`).join('')}</div>
+    <div class="st-noteslane" style="height:${NOTE_H}px">${notesSvg(W)}</div>
     <div class="st-lane" style="height:${LANE_H}px"><div class="st-clip music" style="left:0;width:${ST.dur * ST.pps}px"><canvas data-k="music"></canvas></div></div>
     ${ST.proj.layers.map((l, i) => {
       const b = ST.bufs[l.voice], full = b ? b.duration : 0, te = l.trim_end ?? full, len = Math.max(0.2, te - (l.trim_start || 0));
@@ -178,7 +245,33 @@ function drawStudio() {
     <div class="st-head-line" id="st-head"></div>`;
   $$('#st-canvas canvas').forEach(drawWave);
   bindStudio();
+  bindTimeline();
   drawHead();
+}
+function gridHtml(W) {
+  const b = beatLen(); if (!ST.grid || !b) return '';
+  const bp = b * ST.pps, off = ((ST.meta.beat0 % b) + b) % b * ST.pps, top = 26;
+  if (bp < 4) return '';
+  return `<div class="st-grid" style="top:${top}px;width:${W}px;background-size:${bp * 4}px 100%, ${bp}px 100%;background-position-x:${(ST.meta.beat0 * ST.pps) % (bp * 4)}px, ${off}px"></div>`;
+}
+function notesSvg(W) {
+  const n = ST.notes; if (!n.length) return `<div class="faint st-empty-lane">${ST.song.song.kara ? tr('Working out the melody…') : tr('The melody shows once the song has a karaoke version.')}</div>`;
+  const lo = Math.min(...n.map(x => x[2])) - 2, hi = Math.max(...n.map(x => x[2])) + 2, H = NOTE_H - 8;
+  const y = m => 4 + (hi - m) / (hi - lo) * H, rh = Math.max(3, H / (hi - lo) * 0.8);
+  let out = n.map(x => `<rect x="${(x[0] * ST.pps).toFixed(1)}" y="${(y(x[2]) - rh / 2).toFixed(1)}" width="${Math.max(2, (x[1] - x[0]) * ST.pps).toFixed(1)}" height="${rh.toFixed(1)}" rx="${(rh / 2).toFixed(1)}"/>`).join('');
+  if (ST.selPitch) {  // your voice, moved to the octave of the melody where it is
+    const pts = [];
+    let seg = [];
+    for (const [t, m] of ST.selPitch) {
+      if (!m) { if (seg.length > 1) pts.push(seg); seg = []; continue; }
+      const g = n.find(x => x[0] - 0.3 <= t && t <= x[1] + 0.3), ref = g ? g[2] : (lo + hi) / 2;
+      const mm = m + 12 * Math.round((ref - m) / 12);
+      seg.push(`${(t * ST.pps).toFixed(1)},${y(Math.max(lo, Math.min(hi, mm))).toFixed(1)}`);
+    }
+    if (seg.length > 1) pts.push(seg);
+    out += pts.map(p => `<polyline class="you" points="${p.join(' ')}"/>`).join('');
+  }
+  return `<svg width="${W}" height="${NOTE_H}" class="st-notes">${out}</svg>`;
 }
 function drawWave(cv) {
   const k = cv.dataset.k, pk = ST.peaks[k]; if (!pk) return;
@@ -200,6 +293,7 @@ function drawHead() {
   const h = $('#st-head'); if (!h) return;
   h.style.left = (ST.t * ST.pps) + 'px';
   const t = ST.t, el = $('#st-time'); if (el) el.textContent = `${fmtTime(t)}.${Math.floor((t % 1) * 10)}`;
+  const bt = $('#st-bar'); if (bt) bt.textContent = barText(t);
 }
 function followHead(center) {
   const sc = $('#st-scroll'); if (!sc) return;
@@ -217,7 +311,8 @@ function bindStudio() {
     $('[data-v]', h).onchange = () => studioRefresh();
     if ($('[data-p]', h)) { $('[data-p]', h).oninput = e => { x.pan = +e.target.value / 100; fillRange(e.target); saveProject(); }; $('[data-p]', h).onchange = () => studioRefresh(); }
     if ($('.st-name', h)) $('.st-name', h).onchange = e => { x.name = e.target.value.trim() || x.name; drawStudio(); saveProject(); };
-    if ($('[data-del]', h)) $('[data-del]', h).onclick = () => { ST.proj.layers.splice(i, 1); drawStudio(); studioRefresh(); };
+    if ($('[data-del]', h)) $('[data-del]', h).onclick = () => { ST.proj.layers.splice(i, 1); ST.scores = {}; ST.sel = null; ST.selPitch = null; drawStudio(); studioRefresh(); };
+    if ($('[data-sc]', h)) $('[data-sc]', h).onclick = () => scoreLayer(i);
   });
   // the ruler and the lyrics: jump there
   const seekAt = e => { const r = $('#st-canvas').getBoundingClientRect(); studioSeek((e.clientX - r.left) / ST.pps, true); };
@@ -321,3 +416,80 @@ document.addEventListener('keydown', e => {
   else return;
   e.stopImmediatePropagation();
 }, true);
+
+// ---------- the timeline's own rows: sections, the outro, lyric lines ----------
+function bindTimeline() {
+  // sections: drag to move; click for rename / delete
+  $$('#st-canvas .st-sec').forEach(el => {
+    const outro = el.classList.contains('outro'), i = +el.dataset.i;
+    el.onpointerdown = e => {
+      if (e.button !== 0) return;
+      const x0 = e.clientX, t0 = outro ? ST.meta.outro : ST.meta.sections[i].t; let moved = false;
+      el.setPointerCapture(e.pointerId);
+      el.onpointermove = ev => {
+        if (Math.abs(ev.clientX - x0) > 3) moved = true; if (!moved) return;
+        const t = snap(t0 + (ev.clientX - x0) / ST.pps); el.style.left = t * ST.pps + 'px';
+        if (outro) ST.meta.outro = t; else ST.meta.sections[i].t = t;
+      };
+      el.onpointerup = ev => {
+        el.onpointermove = el.onpointerup = null;
+        if (moved) { if (!outro) ST.meta.sections.sort((a, b) => a.t - b.t); saveMeta(outro ? { outro: ST.meta.outro } : { sections: ST.meta.sections }); drawStudio(); return; }
+        menu({ x: ev.clientX, y: ev.clientY }, outro ? [{ label: tr('Jump here'), icon: 'play', run: () => studioSeek(ST.meta.outro, true) }, { label: tr('No outro mark'), icon: 'close', danger: true, run: () => { ST.meta.outro = null; saveMeta({ outro: null }); drawStudio(); } }]
+          : [{ label: tr('Jump here'), icon: 'play', run: () => studioSeek(ST.meta.sections[i].t, true) },
+            { label: tr('Rename'), icon: 'edit', run: async () => { const n = await askText(tr('Section name'), ST.meta.sections[i].name); if (n) { ST.meta.sections[i].name = n; saveMeta({ sections: ST.meta.sections }); drawStudio(); } } },
+            { label: tr('Delete'), icon: 'trash', danger: true, run: () => { ST.meta.sections.splice(i, 1); saveMeta({ sections: ST.meta.sections }); drawStudio(); } }]);
+      };
+    };
+    el.ondblclick = async () => { if (outro) return; const n = await askText(tr('Section name'), ST.meta.sections[i].name); if (n) { ST.meta.sections[i].name = n; saveMeta({ sections: ST.meta.sections }); drawStudio(); } };
+  });
+  $('.st-secs').onclick = e => { if (e.target.classList.contains('st-secs')) { const r = $('#st-canvas').getBoundingClientRect(); studioSeek((e.clientX - r.left) / ST.pps, true); } };
+  // lyric lines: drag to move, edges to re-time, double-click to change the words
+  $$('#st-canvas .st-line').forEach(el => {
+    const l = ST.song.lines.find(x => x.idx === +el.dataset.idx); if (!l) return;
+    el.onpointerdown = e => {
+      if (e.button !== 0) return;
+      const mode = e.target.classList.contains('l') ? 'l' : e.target.classList.contains('r') ? 'r' : 'move';
+      const o = { x: e.clientX, s: l.start, e: l.end }; let moved = false;
+      el.setPointerCapture(e.pointerId);
+      el.onpointermove = ev => {
+        const dt = (ev.clientX - o.x) / ST.pps; if (Math.abs(ev.clientX - o.x) > 3) moved = true; if (!moved) return;
+        if (mode === 'move') { const s2 = snap(o.s + dt); l.start = s2; l.end = s2 + (o.e - o.s); }
+        else if (mode === 'l') l.start = Math.min(o.e - 0.2, snap(o.s + dt));
+        else l.end = Math.max(o.s + 0.2, snap(o.e + dt));
+        el.style.left = l.start * ST.pps + 'px'; el.style.width = Math.max(8, (l.end - l.start) * ST.pps) + 'px';
+      };
+      el.onpointerup = () => {
+        el.onpointermove = el.onpointerup = null;
+        if (!moved) { studioSeek(l.start, true); return; }
+        api('set_line_times', { id: ST.id, changes: [{ idx: l.idx, start: l.start, end: l.end }] }).catch(err => toast(err.message, 'bad'));
+      };
+    };
+    el.ondblclick = async () => {
+      const t = await askText(tr('The words of this line'), l.text); if (t == null || t === l.text) return;
+      try { const r = await api('edit_line', { id: ST.id, idx: l.idx, text: t }); Object.assign(l, r); drawStudio(); } catch (err) { toast(err.message, 'bad'); }
+    };
+  });
+}
+
+// ---------- scoring a layer: how much of the melody it hits ----------
+async function scoreLayer(i) {
+  const l = ST.proj.layers[i]; if (!l) return;
+  if (!ST.notes.length) return toast(tr('The melody shows once the song has a karaoke version.'));
+  const b = $(`#st-heads .st-head[data-i="${i}"] [data-sc]`); if (b) b.textContent = '…';
+  try {
+    const p = await api('take_pitch', { id: ST.id, take: l.take });
+    const ts = l.trim_start || 0, te = l.trim_end ?? (ST.bufs[l.voice]?.duration || 1e9);
+    const pts = p.frames.map((f, k) => [k * p.hop, f / 10]).filter(([t]) => t >= ts && t <= te).map(([t, m]) => [l.at + t - ts, m]);
+    let want = 0, hit = 0;
+    for (const n of ST.notes) {
+      if (n[1] < l.at || n[0] > l.at + (te - ts)) continue;  // only where the layer is
+      for (const [t, m] of pts) {
+        if (t < n[0] || t > n[1]) continue;
+        want++;
+        if (m) { const d = Math.abs(((m - n[2]) % 12 + 18) % 12 - 6); if (d <= 1) hit++; }
+      }
+    }
+    ST.scores[i] = want ? Math.round(hit / want * 100) : 0; ST.sel = i; ST.selPitch = pts;
+    drawStudio();
+  } catch (e) { toast(e.message, 'bad'); drawStudio(); }
+}

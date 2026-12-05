@@ -54,7 +54,7 @@ class Store:
     def migrate(self):
         """Columns added after the first version."""
         add = {"songs": [("kind", "TEXT DEFAULT 'song'"), ("video", "TEXT"), ("source_id", "TEXT"), ("clip_start", "REAL"),
-                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER"), ("genre", "TEXT"), ("sung_count", "INTEGER"), ("sung_at", "REAL"), ("title_latin", "TEXT"), ("artist_latin", "TEXT"), ("title_native", "TEXT"), ("artist_native", "TEXT"), ("genre_tagged", "INTEGER")],
+                         ("clip_end", "REAL"), ("source_title", "TEXT"), ("tr_choice", "TEXT"), ("position", "REAL"), ("view", "TEXT"), ("tags", "TEXT"), ("sync", "REAL"), ("kara_key", "INTEGER"), ("best_score", "REAL"), ("auto_kara", "INTEGER"), ("genre", "TEXT"), ("sung_count", "INTEGER"), ("sung_at", "REAL"), ("title_latin", "TEXT"), ("artist_latin", "TEXT"), ("title_native", "TEXT"), ("artist_native", "TEXT"), ("genre_tagged", "INTEGER"), ("outro", "REAL"), ("sections", "TEXT"), ("bpm", "REAL"), ("beat0", "REAL"), ("song_key", "TEXT")],
                "notes": [("kind", "TEXT DEFAULT 'word'"), ("image", "TEXT"), ("translation", "TEXT"),
                          # the word as it is in the lyrics, and how (e.g. "noun form"); fmt 2 shows them, fmt 1 is the older lemma-only card;
                          # fmt_pending marks cards just updated (until kept or reverted), pos_auto a part of speech filled in by that update

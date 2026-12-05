@@ -97,6 +97,17 @@ function sheet(html, { wide = false, onClose } = {}) {
   hydrate(el);
   return { el, close };
 }
+// a line of text to type (a name…): the text, or null if cancelled
+function askText(title, value = '') {
+  return new Promise(res => {
+    let done = false;
+    const sh = sheet(`<h2>${esc(title)}</h2><input class="input" id="at" value="${esc(value)}" style="margin-top:14px;width:100%">
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">OK</button></div>`, { onClose: () => { if (!done) res(null); } });
+    const inp = $('#at', sh.el); inp.focus(); inp.select();
+    const ok = () => { done = true; res(inp.value.trim()); sh.close(); };
+    $('#ok', sh.el).onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+  });
+}
 function confirmSheet(title, text, okLabel = 'OK', danger = false) {
   return new Promise(res => {
     const s = sheet(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
