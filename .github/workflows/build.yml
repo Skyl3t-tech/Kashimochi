@@ -44,7 +44,7 @@ jobs:
 
   mac:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Get the dictionaries
