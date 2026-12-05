@@ -259,7 +259,12 @@ async function pageSing({ id }) {
     singLyrics();
     savePosition();
   };
-  p.onended = () => { takeStop(); afterSong(); };
+  p.onended = () => {
+    takeStop();
+    const sg = S.sing || {};
+    if (queue()[0] && !sg.noNext && sg.song === id) sg.endedAt = performance.now();  // the Up next card counts on
+    else afterSong();
+  };
   seek.oninput = () => { p.currentTime = seek.value / 1000 * (p.duration || s.duration); };
   setIcon();
   singLyrics(true);
@@ -273,13 +278,13 @@ function singGaps() {
   const gaps = [];
   let prev = 0;
   timed.forEach((l, i) => { if (l.start - prev >= SING_GAP) gaps.push({ from: prev, to: l.start, intro: i === 0 }); prev = Math.max(prev, l.end ?? l.start); });
-  return { gaps, first: timed[0]?.start ?? 0 };
+  return { gaps, first: timed[0]?.start ?? 0, last: Math.max(0, ...timed.map(l => l.end ?? l.start)) };
 }
 function singLoop() {
   requestAnimationFrame(singLoop);
   if (S.page !== 'sing' || !S.song?.lines || !$('#s-count')) return;
   const sg = S.sing ||= {};
-  if (sg.song !== S.song.song.id) Object.assign(sg, { song: S.song.song.id }, singGaps());
+  if (sg.song !== S.song.song.id) Object.assign(sg, { song: S.song.song.id, noNext: false, endedAt: 0 }, singGaps());
   const p = player(), t = p.currentTime - (S.song.song.sync || 0);
   const gap = sg.gaps.find(g => t >= g.from - 0.05 && t < g.to);
   // title card: the first seconds, gone before the singing starts
@@ -315,6 +320,36 @@ function singLoop() {
     if (sk.dataset.l !== label) { sk.dataset.l = label; sk.innerHTML = `${icon('next', 18)} ${esc(label)}`; }
     sk.onclick = () => { p.currentTime = gap.to - 3 + (S.song.song.sync || 0); };
   }
+  upNextCard(sg, t, p);
+}
+// The outro: a small "Up next" card, the song's name and buttons on hover. The countdown to the next song runs its
+// last 10 seconds, ending a little after this song ends (Settings › Karaoke and microphone; 1 second by default).
+function upNextCard(sg, t, p) {
+  const id = queue()[0], end = p.duration || S.song.song.duration || 0;
+  const off = Math.max(0, +(S.boot.settings.next_offset ?? 1));
+  const left = sg.endedAt ? -(performance.now() - sg.endedAt) / 1000 : end - p.currentTime;  // song left (< 0: ended)
+  const toNext = left + off;
+  let el = $('#vbox .nx-card');
+  const show = id && end && !sg.noNext && (left <= 10 || (sg.last && t >= sg.last + 1)) && !$('.up-next');
+  if (!show) { el?.remove(); return; }
+  if (!el || el.dataset.id !== id) {
+    el?.remove();
+    const s = S.songs.find(x => x.id === id);
+    el = document.createElement('div'); el.className = 'nx-card'; el.dataset.id = id;
+    el.innerHTML = `<div class="nx-h"><span>${tr('Up next')}</span><span class="mono up-n"></span></div>
+      <div class="nx-d"><b class="notr">${s ? nmH(s) : esc(id)}</b><div class="faint notr">${s ? nmH(s, 'artist') : ''}</div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn small" data-x>${tr('Cancel')}</button><button class="btn small primary" data-go>${tr('Sing now')}</button></div></div>`;
+    el.onclick = e => {
+      if (e.target.closest('[data-x]')) { sg.noNext = true; el.remove(); if (sg.endedAt) afterSong(); }
+      if (e.target.closest('[data-go]')) { el.remove(); queueNext(); }
+    };
+    $('#vbox')?.appendChild(el);
+  }
+  const counting = toNext <= 10 && !(p.paused && !sg.endedAt);
+  const n = el.querySelector('.up-n'), v = counting ? String(Math.max(1, Math.ceil(toNext))) : '';
+  if (n.textContent !== v) n.textContent = v;
+  el.classList.toggle('counting', counting);
+  if (toNext <= 0 && sg.endedAt && !$('.scrim')) { el.remove(); sg.endedAt = 0; queueNext(); }
 }
 requestAnimationFrame(singLoop);
 
@@ -606,6 +641,8 @@ async function drawMicSettings() {
   const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
   const dev = appDevice(), chans = JSON.stringify(st.mic_chans || [0]);
   box.innerHTML = `
+    <div class="setting"><div><div class="t">Next song in the queue</div><div class="d">Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.</div></div>
+      <div class="c"><div class="seg" id="ms-next">${[0, 1, 2, 3, 5].map(n => `<button data-n="${n}" class="${+(st.next_offset ?? 1) === n ? 'on' : ''}">${n} s</button>`).join('')}</div></div></div>
     ${S.micApp?.available ? `<div class="setting"><div><div class="t">Microphone handled by</div><div class="d">Lyricards takes the sound straight from the sound card: less delay when you hear yourself, and only the input you sing into. The window's microphone is the simpler way, if the other doesn't work for you.</div></div>
       <div class="c"><div class="seg" id="ms-eng">${[['app', 'Lyricards (less delay)'], ['window', 'The window']].map(([k, l]) => `<button data-e="${k}" class="${(st.mic_engine || 'app') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>` : ''}
     <div class="setting"><div><div class="t">Microphone</div><div class="d">${native || named ? 'The one you sing into' : 'Allow the microphone once to see the names of your microphones'}</div></div>
@@ -631,6 +668,7 @@ async function drawMicSettings() {
     drawMicSettings();
   };
   if ($('#ms-dev')) $('#ms-dev').onchange = e => { native ? saveMic({ mic_dev_app: e.target.value === '' ? null : +e.target.value, mic_chans: [0] }) : saveMic({ mic_device: e.target.value }); native ? (S.mic ? restart() : drawMicSettings()) : restart(); };
+  $$('#ms-next button').forEach(b => b.onclick = () => { saveMic({ next_offset: +b.dataset.n }); $$('#ms-next button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#ms-test').onclick = async () => { if (S.mic) micOff(); else await micOn(); drawMicSettings(); };
   $$('#ms-ch button').forEach(b => b.onclick = () => { saveMic({ mic_channel: b.dataset.c }); $$('#ms-ch button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
   $$('#ms-chn button').forEach(b => b.onclick = () => { saveMic({ mic_chans: JSON.parse(b.dataset.c) }); $$('#ms-chn button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
@@ -795,24 +833,17 @@ function queueNext() {
 // and a way to learn the words you just sang
 function afterSong() {
   if (S.page !== 'sing') return;
-  $('.up-next')?.remove();
+  $('.up-next')?.remove(); $('#vbox .nx-card')?.remove();
   const id = queue()[0], cur = S.song.song.id, s = id && S.songs.find(x => x.id === id);
-  let n = 8, t = null;
   const el = document.createElement('div'); el.className = 'up-next';
-  const draw = () => el.innerHTML = (id ? `<div><div class="faint">${tr('Up next')}</div><b class="notr">${s ? nmH(s) : esc(id)}</b> <span class="faint notr">${s ? nmH(s, 'artist') : ''}</span></div>
-      <span class="mono up-n">${n}</span><button class="btn small" data-x>Cancel</button><button class="btn small primary" data-go>Sing now</button>`
-    : `<button class="btn small" data-again>${icon('replay', 15)} Sing again</button>`) + `<button class="btn small tonal" data-learn>${icon('cards', 15)} Learn the words</button>`;
-  draw(); $('#vbox')?.appendChild(el);
-  if (id) t = setInterval(() => {
-    if (S.page !== 'sing' || !el.isConnected) { clearInterval(t); el.remove(); return; }
-    if ($('.scrim')) return;
-    if (--n <= 0) { clearInterval(t); el.remove(); queueNext(); } else draw();
-  }, 1000);
+  el.innerHTML = (id ? `<div><div class="faint">${tr('Up next')}</div><b class="notr">${s ? nmH(s) : esc(id)}</b> <span class="faint notr">${s ? nmH(s, 'artist') : ''}</span></div>
+      <button class="btn small primary" data-go>Sing now</button>` : '')
+    + `<button class="btn small" data-again>${icon('replay', 15)} Sing again</button><button class="btn small tonal" data-learn>${icon('cards', 15)} Learn the words</button>`;
+  $('#vbox')?.appendChild(el);
   el.onclick = e => {
-    if (e.target.closest('[data-x]')) { clearInterval(t); el.querySelector('.up-n')?.remove(); el.querySelector('[data-x]')?.remove(); }
-    if (e.target.closest('[data-go]')) { clearInterval(t); el.remove(); queueNext(); }
-    if (e.target.closest('[data-again]')) { el.remove(); player().currentTime = 0; player().play(); }
-    if (e.target.closest('[data-learn]')) { clearInterval(t); learnWords(cur); }
+    if (e.target.closest('[data-go]')) { el.remove(); queueNext(); }
+    if (e.target.closest('[data-again]')) { el.remove(); if (S.sing) S.sing.endedAt = 0; player().currentTime = 0; player().play(); }
+    if (e.target.closest('[data-learn]')) learnWords(cur);
   };
 }
 // Karaoke → Study: the song's page, on its stand-out words

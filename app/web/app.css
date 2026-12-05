@@ -693,3 +693,10 @@ body.vfull-on { overflow: hidden; }
 .ask-card b { font-size: 18px; }
 .nm-alt { opacity: .62; font-weight: 500; font-size: .86em; }
 h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-alt { display: block; font-size: .55em; margin-top: 2px; }
+.nx-card { position: absolute; right: 18px; bottom: 18px; z-index: 3; background: var(--surface); color: var(--text); padding: 10px 14px; border-radius: 16px; box-shadow: var(--shadow); max-width: 340px; opacity: .92; }
+.nx-card .nx-h { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13.5px; }
+.nx-card .up-n { font-size: 20px; font-weight: 800; color: var(--accent); }
+.nx-card .up-n:empty { display: none; }
+.nx-card .nx-d { display: none; margin-top: 6px; }
+.nx-card:hover { opacity: 1; }
+.nx-card:hover .nx-d { display: block; }

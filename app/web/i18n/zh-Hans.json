@@ -1017,5 +1017,6 @@
  "Fill in": "填写",
  "A song needs a title.": "歌曲需要标题。",
  "Nothing to write in the alphabet.": "没有需要写成字母的内容。",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "标题和歌手用于在线查找同步歌词，曲风用于在卡拉OK中整理歌曲。卡片上显示哪种名称在 设置 › 外观 中选择。"
+ "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "标题和歌手用于在线查找同步歌词，曲风用于在卡拉OK中整理歌曲。卡片上显示哪种名称在 设置 › 外观 中选择。",
+ "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "歌曲结尾时显示它的卡片，并有 10 秒倒计时。在歌曲结束后这么久开始。"
 }

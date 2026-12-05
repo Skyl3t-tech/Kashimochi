@@ -655,7 +655,7 @@ function lookPop(refresh) {
     <div class="t" style="margin-top:14px">Background <span class="mono faint" id="sl-bgv">${bg}%</span></div>
     <input type="range" id="sl-bg" min="0" max="100" step="5" value="${bg}">
     <div class="faint" style="margin-top:4px">At 0 the words get an outline instead of a box</div>`;
-  $('.vlook-wrap').appendChild(pop);
+  $('#v-look').parentElement.appendChild(pop);
   pop.onclick = e => e.stopPropagation();
   $$('#sl-pos button[data-v]', pop).forEach(b => b.onclick = () => { saveSubLook({ sub_pos: b.dataset.v }); lookPop(true); });
   $('#sl-bg', pop).oninput = e => { $('#sl-bgv').textContent = e.target.value + '%'; saveSubLook({ sub_bg: +e.target.value / 100 }); };

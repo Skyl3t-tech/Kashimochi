@@ -1017,5 +1017,6 @@
  "Fill in": "Rellenar",
  "A song needs a title.": "Una canción necesita un título.",
  "Nothing to write in the alphabet.": "Nada que escribir en alfabeto latino.",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "El título y el artista sirven para encontrar letras sincronizadas en línea, y el género para ordenar tus canciones en Karaoke. Los nombres que se muestran en las tarjetas se eligen en Ajustes › Aspecto."
+ "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "El título y el artista sirven para encontrar letras sincronizadas en línea, y el género para ordenar tus canciones en Karaoke. Los nombres que se muestran en las tarjetas se eligen en Ajustes › Aspecto.",
+ "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "Su tarjeta aparece al final de una canción, con una cuenta atrás de 10 segundos. Empieza este tiempo después de que termine la canción."
 }

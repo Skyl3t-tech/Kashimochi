@@ -10,7 +10,8 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Sing** lists your songs with filters by language, genre and artist, sorted by recently added, recently sung, most sung or A–Z; **Surprise me** picks a song for you. A song without a karaoke version has a **Make the karaoke version** button on its card, which shows the progress and turns to Ready to sing by itself. Songs added from the Karaoke section show up at once and get their karaoke version automatically.
 - The **singing screen** keeps only what's needed to sing: big two-line lyrics over the video (or the cover), music and guide vocal volume, key, lyrics size and full screen. Press ? for the keyboard shortcuts.
 - **Playlists**: make them (or add a song from its menu), reorder them, and sing a whole playlist in order or shuffled.
-- **Queue**: add songs (or play one next) from their menu; when a song ends, the next one starts after a short countdown, with the next song shown on the title card. When a song ends you can also sing it again or **learn its words** in Study.
+- **Queue**: add songs (or play one next) from their menu; when a song ends, the next one starts after a short countdown, with the next song shown on the title card. During a song's ending a small **Up next** card appears (hover it for the song and buttons); the last 10 seconds count down, and the next song starts 1 second after the end (adjustable in Settings). When a song ends you can also sing it again or **learn its words** in Study.
+- **Song names**: a song's title and artist as written in its language (hangul, kana and kanji, Chinese characters) and in the alphabet (**Fill in** writes them out for you). Settings › Look › Song names shows both, or only one, on the cards.
 - Songs get a **genre** (looked up in Apple's music catalog when added; a button finds the missing ones), and every song's title, artist and genre can be edited (song menu › Edit the details).
 
 **Karaoke versions**

@@ -1017,5 +1017,6 @@
  "Fill in": "入力する",
  "A song needs a title.": "曲名が必要です。",
  "Nothing to write in the alphabet.": "アルファベットにするものがありません。",
- "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "曲名とアーティストは同期歌詞をオンラインで探すのに、ジャンルはカラオケで曲を並べるのに使います。カードに表示する名前は 設定 › 外観 で選べます。"
+ "The title and artist are used to find synced lyrics online, and the genre to sort your songs in Karaoke. Which names show on the cards is set in Settings › Look.": "曲名とアーティストは同期歌詞をオンラインで探すのに、ジャンルはカラオケで曲を並べるのに使います。カードに表示する名前は 設定 › 外観 で選べます。",
+ "Its card shows during the end of a song, with a 10-second countdown. It starts this long after the song ends.": "曲の終わりにカードが表示され、10秒のカウントダウンがあります。曲が終わってからこの時間後に始まります。"
 }
