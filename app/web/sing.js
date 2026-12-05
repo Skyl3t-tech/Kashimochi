@@ -198,6 +198,7 @@ async function pageSing({ id }) {
   p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); pitchRun(); };
   $('#s-pt').onclick = () => { const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt').classList.toggle('on', on); };
   pitchLoad(id);
+  if (ready) api('retime_check', { id }).catch(() => { });
   $('#s-mic').onclick = () => S.mic ? micOff() : micOn();
   $('#s-micset').onclick = e => { e.stopPropagation(); micPop(); };
   $('#s-rec').onclick = () => S.take ? takeStop() : takeStart();
@@ -625,3 +626,13 @@ async function pitchEnd() {
     <div class="actions"><button class="btn" data-close>Close</button><button class="btn primary" id="sc-again">${icon('replay', 18)} Sing again</button></div>`);
   $('#sc-again').onclick = () => { $$('.scrim').forEach(x => x.remove()); player().currentTime = 0; pitchRun(); player().play(); };
 }
+
+// finer timing arrived (worked out again on the separated voice): the fill follows it at once
+S.listeners.timing.push(m => {
+  if (S.page !== 'sing' || S.song?.song?.id !== m.id) return;
+  api('song', { id: m.id }).then(d => {
+    if (S.song?.song?.id !== m.id) return;
+    d.lines.forEach((l, i) => { if (S.song.lines[i]) S.song.lines[i].kt = l.kt; });
+    S.song.song.sync = d.song.sync; S.vid.ka = undefined; singLyrics(true);
+  }).catch(() => { });
+});

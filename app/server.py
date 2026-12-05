@@ -727,7 +727,7 @@ class Api:
     def _announce_queue(self):
         """Tells each waiting song where it is in line (call with tcond held)."""
         for i, (sid, model) in enumerate(self.tq):
-            if model == "timing":
+            if model in ("timing", "retime"):
                 continue
             ahead = len(self.running) + i
             step = f"Waiting to be transcribed ({ahead} song{'s' if ahead != 1 else ''} ahead)"
@@ -746,20 +746,20 @@ class Api:
                 self.running.add(sid)
                 self._announce_queue()
             try:
-                if model == "timing":
-                    self._job_timing(sid)
+                if model in ("timing", "retime"):
+                    self._job_timing(sid, clean=model == "retime")
                 elif sid not in self.stopped:
                     self._job_transcribe(sid, model)
                     if self.settings.get("check_lrclib"):
                         threading.Thread(target=self._check_lrclib, args=(sid,), daemon=True).start()
             except UserError as e:
-                if model == "timing":
+                if model in ("timing", "retime"):
                     print("timing:", e)
                 else:
                     self._fail(sid, str(e))
             except Exception as e:
                 traceback.print_exc()
-                if model != "timing":
+                if model not in ("timing", "retime"):
                     self._fail(sid, f"Something went wrong: {e}")
             finally:
                 with self.tcond:
@@ -928,15 +928,81 @@ class Api:
         self.events.emit("song", id=sid, status="ready")
         self.events.emit("songs")
 
-    def _job_timing(self, sid):
-        """Listens to a song whose lyrics came from elsewhere, only to learn when each word is sung."""
+    def _job_timing(self, sid, clean=False):
+        """Listens to a song only to learn when each word is sung: lyrics that came from elsewhere, or (clean) the
+        song again on its separated voice once it has a karaoke version, for more precise karaoke timing."""
         s = self.store.song(sid)
-        if not s or not s.get("audio") or self.store.transcript(sid):
+        if not s or not s.get("audio") or (self.store.transcript(sid) and not clean):
+            return
+        voice = VOCALS_DIR / f"{sid}.flac"
+        if clean and not voice.exists():
             return
         model = self.settings.get("model") or "turbo"
-        result = self._run_whisper(sid, s, model, quiet=True)
-        self.store.save_transcript(sid, result["words"], model)
+        result = self._run_whisper(sid, s, model, quiet=True, voice=voice if clean else None)
+        if result.get("words"):
+            self.store.save_transcript(sid, result["words"], model)
+        self._auto_sync(sid)
         self.events.emit("timing", id=sid)
+
+    def _retime_after_karaoke(self, sid):
+        """The karaoke version is made: if the words were timed on the full song, time them again on the clean
+        voice (in the background); then line the timing up with the singing."""
+        voice = VOCALS_DIR / f"{sid}.flac"
+        made = self.store.transcript_time(sid)
+        if voice.exists() and (not made or made < voice.stat().st_mtime - 5):
+            with self.tcond:
+                if sid not in [x[0] for x in self.tq] and sid not in self.running:
+                    self.tq.append((sid, "retime"))
+                    self.tcond.notify_all()
+        else:
+            self._auto_sync(sid)
+            self.events.emit("timing", id=sid)
+
+    def retime_check(self, id):
+        """Opening a song to sing: one made into karaoke before this existed gets its finer timing now."""
+        s = self.store.song(id)
+        voice = VOCALS_DIR / f"{id}.flac"
+        made = self.store.transcript_time(id)
+        if s and self._karaoke_ready(id, s) and voice.exists() and made and made < voice.stat().st_mtime - 5:
+            self._retime_after_karaoke(id)
+            return True
+        return False
+
+    def _auto_sync(self, sid):
+        """The karaoke fill lined up with the voice: the word timings compared with when the singer is heard
+        (the separated voice), and the shift that matches them best becomes the song's sync. Left alone if you set
+        the sync yourself, or if the match isn't clear."""
+        try:
+            import numpy as np
+            s = self.store.song(sid)
+            if not s or float(s.get("sync") or 0) != 0:
+                return
+            p = self.pitch(sid)
+            words = self.store.transcript(sid)
+            if not p or not words:
+                return
+            hop = p["hop"]
+            v = np.array([1.0 if f else 0.0 for f in p["frames"]])
+            w = np.zeros_like(v)
+            for x in words:
+                if x.get("s") is None or x.get("e") is None:
+                    continue
+                w[int(x["s"] / hop):int(x["e"] / hop) + 1] = 1.0
+            if v.sum() < 50 or w.sum() < 50:
+                return
+            v, w = v - v.mean(), w - w.mean()
+            R = int(1.5 / hop)
+            def corr(L):
+                a, b = (v[L:], w[:len(w) - L]) if L >= 0 else (v[:L], w[-L:])
+                n = min(len(a), len(b))
+                return float(np.dot(a[:n], b[:n]) / (np.sqrt(np.dot(a[:n], a[:n]) * np.dot(b[:n], b[:n])) + 1e-9))
+            scores = {L: corr(L) for L in range(-R, R + 1)}
+            best = max(scores, key=scores.get)
+            if abs(best * hop) >= 0.06 and scores[best] - scores[0] > 0.02 and scores[best] > 0.2:
+                self.store.save_song(sid, sync=round(best * hop, 2))
+                print(f"auto sync {sid}: {best * hop:+.2f} s ({scores[0]:.2f} -> {scores[best]:.2f})")
+        except Exception as e:
+            print("auto sync:", e)
 
     def _separate(self, sid, s, report=None):
         """Runs separate.py: the voice alone (16 kHz FLAC, for transcription) and the music without it (.m4a, for karaoke).
@@ -1020,7 +1086,7 @@ class Api:
                 self.store.save_song(id, view="karaoke")
                 self.events.emit("kara", id=id, done=True)
                 self._queue_keys(id, [1, -1, 2, -2])  # the keys most often used, ready before they're asked for
-                threading.Thread(target=lambda: self.pitch(id), daemon=True).start()  # the melody, for the score
+                threading.Thread(target=lambda: (self.pitch(id), self._retime_after_karaoke(id)), daemon=True).start()  # the melody (score), finer timing
             except Exception as e:
                 stopped = self.kara.pop(id, {}).get("stopped")
                 for f in KARAOKE_DIR.glob(f"{id}.*"):
@@ -1364,8 +1430,8 @@ class Api:
             traceback.print_exc()
             return None
 
-    def _run_whisper(self, sid, s, model, quiet=False):
-        voice = self._clean_vocals(sid, s, quiet)
+    def _run_whisper(self, sid, s, model, quiet=False, voice=None):
+        voice = voice or self._clean_vocals(sid, s, quiet)
         lo, span = (0.45, 0.5) if voice else (0.2, 0.75)
         out = Path(tempfile.gettempdir()) / f"lyricards-{sid}.json"
         device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")

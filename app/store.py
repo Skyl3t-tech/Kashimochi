@@ -131,6 +131,10 @@ class Store:
         r = self.one("SELECT * FROM transcripts WHERE song_id = ?", (sid,))
         return json.loads(r["words"]) if r else None
 
+    def transcript_time(self, sid):
+        r = self.one("SELECT * FROM transcripts WHERE song_id = ?", (sid,))
+        return list(dict(r).values())[3] if r else None
+
     def save_transcript(self, sid, words, model):
         self.x("INSERT OR REPLACE INTO transcripts VALUES(?,?,?,?)", (sid, json.dumps(words, ensure_ascii=False), model,
                                                                      time.time()))
