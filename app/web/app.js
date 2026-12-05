@@ -152,7 +152,7 @@ function go(page, params = {}) {
   if (S.page === 'studio' && page !== 'studio') studioStop();
   S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
   const sec = pageSection(page);
-  showSection(sec); (S.lastPage ||= {})[sec] = { page, params };
+  showSection(sec); if (page !== 'settings') (S.lastPage ||= {})[sec] = { page, params };
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' || page === 'studio') && n.dataset.page === 'karaoke')));
   $('#main').scrollTop = 0;
   render();
@@ -1566,7 +1566,7 @@ async function reloadBoot() { S.boot = await api('boot'); applyTheme(); }
 async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
   const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;
-  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Settings</h1></div></div>
+  $('#main').innerHTML = `<div class="page"><div class="hero" style="justify-content:flex-start;gap:14px"><button class="icon-btn" id="set-back" title="Back">${icon('back')}</button><div><h1>Settings</h1></div></div>
     <div class="section-title">Look</div>
     <div class="card">
       <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
@@ -1614,6 +1614,8 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Jellyfin</div><div class="d">Your server's address and an API key (Jellyfin Dashboard → API Keys)</div></div>
         <div class="c"><input class="input" id="jf-url" value="${esc(st.jellyfin_url)}" placeholder="http://192.168.1.10:8096" style="width:230px"><input class="input" id="jf-key" value="${esc(st.jellyfin_key)}" placeholder="API key" style="width:200px" type="password"><button class="btn" id="jf-test">Test</button></div></div>
     </div>
+    <div class="section-title">Karaoke and microphone</div>
+    <div class="card" id="mic-set"></div>
     <div class="section-title">Translations</div>
     <div class="card">
       <div class="muted" style="font-size:13.5px;margin-bottom:6px">${TR_NOTE}</div>
@@ -1744,6 +1746,10 @@ async function pageSettings() {
       const tok = await upload(f); try { const r = await call('dict_import', { token: tok, lang: b.dataset.dictImp }); toast(`Dictionary added: ${r.entries.toLocaleString()} entries.`); await reloadBoot(); pageSettings(); } catch (e) { $('#dict-step-' + b.dataset.dictImp).textContent = ''; } };
     inp.click(); });
   $('#expf').onclick = async () => { const f = await api('pick_folder'); if (f) { await save({ export_folder: f }); pageSettings(); } };
+  // back to where you were in the section you came from
+  $('#set-back').onclick = () => { const l = (S.lastPage || {})[S.sec]; go(l ? l.page : (S.sec === 'karaoke' ? 'karaoke' : 'home'), l ? l.params : {}); };
+  drawMicSettings();
+  settingsTabs();
 }
 
 // ================================================================ start
@@ -1758,6 +1764,24 @@ async function pageSettings() {
   if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
   else if (S.boot.settings.update_check) checkUpdate(false);
 })();
+
+// the settings as a side menu: one part at a time
+function settingsTabs() {
+  const page = $('#main .page'); if (!page) return;
+  const kids = [...page.children], groups = [];
+  kids.slice(1).forEach(el => {
+    if (el.classList.contains('section-title')) groups.push({ title: el, els: [] });
+    else if (groups.length) groups[groups.length - 1].els.push(el);
+  });
+  const lay = document.createElement('div'); lay.className = 'set-layout';
+  lay.innerHTML = `<nav class="set-nav">${groups.map((g, i) => `<button data-i="${i}">${g.title.innerHTML}</button>`).join('')}</nav><div class="set-body"></div>`;
+  const body = $('.set-body', lay);
+  groups.forEach((g, i) => { const p = document.createElement('div'); p.className = 'set-panel'; p.dataset.i = i; p.append(g.title, ...g.els); body.append(p); });
+  page.append(lay);
+  const show = i => { S.setTab = i; $$('.set-nav button', lay).forEach(b => b.classList.toggle('on', +b.dataset.i === i)); $$('.set-panel', lay).forEach(p => p.hidden = +p.dataset.i !== i); };
+  $$('.set-nav button', lay).forEach(b => b.onclick = () => { show(+b.dataset.i); $('#main').scrollTop = 0; });
+  show(Math.min(S.setTab || 0, groups.length - 1));
+}
 
 async function checkUpdate(manual) {
   if (!manual) { const last = +localStorage.getItem('lyricards-upd') || 0; if (Date.now() - last < 86400000) return; localStorage.setItem('lyricards-upd', Date.now()); }

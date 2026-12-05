@@ -830,5 +830,13 @@
  "Both": "兩者",
  "Input 1": "輸入 1",
  "Input 2": "輸入 2",
- "With an audio interface (two inputs), pick the one your microphone is plugged into.": "使用音訊介面（兩個輸入）時，選擇插麥克風的那個。"
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "使用音訊介面（兩個輸入）時，選擇插麥克風的那個。",
+ "Karaoke and microphone": "卡拉OK與麥克風",
+ "The one you sing into": "你唱歌用的麥克風",
+ "Allow the microphone once to see the names of your microphones": "允許一次麥克風權限即可看到麥克風名稱",
+ "Show my microphones": "顯示我的麥克風",
+ "Default microphone": "預設麥克風",
+ "Test it": "測試",
+ "Sing or speak: the bar moves with your voice": "唱歌或說話：條會隨你的聲音移動",
+ "The chosen microphone isn't available: using the default one.": "所選麥克風無法使用：改用預設麥克風。"
 }

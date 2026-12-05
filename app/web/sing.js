@@ -303,7 +303,13 @@ async function micOn() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: ms.device ? { exact: ms.device } : undefined,
       echoCancellation: ms.clean, noiseSuppression: false, autoGainControl: false, channelCount: ms.channel === 'both' ? 1 : 2 } });
-  } catch (e) { toast('No microphone available (or it was not allowed).', 'bad'); return false; }
+  } catch (e) {
+    if (ms.device) {  // the chosen microphone isn't there any more (unplugged, renamed): the default one
+      saveMic({ mic_device: '' }); toast("The chosen microphone isn't available: using the default one.");
+      return micOn();
+    }
+    toast('No microphone available (or it was not allowed).', 'bad'); return false;
+  }
   micOff(true);
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const src = ctx.createMediaStreamSource(stream), input = ctx.createGain(), bus = ctx.createGain();
@@ -344,7 +350,7 @@ function micOff(quiet) {
 // the level of your voice, under the microphone button
 function micLoop() {
   requestAnimationFrame(micLoop);
-  if (S.mic && S.page !== 'sing' && S.page !== 'studio' && !S.take) return micOff();
+  if (S.mic && !['sing', 'studio', 'settings'].includes(S.page) && !S.take) return micOff();
   const el = document.getElementById('s-level'); if (!el || !S.mic) return;
   S.mic.analyser.getFloatTimeDomainData(S.mic.buf);
   let peak = 0; for (const v of S.mic.buf) peak = Math.max(peak, Math.abs(v));
@@ -453,4 +459,40 @@ function bleedWarn() {
       <li>With speakers, turn on <b>Remove the music from the microphone</b> in the microphone settings (next to the microphone button).</li>
       <li>If your microphone setting picks up what the computer plays (a "Stereo Mix" or loopback input, or some headsets), choose another one there.</li></ul>
     <div class="actions"><button class="btn primary" data-close>OK</button></div>`);
+}
+
+// Settings › Karaoke and microphone
+async function drawMicSettings() {
+  const box = $('#mic-set'); if (!box) return;
+  const ms = micSettings();
+  let devs = [];
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications'); } catch (e) { }
+  const named = devs.some(d => d.label);
+  const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
+  box.innerHTML = `
+    <div class="setting"><div><div class="t">Microphone</div><div class="d">${named ? 'The one you sing into' : 'Allow the microphone once to see the names of your microphones'}</div></div>
+      <div class="c">${named ? `<select class="input notr" id="ms-dev" style="width:320px"><option value="">${tr('Default microphone')}</option>${devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === ms.device ? 'selected' : ''}>${esc(d.label || 'Microphone ' + (i + 1))}</option>`).join('')}</select>`
+        : `<button class="btn tonal" id="ms-allow">${icon('mic', 18)} Show my microphones</button>`}</div></div>
+    <div class="setting"><div><div class="t">Test it</div><div class="d">Sing or speak: the bar moves with your voice</div></div>
+      <div class="c"><span class="mic-ctl ${S.mic ? 'on' : ''}" style="gap:10px"><button class="btn small tonal" id="ms-test">${S.mic ? tr('Stop') : tr('Test')}</button><span class="mic-meter" style="width:180px"><i id="s-level"></i></span></span></div></div>
+    <div class="setting"><div><div class="t">Microphone input</div><div class="d">With an audio interface (two inputs), pick the one your microphone is plugged into.</div></div>
+      <div class="c"><div class="seg" id="ms-ch">${[['both', 'Both'], ['1', 'Input 1'], ['2', 'Input 2']].map(([k, l]) => `<button data-c="${k}" class="${ms.channel === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+    <div class="setting"><div><div class="t">Remove the music from the microphone</div><div class="d">For speakers. With headphones, turn it off for a cleaner voice.</div></div><div class="c">${sw('ms-clean', ms.clean)}</div></div>
+    <div class="setting"><div><div class="t">Hear yourself</div><div class="d">With headphones. Through speakers the microphone hears them too.</div></div><div class="c">${sw('ms-mon', ms.monitor)}</div></div>
+    <div class="setting"><div><div class="t">Echo</div></div><div class="c" style="width:260px"><input type="range" id="ms-echo" min="0" max="100" step="5" value="${Math.round(ms.echo * 100)}"><span class="mono" id="ms-ev" style="width:46px">${Math.round(ms.echo * 100)}%</span></div></div>
+    <div class="setting"><div><div class="t">Microphone volume</div></div><div class="c" style="width:260px"><input type="range" id="ms-vol" min="20" max="300" step="10" value="${Math.round(ms.vol * 100)}"><span class="mono" id="ms-vv" style="width:46px">${Math.round(ms.vol * 100)}%</span></div></div>`;
+  hydrate(box);
+  $$('input[type=range]', box).forEach(fillRange);
+  const restart = () => { if (S.mic) micOn().then(() => drawMicSettings()); };
+  if ($('#ms-allow')) $('#ms-allow').onclick = async () => {
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return toast('No microphone available (or it was not allowed).', 'bad'); }
+    drawMicSettings();
+  };
+  if ($('#ms-dev')) $('#ms-dev').onchange = e => { saveMic({ mic_device: e.target.value }); restart(); };
+  $('#ms-test').onclick = async () => { if (S.mic) micOff(); else await micOn(); drawMicSettings(); };
+  $$('#ms-ch button').forEach(b => b.onclick = () => { saveMic({ mic_channel: b.dataset.c }); $$('#ms-ch button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
+  $('#ms-clean').onchange = e => { saveMic({ mic_clean: e.target.checked }); restart(); };
+  $('#ms-mon').onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
+  $('#ms-echo').oninput = e => { $('#ms-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
+  $('#ms-vol').oninput = e => { $('#ms-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
 }

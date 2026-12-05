@@ -830,5 +830,13 @@
  "Both": "両方",
  "Input 1": "入力 1",
  "Input 2": "入力 2",
- "With an audio interface (two inputs), pick the one your microphone is plugged into.": "オーディオインターフェース（2入力）の場合、マイクを挿している入力を選んでください。"
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "オーディオインターフェース（2入力）の場合、マイクを挿している入力を選んでください。",
+ "Karaoke and microphone": "カラオケとマイク",
+ "The one you sing into": "歌うときに使うマイク",
+ "Allow the microphone once to see the names of your microphones": "マイクを一度許可すると、マイクの名前が表示されます",
+ "Show my microphones": "マイクを表示",
+ "Default microphone": "既定のマイク",
+ "Test it": "テスト",
+ "Sing or speak: the bar moves with your voice": "歌うか話してください：声に合わせてバーが動きます",
+ "The chosen microphone isn't available: using the default one.": "選んだマイクが見つかりません：既定のマイクを使います。"
 }

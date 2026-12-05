@@ -830,5 +830,13 @@
  "Both": "둘 다",
  "Input 1": "입력 1",
  "Input 2": "입력 2",
- "With an audio interface (two inputs), pick the one your microphone is plugged into.": "오디오 인터페이스(입력 2개)라면 마이크를 꽂은 입력을 고르세요."
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "오디오 인터페이스(입력 2개)라면 마이크를 꽂은 입력을 고르세요.",
+ "Karaoke and microphone": "노래방과 마이크",
+ "The one you sing into": "노래할 때 쓰는 마이크",
+ "Allow the microphone once to see the names of your microphones": "마이크를 한 번 허용하면 마이크 이름이 보입니다",
+ "Show my microphones": "내 마이크 보기",
+ "Default microphone": "기본 마이크",
+ "Test it": "테스트하기",
+ "Sing or speak: the bar moves with your voice": "노래하거나 말해 보세요: 목소리에 맞춰 막대가 움직입니다",
+ "The chosen microphone isn't available: using the default one.": "선택한 마이크를 쓸 수 없어 기본 마이크를 사용합니다."
 }

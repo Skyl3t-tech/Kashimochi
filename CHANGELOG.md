@@ -15,6 +15,9 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Guide vocal** slider in Karaoke: keep some of the singer's voice (0–100%) to help while learning a song.
 - **Key** in Karaoke: sing higher or lower, up to 6 semitones either way. Keys ±1 and ±2 are prepared along with the karaoke version, and the next key up and down is prepared whenever you change key, so switching is almost instant. Video and Audio stay in the song's own key.
 
+**Settings**
+- Settings are now a side menu, one part at a time. A new **Karaoke and microphone** part picks the microphone, tests it, and sets its input, echo and volume.
+
 ## 1.4.0
 
 *If you have 1.3.0 or older, download and install this version below (your songs and decks stay). From 1.4.0 on, updates install from inside the app.*

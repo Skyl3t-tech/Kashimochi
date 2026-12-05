@@ -830,5 +830,13 @@
  "Both": "Les deux",
  "Input 1": "Entrée 1",
  "Input 2": "Entrée 2",
- "With an audio interface (two inputs), pick the one your microphone is plugged into.": "Avec une interface audio (deux entrées), choisissez celle où le micro est branché."
+ "With an audio interface (two inputs), pick the one your microphone is plugged into.": "Avec une interface audio (deux entrées), choisissez celle où le micro est branché.",
+ "Karaoke and microphone": "Karaoké et micro",
+ "The one you sing into": "Celui dans lequel vous chantez",
+ "Allow the microphone once to see the names of your microphones": "Autorisez le micro une fois pour voir le nom de vos micros",
+ "Show my microphones": "Afficher mes micros",
+ "Default microphone": "Micro par défaut",
+ "Test it": "Le tester",
+ "Sing or speak: the bar moves with your voice": "Chantez ou parlez : la barre bouge avec votre voix",
+ "The chosen microphone isn't available: using the default one.": "Le micro choisi n'est pas disponible : le micro par défaut est utilisé."
 }
