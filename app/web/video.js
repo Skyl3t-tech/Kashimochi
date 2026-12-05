@@ -261,7 +261,7 @@ function pageVideo(data) {
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
           <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>${keyCtl(data)}
-          <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
+          <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('subtitles')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
@@ -645,8 +645,11 @@ function lookPop(refresh) {
     <div class="faint" style="margin-top:6px">Or drag the lyrics anywhere on the video</div>
     <div class="t" style="margin-top:14px">Background <span class="mono faint" id="sl-bgv">${bg}%</span></div>
     <input type="range" id="sl-bg" min="0" max="100" step="5" value="${bg}">
-    <div class="faint" style="margin-top:4px">At 0 the words get an outline instead of a box</div>`;
+    <div class="faint" style="margin-top:4px">At 0 the words get an outline instead of a box</div>
+    ${S.page === 'sing' ? `<div class="t" style="margin-top:14px">Karaoke sync</div><div class="row look-sync">${syncCtl(true)}</div>
+    <div class="faint" style="margin-top:4px">${tr('Earlier or later, for this song')}</div>` : ''}`;
   $('#v-look').parentElement.appendChild(pop);
+  if (S.page === 'sing') bindSync();
   pop.onclick = e => e.stopPropagation();
   $$('#sl-pos button[data-v]', pop).forEach(b => b.onclick = () => { saveSubLook({ sub_pos: b.dataset.v }); lookPop(true); });
   $('#sl-bg', pop).oninput = e => { $('#sl-bgv').textContent = e.target.value + '%'; saveSubLook({ sub_bg: +e.target.value / 100 }); };

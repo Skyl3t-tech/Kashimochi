@@ -758,3 +758,19 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 .tag-sug-row:hover, .tag-sug-row.on { background: var(--surface-2); }
 .tag-sug-row .icon-btn { width: 28px; height: 28px; opacity: .55; }
 .tag-sug-row .icon-btn:hover { opacity: 1; color: var(--bad); }
+/* karaoke lyrics (Karaoke view, singing screen): their own font, and an outline that fills as they're sung */
+[data-kfont] :is(#vsub.kara, .kprev) { --ja: "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans JP", sans-serif; --ko: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; --zh: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif; }
+[data-kfont="karaoke"] :is(#vsub.kara, .kprev) { --ja: "HGSoeiKakugothicUB", "HG創英角ｺﾞｼｯｸUB", "Meiryo", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --ko: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; --zh: "Microsoft JhengHei", "Microsoft YaHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+[data-kfont="karaoke"] #vsub.kara .vsub-line, [data-kfont="karaoke"] .kprev { font-weight: 900; letter-spacing: .02em; }
+[data-kfont="serif"] :is(#vsub.kara, .kprev) { --ja: "Yu Mincho", "MS Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; --ko: "Batang", "AppleMyungjo", "Noto Serif KR", serif; --zh: "SimSun", "MingLiU", "Songti SC", "Noto Serif SC", serif; }
+[data-kfont="brush"] :is(#vsub.kara, .kprev) { --ja: "UD Digi Kyokasho NK-R", "UD Digi Kyokasho N-R", "Klee", "Yu Mincho", serif; --ko: "Gungsuh", "Batang", "AppleMyungjo", serif; --zh: "KaiTi", "DFKai-SB", "Kaiti SC", "STKaiti", serif; }
+[data-kfont="easy"] :is(#vsub.kara, .kprev) { --ja: "BIZ UDPGothic", "Meiryo", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif; --ko: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; --zh: "Microsoft YaHei", "Microsoft JhengHei", "PingFang SC", sans-serif; }
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks, [data-kstyle="outline"] .kprev .ks {
+  background: linear-gradient(90deg, var(--k-fill, #ffd84d) var(--p, 0%), var(--k-edge, #1b2a6b) var(--p, 0%)); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-stroke: .17em transparent; paint-order: stroke fill; color: var(--k-rest, #fff) !important; }
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks *, [data-kstyle="outline"] .kprev .ks * { color: var(--k-rest, #fff) !important; }
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks rt { -webkit-text-stroke-width: .2em; }
+[data-kstyle="outline"] #vsub.kara .vsub-line { text-shadow: none; }
+[data-kstyle="fill"] #vsub.kara .vsub-line .ks { -webkit-text-stroke: .06em var(--k-edge, #1b2a6b); paint-order: stroke fill; }
+.look-sync .sync-ctl { margin: 0; }

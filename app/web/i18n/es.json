@@ -586,7 +586,6 @@
  "Lyrics font": "Fuente de la letra",
  "Lyrics position and background": "Posición y fondo de la letra",
  "Moved": "Movida",
- "On the video: the colour the words fill with, and their colour before": "En el vídeo: el color con que se llenan las palabras y su color antes",
  "Or drag the lyrics anywhere on the video": "O arrastra la letra a cualquier lugar del vídeo",
  "Position": "Posición",
  "Reset": "Restablecer",
@@ -1039,5 +1038,15 @@
  "It comes off {n} songs. The songs stay.": "Se quita de {n} canciones. Las canciones se quedan.",
  "Tag deleted.": "Etiqueta eliminada.",
  "It starts as soon as the song is ready.": "Empieza en cuanto la canción esté lista.",
- "Sync": "Sincronía"
+ "Earlier or later, for this song": "Antes o después, para esta canción",
+ "Karaoke lyrics font": "Fuente de la letra karaoke",
+ "For the karaoke lyrics (Karaoke view and the singing screen), apart from the lyrics font above": "Para la letra karaoke (vista Karaoke y pantalla para cantar), aparte de la fuente de arriba",
+ "Karaoke (bold)": "Karaoke (negrita)",
+ "Karaoke lyrics style": "Estilo de la letra karaoke",
+ "What fills with colour as the words are sung: their outline (as in karaoke boxes), or the words themselves": "Lo que se colorea al cantar las palabras: su contorno (como en el karaoke) o las palabras mismas",
+ "Outline fills": "Se llena el contorno",
+ "Words fill": "Se llenan las palabras",
+ "The colour that fills as the words are sung, the words' colour before, and their outline": "El color que se llena al cantar las palabras, su color antes y su contorno",
+ "Outline": "Contorno",
+ "Lyrics: position, background and sync": "Letra: posición, fondo y sincronía"
 }

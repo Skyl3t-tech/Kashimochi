@@ -28,7 +28,7 @@ async function pageStudio({ id }) {
       <button class="icon-btn" id="st-home" title="To the start">${icon('prev')}</button>
       <span class="mono" id="st-time">0:00.0</span>
       <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
-        <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('sliders')}</button></span>
+        <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('headphones')}</button></span>
         <button class="icon-btn rec" id="s-rec" title="Record a new layer from here (R)">${icon('record')}</button></span>
       <span class="spacer"></span>
       <span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="160" step="5" value="${ST.pps}" style="width:140px">

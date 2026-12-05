@@ -204,12 +204,11 @@ async function pageSing({ id }) {
         <input type="range" id="v-seek" min="0" max="1000" value="0">
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
-          <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('sliders')}</button></span>
+          <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('headphones')}</button></span>
           <button class="icon-btn rec" id="s-rec" title="Record a take (R)" ${ready ? '' : 'disabled'}>${icon('record')}</button>
           <button class="icon-btn ${S.boot.settings.sing_pitch !== false ? 'on' : ''}" id="s-pt" title="Pitch (P): the notes to sing and where your voice is">${icon('chart')}</button></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
-        ${syncCtl(true)}
-        <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('sliders')}</button></span>
+        <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: position, background and sync">${icon('subtitles')}</button></span>
         ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
         <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="Romanization"><span style="font-weight:700;font-size:13px">Aa</span></button>
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
@@ -248,7 +247,6 @@ async function pageSing({ id }) {
   $('#s-mix').onclick = e => { e.stopPropagation(); mixPop(); };
   $('#s-help').onclick = () => shortcutsSheet();
   $('#s-q').onclick = () => sqToggle();
-  bindSync();
   sqBadge(); if (S.sqOpen) sqPanel();
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },

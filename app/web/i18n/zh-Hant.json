@@ -586,7 +586,6 @@
  "Lyrics font": "歌詞字型",
  "Lyrics position and background": "歌詞位置和背景",
  "Moved": "已移動",
- "On the video: the colour the words fill with, and their colour before": "影片上：文字填滿的顏色，以及填滿前的顏色",
  "Or drag the lyrics anywhere on the video": "也可以把歌詞拖到影片上的任意位置",
  "Position": "位置",
  "Reset": "重設",
@@ -1039,5 +1038,15 @@
  "It comes off {n} songs. The songs stay.": "它會從 {n} 首歌中移除。歌曲保留。",
  "Tag deleted.": "標籤已刪除。",
  "It starts as soon as the song is ready.": "歌曲一準備好就開始。",
- "Sync": "同步"
+ "Earlier or later, for this song": "僅此歌曲：提前或延後",
+ "Karaoke lyrics font": "卡拉OK歌詞字型",
+ "For the karaoke lyrics (Karaoke view and the singing screen), apart from the lyrics font above": "用於卡拉OK歌詞（卡拉OK檢視和演唱畫面），與上面的歌詞字型分開",
+ "Karaoke (bold)": "卡拉OK（粗體）",
+ "Karaoke lyrics style": "卡拉OK歌詞樣式",
+ "What fills with colour as the words are sung: their outline (as in karaoke boxes), or the words themselves": "演唱時變色的部分：文字的描邊（像KTV那樣），或文字本身",
+ "Outline fills": "描邊變色",
+ "Words fill": "文字變色",
+ "The colour that fills as the words are sung, the words' colour before, and their outline": "演唱時填充的顏色、演唱前文字的顏色和描邊顏色",
+ "Outline": "描邊",
+ "Lyrics: position, background and sync": "歌詞：位置、背景和同步"
 }

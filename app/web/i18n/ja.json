@@ -586,7 +586,6 @@
  "Lyrics font": "歌詞のフォント",
  "Lyrics position and background": "歌詞の位置と背景",
  "Moved": "移動済み",
- "On the video: the colour the words fill with, and their colour before": "動画上：言葉が塗られる色と、塗られる前の色",
  "Or drag the lyrics anywhere on the video": "歌詞をドラッグして動画上の好きな場所に移動できます",
  "Position": "位置",
  "Reset": "リセット",
@@ -1039,5 +1038,15 @@
  "It comes off {n} songs. The songs stay.": "{n} 曲から外れます。曲は残ります。",
  "Tag deleted.": "タグを削除しました。",
  "It starts as soon as the song is ready.": "曲の準備ができたらすぐに始まります。",
- "Sync": "タイミング"
+ "Earlier or later, for this song": "この曲だけ、早めるか遅らせる",
+ "Karaoke lyrics font": "カラオケ歌詞のフォント",
+ "For the karaoke lyrics (Karaoke view and the singing screen), apart from the lyrics font above": "カラオケ歌詞（カラオケ表示と歌う画面）用。上の歌詞フォントとは別",
+ "Karaoke (bold)": "カラオケ（太字）",
+ "Karaoke lyrics style": "カラオケ歌詞のスタイル",
+ "What fills with colour as the words are sung: their outline (as in karaoke boxes), or the words themselves": "歌うと色が変わる部分：縁取り（カラオケ店のように）、または文字そのもの",
+ "Outline fills": "縁取りが変わる",
+ "Words fill": "文字が変わる",
+ "The colour that fills as the words are sung, the words' colour before, and their outline": "歌うと塗られる色、歌う前の文字の色、縁取りの色",
+ "Outline": "縁取り",
+ "Lyrics: position, background and sync": "歌詞：位置・背景・タイミング"
 }

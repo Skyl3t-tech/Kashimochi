@@ -586,7 +586,6 @@
  "Lyrics font": "Police des paroles",
  "Lyrics position and background": "Position et fond des paroles",
  "Moved": "Déplacées",
- "On the video: the colour the words fill with, and their colour before": "Sur la vidéo : la couleur qui remplit les mots, et leur couleur avant",
  "Or drag the lyrics anywhere on the video": "Ou faites glisser les paroles n'importe où sur la vidéo",
  "Position": "Position",
  "Reset": "Réinitialiser",
@@ -1039,5 +1038,15 @@
  "It comes off {n} songs. The songs stay.": "Elle est retirée de {n} chansons. Les chansons restent.",
  "Tag deleted.": "Étiquette supprimée.",
  "It starts as soon as the song is ready.": "Elle démarre dès que la chanson est prête.",
- "Sync": "Synchro"
+ "Earlier or later, for this song": "Plus tôt ou plus tard, pour cette chanson",
+ "Karaoke lyrics font": "Police des paroles karaoké",
+ "For the karaoke lyrics (Karaoke view and the singing screen), apart from the lyrics font above": "Pour les paroles karaoké (vue Karaoké et écran de chant), à part de la police des paroles ci-dessus",
+ "Karaoke (bold)": "Karaoké (gras)",
+ "Karaoke lyrics style": "Style des paroles karaoké",
+ "What fills with colour as the words are sung: their outline (as in karaoke boxes), or the words themselves": "Ce qui se colore quand les mots sont chantés : leur contour (comme au karaoké), ou les mots eux-mêmes",
+ "Outline fills": "Le contour se remplit",
+ "Words fill": "Les mots se remplissent",
+ "The colour that fills as the words are sung, the words' colour before, and their outline": "La couleur qui se remplit quand les mots sont chantés, leur couleur avant, et leur contour",
+ "Outline": "Contour",
+ "Lyrics: position, background and sync": "Paroles : position, fond et synchro"
 }

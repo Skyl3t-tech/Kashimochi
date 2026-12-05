@@ -156,6 +156,9 @@ function applyTheme() {
   document.documentElement.dataset.lfont = st.lyrics_font || 'default';
   document.documentElement.style.setProperty('--k-fill', st.kara_fill || '#ffd84d');
   document.documentElement.style.setProperty('--k-rest', st.kara_rest || '#ffffff');
+  document.documentElement.style.setProperty('--k-edge', st.kara_edge || '#1b2a6b');
+  document.documentElement.dataset.kfont = st.kara_font || 'karaoke';
+  document.documentElement.dataset.kstyle = st.kara_style || 'outline';
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.boot && applyTheme());
 
@@ -1676,10 +1679,13 @@ async function pageSettings() {
     <div class="card">
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
       <div class="setting"><div><div class="t">Lyrics font</div><div class="d">${isMac() ? 'For the lyrics on the song page and the video.' : "For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)"}</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Karaoke colours</div><div class="d">On the video: the colour the words fill with, and their colour before</div></div><div class="c kcols">
+      <div class="setting"><div><div class="t">Karaoke lyrics font</div><div class="d">For the karaoke lyrics (Karaoke view and the singing screen), apart from the lyrics font above</div></div><div class="c"><div class="seg" id="kfont">${KARA_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.kara_font || 'karaoke') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Karaoke lyrics style</div><div class="d">What fills with colour as the words are sung: their outline (as in karaoke boxes), or the words themselves</div></div><div class="c"><div class="seg" id="kstyle">${[['outline', 'Outline fills'], ['fill', 'Words fill']].map(([k, l]) => `<button data-v="${k}" class="${(st.kara_style || 'outline') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Karaoke colours</div><div class="d">The colour that fills as the words are sung, the words' colour before, and their outline</div></div><div class="c kcols">
         ${KARA_PRESETS.map(c => `<button class="kswatch ${(st.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
         <label class="kpick" title="Fill colour">Fill <input type="color" id="k-fill" value="${st.kara_fill || '#ffd84d'}"></label>
         <label class="kpick" title="Colour before it fills">Before <input type="color" id="k-rest" value="${st.kara_rest || '#ffffff'}"></label>
+        <label class="kpick" title="Outline">Outline <input type="color" id="k-edge" value="${st.kara_edge || '#1b2a6b'}"></label>
         <span class="kprev notr" lang="ja"><span class="ks" style="--p:55%">カラオケ</span></span>
         <button class="btn small" id="k-reset">Reset</button></div></div>
       <div class="setting"><div><div class="t">Open songs in</div><div class="d">Each song can switch with its Video / Audio button</div></div><div class="c"><div class="seg" id="song-view">${[['video', 'Video'], ['audio', 'Audio']].map(([k, l]) => `<button data-v="${k}" class="${(st.song_view || 'video') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
@@ -1778,7 +1784,10 @@ async function pageSettings() {
   $$('.kswatch').forEach(b => b.onclick = () => kset({ kara_fill: b.dataset.kc }));
   $('#k-fill').onchange = e => kset({ kara_fill: e.target.value });
   $('#k-rest').onchange = e => kset({ kara_rest: e.target.value });
-  $('#k-reset').onclick = () => kset({ kara_fill: '#ffd84d', kara_rest: '#ffffff' });
+  $('#k-edge').onchange = e => kset({ kara_edge: e.target.value });
+  $$('#kfont button').forEach(b => b.onclick = async () => { $$('#kfont button').forEach(x => x.classList.toggle('on', x === b)); await save({ kara_font: b.dataset.v }); });
+  $$('#kstyle button').forEach(b => b.onclick = async () => { $$('#kstyle button').forEach(x => x.classList.toggle('on', x === b)); await save({ kara_style: b.dataset.v }); });
+  $('#k-reset').onclick = () => { kset({ kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b' }); $('#k-edge').value = '#1b2a6b'; };
   drawSites();
   api('ytdlp_version').then(r => { if (r.version && $('#ytv')) $('#ytv').textContent = `Version ${r.version}. Sites change often; if songs stop downloading, update it.`; });
   $('#ytu').onclick = async () => { const b = $('#ytu'); b.disabled = true; b.textContent = 'Updating…'; const r = await call('update_ytdlp'); b.disabled = false; b.innerHTML = `${icon('download', 16)} Update`; if (r) { $('#ytv').textContent = `Version ${r.version}. ${r.message}`; toast(r.message); } };
@@ -2009,6 +2018,7 @@ const typeChips = (pos, how) => (pos = posKind(pos)) || how ? `<span class="wtyp
 const contrLine = (parts, lang = 'ko') => parts ? `<div class="contr"><span class="tag soft">Contraction</span> <span lang="${lang}">${esc(parts)}</span></div>` : '';
 // the dictionary form under a word, when it's written differently in the lyrics
 const dictLine = n => n.form && n.form !== n.lemma ? `<div class="dict-form"><span class="faint">Dictionary form</span> <b lang="${n.lang}">${esc(n.lemma)}</b>${n.reading ? ` <span class="faint">${esc(n.reading)}</span>` : ''}</div>` : '';
+const KARA_FONTS = [['karaoke', 'Karaoke (bold)'], ['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
 const LLM_CHOICES = [['qwen3:4b', 'Light', 'qwen3:4b, about 2.5 GB. For computers without a strong graphics card'], ['qwen3:8b', 'Recommended', 'qwen3:8b, about 5 GB'], ['qwen3:14b', 'Best', 'qwen3:14b, about 9 GB. Needs a strong graphics card']];
@@ -2164,7 +2174,7 @@ function addLabel() { return `<span class="two-line"><span>Add a song</span><sma
 function syncCtl(short) {
   if (!S.boot.settings.karaoke && !S.song?.karaoke_view) return '';
   const v = S.song?.song?.sync || 0;
-  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song"><span class="faint" style="font-size:12px;padding-left:12px">${short ? tr('Sync') : 'Karaoke sync'}</span><button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
+  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song">${short ? '' : `<span class="faint" style="font-size:12px;padding-left:12px">Karaoke sync</span>`}<button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
 }
 function bindSync() {
   $$('[data-sync]').forEach(b => b.onclick = async () => {
