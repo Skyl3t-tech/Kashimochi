@@ -1,6 +1,6 @@
 # Third-party software and data
 
-Lyricards bundles or downloads the following. Each keeps its own licence; thank you to everyone who made them.
+Kashimochi bundles or downloads the following. Each keeps its own licence; thank you to everyone who made them.
 
 ## Programs bundled with the Windows installer
 
@@ -46,6 +46,10 @@ Lyricards bundles or downloads the following. Each keeps its own licence; thank 
 | Wiktionary via [kaikki.org](https://kaikki.org/) and kaikki-to-yomitan (optional download) | Fuller meanings | CC BY-SA |
 
 The dictionary files shipped with the app (dicts/*.db) are adapted from the data above and are shared under the same terms (CC BY-SA 4.0, and MPL 2.0 for the Kengdic part).
+
+## Artwork
+
+The app icon's lettering (かしもち) is drawn from M PLUS Rounded 1c (Coji Morishita, M+ FONTS PROJECT), under the SIL Open Font License 1.1.
 
 ## Downloaded when you use them
 

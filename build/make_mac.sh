@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds build/Lyricards.app and build/Lyricards-mac.dmg on a Mac with Apple Silicon (arm64).
+# Builds build/Kashimochi.app and build/Kashimochi-mac.dmg on a Mac with Apple Silicon (arm64).
 # Used by .github/workflows/build.yml; can also be run by hand from the repository root: bash build/make_mac.sh
 # Needs: curl, unzip, clang (Xcode command line tools), the GitHub CLI (gh) to find the Python build,
 #        and the dictionaries: build/downloads/lyricards-dicts.zip (ja.db, ko.db, zh.db).
@@ -7,11 +7,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 DL="$ROOT/build/downloads"
-APP="$ROOT/build/Lyricards.app"
+APP="$ROOT/build/Kashimochi.app"
 C="$APP/Contents"
 VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' app/server.py)
 mkdir -p "$DL"
-rm -rf "$APP" "$ROOT/build/Lyricards-mac.dmg" "$ROOT/build/dmg"
+rm -rf "$APP" "$ROOT/build/Kashimochi-mac.dmg" "$ROOT/build/dmg"
 mkdir -p "$C/MacOS" "$C/Resources/tools"
 
 # 1. Python 3.12: a relocatable build (python-build-standalone), with the app's packages in it.
@@ -32,7 +32,7 @@ cp -a "$DL/python/bin/." "$C/MacOS/"
 cp -a "$DL/python/lib" "$C/lib"
 
 # 2. The launcher (the app's main program)
-clang -O2 -arch arm64 -mmacosx-version-min=12.0 -o "$C/MacOS/Lyricards" build/mac/launcher.c
+clang -O2 -arch arm64 -mmacosx-version-min=12.0 -o "$C/MacOS/Kashimochi" build/mac/launcher.c
 
 # 3. Tools: yt-dlp (macOS build), ffmpeg (static arm64 build from ffmpeg.martin-riedl.de), deno (yt-dlp uses it for YouTube)
 curl -fsSL -o "$C/Resources/tools/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
@@ -85,13 +85,13 @@ codesign --verify --verbose "$APP" || echo "warning: the signature check reporte
 mkdir -p build/dmg && cp -a "$APP" build/dmg/ && ln -s /Applications build/dmg/Applications
 # the app itself opens (a window on the build machine's screen) and keeps running
 open "$APP" && sleep 25
-if pgrep -f "Lyricards.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
+if pgrep -f "Kashimochi.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
 screencapture -x build/mac-screenshot.png || true
 if [ -n "${CI:-}" ] && [ -f build/mac-screenshot.png ]; then  # a small copy in the log, to look at without downloading
   sips -Z 1100 -s format jpeg -s formatOptions 70 build/mac-screenshot.png --out /tmp/shot.jpg > /dev/null && echo "SHOT-BEGIN" && base64 -i /tmp/shot.jpg && echo "SHOT-END"
 fi
 tail -20 "$HOME/Library/Application Support/Lyricards/data/log.txt" 2>/dev/null || true
-pkill -f "Lyricards.app/Contents/MacOS/python3" || true
+pkill -f "Kashimochi.app/Contents/MacOS/python3" || true
 sleep 2
-hdiutil create -volname "Lyricards" -srcfolder build/dmg -ov -format UDZO "build/Lyricards-mac.dmg"
-echo "Built build/Lyricards-mac.dmg"
+hdiutil create -volname "Kashimochi" -srcfolder build/dmg -ov -format UDZO "build/Kashimochi-mac.dmg"
+echo "Built build/Kashimochi-mac.dmg"

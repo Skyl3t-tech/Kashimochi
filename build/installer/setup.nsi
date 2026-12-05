@@ -5,15 +5,15 @@
 !include "nsDialogs.nsh"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-Name "Lyricards"
-OutFile "..\Lyricards-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\Lyricards"
-InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards" "InstallLocation"
+Name "Kashimochi"
+OutFile "..\Kashimochi-Setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\Kashimochi"
+InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi" "InstallLocation"
 RequestExecutionLevel user
-BrandingText "Lyricards 1.2 · free software (GPL-3.0)"
+BrandingText "Kashimochi · free software (GPL-3.0)"
 VIProductVersion "1.5.0.0"
-VIAddVersionKey "ProductName" "Lyricards"
-VIAddVersionKey "FileDescription" "Lyricards setup"
+VIAddVersionKey "ProductName" "Kashimochi"
+VIAddVersionKey "FileDescription" "Kashimochi setup"
 VIAddVersionKey "FileVersion" "1.5.0"
 VIAddVersionKey "LegalCopyright" "© 2026 Skyl3t-tech · GPL-3.0"
 ShowInstDetails show
@@ -26,11 +26,11 @@ Var Model
 !define MUI_ICON "..\stage\icon.ico"
 !define MUI_UNICON "..\stage\icon.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "Lyricards"
+!define MUI_WELCOMEPAGE_TITLE "Kashimochi"
 !define MUI_WELCOMEPAGE_TEXT "Learn Korean, Japanese and Chinese from the songs you love.$\r$\n$\r$\nThe app takes about 1.2 GB. You can download the speech model that writes down lyrics (about 1.6 GB) during the installation, or later with your first song.$\r$\n$\r$\nYour songs and decks are kept when you update."
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose where to install Lyricards. Pick a drive with a few GB free; your songs and the speech model are kept in this folder too."
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Lyricards.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open Lyricards"
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose where to install Kashimochi. Pick a drive with a few GB free; your songs and the speech model are kept in this folder too."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Kashimochi.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Open Kashimochi"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\stage\LICENSE"
 !insertmacro MUI_PAGE_DIRECTORY
@@ -42,13 +42,19 @@ Page custom OptionsPage OptionsLeave
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards" "InstallLocation"
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi" "InstallLocation"
+  ${If} $0 == ""
+    ; the app's former name: an update keeps the folder it was installed in
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards" "InstallLocation"
+  ${EndIf}
   StrCpy $Existing "0"
   ${If} $0 != ""
     StrCpy $INSTDIR $0
     ; already installed: this is an update, so the app's language and speech model stay as they are
-    IfFileExists "$0\Lyricards.exe" 0 +2
+    ${If} ${FileExists} "$0\Kashimochi.exe"
+    ${OrIf} ${FileExists} "$0\Lyricards.exe"
       StrCpy $Existing "1"
+    ${EndIf}
   ${EndIf}
   StrCpy $UiLang "en"
   StrCpy $Model "turbo"
@@ -119,14 +125,19 @@ Function OptionsLeave
     StrCpy $Model "large-v3"
 FunctionEnd
 
-Section "Lyricards"
+Section "Kashimochi"
   ; close a running copy so its files can be replaced
   nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -like '$INSTDIR\python\*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
   Sleep 500
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\python"
   SetOutPath "$INSTDIR"
-  File "..\stage\Lyricards.exe"
+  File "..\stage\Kashimochi.exe"
+  ; the former name's launcher, shortcuts and uninstall entry
+  Delete "$INSTDIR\Lyricards.exe"
+  Delete "$SMPROGRAMS\Lyricards.lnk"
+  Delete "$DESKTOP\Lyricards.lnk"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards"
   File "..\stage\icon.ico"
   File "..\stage\LICENSE"
   File "..\stage\THIRD_PARTY_NOTICES.md"
@@ -149,10 +160,10 @@ Section "Lyricards"
     Pop $0
   ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Lyricards.lnk" "$INSTDIR\Lyricards.exe" "" "$INSTDIR\icon.ico"
-  CreateShortcut "$DESKTOP\Lyricards.lnk" "$INSTDIR\Lyricards.exe" "" "$INSTDIR\icon.ico"
-  !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards"
-  WriteRegStr HKCU "${KEY}" "DisplayName" "Lyricards"
+  CreateShortcut "$SMPROGRAMS\Kashimochi.lnk" "$INSTDIR\Kashimochi.exe" "" "$INSTDIR\icon.ico"
+  CreateShortcut "$DESKTOP\Kashimochi.lnk" "$INSTDIR\Kashimochi.exe" "" "$INSTDIR\icon.ico"
+  !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "Kashimochi"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.5.0"
   WriteRegStr HKCU "${KEY}" "Publisher" "Skyl3t-tech"
   WriteRegStr HKCU "${KEY}" "URLInfoAbout" "https://github.com/Skyl3t-tech/lyricards"
@@ -163,12 +174,12 @@ Section "Lyricards"
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${KEY}" "EstimatedSize" $0
-  ; started by the app's own updater: open Lyricards again when done
+  ; started by the app's own updater: open Kashimochi again when done
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/UPDATE" $R1
   ${IfNot} ${Errors}
-    Exec '"$INSTDIR\Lyricards.exe"'
+    Exec '"$INSTDIR\Kashimochi.exe"'
   ${EndIf}
 SectionEnd
 
@@ -180,17 +191,17 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\tools"
   RMDir /r "$INSTDIR\dicts"
   RMDir /r "$INSTDIR\gpu"
-  Delete "$INSTDIR\Lyricards.exe"
+  Delete "$INSTDIR\Kashimochi.exe"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
-  Delete "$SMPROGRAMS\Lyricards.lnk"
-  Delete "$DESKTOP\Lyricards.lnk"
+  Delete "$SMPROGRAMS\Kashimochi.lnk"
+  Delete "$DESKTOP\Kashimochi.lnk"
   MessageBox MB_YESNO|MB_ICONQUESTION "Also delete your songs, decks and the downloaded speech models?$\r$\n$\r$\nChoose No to keep them for a later install." IDNO keep
     RMDir /r "$INSTDIR\data"
     RMDir /r "$INSTDIR\models"
   keep:
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi"
 SectionEnd

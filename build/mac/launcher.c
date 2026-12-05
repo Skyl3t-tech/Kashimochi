@@ -1,7 +1,8 @@
-/* Lyricards.app/Contents/MacOS/Lyricards: starts the app's own Python on lyricards.pyw.
+/* Kashimochi.app/Contents/MacOS/Kashimochi: starts the app's own Python on lyricards.pyw.
    The Python lives in Contents/MacOS (with its library in Contents/lib), so macOS treats it as part of
    the app: the Dock shows Lyricards' name and icon. The app's files are in Contents/Resources; what it
-   writes (songs, decks, models, settings) goes to ~/Library/Application Support/Lyricards. */
+   writes (songs, decks, models, settings) goes to ~/Library/Application Support/Lyricards (the app's
+   former name, kept so nothing moves). */
 #include <libgen.h>
 #include <limits.h>
 #include <mach-o/dyld.h>

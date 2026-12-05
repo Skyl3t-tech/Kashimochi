@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
-AGENT = "Lyricards/1.0 (personal language-learning app)"
+AGENT = "Kashimochi/1.0 (personal language-learning app)"
 BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/131.0 Safari/537.36")
 TIME = re.compile(r"\[(\d+):(\d+(?:[.:]\d+)?)\]")

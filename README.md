@@ -1,8 +1,12 @@
-# Lyricards
+# Kashimochi かしもち
+
+**Lyrics that stick. Learn the words, sing the song.**
+
+*(formerly Lyricards)*
 
 Learn **Korean, Japanese and Chinese** from the songs and videos you love.
 
-Paste a link, and Lyricards downloads the song, writes down its lyrics on your computer, underlines the words worth learning at your level, and turns anything you click into review cards, with the lyric line and its audio as the example.
+Paste a link, and Kashimochi downloads the song, writes down its lyrics on your computer, underlines the words worth learning at your level, and turns anything you click into review cards, with the lyric line and its audio as the example.
 
 <!-- Screenshots: add a few to docs/ and link them here, e.g. ![Song page](docs/song.png) -->
 
@@ -12,7 +16,8 @@ Paste a link, and Lyricards downloads the song, writes down its lyrics on your c
 - **Lyrics written down offline**: Whisper (faster-whisper) runs on your PC, on the processor or an NVIDIA graphics card. When a video has people-made subtitles in the language, those are used instead, and English subtitles become the line-by-line translation.
 - **Other lyrics sources**: synced lyrics from LRCLIB, lyrics sites you choose, a page you link, or pasted text. Lyrics without timing are timed to the song automatically.
 - **Video or audio**: watch the music video with subtitles (full screen too), or focus on the lyrics.
-- **Karaoke**: optional word-by-word fill timed to the singing, a two-line karaoke mode on the video, and a per-song sync nudge. An optional "clean vocals" step separates the voice from the music for better timing (fastest with an NVIDIA graphics card).
+- **Karaoke**: a Karaoke section with the singer's voice taken out, karaoke lyrics that fill as they're sung, key change, guide vocal, a queue, playlists, your microphone with echo, takes, and a small Studio to layer them. Save the instrumental or a karaoke video.
+- **Study karaoke view**: word-by-word fill timed to the singing on the video, and a per-song sync nudge. An optional "clean vocals" step separates the voice from the music for better timing (fastest with an NVIDIA graphics card).
 - **Make it yours**: lyrics size, position (or drag them anywhere), background, karaoke colours and lyrics font.
 - **Readings**: furigana, pinyin and romanization, switched on or off per language.
 - **Stand-out words**: picked for your level from word-frequency data, with offline dictionaries (JMdict, CC-CEDICT, Kengdic, plus optional Wiktionary).
@@ -26,9 +31,9 @@ Paste a link, and Lyricards downloads the song, writes down its lyrics on your c
 
 ### Windows
 
-1. Download **Lyricards-Setup.exe** from the [latest release](../../releases/latest).
+1. Download **Kashimochi-Setup.exe** from the [latest release](../../releases/latest).
 2. Run it. It installs for your Windows account, with no administrator rights needed. You can pick the app language, and download the speech model during installation.
-3. Open Lyricards, follow the short welcome tour, and add a song.
+3. Open Kashimochi, follow the short welcome tour, and add a song.
 
 **"Windows protected your PC"?** New apps that aren't signed with a paid certificate get this warning from SmartScreen. Click **More info → Run anyway**. The installer is built automatically from this repository's source on GitHub (see the Actions tab).
 
@@ -40,17 +45,17 @@ Paste a link, and Lyricards downloads the song, writes down its lyrics on your c
 
 The Mac version is new and still being tested. Please [report problems](../../issues).
 
-1. Download **Lyricards-mac.dmg** from the [latest release](../../releases/latest), open it and drag **Lyricards** into **Applications**.
-2. Open Lyricards. The app isn't signed with a paid Apple developer account, so the first time macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the message about Lyricards. You only do this once.
+1. Download **Kashimochi-mac.dmg** from the [latest release](../../releases/latest), open it and drag **Kashimochi** into **Applications**.
+2. Open Kashimochi. The app isn't signed with a paid Apple developer account, so the first time macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the message about Kashimochi. You only do this once.
 3. The welcome tour sets things up, including the speech model download.
 
-Your songs, decks and settings are kept in `~/Library/Application Support/Lyricards`.
+Your songs, decks and settings are kept in `~/Library/Application Support/Lyricards` (the app's former name, kept so nothing moves).
 
 **Requirements:** a Mac with Apple Silicon (M1 or later), macOS 12 or later. Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card.
 
 ## Using your own data responsibly
 
-Lyricards downloads media and fetches lyrics only on your request, for your own study. Respect the terms of the sites you use and the rights of artists and publishers. Don't share downloaded songs or lyrics.
+Kashimochi downloads media and fetches lyrics only on your request, for your own study. Respect the terms of the sites you use and the rights of artists and publishers. Don't share downloaded songs or lyrics.
 
 ## Building from source
 
@@ -67,7 +72,7 @@ Put `ffmpeg.exe`, `yt-dlp.exe` and `deno.exe` in a `tools/` folder next to `app/
 
 **Dictionaries:** `build/build_dicts.py` builds `ja.db`, `ko.db` and `zh.db` from JMdict (jmdict-simplified JSON), CC-CEDICT and Kengdic. `build/build_freq.py` adds the wordfreq frequency tables. The installer build takes them from a release tagged `dicts` (asset `lyricards-dicts.zip`).
 
-**Mac app:** `build/make_mac.sh` builds `Lyricards.app` and `Lyricards-mac.dmg` on an Apple Silicon Mac, with a relocatable Python from python-build-standalone. The same workflow builds it on GitHub's Mac machines.
+**Mac app:** `build/make_mac.sh` builds `Kashimochi.app` and `Kashimochi-mac.dmg` on an Apple Silicon Mac, with a relocatable Python from python-build-standalone. The same workflow builds it on GitHub's Mac machines.
 
 **Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` does this whenever a release with a `v…` tag is published, and attaches the installer to it.
 
@@ -77,6 +82,6 @@ The interface text lives in `app/web/i18n/<language>.json` as `"English": "trans
 
 ## Licence
 
-Lyricards is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License v3.0** (see [LICENSE](LICENSE)). Copyright © 2026 Skyl3t-tech.
+Kashimochi is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License v3.0** (see [LICENSE](LICENSE)). Copyright © 2026 Skyl3t-tech.
 
-Lyricards bundles third-party programs and data under their own licences, including FFmpeg (GPL-3.0) and dictionaries under CC BY-SA 4.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Kashimochi bundles third-party programs and data under their own licences, including FFmpeg (GPL-3.0) and dictionaries under CC BY-SA 4.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

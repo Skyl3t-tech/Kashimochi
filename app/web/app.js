@@ -1,4 +1,4 @@
-// Lyricards window. Talks to server.py over /api, /upload and /events.
+// Kashimochi window. Talks to server.py over /api, /upload and /events.
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
@@ -1760,16 +1760,17 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
         <label class="row" style="gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
         <div class="c"><button class="btn tonal" id="bk-make">${icon('download', 18)} Make a backup</button></div></div>
-      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time Lyricards starts. The library you have now is kept aside, in a folder next to it.</div></div>
+      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time Kashimochi starts. The library you have now is kept aside, in a folder next to it.</div></div>
         <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>
     </div>
     <div class="section-title">About</div>
     <div class="card">
-      <div class="setting"><div><div class="t">Lyricards ${S.boot.version}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
+      <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">Kashimochi ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
+      <div class="setting"><div><div class="t">${tr('Updates')}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
       <div class="setting"><div><div class="t">Downloader (yt-dlp)</div><div class="d" id="ytv">Sites change often; if songs stop downloading, update it.</div></div><div class="c"><button class="btn small" id="ytu">${icon('download', 16)} Update</button></div></div>
       <div class="setting"><div><div class="t">Something not working?</div><div class="d">Copy a report (versions and the end of the log — no keys or personal paths) to paste into a bug report.</div></div><div class="c"><button class="btn small" id="rep">Copy a report</button><button class="btn small" id="logs">Open the log</button></div></div>
-      <div class="setting"><div><div class="t">Free and open source</div><div class="d">Lyricards is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.</div></div><div class="c"><button class="btn small" id="gh">GitHub</button></div></div>
-      <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries Lyricards is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
+      <div class="setting"><div><div class="t">Free and open source</div><div class="d">Kashimochi is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.</div></div><div class="c"><button class="btn small" id="gh">GitHub</button></div></div>
+      <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries Kashimochi is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
       <div class="setting"><div><div class="t">Welcome tour</div><div class="d">The first-run setup: languages, speech model, translations.</div></div><div class="c"><button class="btn small" id="tour">Run it again</button></div></div>
       <div class="faint" style="font-size:13px;margin-top:10px">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
       <div class="faint" style="font-size:13px;margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
@@ -1852,10 +1853,10 @@ async function pageSettings() {
     toast('Checking the backup…');
     try {
       const r = await api('restore_backup', { token: await upload(f) });
-      const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString())} ${tr('It replaces your library when Lyricards starts again. The library you have now is kept aside.')}</p>
-        <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">Close Lyricards now</button></div>`);
+      const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString())} ${tr('It replaces your library when Kashimochi starts again. The library you have now is kept aside.')}</p>
+        <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">Close Kashimochi now</button></div>`);
       $('#rs-cancel', sh.el).onclick = async () => { await api('cancel_restore'); sh.close(); toast('Restore cancelled.'); };
-      $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast('Close Lyricards and open it again to finish.'); };
+      $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast('Close Kashimochi and open it again to finish.'); };
     } catch (err) { toast(err.message, 'bad'); }
     e.target.value = '';
   };
@@ -1954,16 +1955,16 @@ async function checkUpdate(manual) {
   try {
     const r = await api('check_update');
     if (r.newer && manual) updateSheet(r);
-    else if (r.newer) toast(`Lyricards ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
+    else if (r.newer) toast(`Kashimochi ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
     else if (manual) { toast(r.url ? 'You have the latest version.' : 'Update checks start once the app is published.'); }
   } catch (e) { if (manual) toast(e.message, 'bad'); }
 }
 // a new version: what's in it, then download and install without leaving the app
 function updateSheet(r) {
   const mb = r.file ? Math.round(r.file.size / 1e6) : 0;
-  const how = isMac() ? 'Lyricards closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
-    : 'Lyricards closes, installs the new version and opens again. Your songs, decks and settings stay.';
-  const sh = sheet(`<h2>Lyricards ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
+  const how = isMac() ? 'Kashimochi closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
+    : 'Kashimochi closes, installs the new version and opens again. Your songs, decks and settings stay.';
+  const sh = sheet(`<h2>Kashimochi ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
     ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
     <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:13px">${how}</div>` : `<div class="faint" style="font-size:13px">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
     <div class="actions"><button class="btn" data-close>Later</button>${r.can_install
@@ -2037,7 +2038,8 @@ async function setupWizard() {
   const draw = async () => {
     const box = $('#wz', sh.el), k = steps[step];
     clearInterval(olTimer);
-    if (k === 'welcome') box.innerHTML = `<div style="font-size:44px">歌</div><h2>Welcome to Lyricards</h2>
+    if (k === 'welcome') box.innerHTML = `<img class="wz-logo" src="logo.svg" alt=""><h2 style="text-align:center">Welcome to Kashimochi</h2>
+      <div class="tagline">${tr('Lyrics that stick. Learn the words, sing the song.')}</div>
       <p class="muted">Learn Korean, Japanese and Chinese from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
       <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>${nav()}`;
     if (k === 'levels') box.innerHTML = `<h2>Your level</h2><p class="muted">Stand-out words are picked for your level, so each song suggests words worth learning. You can change it any time.</p>
@@ -2067,11 +2069,11 @@ async function setupWizard() {
       const model = S.boot.settings.llm_model || 'qwen3:8b';
       olReady = !!(llm.running && llm.has_model);
       const step1 = llm.running, step2 = llm.running && llm.has_model;
-      box.innerHTML = `<h2>Set up the local AI</h2><p class="muted">Ollama is a free app that runs AI models on your computer. Lyricards uses it to translate lyrics, privately and without an account. Two steps, done once.</p>
+      box.innerHTML = `<h2>Set up the local AI</h2><p class="muted">Ollama is a free app that runs AI models on your computer. Kashimochi uses it to translate lyrics, privately and without an account. Two steps, done once.</p>
         <div class="wz-steps">
           <div class="wz-step ${step1 ? 'done' : 'cur'}"><span class="num">${step1 ? icon('check', 16) : '1'}</span><div style="flex:1;min-width:0">
             <div class="t">Install Ollama</div>
-            ${step1 ? '<div class="d">Ollama is running on this computer.</div>' : `<ol class="d wz-list"><li>Press Download Ollama: the download page opens in your browser.</li>${isMac() ? '<li>Open the download, move Ollama to Applications and open it.</li><li>A llama icon appears in the menu bar at the top of the screen. Lyricards notices it here.</li>' : '<li>Run OllamaSetup.exe and press Install.</li><li>Ollama starts by itself (a llama icon appears next to the clock). Lyricards notices it here.</li>'}</ol>
+            ${step1 ? '<div class="d">Ollama is running on this computer.</div>' : `<ol class="d wz-list"><li>Press Download Ollama: the download page opens in your browser.</li>${isMac() ? '<li>Open the download, move Ollama to Applications and open it.</li><li>A llama icon appears in the menu bar at the top of the screen. Kashimochi notices it here.</li>' : '<li>Run OllamaSetup.exe and press Install.</li><li>Ollama starts by itself (a llama icon appears next to the clock). Kashimochi notices it here.</li>'}</ol>
             <div class="row" style="margin-top:10px;gap:10px"><button class="btn tonal" id="ol-get">${icon('download', 18)} Download Ollama</button><span class="faint row" style="gap:8px"><span class="spin"></span>Waiting for Ollama…</span></div>
             <div class="faint" style="font-size:12.5px;margin-top:8px">${isMac() ? 'Already installed? Open Ollama from Applications.' : 'Already installed? Open Ollama from the Start menu.'}</div>`}</div></div>
           <div class="wz-step ${step2 ? 'done' : step1 ? 'cur' : 'todo'}"><span class="num">${step2 ? icon('check', 16) : '2'}</span><div style="flex:1;min-width:0">
@@ -2235,7 +2237,7 @@ function karaBar(v) {
 function bindKara() { const b = $('#kara-stop'); if (b) b.onclick = () => api('stop_karaoke', { id: S.song.song.id }); }
 async function karaokeSheet(id) {
   const v = await api('vocals_status');
-  const sh = sheet(`<h2>Make a karaoke version?</h2><p class="muted">Lyricards takes the singer's voice out and keeps the music. In Karaoke, the song plays without the voice${S.song?.song?.video ? ', with its video,' : ''} and the lyrics light up as they're sung.</p>
+  const sh = sheet(`<h2>Make a karaoke version?</h2><p class="muted">Kashimochi takes the singer's voice out and keeps the music. In Karaoke, the song plays without the voice${S.song?.song?.video ? ', with its video,' : ''} and the lyrics light up as they're sung.</p>
     <div class="faint" style="margin-top:10px;font-size:13.5px">It takes about a minute with a good graphics card, and several minutes on the processor. You can keep using the app meanwhile.</div>
     ${v.have ? '' : `<div class="ask-box" style="margin-top:12px">First, the voice separation model downloads once (${Math.round((v.size || 165612636) / 1e6)} MB). It's also what Clean vocals uses.</div>`}
     <div class="actions"><button class="btn" data-close>Not now</button><button class="btn primary" id="kara-go">${icon('mic', 18)} Make it</button></div>`);

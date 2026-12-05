@@ -1,4 +1,4 @@
-"""Lyricards: learn Korean, Japanese and Chinese from the songs you love.
+"""Kashimochi: learn Korean, Japanese and Chinese from the songs you love.
 Opens the window (WebView2 on Windows, WebKit on a Mac) on the local engine in server.py."""
 import os
 import sys
@@ -161,14 +161,14 @@ def main():
     except OSError:
         pass
     log = open(lf, "a", encoding="utf-8", buffering=1)
-    print(f"\n===== Lyricards started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
+    print(f"\n===== Kashimochi started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
     sys.stdout = sys.stderr = log
     kill_leftovers()
     win = Window()
     srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit,
                                                  "pick_file": win.pick_file})
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
-    win.main = webview.create_window("Lyricards", url, width=1360, height=880, min_size=(980, 640),
+    win.main = webview.create_window("Kashimochi", url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
     allow_microphone()
     storage = DATA / "webview"
@@ -181,7 +181,7 @@ def main():
 
 def allow_microphone():
     """Windows' web view (WebView2) asks for the microphone each time the app opens and doesn't remember the answer.
-    Lyricards' own page (on this computer) gets it without asking; nothing else does, and no other permission."""
+    Kashimochi' own page (on this computer) gets it without asking; nothing else does, and no other permission."""
     if os.name != "nt":
         return
     try:

@@ -1,4 +1,4 @@
-"""Lyricards' own microphone: the voice taken straight from the sound card (PortAudio, through sounddevice), with as
+"""Kashimochi' own microphone: the voice taken straight from the sound card (PortAudio, through sounddevice), with as
 little delay as the system allows, and only the input channel(s) you sing into.
 
 The window's own microphone goes through the web engine, which adds delay and can't pick one channel of an audio

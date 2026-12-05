@@ -74,17 +74,21 @@ class UserError(Exception):
 
 
 
-UPDATE_FILES = {"win32": "Lyricards-Setup.exe", "darwin": "Lyricards-mac.dmg"}
-# Mac: once the app has closed, swap Lyricards.app for the one in the new disk image and open it again.
+UPDATE_FILES = {"win32": ("Kashimochi-Setup.exe", "Lyricards-Setup.exe"), "darwin": ("Kashimochi-mac.dmg", "Lyricards-mac.dmg")}  # new name first; the old one until every copy has the new updater
+# Mac: once the app has closed, swap Kashimochi.app for the one in the new disk image and open it again.
 # If the app's folder can't be written to, the disk image opens instead, for dragging into Applications.
 MAC_UPDATE_SCRIPT = r"""#!/bin/bash
 PID="$1"; APP="$2"; DMG="$3"
 for i in $(seq 1 60); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
 MNT=$(mktemp -d)
 if ! hdiutil attach -nobrowse -quiet -mountpoint "$MNT" "$DMG"; then open "$DMG"; exit 1; fi
-if [ -w "$(dirname "$APP")" ] && [ -d "$MNT/Lyricards.app" ]; then
-  rm -rf "$APP.old" && mv "$APP" "$APP.old" && ditto "$MNT/Lyricards.app" "$APP" && rm -rf "$APP.old"
-  [ -d "$APP" ] || mv "$APP.old" "$APP"
+NEW="$MNT/Kashimochi.app"; [ -d "$NEW" ] || NEW="$MNT/Lyricards.app"
+if [ -w "$(dirname "$APP")" ] && [ -d "$NEW" ]; then
+  # the app takes its new name (Lyricards.app becomes Kashimochi.app)
+  DEST="$(dirname "$APP")/$(basename "$NEW")"
+  rm -rf "$APP.old" && mv "$APP" "$APP.old" && ditto "$NEW" "$DEST" && rm -rf "$APP.old"
+  [ -d "$DEST" ] || mv "$APP.old" "$APP"
+  APP="$DEST"
   hdiutil detach -quiet "$MNT"
   xattr -dr com.apple.quarantine "$APP" 2>/dev/null
   open "$APP"
@@ -529,7 +533,7 @@ class Api:
         takes; with media, the songs' sound and videos too. Made in the background."""
         import sqlite3
         import zipfile
-        out = self._unique(self._export_folder() / f"Lyricards backup {time.strftime('%Y-%m-%d')}.zip")
+        out = self._unique(self._export_folder() / f"Kashimochi backup {time.strftime('%Y-%m-%d')}.zip")
 
         def work():
             tmp = Path(tempfile.mkdtemp(prefix="lyricards-bk-"))
@@ -545,7 +549,7 @@ class Api:
                 total = sum(f.stat().st_size for f, _ in files) or 1
                 done = 0
                 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-                    z.writestr("manifest.json", json.dumps({"app": "Lyricards", "version": VERSION, "created": time.time(), "media": bool(media)}))
+                    z.writestr("manifest.json", json.dumps({"app": "Kashimochi", "version": VERSION, "created": time.time(), "media": bool(media)}))
                     z.write(db, "library.db")
                     if (DATA / "settings.json").exists():
                         z.write(DATA / "settings.json", "settings.json")
@@ -565,7 +569,7 @@ class Api:
         return {"path": str(out)}
 
     def restore_backup(self, token):
-        """Checks a backup and gets it ready: it's put in place the next time Lyricards starts."""
+        """Checks a backup and gets it ready: it's put in place the next time Kashimochi starts."""
         import zipfile
         up = self.uploads.pop(token, None)
         if not up:
@@ -575,7 +579,7 @@ class Api:
             with zipfile.ZipFile(f) as z:
                 names = z.namelist()
                 if "library.db" not in names or "manifest.json" not in names:
-                    raise UserError("This isn't a Lyricards backup.")
+                    raise UserError("This isn't a Kashimochi backup.")
                 man = json.loads(z.read("manifest.json"))
                 shutil.rmtree(RESTORE, ignore_errors=True)
                 RESTORE.mkdir(parents=True)
@@ -589,7 +593,7 @@ class Api:
                     with z.open(n) as src, open(p, "wb") as dst:
                         shutil.copyfileobj(src, dst)
         except zipfile.BadZipFile:
-            raise UserError("This isn't a Lyricards backup.")
+            raise UserError("This isn't a Kashimochi backup.")
         finally:
             f.unlink(missing_ok=True)
         return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version")}
@@ -874,7 +878,7 @@ class Api:
         for country in dict.fromkeys([{"ko": "kr", "ja": "jp", "zh": "tw"}.get(lang, "us"), "us"]):
             try:
                 req = urllib.request.Request(f"https://itunes.apple.com/search?term={term}&entity=song&limit=5&country={country}",
-                                             headers={"User-Agent": "Lyricards"})
+                                             headers={"User-Agent": "Kashimochi"})
                 with urllib.request.urlopen(req, timeout=10) as r:
                     res = json.loads(r.read().decode("utf-8")).get("results") or []
             except Exception as e:
@@ -1349,7 +1353,7 @@ class Api:
             print("separation stopped responding:", sid, "\n".join(tail[-5:]))
             for f in (voice, music, sing):
                 f.unlink(missing_ok=True)
-            raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart Lyricards")
+            raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart Kashimochi")
         if code != 0 or not voice.exists():
             print("separation failed:", "\n".join(tail[-5:]))
             for f in (voice, music, sing):
@@ -1394,7 +1398,7 @@ class Api:
             self.store.save_song(id, auto_kara=1)
             return {"waiting": True}
         self.kara[id] = {"progress": 0, "eta": None, "step": "Starting…"}
-        self.store.save_song(id, auto_kara=1)  # until it's done: made again if Lyricards closes before
+        self.store.save_song(id, auto_kara=1)  # until it's done: made again if Kashimochi closes before
 
         def report(frac, eta, text):
             st = self.kara.get(id)
@@ -3578,7 +3582,7 @@ class Api:
             part = VOCAL_MODEL.with_suffix(".part")
             try:
                 VOCAL_MODEL.parent.mkdir(parents=True, exist_ok=True)
-                req = urllib.request.Request(VOCAL_MODEL_URL, headers={"User-Agent": "Lyricards"})
+                req = urllib.request.Request(VOCAL_MODEL_URL, headers={"User-Agent": "Kashimochi"})
                 h, got, t0 = hashlib.sha256(), 0, time.time()
                 with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
                     total = int(r.headers.get("Content-Length") or VOCAL_MODEL_SIZE)
@@ -3636,7 +3640,7 @@ class Api:
             return {"newer": False, "latest": VERSION, "url": ""}
         try:
             req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
-                                         headers={"User-Agent": "Lyricards", "Accept": "application/vnd.github+json"})
+                                         headers={"User-Agent": "Kashimochi", "Accept": "application/vnd.github+json"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 rel = json.loads(r.read())
         except Exception as e:
@@ -3644,7 +3648,8 @@ class Api:
         latest = (rel.get("tag_name") or "").lstrip("vV")
         num = lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3])  # noqa: E731
         want = UPDATE_FILES.get(sys.platform)
-        asset = next((a for a in rel.get("assets") or [] if a.get("name") == want), None)
+        assets = {a.get("name"): a for a in rel.get("assets") or []}
+        asset = next((assets[n] for n in want or () if n in assets), None)
         return {"newer": bool(latest) and num(latest) > num(VERSION), "latest": latest or VERSION, "current": VERSION,
                 "url": rel.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases", "notes": (rel.get("body") or "")[:4000],
                 "file": asset and {"name": asset["name"], "url": asset["browser_download_url"], "size": asset.get("size") or 0},
@@ -3652,7 +3657,7 @@ class Api:
 
     def _can_self_update(self):
         if os.name == "nt":
-            return (ROOT / "Lyricards.exe").exists()  # an installed copy (not running from the source code)
+            return (ROOT / "Kashimochi.exe").exists() or (ROOT / "Lyricards.exe").exists()  # an installed copy (not from the source code)
         if sys.platform == "darwin":
             return ROOT.parent.parent.suffix == ".app"
         return False
@@ -3673,7 +3678,7 @@ class Api:
                 shutil.rmtree(folder, ignore_errors=True)
                 folder.mkdir(parents=True, exist_ok=True)
                 part, done_path = folder / (f["name"] + ".part"), folder / f["name"]
-                req = urllib.request.Request(f["url"], headers={"User-Agent": "Lyricards"})
+                req = urllib.request.Request(f["url"], headers={"User-Agent": "Kashimochi"})
                 t0, got, last = time.time(), 0, 0
                 with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
                     total = int(r.headers.get("Content-Length") or f["size"] or 0)
@@ -3688,7 +3693,7 @@ class Api:
                             speed = got / max(0.1, last - t0)
                             frac = got / total if total else 0
                             self.events.emit("upd", progress=frac, eta=(total - got) / speed if total and speed else -1,
-                                             step=f"Downloading Lyricards {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
+                                             step=f"Downloading Kashimochi {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
                 if total and got < total:
                     raise RuntimeError("the download stopped early")
                 part.replace(done_path)
@@ -3707,7 +3712,7 @@ class Api:
         if not path or not Path(path).exists():
             raise UserError("Download the update first.")
         if os.name == "nt":
-            # the installer replaces the program (your songs, decks and models stay), then opens Lyricards again
+            # the installer replaces the program (your songs, decks and models stay), then opens Kashimochi again
             subprocess.Popen([str(path), "/S", "/UPDATE"], close_fds=True,
                              creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         elif sys.platform == "darwin":
@@ -3751,7 +3756,7 @@ class Api:
         home = str(Path.home())
         safe = {k: v for k, v in self.settings.data.items() if k in (
             "model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")}
-        body = "\n".join([f"Lyricards {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
+        body = "\n".join([f"Kashimochi {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
                           f"yt-dlp: {self.ytdlp_version()['version']}", f"Graphics card: {self.gpu_status()}",
                           f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
                           "", "--- end of the log ---", *lines])
@@ -3913,7 +3918,7 @@ class Handler(BaseHTTPRequestHandler):
         if not p.is_file():
             return self._send(404, "not found", "text/plain")
         size = p.stat().st_size
-        ctype = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
+        ctype = {".svg": "image/svg+xml"}.get(p.suffix) or mimetypes.guess_type(str(p))[0] or "application/octet-stream"  # Windows may not know .svg
         if p.suffix in (".js", ".css", ".html"):
             ctype += "; charset=utf-8"
         if p.suffix == ".webm":

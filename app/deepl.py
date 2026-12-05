@@ -24,7 +24,7 @@ class DeepL:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.base + path, data=data, method="POST" if data else "GET",
                                      headers={"Authorization": f"DeepL-Auth-Key {self.key}", "Content-Type": "application/json",
-                                              "User-Agent": "Lyricards/1.0"})
+                                              "User-Agent": "Kashimochi/1.0"})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read() or b"{}")

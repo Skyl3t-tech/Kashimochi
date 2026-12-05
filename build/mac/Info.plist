@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Lyricards</string>
-  <key>CFBundleDisplayName</key><string>Lyricards</string>
+  <key>CFBundleName</key><string>Kashimochi</string>
+  <key>CFBundleDisplayName</key><string>Kashimochi</string>
   <key>CFBundleIdentifier</key><string>io.github.skyl3t-tech.lyricards</string>
-  <key>CFBundleExecutable</key><string>Lyricards</string>
+  <key>CFBundleExecutable</key><string>Kashimochi</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>
@@ -13,7 +13,7 @@
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Lyricards records your voice when you sing in Karaoke or practise shadowing.</string>
-  <key>NSHumanReadableCopyright</key><string>Lyricards, free software under the GPL-3.0 licence</string>
+  <key>NSMicrophoneUsageDescription</key><string>Kashimochi records your voice when you sing in Karaoke or practise shadowing.</string>
+  <key>NSHumanReadableCopyright</key><string>Kashimochi, free software under the GPL-3.0 licence</string>
 </dict>
 </plist>

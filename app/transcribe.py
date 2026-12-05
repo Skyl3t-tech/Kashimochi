@@ -75,7 +75,7 @@ def fetch(url, dest, report, label):
     part = Path(str(dest) + ".part")
     for attempt in range(8):
         done = part.stat().st_size if part.exists() else 0
-        headers = {"User-Agent": "Lyricards"}
+        headers = {"User-Agent": "Kashimochi"}
         if done:
             headers["Range"] = f"bytes={done}-"
         try:
@@ -115,7 +115,7 @@ def model_path(name, report):
     label = f"Downloading the {name} speech model (only the first time)"
     report(0.0, label + "...")
     with urllib.request.urlopen(urllib.request.Request(f"https://huggingface.co/api/models/{repo}",
-                                                       headers={"User-Agent": "Lyricards"}), timeout=60) as r:
+                                                       headers={"User-Agent": "Kashimochi"}), timeout=60) as r:
         files = [s["rfilename"] for s in json.loads(r.read())["siblings"]]
     wanted = [f for f in files if f in ("config.json", "tokenizer.json", "preprocessor_config.json")
               or f.startswith("vocabulary.")]

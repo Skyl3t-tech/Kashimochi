@@ -124,7 +124,7 @@ def build(zip_path, out_db, report=None):
 
 
 def download(url, dest, report=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "Lyricards"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Kashimochi"})
     with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0

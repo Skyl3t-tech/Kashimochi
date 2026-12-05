@@ -38,4 +38,4 @@ Copy-Item "$root\LICENSE", "$root\THIRD_PARTY_NOTICES.md" "$stage\"
 New-Item -ItemType Directory -Force "$stage\models" | Out-Null
 makensis /INPUTCHARSET UTF8 "$PSScriptRoot\installer\launcher.nsi"
 makensis /INPUTCHARSET UTF8 "$PSScriptRoot\installer\setup.nsi"
-Write-Host "Built $PSScriptRoot\Lyricards-Setup.exe"
+Write-Host "Built $PSScriptRoot\Kashimochi-Setup.exe"
