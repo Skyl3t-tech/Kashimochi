@@ -709,7 +709,7 @@ async function drawWords() {
     <div class="word-list">${list.length ? list.map((w, i) => `${tab === 'picks' && i === picked.length && rest.length ? '<div class="section-title" style="margin:14px 8px 4px">More words from the song</div>' : ''}
       <div class="word-row" data-k="${esc(w.lemma)}">
         ${tab === 'picks' ? `<button class="check ${S.selected.has(w.lemma) ? 'on' : ''}">${icon('check', 15)}</button>` : ''}
-        <div style="min-width:0"><div class="w" lang="${d.song.lang}">${esc(w.lemma)}</div><div class="g notr" data-g="${esc(w.lemma)}"></div></div>
+        <div style="min-width:0"><div class="w" lang="${d.song.lang}">${esc(w.form || w.lemma)}${w.form && w.form !== w.lemma ? ` <span class="w-dict">${esc(w.lemma)}</span>` : ''}${w.kind ? ` <span class="w-kind">${esc(POS_LABEL[posKind(w.kind)] || w.kind)}</span>` : ''}</div><div class="g notr" data-g="${esc(w.lemma)}"></div></div>
         <span class="n">${w.count > 1 ? `×${w.count}` : ''} ${w.status === 'ignored' ? '<span class="tag">ignored</span>' : ''}</span></div>`).join('') :
       `<div class="empty" style="padding:30px 10px">${tab === 'picks' ? 'You know every word here! 🎉' : 'None yet.'}</div>`}</div>
     ${tab === 'picks' && list.length ? `<div class="side-actions">
@@ -973,7 +973,8 @@ async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
   };
   const draw = async () => {
     const k = lemmas[i], at = nav?.pos;
-    const r = await api('word', { lang, lemma: k, reading: readings[i] || null });
+    const [r, f] = await Promise.all([api('word', { lang, lemma: k, reading: readings[i] || null }),
+      S.song && lineIdx != null ? api('word_form', { song_id: S.song.song.id, line_idx: lineIdx, lemma: k }).catch(() => null) : null]);
     if (nav && at !== nav.pos) return; // moved on while this was loading
     const line = S.song?.lines.find(l => l.idx === lineIdx);
     sh.el.innerHTML = `
@@ -981,8 +982,9 @@ async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
         <span class="faint mono">${nav.pos + 1} / ${nav.items.length}</span>
         <button class="icon-btn" id="wn-next" title="Next word (→)" ${nav.pos < nav.items.length - 1 ? '' : 'disabled'}>${icon('back', 20).replace('<svg', '<svg style="transform:scaleX(-1)"')}</button></div>` : ''}
       ${lemmas.length > 1 ? `<div class="chips" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="chip ${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
-      <div class="dict-head"><span class="w" lang="${lang}">${esc(k)}</span><span class="r">${esc(r.reading || '')}</span>
+      <div class="dict-head"><span class="w" lang="${lang}">${esc(f && f.form ? f.form : k)}</span>${f && f.form && f.form !== k ? '' : `<span class="r">${esc(r.reading || '')}</span>`}
         <span class="spacer"></span>${statusTag(r.status)}</div>
+      ${f && (f.form !== k || f.pos) ? `<div class="dict-sub">${f.form !== k ? `<span class="faint">Dictionary form</span> <b lang="${lang}">${esc(k)}</b> <span class="faint">${esc(r.reading || '')}</span>` : ''}${typeChips(f.pos, f.how)}</div>` : ''}
       ${r.entries.length ? r.entries.map(e => `<div class="entry notr">${e.head !== k || e.reading ? `<div class="faint" lang="${lang}">${esc(e.head)}${e.reading && lang !== 'ko' ? ' · ' + esc(e.reading) : e.reading ? ' · ' + esc(e.reading) : ''}${e.pos ? ' · ' + esc(e.pos) : ''}</div>` : ''}
         <ol>${e.glosses.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>`).join('') :
         `<div class="entry muted">Not in the dictionary. You can still add it and write the meaning yourself.</div>`}

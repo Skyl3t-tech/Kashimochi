@@ -524,3 +524,8 @@ body.vfull-on { overflow: hidden; }
 #rv-card ~ .fmt-banner, .review-wrap .fmt-banner { margin-top: 0; }
 .fmt-prev td { vertical-align: top; }
 .chip.small { padding: 5px 12px; font-size: 13px; }
+.word-row .w-dict { font-size: 12.5px; color: var(--text-3); font-weight: 500; margin-left: 4px; }
+.word-row .w-kind { font-size: 11px; color: var(--text-2); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; margin-left: 4px; font-weight: 500; vertical-align: 2px; }
+.dict-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 14px; }
+.dict-sub b { font-size: 17px; }
+.dict-sub .wtype { margin-top: 0; }

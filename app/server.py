@@ -492,6 +492,19 @@ class Api:
         out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
+            # each word as it's written in its first line, with its kind (shown in the stand-out words list)
+            try:
+                L, by_idx, forms = self.lang(s["lang"]), {l["idx"]: l for l in out["lines"]}, {}
+                for w in out["words"]:
+                    li = (w.get("lines") or [None])[0]
+                    if li in by_idx:
+                        if li not in forms:
+                            forms[li] = L.word_forms(by_idx[li]["text"])
+                        got = forms[li].get(w["lemma"])
+                        if got:
+                            w["form"], w["kind"], w["how"] = got
+            except Exception:
+                traceback.print_exc()
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
