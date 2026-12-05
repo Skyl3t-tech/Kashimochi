@@ -27,8 +27,8 @@ function roLine(l, lang) { return l.segs.map(sg => sg.ro || (sg.t.trim() ? sg.t 
 // word-by-word highlighting while a song plays
 function karaokeLoop() {
   requestAnimationFrame(karaokeLoop);
-  if (!(S.boot?.settings.karaoke || S.song?.karaoke_view) || S.page !== 'song') return;
-  const m = document.getElementById('vv') || document.getElementById('player'); if (!m) return;
+  if (!(S.boot?.settings.karaoke || S.song?.karaoke_view) || !playingPage()) return;
+  const m = songClock(); if (!m) return;
   const t = m.currentTime - (S.song?.song?.sync || 0);
   for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) {
     if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
@@ -148,14 +148,16 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.bo
 // ---------------------------------------------------------------- navigation
 function go(page, params = {}) {
   if (S.vid?.full) videoFull(false);
-  if (S.page === 'song' && page !== 'song') stopPlayer();
+  if (playingPage() && page !== 'song' && page !== 'sing') stopPlayer();
   S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
-  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks')));
+  const sec = pageSection(page);
+  showSection(sec); (S.lastPage ||= {})[sec] = { page, params };
+  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || (page === 'sing' && n.dataset.page === 'karaoke')));
   $('#main').scrollTop = 0;
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
@@ -542,7 +544,7 @@ function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePo
 // the karaoke (the guide vocal level), so switching between them never stops the song. A song's video plays muted
 // and follows #player too.
 const isClip = d => (d?.song?.kind || 'song') === 'video';
-const songClock = () => (S.song && !isClip(S.song) && S.page === 'song') ? player() : ($('#vv') || player());
+const songClock = () => (S.song && !isClip(S.song) && playingPage()) ? player() : ($('#vv') || player());
 function loadSong(d, scrollFn) {
   const p = player(), vo = voiceEl();
   const st = (d.karaoke_view && d.stems_key) || d.stems;
@@ -628,7 +630,7 @@ function followSound() {
     if (!p.seeking && Math.abs(vo.currentTime - p.currentTime) > (p.paused ? 0.02 : 0.08)) vo.currentTime = p.currentTime;
   }
   const vv = $('#vv');
-  if (vv && S.page === 'song' && S.song && !isClip(S.song) && p.dataset.song === S.song.song.id) {
+  if (vv && playingPage() && S.song && !isClip(S.song) && p.dataset.song === S.song.song.id) {
     vv.muted = true;
     if (vv.playbackRate !== p.playbackRate) vv.playbackRate = p.playbackRate;
     if (p.paused && !vv.paused) vv.pause();
@@ -707,7 +709,7 @@ async function pageSong({ id, preload }) {
     ${data.lines.length ? `<div class="song-body">
       <div>
         <div class="card lyrics ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="lyrics" lang="${s.lang}"></div>
-        ${data.audio ? `<div class="player">
+        ${data.audio ? `<div class="player-wrap"><div class="kara-ctl-row" ${data.karaoke_view ? '' : 'hidden'}>${guideCtl(data)}${keyCtl(data)}</div><div class="player">
           <button class="icon-btn filled" id="pp">${icon('play', 26)}</button>
           <span class="time" id="ptime">0:00 / ${fmtTime(s.duration)}</span>
           <input type="range" id="seek" min="0" max="1000" value="0">
@@ -716,8 +718,7 @@ async function pageSong({ id, preload }) {
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'} above the words">${rubyGlyph(s.lang)}</button>` : ''}
           ${syncCtl()}
           <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="roman" title="Romanization under each line"><span style="font-weight:700;font-size:13px">Aa</span></button>
-          ${guideCtl(data)}${keyCtl(data)}
-        </div>` : ''}
+        </div></div>` : ''}
       </div>
       <div class="side"><div class="card" id="words-card"></div></div>
     </div>` : (!busy && !['failed', 'stopped'].includes(s.status) ? `<div class="card empty"><div class="big">📝</div>No lyrics yet.<div style="margin-top:16px"><button class="btn primary" id="add-lyrics">Add lyrics</button></div></div>` : '')}
@@ -1751,7 +1752,7 @@ async function pageSettings() {
   connectEvents();
   const origGo = go;
   window.go = (p, params) => { S.prevPage = S.page !== 'song' ? S.page : S.prevPage; origGo(p, params); };
-  go('home');
+  go(S.boot.settings.section === 'karaoke' ? 'karaoke' : 'home');
   refreshBadge();
   if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
   else if (S.boot.settings.update_check) checkUpdate(false);
@@ -2053,11 +2054,11 @@ async function karaokeSheet(id) {
   };
 }
 S.listeners.kara = [m => {
-  if (S.page !== 'song' || S.song?.song?.id !== m.id) { if (m.done) toast('The karaoke version is ready.'); return; }
+  if (!playingPage() || S.song?.song?.id !== m.id) { if (m.done) toast('The karaoke version is ready.'); return; }
   const box = $('#kara-box'); if (!box) return;
   if (m.stopped) { box.innerHTML = ''; toast('Stopped.'); return; }
   if (m.error) { box.innerHTML = ''; toast(m.error, 'bad'); return; }
-  if (m.done) { box.innerHTML = ''; toast('The karaoke version is ready.'); pageSong({ id: m.id }); return; }
+  if (m.done) { box.innerHTML = ''; toast('The karaoke version is ready.'); (S.page === 'sing' ? pageSing : pageSong)({ id: m.id }); return; }
   if (!$('#kara-fill')) { box.innerHTML = karaBar(m); bindKara(); }
   const pct = Math.round((m.progress || 0) * 100);
   $('#kara-fill').style.width = pct + '%';

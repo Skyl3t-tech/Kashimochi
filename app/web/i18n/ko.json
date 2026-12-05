@@ -753,5 +753,19 @@
  "How much of the singer's voice to keep in Karaoke": "노래방 모드에서 남길 가수 목소리의 양",
  "Sing higher or lower: changes the key of the music and the guide vocal": "더 높게 또는 낮게 부르기: 음악과 가이드 보컬의 키를 바꿉니다",
  "Couldn't change the key: {x}": "키를 바꿀 수 없습니다: {x}",
- "Make the karaoke version first.": "먼저 노래방 버전을 만드세요."
+ "Make the karaoke version first.": "먼저 노래방 버전을 만드세요.",
+ "Study": "학습",
+ "Sing": "노래하기",
+ "Pick a song and sing along: the singer's voice is taken out and the lyrics light up as they're sung.": "노래를 골라 따라 불러 보세요: 가수의 목소리를 빼고, 가사가 부르는 대로 빛납니다.",
+ "Search your songs": "노래 검색",
+ "Ready to sing": "부를 준비 완료",
+ "Needs a karaoke version": "노래방 버전 필요",
+ "No song matches.": "일치하는 노래가 없습니다.",
+ "Songs you add show up here, ready to sing.": "추가한 노래가 여기에 표시되어 바로 부를 수 있습니다.",
+ "Added. It shows up here once its lyrics are ready.": "추가했습니다. 가사가 준비되면 여기에 표시됩니다.",
+ "Study this song": "이 노래 학습하기",
+ "Make the karaoke version": "노래방 버전 만들기",
+ "Lyricards takes the singer's voice out and keeps the music. It's made once for this song.": "Lyricards가 가수의 목소리를 빼고 음악만 남깁니다. 이 노래에 대해 한 번만 만들어집니다.",
+ "takes the singer's voice out and keeps the music. It's made once for this song.": "가 가수의 목소리를 빼고 음악만 남깁니다. 이 노래에 대해 한 번만 만들어집니다.",
+ "Size of the lyrics (- and +)": "가사 크기 (- 및 +)"
 }

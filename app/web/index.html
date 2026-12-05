@@ -10,11 +10,13 @@
 <div id="app">
   <nav id="rail">
     <div class="brand"><div class="logo">歌</div><span>Lyricards</span></div>
-    <button data-page="home" class="nav"><i data-icon="home"></i><span>Home</span></button>
-    <button data-page="library" class="nav"><i data-icon="library"></i><span>Library</span></button>
-    <button data-page="review" class="nav"><i data-icon="cards"></i><span>Review</span><b class="badge" id="badge-review"></b></button>
-    <button data-page="decks" class="nav"><i data-icon="decks"></i><span>Decks</span></button>
-    <button data-page="stats" class="nav"><i data-icon="chart"></i><span>Progress</span></button>
+    <div class="seg sec-sw" id="sec-sw"><button data-sec="study"><i data-icon="cards"></i><span>Study</span></button><button data-sec="karaoke"><i data-icon="mic"></i><span>Karaoke</span></button></div>
+    <button data-page="home" data-sec="study" class="nav"><i data-icon="home"></i><span>Home</span></button>
+    <button data-page="library" data-sec="study" class="nav"><i data-icon="library"></i><span>Library</span></button>
+    <button data-page="review" data-sec="study" class="nav"><i data-icon="cards"></i><span>Review</span><b class="badge" id="badge-review"></b></button>
+    <button data-page="decks" data-sec="study" class="nav"><i data-icon="decks"></i><span>Decks</span></button>
+    <button data-page="stats" data-sec="study" class="nav"><i data-icon="chart"></i><span>Progress</span></button>
+    <button data-page="karaoke" data-sec="karaoke" class="nav"><i data-icon="mic"></i><span>Sing</span></button>
     <div class="grow"></div>
     <button data-page="settings" class="nav"><i data-icon="settings"></i><span>Settings</span></button>
   </nav>
@@ -29,5 +31,6 @@
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="video.js"></script>
+<script src="sing.js"></script>
 </body>
 </html>

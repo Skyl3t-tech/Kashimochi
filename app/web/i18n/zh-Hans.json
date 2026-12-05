@@ -753,5 +753,19 @@
  "How much of the singer's voice to keep in Karaoke": "卡拉OK中保留多少歌手的声音",
  "Sing higher or lower: changes the key of the music and the guide vocal": "唱高一点或低一点：改变音乐和引导人声的调",
  "Couldn't change the key: {x}": "无法变调：{x}",
- "Make the karaoke version first.": "请先制作卡拉OK版本。"
+ "Make the karaoke version first.": "请先制作卡拉OK版本。",
+ "Study": "学习",
+ "Sing": "演唱",
+ "Pick a song and sing along: the singer's voice is taken out and the lyrics light up as they're sung.": "选一首歌跟着唱：去掉歌手的声音，歌词随演唱亮起。",
+ "Search your songs": "搜索你的歌曲",
+ "Ready to sing": "可以演唱",
+ "Needs a karaoke version": "需要卡拉OK版本",
+ "No song matches.": "没有匹配的歌曲。",
+ "Songs you add show up here, ready to sing.": "你添加的歌曲会显示在这里，随时可唱。",
+ "Added. It shows up here once its lyrics are ready.": "已添加。歌词准备好后会显示在这里。",
+ "Study this song": "学习这首歌",
+ "Make the karaoke version": "制作卡拉OK版本",
+ "Lyricards takes the singer's voice out and keeps the music. It's made once for this song.": "Lyricards 会去掉歌手的声音，保留音乐。每首歌只需制作一次。",
+ "takes the singer's voice out and keeps the music. It's made once for this song.": "会去掉歌手的声音，保留音乐。每首歌只需制作一次。",
+ "Size of the lyrics (- and +)": "歌词大小（- 和 +）"
 }

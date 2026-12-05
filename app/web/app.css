@@ -541,3 +541,23 @@ body.vfull-on { overflow: hidden; }
 .key-ctl .key-v { min-width: 2.2em; text-align: center; }
 .key-ctl .key-v.busy { opacity: .45; animation: pulse 1s ease-in-out infinite alternate; }
 @keyframes pulse { from { opacity: .3; } to { opacity: .8; } }
+/* the two sections: Study and Karaoke */
+.sec-sw { margin: 0 4px 14px; display: flex; }
+.sec-sw button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sec-sw .ic { width: 16px; height: 16px; }
+#app[data-sec="study"] .nav[data-sec="karaoke"], #app[data-sec="karaoke"] .nav[data-sec="study"] { display: none; }
+.k-tile .cover { position: relative; }
+.k-tile .k-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(0,0,0,.35); opacity: 0; transition: opacity .15s; }
+.k-tile:hover .k-play { opacity: 1; }
+.vbox.novideo { aspect-ratio: 16 / 9; max-height: 70vh; width: 100%; }
+.sing-bg { position: absolute; inset: -40px; background: #15161c center / cover no-repeat; filter: blur(28px) brightness(.45); }
+.sing-make { position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; }
+.sing .vsub .seg-w { cursor: default; }
+.sing .vsub .seg-w:hover { background: none; }
+.sing .vsub.kara .vsub-line { font-size: calc(clamp(22px, 2.6vw, 40px) * var(--sub-scale, 1)); }
+#vstage.vfull .vbox.novideo { aspect-ratio: auto; max-height: none; }
+.player-wrap { position: sticky; bottom: 18px; margin-top: 18px; z-index: 5; }
+.player-wrap > .player { position: static; margin-top: 0; }
+.player-wrap > .kara-ctl-row { display: flex; width: fit-content; margin: 0 auto 8px; gap: 22px; align-items: center; background: var(--surface);
+  border-radius: 999px; padding: 6px 16px; box-shadow: var(--shadow); }
+.player-wrap > .kara-ctl-row[hidden] { display: none; }

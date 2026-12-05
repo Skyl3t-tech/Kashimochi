@@ -375,6 +375,7 @@ function drawKaraokeSub(a, timed) {
   };
 }
 function highlightVideoLine(force) {
+  if (S.page === 'sing') return singLyrics(force);
   if (!$('#vv')) return;
   const v = songClock();
   const { idx, inside } = lineAt(v.currentTime);
@@ -547,7 +548,7 @@ function bindViewSwitch(id) {
     d.song.view = view; d.karaoke_view = view === 'karaoke';
     applyMix(); if ((view === 'video' || view === 'karaoke') === !!$('#vv') || !d.video) loadSong(d);
     $$('#view-sw button').forEach(x => x.classList.toggle('on', x === b));
-    $$('.guide-ctl, .key-ctl').forEach(x => x.hidden = !d.karaoke_view);
+    $$('.guide-ctl, .key-ctl, .kara-ctl-row').forEach(x => x.hidden = !d.karaoke_view);
     const wantVideo = !!d.video && (view === 'video' || view === 'karaoke');
     if (wantVideo !== !!$('#vv')) return pageSong({ id, preload: d });
     if ($('#vv')) {  // same video page: karaoke lyrics on or off

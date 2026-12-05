@@ -753,5 +753,19 @@
  "How much of the singer's voice to keep in Karaoke": "カラオケで残す歌手の声の量",
  "Sing higher or lower: changes the key of the music and the guide vocal": "高く・低く歌う：音楽とガイドボーカルのキーを変えます",
  "Couldn't change the key: {x}": "キーを変更できませんでした：{x}",
- "Make the karaoke version first.": "先にカラオケ版を作成してください。"
+ "Make the karaoke version first.": "先にカラオケ版を作成してください。",
+ "Study": "学習",
+ "Sing": "歌う",
+ "Pick a song and sing along: the singer's voice is taken out and the lyrics light up as they're sung.": "曲を選んで歌いましょう：歌手の声を取り除き、歌詞が歌に合わせて光ります。",
+ "Search your songs": "曲を検索",
+ "Ready to sing": "歌えます",
+ "Needs a karaoke version": "カラオケ版が必要",
+ "No song matches.": "一致する曲がありません。",
+ "Songs you add show up here, ready to sing.": "追加した曲はここに表示され、すぐに歌えます。",
+ "Added. It shows up here once its lyrics are ready.": "追加しました。歌詞の準備ができるとここに表示されます。",
+ "Study this song": "この曲を学習",
+ "Make the karaoke version": "カラオケ版を作成",
+ "Lyricards takes the singer's voice out and keeps the music. It's made once for this song.": "Lyricards は歌手の声を取り除き、音楽を残します。この曲につき一度だけ作成されます。",
+ "takes the singer's voice out and keeps the music. It's made once for this song.": "は歌手の声を取り除き、音楽を残します。この曲につき一度だけ作成されます。",
+ "Size of the lyrics (- and +)": "歌詞のサイズ（- と +）"
 }
