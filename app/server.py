@@ -3668,7 +3668,7 @@ class Api:
         self.events.emit("source", id=sid, status="working", **live)
 
     def source_open(self, kind, ref):
-        """Starts getting a video ready to cut clips from. kind: link, file or jellyfin."""
+        """Starts getting a video ready to cut clips from. kind: link or file."""
         ref = (ref or "").strip().strip('"')
         if kind == "link" and not re.match(r"^https?://", ref):
             raise UserError("Paste a link that starts with http:// or https://")
@@ -3726,12 +3726,6 @@ class Api:
                 playable = ext in vid.PLAYABLE and info["video"] and info["video"][0]["codec"] in ("h264", "vp9", "av1", "vp8")
                 self._save_source(sid, duration=info["duration"], subs=subs, audio=info["audio"],
                                   preview=r["ref"] if playable else "", playable=1 if playable else 0)
-            elif r["kind"] == "jellyfin":
-                self._src_progress(sid, "Asking Jellyfin...")
-                it = self._jf().item(r["ref"])
-                self._save_source(sid, title=it["title"], duration=it["duration"], subs=it["subs"], audio=it["audio"],
-                                  extra={"stream": it["stream"], "media_source": it["media_source"], "thumb": it["image"],
-                                         "container": it["container"]}, playable=0)
             self._save_source(sid, status="ready", step="")
             self.live.pop("src:" + sid, None)
             self.events.emit("source", id=sid, status="ready")
@@ -3751,7 +3745,7 @@ class Api:
 
     def _job_proxy(self, sid):
         r = self._source(sid)
-        src = r["extra"].get("stream") if r["kind"] == "jellyfin" else r["ref"]
+        src = r["ref"]
         vid.SOURCES.mkdir(parents=True, exist_ok=True)
         dest = vid.SOURCES / f"{sid}-preview.mp4"
         try:
@@ -3825,9 +3819,6 @@ class Api:
             if sub["kind"] == "embedded":
                 vid.extract_embedded(r["ref"], sub["n"], tmp)
                 return vid.parse_subs(tmp.read_text(encoding="utf-8", errors="replace"))
-            if sub["kind"] == "jellyfin":
-                self._jf().subtitle(r["ref"], r["extra"]["media_source"], sub["index"], tmp)
-                return vid.parse_subs(tmp.read_text(encoding="utf-8", errors="replace"))
         except Exception:
             traceback.print_exc()
             return []
@@ -3852,8 +3843,6 @@ class Api:
         try:
             if r["kind"] == "link":
                 vid.cut_link(r["extra"].get("url") or r["ref"], a, b, dest, height, prog, reg)
-            elif r["kind"] == "jellyfin":
-                vid.cut_file(r["extra"]["stream"], a, b, dest, height, prog, reg, int(opts.get("audio_track") or 0))
             else:
                 vid.cut_file(r["ref"], a, b, dest, height, prog, reg, int(opts.get("audio_track") or 0))
         finally:
@@ -3912,22 +3901,6 @@ class Api:
     def pick_file(self):
         f = self.hooks.get("pick_file")
         return f() if f else ""
-
-    def _jf(self):
-        return vid.Jellyfin(self.settings.get("jellyfin_url"), self.settings.get("jellyfin_key"))
-
-    def jellyfin_test(self):
-        try:
-            info = self._jf().get("/System/Info")
-            return {"ok": True, "name": info.get("ServerName", "Jellyfin"), "version": info.get("Version", "")}
-        except media.MediaError as e:
-            return {"ok": False, "error": str(e)}
-
-    def jellyfin_browse(self, term="", parent=None):
-        try:
-            return self._jf().search(term, parent)
-        except media.MediaError as e:
-            raise UserError(str(e))
 
     def line_frame(self, song_id, idx):
         """Still picture from the middle of a line (for cards)."""
@@ -4339,6 +4312,20 @@ class Api:
         except Exception:
             return {"version": ""}
 
+    def ytdlp_check(self):
+        """The downloader's version and the newest one on GitHub (latest: "" when GitHub can't be reached)."""
+        have = self.ytdlp_version()["version"]
+        latest = ""
+        try:
+            req = urllib.request.Request("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest",
+                                         headers={"User-Agent": "Kashimochi", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                latest = (json.loads(r.read()).get("tag_name") or "").strip()
+        except Exception:
+            pass
+        norm = lambda v: tuple(int(x) for x in re.findall(r"\d+", v or ""))  # noqa: E731
+        return {"version": have, "latest": latest, "newer": bool(have and latest and norm(latest) > norm(have))}
+
     def update_ytdlp(self):
         """Sites change often, and the downloader gets fixes for them every few weeks."""
         try:
@@ -4366,7 +4353,7 @@ class Api:
                           f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
                           "", "--- end of the log ---", *lines])
         body = body.replace(home, "~")
-        for k in ("deepl_key", "ms_key", "jellyfin_key"):
+        for k in ("deepl_key", "ms_key"):
             if self.settings.get(k):
                 body = body.replace(self.settings.get(k), "[key]")
         return {"text": body}

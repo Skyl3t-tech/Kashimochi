@@ -1320,5 +1320,12 @@
  "Above the words; with both on, rōmaji goes under the line.": "Au-dessus des mots ; avec les deux, le rōmaji passe sous la ligne.",
  "Above the words.": "Au-dessus des mots.",
  "English (alphabet)": "Anglais (alphabet)",
- "Romanization above the words": "Romanisation au-dessus des mots"
+ "Romanization above the words": "Romanisation au-dessus des mots",
+ "Rounded": "Arrondie",
+ "Pop": "Pop",
+ "Brush": "Pinceau",
+ "Typewriter": "Machine à écrire",
+ "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "Version {v}. Une version plus récente ({n}) est sortie : mettez-la à jour si les chansons ne se téléchargent plus.",
+ "Version {v}.": "Version {v}.",
+ "Up to date": "À jour"
 }

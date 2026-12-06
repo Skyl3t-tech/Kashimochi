@@ -23,7 +23,7 @@ Paste a link, and Kashimochi downloads the song, writes down its lyrics on your 
 - **Stand-out words**: picked for your level from word-frequency data, with offline dictionaries (JMdict, CC-CEDICT, Kengdic, plus optional Wiktionary).
 - **Review**: spaced repetition with FSRS, with word, listening, fill-in-the-lyric, sentence and scene cards. Cards of the same word are spaced out.
 - **Anki**: export and import `.apkg` files, and sync through AnkiConnect.
-- **Video clips**: cut clips from links, local files or a Jellyfin server, with shadowing practice. When you add a link, the app checks whether it's a song or a regular video.
+- **Video clips**: cut clips from links or local files, with shadowing practice. When you add a link, the app checks whether it's a song or a regular video.
 - **Translations**: a local AI through Ollama (free and private), DeepL or Microsoft Translator, switchable per song.
 - **App languages**: English, Français, 日本語, 한국어, 简体中文, 繁體中文, Español.
 

@@ -16,10 +16,10 @@ async function pageClipper(params = {}) {
 function drawSourcePicker() {
   const tab = S.clip.tab;
   $('#clip-body').innerHTML = `<div class="card">
-    <div class="seg" id="src-tabs">${[['link', 'Link'], ['file', 'File on this PC'], ['jellyfin', 'Jellyfin']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg" id="src-tabs">${[['link', 'Link'], ['file', 'File on this PC']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="src-pane" style="margin-top:18px"></div></div>
     ${S.clip.recent.length ? `<div class="section-title">Recently opened</div><div class="card"><div class="list">${S.clip.recent.map(r => `<div class="list-row click" data-src="${r.id}">
-      ${icon({ link: 'link', file: 'folder', jellyfin: 'film' }[r.kind] || 'film', 20)}<div style="min-width:0"><div class="ellipsis" style="font-weight:600">${esc(r.title)}</div><div class="faint" style="font-size:13px">${fmtTime(r.duration)}</div></div></div>`).join('')}</div></div>` : ''}`;
+      ${icon({ link: 'link', file: 'folder' }[r.kind] || 'film', 20)}<div style="min-width:0"><div class="ellipsis" style="font-weight:600">${esc(r.title)}</div><div class="faint" style="font-size:13px">${fmtTime(r.duration)}</div></div></div>`).join('')}</div></div>` : ''}`;
   $$('#src-tabs button').forEach(b => b.onclick = () => { S.clip.tab = b.dataset.t; drawSourcePicker(); });
   $$('[data-src]').forEach(r => r.onclick = () => openSource(r.dataset.src));
   const pane = $('#src-pane');
@@ -39,36 +39,6 @@ function drawSourcePicker() {
     $('#src-pick').onclick = async () => goFile(await api('pick_file'));
     $('#src-path-go').onclick = () => goFile($('#src-path').value.trim());
   }
-  if (tab === 'jellyfin') drawJellyfin(pane);
-}
-async function drawJellyfin(pane, parent = null, parentName = '') {
-  const st = S.boot.settings;
-  if (!st.jellyfin_url || !st.jellyfin_key) {
-    pane.innerHTML = `<div class="hint">Connect your Jellyfin server in <b>Settings → Video → Jellyfin</b> (its address and an API key from Jellyfin's Dashboard → API Keys).</div>
-      <div style="margin-top:12px"><button class="btn tonal" onclick="go('settings')">Open Settings</button></div>`;
-    return;
-  }
-  pane.innerHTML = `<div class="row">${parent ? `<button class="icon-btn" id="jf-up">${icon('back')}</button><b>${esc(parentName)}</b><span class="spacer"></span>` : `<input class="input" id="jf-q" placeholder="Search your Jellyfin library" value="${esc(S.clip.jfq || '')}">`}</div>
-    <div id="jf-list" style="margin-top:14px"><div class="faint">Loading…</div></div>`;
-  const list = async () => {
-    try {
-      const items = await api('jellyfin_browse', { term: S.clip.jfq || '', parent });
-      $('#jf-list').innerHTML = items.length ? `<div class="jf-grid">${items.map((it, i) => `<div class="jf-item" data-i="${i}">
-        <div class="jf-img" style="background-image:url('${esc(it.image)}')"></div>
-        <div class="ellipsis" style="font-weight:600;font-size:13.5px">${esc(it.name)}</div>
-        <div class="faint ellipsis" style="font-size:12px">${esc(it.type === 'Episode' ? it.series : it.type === 'Series' ? 'Series' : (it.year || ''))}${it.duration ? ' · ' + fmtTime(it.duration) : ''}</div></div>`).join('')}</div>` :
-        '<div class="faint">Nothing found.</div>';
-      $$('.jf-item').forEach(el => el.onclick = async () => {
-        const it = items[+el.dataset.i];
-        if (it.type === 'Series') return drawJellyfin(pane, it.id, it.name);
-        const r = await call('source_open', { kind: 'jellyfin', ref: it.id });
-        openSource(r.id);
-      });
-    } catch (e) { $('#jf-list').innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
-  };
-  if ($('#jf-up')) $('#jf-up').onclick = () => drawJellyfin(pane);
-  if ($('#jf-q')) { let t; $('#jf-q').oninput = e => { S.clip.jfq = e.target.value; clearTimeout(t); t = setTimeout(list, 350); }; }
-  list();
 }
 
 async function openSource(id) {
@@ -121,7 +91,7 @@ function drawClipEditor() {
       <div class="row" style="margin-bottom:12px"><b class="ellipsis" style="font-size:17px">${esc(src.title)}</b><span class="spacer"></span><span class="faint">${fmtTime(src.duration)}</span>
         <button class="btn small" id="src-change">Another video</button></div>
       ${src.preview_url ? `<video id="cv" class="clip-video" src="${media(src.preview_url)}" preload="auto"></video>` :
-      `<div class="clip-video empty-video"><div style="text-align:center"><div class="muted" style="max-width:420px;margin:0 auto 14px">${src.kind === 'jellyfin' ? 'Jellyfin videos need a light preview copy to pick the parts from.' : 'The window can\'t play this file as it is, so it needs a light preview copy.'} You can also type the times below without a preview.</div>
+      `<div class="clip-video empty-video"><div style="text-align:center"><div class="muted" style="max-width:420px;margin:0 auto 14px">${'The window can\'t play this file as it is, so it needs a light preview copy.'} You can also type the times below without a preview.</div>
         <button class="btn primary" id="mk-preview">${icon('film', 18)} Make a preview</button></div></div>`}
       <div class="timeline" id="tl"><div class="tl-marks" id="tl-marks"></div><div class="tl-head" id="tl-head"></div></div>
       <div class="row wrap" style="margin-top:12px">
@@ -634,33 +604,38 @@ function saveSubLook(v, mode = lookMode()) {
   clearTimeout(subLookT);
   subLookT = setTimeout(() => { const send = { ...lookPending }; Object.keys(lookPending).forEach(k => delete lookPending[k]); api('settings_update', { values: send }).then(x => S.boot.settings = x); }, 400);
 }
-// looks: the whole look saved under a name ("Study", "Sing-along"…), applied to the Study or Karaoke look in one click
-function lookProfiles() {
+// looks: the whole look saved under a name, kept apart for Study and Karaoke; "Default" puts the look back as it
+// came. (Saved looks from before were one list for both: each mode starts with a copy of it.)
+const LOOK_DEFAULTS = { readings: {}, sing_lyrics: true, sing_tr: false, show_translation: true, kara_style: 'outline', kara_outline: 1,
+  kara_shadow: 1, sub_scale: 1, sub_rt: 1, sub_ro: 1, sub_tr: 1, sub_pos: 'bottom', sub_xy: [50, 82], sub_bg: 0.62, video_dim: 0,
+  kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b', kara_font: 'karaoke' };
+function lookProfiles(mode = lookMode()) {
   const saved = S.boot.settings.look_profiles;
-  if (Array.isArray(saved)) return saved;
-  const all = (ruby, ro) => Object.fromEntries(S.boot.languages.map(l => [l.code, { ruby, ro }]));
-  return [  // the two to start with; they can be changed or deleted
-    { name: tr('Study'), v: { ...lookOf('study'), readings: all(true, true), sing_lyrics: true, sing_tr: true, show_translation: true, kara_style: 'fill', sub_bg: 0.62, video_dim: 0.35 } },
-    { name: tr('Sing-along'), v: { ...lookOf('karaoke'), readings: all(true, false), sing_lyrics: true, sing_tr: false, kara_style: 'outline', sub_bg: 0, video_dim: 0 } },
-  ];
+  if (Array.isArray(saved)) return saved.filter(p => !['Study', 'Sing-along', tr('Study'), tr('Sing-along')].includes(p.name));
+  return (saved && saved[mode]) || [];
+}
+function lookProfilesSet(mode, list) {
+  const saved = S.boot.settings.look_profiles;
+  const all = Array.isArray(saved) ? { study: lookProfiles('study'), karaoke: lookProfiles('karaoke') } : { study: [], karaoke: [], ...(saved || {}) };
+  all[mode] = list;
+  return api('settings_update', { values: { look_profiles: all } }).then(x => S.boot.settings = x);
 }
 const sameLook = (a, b) => LOOK_KEYS.every(k => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 function saveLookAs(mode, after) {
-  const list = lookProfiles();
+  const list = lookProfiles(mode);
   const sh = sheet(`<h2>${tr('Save this look')}</h2><p class="muted">${tr("What's shown, the karaoke style, sizes, position, background and colours, under a name. The same name replaces it.")}</p>
     <div class="field" style="margin-top:12px"><input class="input" id="lk-name" maxlength="30" placeholder="${tr('Name, e.g. Practice')}"></div>
     <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="lk-ok">${tr('Save')}</button></div>`);
   const inp = $('#lk-name', sh.el); inp.focus();
   const ok = async () => {
     const name = inp.value.trim(); if (!name) return;
-    const next = list.filter(p => p.name.toLowerCase() !== name.toLowerCase()).concat({ name, v: lookOf(mode) });
-    S.boot.settings = await api('settings_update', { values: { look_profiles: next } });
+    await lookProfilesSet(mode, list.filter(p => p.name.toLowerCase() !== name.toLowerCase()).concat({ name, v: lookOf(mode) }));
     sh.close(); toast(tr('Saved.')); after && after();
   };
   $('#lk-ok', sh.el).onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
 }
-async function dropLook(name, after) {
-  S.boot.settings = await api('settings_update', { values: { look_profiles: lookProfiles().filter(p => p.name !== name) } });
+async function dropLook(mode, name, after) {
+  await lookProfilesSet(mode, lookProfiles(mode).filter(p => p.name !== name));
   after && after();
 }
 // The look's controls, in the player's lyrics menu and in Settings › Lyrics look. o: { mode, lang, player (in the
@@ -676,10 +651,10 @@ function lookControls(host, o) {
     const tgl = (k, label, val, off) => `<label class="row rp-row lk-tg ${off ? 'off' : ''}"><span style="flex:1">${tr(label)}</span><label class="switch"><input type="checkbox" data-show="${k}" ${val ? 'checked' : ''} ${off ? 'disabled' : ''}><span></span></label></label>`;
     const sl = (k, label, v, min, max) => `<div class="lk-sl"><span>${tr(label)}</span><span class="mono faint" data-slv="${k}">${pct(v)}%</span></div><input type="range" data-sl="${k}" min="${min}" max="${max}" step="5" value="${pct(v)}">`;
     const rubyName = lang === 'zh' ? 'Pinyin' : 'Furigana';
-    const profs = lookProfiles();
+    const profs = lookProfiles(o.mode);
     const pos = L.sub_pos || 'bottom', bg = Math.round((L.sub_bg ?? 0.62) * 100);
     host.innerHTML = `<div class="lk-group"><div class="t">${tr('Looks')}</div>
-      <div class="lk-profs">${profs.map((p, i) => `<button class="chip ${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" data-lksave>+ ${tr('Save this look')}</button></div></div>
+      <div class="lk-profs"><button class="chip ${sameLook(L, LOOK_DEFAULTS) ? 'on' : ''}" data-lkdef>${tr('Default')}</button>${profs.map((p, i) => `<button class="chip ${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" data-lksave>+ ${tr('Save this look')}</button></div></div>
       <div class="lk-group"><div class="t lk-h">${tr("What's shown")}</div>
       ${kara ? tgl('lyrics', 'Lyrics', on.lyrics) : ''}
       ${hasRuby(lang) ? tgl('ruby', rubyName, on.ruby) : ''}
@@ -735,8 +710,9 @@ function lookControls(host, o) {
     $$('[data-prof]', host).forEach(b => {
       const p = profs[+b.dataset.prof];
       b.onclick = () => { save(JSON.parse(JSON.stringify(p.v))); toast(tr('Look: {n}').replace('{n}', p.name)); draw(); };
-      b.oncontextmenu = e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ icon: 'trash', label: tr('Delete “{n}”').replace('{n}', p.name), danger: true, run: () => dropLook(p.name, draw) }]); };
+      b.oncontextmenu = e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ icon: 'trash', label: tr('Delete “{n}”').replace('{n}', p.name), danger: true, run: () => dropLook(o.mode, p.name, draw) }]); };
     });
+    $('[data-lkdef]', host).onclick = () => { save(JSON.parse(JSON.stringify(LOOK_DEFAULTS))); toast(tr('Look: {n}').replace('{n}', tr('Default'))); draw(); };
     $('[data-lksave]', host).onclick = () => saveLookAs(o.mode, draw);
   };
   draw();

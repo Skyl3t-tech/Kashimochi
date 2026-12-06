@@ -1320,5 +1320,12 @@
  "Above the words; with both on, rōmaji goes under the line.": "단어 위에 표시되며, 둘 다 켜면 로마자는 줄 아래로 갑니다.",
  "Above the words.": "단어 위에 표시됩니다.",
  "English (alphabet)": "영어 (알파벳)",
- "Romanization above the words": "단어 위 로마자"
+ "Romanization above the words": "단어 위 로마자",
+ "Rounded": "둥근",
+ "Pop": "팝",
+ "Brush": "붓글씨",
+ "Typewriter": "타자기",
+ "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "버전 {v}. 새 버전({n})이 나왔습니다. 곡이 내려받아지지 않으면 업데이트하세요.",
+ "Version {v}.": "버전 {v}.",
+ "Up to date": "최신 버전"
 }

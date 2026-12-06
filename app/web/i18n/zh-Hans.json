@@ -1320,5 +1320,12 @@
  "Above the words; with both on, rōmaji goes under the line.": "显示在词语上方；两者都开启时，罗马字移到行下方。",
  "Above the words.": "显示在词语上方。",
  "English (alphabet)": "英语（字母）",
- "Romanization above the words": "词语上方的罗马字"
+ "Romanization above the words": "词语上方的罗马字",
+ "Rounded": "圆体",
+ "Pop": "POP体",
+ "Brush": "毛笔",
+ "Typewriter": "打字机",
+ "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "版本 {v}。有新版本（{n}）：如果歌曲无法下载，请更新。",
+ "Version {v}.": "版本 {v}。",
+ "Up to date": "已是最新"
 }

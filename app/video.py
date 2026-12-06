@@ -1,12 +1,10 @@
-"""Video clips: sources (a link, a file on this PC, or a Jellyfin item), a preview to pick the
+"""Video clips: sources (a link or a file on this PC), a preview to pick the
 parts from, cutting clips, and the subtitles that come with a source (target language and English)."""
 import html
 import json
 import re
 import subprocess
 import time
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
 from media import MediaError, friendly, run
@@ -301,7 +299,7 @@ def _ffmpeg_cut(src, a, b, dest, height=720, progress=None, on_start=None, audio
 
 
 def make_preview(src, dest, progress=None, on_start=None):
-    """Light 360p copy of a file or Jellyfin item that the window can't play as it is."""
+    """Light 360p copy of a file that the window can't play as it is."""
     return _ffmpeg_cut(src, 0, None, dest, 360, progress, on_start, preview=True)
 
 
@@ -322,79 +320,3 @@ def frame(video, t, dest, width=640):
     code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-ss", f"{max(0, t):.2f}", "-i", str(video), "-frames:v", "1",
                       "-vf", f"scale={width}:-2", "-q:v", "4", str(dest)], timeout=60)
     return str(dest) if code == 0 and Path(dest).exists() else ""
-
-
-# ---------------------------------------------------------------- Jellyfin
-class Jellyfin:
-    def __init__(self, url, key):
-        self.url = (url or "").rstrip("/")
-        self.key = key or ""
-        self._user = None
-
-    def get(self, path, **params):
-        if not self.url or not self.key:
-            raise MediaError("Add your Jellyfin address and API key in Settings first.")
-        q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
-        req = urllib.request.Request(f"{self.url}{path}{'?' + q if q else ''}",
-                                     headers={"X-Emby-Token": self.key, "Accept": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                body = r.read()
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
-                raise MediaError("Jellyfin turned down the API key. Check it in Settings.")
-            raise MediaError(f"Jellyfin answered with an error ({e.code}).")
-        except OSError:
-            raise MediaError("Couldn't reach Jellyfin. Check the address in Settings and that the server is on.")
-        return json.loads(body) if body else {}
-
-    def user(self):
-        if not self._user:
-            users = self.get("/Users")
-            admin = next((u for u in users if u.get("Policy", {}).get("IsAdministrator")), None)
-            self._user = (admin or users[0])["Id"] if users else None
-        return self._user
-
-    def search(self, term="", parent=None):
-        uid = self.user()
-        if parent:
-            res = self.get(f"/Shows/{parent}/Episodes", userId=uid, Fields="Overview,MediaSources")
-        else:
-            res = self.get("/Items", userId=uid, Recursive="true", searchTerm=term or None,
-                           IncludeItemTypes="Series,Movie,Episode,Video,MusicVideo", Limit=60,
-                           SortBy="DatePlayed,SortName" if not term else "SortName",
-                           SortOrder="Descending" if not term else "Ascending", Fields="Overview")
-        out = []
-        for it in res.get("Items", []):
-            name = it.get("Name", "")
-            if it.get("Type") == "Episode":
-                name = f"S{it.get('ParentIndexNumber', 0):02d}E{it.get('IndexNumber', 0):02d} · {name}"
-            out.append({"id": it["Id"], "name": name, "type": it.get("Type"), "series": it.get("SeriesName", ""),
-                        "year": it.get("ProductionYear"), "duration": (it.get("RunTimeTicks") or 0) / 1e7,
-                        "image": f"{self.url}/Items/{it['Id']}/Images/Primary?maxHeight=220&api_key={self.key}"})
-        return out
-
-    def item(self, iid):
-        it = self.get(f"/Users/{self.user()}/Items/{iid}")
-        src = (it.get("MediaSources") or [{}])[0]
-        subs, audio = [], []
-        for s in src.get("MediaStreams", []):
-            if s.get("Type") == "Subtitle" and s.get("IsTextSubtitleStream", s.get("Codec") in ("subrip", "ass", "srt", "ssa", "webvtt")):
-                subs.append({"kind": "jellyfin", "index": s["Index"], "lang": norm_lang(s.get("Language")),
-                             "label": s.get("DisplayTitle") or s.get("Language") or f"Track {s['Index']}", "auto": False})
-            if s.get("Type") == "Audio":
-                audio.append({"n": len(audio), "lang": norm_lang(s.get("Language")), "label": s.get("DisplayTitle", "")})
-        title = it.get("Name", "")
-        if it.get("SeriesName"):
-            title = f"{it['SeriesName']} {title}"
-        return {"title": title, "duration": (it.get("RunTimeTicks") or 0) / 1e7, "media_source": src.get("Id", iid),
-                "container": src.get("Container", ""), "subs": subs, "audio": audio,
-                "stream": f"{self.url}/Videos/{iid}/stream?static=true&mediaSourceId={src.get('Id', iid)}&api_key={self.key}",
-                "image": f"{self.url}/Items/{iid}/Images/Primary?maxHeight=400&api_key={self.key}"}
-
-    def subtitle(self, iid, media_source, index, dest):
-        url = f"{self.url}/Videos/{iid}/{media_source}/Subtitles/{index}/0/Stream.srt?api_key={self.key}"
-        req = urllib.request.Request(url, headers={"X-Emby-Token": self.key})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            Path(dest).write_bytes(r.read())
-        return dest

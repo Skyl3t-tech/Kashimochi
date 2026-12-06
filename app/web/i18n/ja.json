@@ -1320,5 +1320,12 @@
  "Above the words; with both on, rōmaji goes under the line.": "単語の上に表示。両方オンのときはローマ字が行の下に移ります。",
  "Above the words.": "単語の上に表示されます。",
  "English (alphabet)": "英語（アルファベット）",
- "Romanization above the words": "単語の上のローマ字"
+ "Romanization above the words": "単語の上のローマ字",
+ "Rounded": "丸ゴシック",
+ "Pop": "ポップ",
+ "Brush": "筆",
+ "Typewriter": "タイプライター",
+ "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "バージョン {v}。新しいバージョン（{n}）があります。曲がダウンロードできなくなったら更新してください。",
+ "Version {v}.": "バージョン {v}。",
+ "Up to date": "最新です"
 }

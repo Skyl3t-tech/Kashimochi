@@ -16,14 +16,18 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Chinese: pinyin only (no separate romanization line).
 
 **Your lyrics, your way** (Settings › Lyrics look, or the lyrics button by the player)
-- **Two looks**: one for Study (song pages and clips), one for Karaoke (the singing screen), each set on its own. Settings › Lyrics look shows a sample line playing as it would in the player while you change it, in Korean, Japanese or Chinese; the karaoke font and colours moved there too.
+- **Two looks**: one for Study (song pages and clips), one for Karaoke (the singing screen), each set on its own. Settings › Lyrics look shows a sample line playing as it would in the player while you change it, in Korean, Japanese or Chinese; the font and colours moved there too (the former Lyrics font in Settings › Video is now the Study look's font). Nine fonts to choose from: Karaoke (bold), Default, Rounded, Pop, Serif, Brush, Handwritten, Easy to read and Typewriter, each for Korean, Japanese, Chinese and English (some come with Windows' extra language fonts or with Office).
 - In the player's menu, a size shows only for what's on (lyrics, furigana or pinyin, romanization, translation), and all sizes use the same scale.
 - **What's shown**, in one menu: the lyrics, furigana or pinyin, romanization, and now the **translation** under each karaoke line (or only the translation, with the lyrics off).
 - **Karaoke styles**: outline fills, words fill, and two new ones: **whole word** (each word lights up as it starts) and **bouncing dot** (a dot hops over the syllables, waiting on the next one in pauses).
 - **Outline** and **shadow** strength.
 - **Sizes** of their own for the lyrics, the furigana or pinyin, the romanization and the translation.
 - **Dim the video**, so the lyrics stand out.
-- **Saved looks**: save a whole look under a name and switch in one click. "Study" (everything shown, the video dimmed) and "Sing-along" (lyrics and furigana, outlined words) are there to start with; change them, add your own, right-click to delete.
+- **Saved looks**: save a whole look under a name and switch in one click, separately for Study and Karaoke; **Default** puts a look back as it came. "Study" (everything shown, the video dimmed) and "Sing-along" (lyrics and furigana, outlined words) are there to start with; change them, add your own, right-click to delete.
+
+**About**: the downloader (yt-dlp) says when it's up to date, and shows Update only when a newer version is out.
+
+**Jellyfin removed**: clips are cut from links or files on your computer.
 
 **Settings, tidied**: the side menu has five groups (Appearance, Lyrics & languages, Audio and video, Study, App), each opening into its sections.
 
