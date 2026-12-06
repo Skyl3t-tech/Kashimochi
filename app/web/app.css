@@ -900,7 +900,7 @@ h2, h3 { font-weight: 800; }
 .st-noteslane.edit .st-notes { cursor: crosshair; }
 .st-notes .row-b { fill: color-mix(in srgb, var(--text) 5%, transparent); }
 .st-notes .row-c { fill: none; }
-.st-noteslane.edit .st-notes rect.nt { fill: color-mix(in srgb, var(--accent) 70%, transparent); stroke: color-mix(in srgb, var(--accent) 90%, #000); stroke-width: .6; cursor: grab; }
+.st-noteslane.edit .st-notes rect.nt { fill: color-mix(in srgb, var(--accent) 70%, transparent); stroke: color-mix(in srgb, var(--accent) 90%, #000); stroke-width: .6; cursor: inherit; }
 .st-notes rect.nt.sel { fill: var(--accent) !important; stroke: var(--text); stroke-width: 1.4; }
 .st-btn.fx { width: auto; padding: 0 4px; font-size: 10px; }
 .st-btn.fx.on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
@@ -931,3 +931,23 @@ body.studio-full .st-body { max-height: calc(100vh - 270px); overflow-y: auto; a
 body.studio-full .st-heads { width: 380px; }
 .st-head .st-name { min-width: 70px; }
 .st-noteslane.edit .st-notes rect.nt.sel { fill: color-mix(in srgb, var(--accent) 100%, #000 15%) !important; stroke: var(--text); stroke-width: 1.6; }
+/* Studio preview: the video and the karaoke lyrics */
+.st-pv { position: fixed; z-index: 70; min-width: 260px; max-width: 95vw; resize: horizontal; overflow: hidden; border-radius: calc(16px * var(--round, 1)); background: #111; box-shadow: 0 12px 40px rgba(0,0,0,.35); color: #fff; }
+.st-pv-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: rgba(0,0,0,.6); cursor: move; user-select: none; font-size: 13px; }
+.st-pv-bar .faint { color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
+.st-pv-bar .icon-btn { color: #fff; width: 26px; height: 26px; }
+.st-pv-stage { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.st-pv-stage video, .st-pv-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: center / cover no-repeat #222; }
+.st-pv-cover { filter: brightness(.55); }
+.st-pv-lyr { position: absolute; left: 4%; right: 4%; bottom: 7%; text-align: center; font-family: var(--kara-font, inherit); font-weight: 800; line-height: 1.25; }
+.st-pv-lyr .l1 { font-size: clamp(14px, 4.2cqw, 30px); }
+.st-pv-lyr .l2 { font-size: clamp(11px, 3cqw, 22px); opacity: .8; margin-top: 4px; }
+.st-pv-stage { container-type: inline-size; }
+.st-pv-lyr span { color: #fff; --o: #1b2a6b; text-shadow: 2px 0 var(--o), -2px 0 var(--o), 0 2px var(--o), 0 -2px var(--o), 1.5px 1.5px var(--o), -1.5px 1.5px var(--o), 1.5px -1.5px var(--o), -1.5px -1.5px var(--o); }
+.st-pv-lyr .l2 span { --o: #333; }
+.st-pv-lyr .pk { position: relative; }
+.st-pv-lyr .pk::after { content: attr(data-c); position: absolute; left: 0; top: 0; color: var(--k-fill, #ffd84d); clip-path: inset(-20% calc(100% - var(--p, 0%)) -20% 0); text-shadow: inherit; }
+.st-head, .st-lyr-h { position: relative; }
+.st-rs { position: absolute; left: 0; right: 0; bottom: -3px; height: 7px; cursor: row-resize; z-index: 5; }
+.st-rs:hover, .st-rs:active { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.st-head { overflow: hidden; }

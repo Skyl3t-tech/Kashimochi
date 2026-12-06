@@ -1253,5 +1253,8 @@
  "Detect the melody again?": "¿Detectar otra vez la melodía?",
  "Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.": "Tus cambios en las notas se sustituyen por lo que se oye en la voz. Deshacer los recupera.",
  "Detect again": "Detectar otra vez",
- "Melody detected again: {n} notes.": "Melodía detectada otra vez: {n} notas."
+ "Melody detected again: {n} notes.": "Melodía detectada otra vez: {n} notas.",
+ "Preview": "Vista previa",
+ "Watch the video with the lyrics, to check their timing (V)": "Ver el vídeo con la letra para comprobar la sincronía (V)",
+ "Drag to resize; double-click for the usual size": "Arrastra para cambiar el tamaño; doble clic para el tamaño habitual"
 }

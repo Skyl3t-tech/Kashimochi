@@ -1253,5 +1253,8 @@
  "Detect the melody again?": "重新偵測旋律？",
  "Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.": "你對音符的修改會被聲音中聽到的內容取代。復原可以恢復。",
  "Detect again": "重新偵測",
- "Melody detected again: {n} notes.": "已重新偵測旋律：{n} 個音符。"
+ "Melody detected again: {n} notes.": "已重新偵測旋律：{n} 個音符。",
+ "Preview": "預覽",
+ "Watch the video with the lyrics, to check their timing (V)": "帶歌詞觀看影片，檢查歌詞時間 (V)",
+ "Drag to resize; double-click for the usual size": "拖動調整大小；雙擊恢復預設大小"
 }

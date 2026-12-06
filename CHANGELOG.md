@@ -59,6 +59,9 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **The singer's voice** as a track of its own (muted at first): bring it in under your takes, with its volume, pan and effects.
 - **Tracks**: add empty tracks to record into (● on a track: recordings go there), or **import an audio file** (an instrument, a backing vocal…) at the playhead, kept in stereo. Rename tracks, give them a **colour**, delete them.
 - **Master**: one volume for the whole mix, a **limiter**, and a level meter; the exported mix uses the same.
+- **Preview** (V): a small window with the song's video (or its cover) and the karaoke lyrics, following the Studio's playhead, to check the timing while you fix it. Drag it by its bar, resize it from its corner.
+- **Resizable rows**: drag the bottom edge of any row (sections, lyrics, words, the notes, every track) to make it taller or shorter; on the piano roll it sets the size of the keys. Double-click the edge for the usual size.
+- The pointer shows what a press will do on the piano roll: move a note, lengthen it, or draw a selection.
 - Waveforms stay drawn at every zoom (they disappeared on long tracks zoomed in), with more detail when zoomed in.
 - **Undo and redo** (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) now also cover the lyrics: lines moved or stretched, words re-timed, a line's words changed.
 - **Detect again** (↻ by the notes): the melody is heard again in the singer's voice, and the key worked out again; undo brings back what you had.

@@ -1253,5 +1253,8 @@
  "Detect the melody again?": "メロディーをもう一度検出しますか？",
  "Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.": "音符の変更は声から聞き取った内容に置き換わります。元に戻すで戻せます。",
  "Detect again": "もう一度検出",
- "Melody detected again: {n} notes.": "メロディーを再検出しました：{n} 音"
+ "Melody detected again: {n} notes.": "メロディーを再検出しました：{n} 音",
+ "Preview": "プレビュー",
+ "Watch the video with the lyrics, to check their timing (V)": "歌詞付きで動画を見てタイミングを確認 (V)",
+ "Drag to resize; double-click for the usual size": "ドラッグでサイズ変更、ダブルクリックで元のサイズ"
 }

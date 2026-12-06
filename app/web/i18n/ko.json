@@ -1253,5 +1253,8 @@
  "Detect the melody again?": "멜로디를 다시 감지할까요?",
  "Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.": "음표 변경 내용이 목소리에서 들린 것으로 바뀝니다. 실행 취소로 되돌릴 수 있습니다.",
  "Detect again": "다시 감지",
- "Melody detected again: {n} notes.": "멜로디를 다시 감지했습니다: 음표 {n}개"
+ "Melody detected again: {n} notes.": "멜로디를 다시 감지했습니다: 음표 {n}개",
+ "Preview": "미리보기",
+ "Watch the video with the lyrics, to check their timing (V)": "가사와 함께 영상을 보며 타이밍 확인 (V)",
+ "Drag to resize; double-click for the usual size": "드래그해 크기 조정, 더블클릭하면 기본 크기"
 }
