@@ -1278,5 +1278,8 @@
  "Choose what to analyze again.": "다시 분석할 항목을 고르세요.",
  "Wait until it's done, then try again.": "끝날 때까지 기다린 뒤 다시 시도하세요.",
  "This song has no lyrics yet: start it over instead.": "이 곡에는 아직 가사가 없습니다. 처음부터 다시 하세요.",
- "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "곡 하나를 다시 만들려면(타이밍, 멜로디, 번역… 또는 전부) 메뉴의 곡 다시 분석을 사용하세요."
+ "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "곡 하나를 다시 만들려면(타이밍, 멜로디, 번역… 또는 전부) 메뉴의 곡 다시 분석을 사용하세요.",
+ "Choose one.": "하나를 고르세요.",
+ "Makes a deck here with these words (and marks nothing as known).": "이 단어들로 여기에 덱을 만듭니다(아는 단어로 표시하지 않음).",
+ "Only marks these words as known here: no deck is made.": "이 단어들을 아는 단어로만 표시하고 덱은 만들지 않습니다."
 }

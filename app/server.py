@@ -3369,6 +3369,8 @@ class Api:
         try:
             a.ensure_model()
             target = deck.get("anki_deck") or anki_deck_name(deck["name"])
+            if target.startswith("Lyricards::"):
+                target = self._anki_rename_deck(a, target, "Kashimochi::" + target[len("Lyricards::"):])
             a("createDeck", deck=target)
             self.store.x("UPDATE decks SET anki_deck = ? WHERE id = ?", (target, id))
             notes = self.deck_notes(id)
@@ -3403,8 +3405,8 @@ class Api:
                 image = a.store_media(vid.FRAMES / n["image"]) if n.get("image") and (vid.FRAMES / n["image"]).exists() else ""
                 fields = note_fields(n, [c["kind"] for c in n["cards"] if c["suspended"] != 2], audio, song_label(n), image)
                 try:
-                    nid = a("addNote", note={"deckName": target, "modelName": "Lyricards", "fields": fields,
-                                             "tags": ["lyricards"] + (n.get("tags") or "").split(),
+                    nid = a("addNote", note={"deckName": target, "modelName": a.model, "fields": fields,
+                                             "tags": ["kashimochi"] + (n.get("tags") or "").split(),
                                              "options": {"allowDuplicate": False}})
                 except RuntimeError as e:
                     if "duplicate" not in str(e).lower():
@@ -3418,6 +3420,30 @@ class Api:
             return {"sent": sent, "updated": updated, "pulled": pulled, "known": known, "deck": target}
         except (ConnectionError, RuntimeError) as e:
             raise UserError(str(e))
+
+    def _anki_rename_deck(self, a, old, new):
+        """A deck synced under the former name (Lyricards::…) moved to Kashimochi::…, with its cards and their
+        reviews; the old deck (and the Lyricards parent, once empty) removed. On any trouble, the old one stays used."""
+        try:
+            a("createDeck", deck=new)
+            cids = a("findCards", query=f'"deck:{old}" -"deck:{old}::*"')
+            if cids:
+                a("changeDeck", cards=cids, deck=new)
+                nids = list({c["note"] for c in a("cardsInfo", cards=cids)})
+                try:
+                    a("replaceTags", notes=nids, tag_to_replace="lyricards", replace_with_tag="kashimochi")
+                except RuntimeError:
+                    pass
+            names = a("deckNames")
+            if not a("findCards", query=f'"deck:{old}"') and not any(d.startswith(old + "::") for d in names):
+                a("deleteDecks", decks=[old], cardsToo=True)
+            names = a("deckNames")
+            if "Lyricards" in names and not any(d.startswith("Lyricards::") for d in names) and not a("findCards", query='"deck:Lyricards"'):
+                a("deleteDecks", decks=["Lyricards"], cardsToo=True)
+            return new
+        except RuntimeError as e:
+            print("anki: couldn't move the deck to its new name:", e)
+            return old
 
     def _anki_known(self, a, query, lang, field):
         days = int(self.settings.get("anki_known_days") or 21)

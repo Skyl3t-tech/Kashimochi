@@ -1526,12 +1526,17 @@ function fromAnkiSheet(ankiDecks) {
     lang = info.lang || 'ko'; model = info.models[0];
     $('#ab', sh.el).innerHTML = `${info.models.length > 1 ? `<div class="field" style="margin-top:12px"><label>Note type</label><select class="input" id="mdl">${info.models.map((m, i) => `<option value="${i}">${esc(m.name)} (${m.count})</option>`).join('')}</select></div>` : ''}
       <div id="map"></div><div class="field" style="margin-top:14px"><label>Language</label>${langChips(lang, false, 'al')}</div>
-      <div class="field" style="margin-top:14px"><label>What to do</label><div class="seg" id="mode"><button class="on" data-m="known">Mark as known only</button><button data-m="cards">Copy into a deck here</button></div></div>
-      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Go</button></div>`;
+      <div class="field" style="margin-top:14px"><label>What to do</label><div class="seg" id="mode"><button data-m="cards">Copy into a deck here</button><button data-m="known">Mark as known only</button></div>
+        <div class="d faint" id="mode-d" style="margin-top:6px">Choose one.</div></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok" disabled>Go</button></div>`;
     hydrate($('#ab', sh.el));
     $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
     bindChips(sh.el, '.al .chip', b => lang = b.dataset.lang);
-    $$('#mode button', sh.el).forEach(b => b.onclick = () => $$('#mode button', sh.el).forEach(x => x.classList.toggle('on', x === b)));
+    $$('#mode button', sh.el).forEach(b => b.onclick = () => {
+      $$('#mode button', sh.el).forEach(x => x.classList.toggle('on', x === b));
+      $('#mode-d', sh.el).textContent = tr(b.dataset.m === 'cards' ? 'Makes a deck here with these words (and marks nothing as known).' : 'Only marks these words as known here: no deck is made.');
+      $('#ok', sh.el).disabled = false;
+    });
     getMap = mappingForm(model, $('#map', sh.el));
     $('#mdl', sh.el) && ($('#mdl', sh.el).onchange = ev => { model = info.models[+ev.target.value]; getMap = mappingForm(model, $('#map', sh.el)); });
     $('#ok', sh.el).onclick = async () => {

@@ -1278,5 +1278,8 @@
  "Choose what to analyze again.": "請選擇要重新分析的內容。",
  "Wait until it's done, then try again.": "請等它完成後再試。",
  "This song has no lyrics yet: start it over instead.": "這首歌還沒有歌詞：請從頭開始。",
- "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "要重做一首歌（時間、旋律、翻譯……或全部），請使用其選單中的「重新分析歌曲」。"
+ "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "要重做一首歌（時間、旋律、翻譯……或全部），請使用其選單中的「重新分析歌曲」。",
+ "Choose one.": "請選擇一項。",
+ "Makes a deck here with these words (and marks nothing as known).": "用這些詞在這裡建立卡組（不標記為已掌握）。",
+ "Only marks these words as known here: no deck is made.": "只把這些詞標記為已掌握，不建立卡組。"
 }

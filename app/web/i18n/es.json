@@ -1278,5 +1278,8 @@
  "Choose what to analyze again.": "Elige qué volver a analizar.",
  "Wait until it's done, then try again.": "Espera a que termine y vuelve a intentarlo.",
  "This song has no lyrics yet: start it over instead.": "Esta canción aún no tiene letra: empiézala de cero.",
- "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "Para rehacer una canción (su sincronización, melodía, traducción… o todo), usa Reanalizar la canción en su menú."
+ "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "Para rehacer una canción (su sincronización, melodía, traducción… o todo), usa Reanalizar la canción en su menú.",
+ "Choose one.": "Elige una opción.",
+ "Makes a deck here with these words (and marks nothing as known).": "Crea aquí un mazo con estas palabras (sin marcar nada como conocido).",
+ "Only marks these words as known here: no deck is made.": "Solo marca estas palabras como conocidas aquí: no se crea ningún mazo."
 }

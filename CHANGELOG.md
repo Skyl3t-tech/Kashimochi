@@ -76,6 +76,8 @@ The text under each version is what goes in the GitHub release notes, and what t
 **Anki**
 - Decks (.apkg) are now read with Anki's own engine: files from any Anki version, with their media, without the "export again with 'Support older Anki versions'" step.
 - Exported decks keep your progress: cards you've already reviewed here arrive in Anki as review cards with their FSRS memory and next date (instead of as new cards); suspended cards stay suspended.
+- Anki sync uses the new name: decks go under "Kashimochi::" (decks synced before are moved there with their cards and reviews, and the empty "Lyricards" deck removed), new notes are tagged "kashimochi", and new collections get a "Kashimochi" note type.
+- Bring words from Anki: you now choose between "Copy into a deck here" and "Mark as known only" (nothing is picked for you).
 
 **Re-analyze song** (was Start over)
 - Opens a window to choose what to make again: lyric timing, melody/tempo/key, words, translation, karaoke version, or everything (the former Start over).

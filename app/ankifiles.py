@@ -13,7 +13,8 @@ from pathlib import Path
 FIELDS = ["Word", "Reading", "Meaning", "PartOfSpeech", "Example", "ExampleReading", "Cloze", "Audio", "Song",
           "LyricardsId", "CardRecognition", "CardProduction", "CardListening", "CardCloze", "Image", "Translation",
           "CardSentence", "CardScene"]
-MODEL_NAME = "Lyricards"
+MODEL_NAME = "Kashimochi"
+OLD_MODEL_NAME = "Lyricards"  # the note type made before the new name: still used if it's there (rename it in Anki to switch)
 MODEL_ID = 1795800000017
 CSS = """.card{font-family:"Segoe UI","Malgun Gothic","Yu Gothic UI","Microsoft YaHei UI",sans-serif;font-size:22px;
 text-align:center;color:#1b1b1f;background:#f6f6f9;padding:24px}
@@ -329,6 +330,7 @@ def guess_mapping(fields):
 class AnkiConnect:
     def __init__(self, url="http://127.0.0.1:8765"):
         self.url = url
+        self.model = MODEL_NAME
 
     def __call__(self, action, _timeout=30, **params):
         body = json.dumps({"action": action, "version": 6, "params": params}).encode()
@@ -346,38 +348,40 @@ class AnkiConnect:
         return res["result"]
 
     def ensure_model(self):
-        if MODEL_NAME in self("modelNames"):
-            have = self("modelFieldNames", modelName=MODEL_NAME)
+        names = self("modelNames")
+        self.model = MODEL_NAME if MODEL_NAME in names or OLD_MODEL_NAME not in names else OLD_MODEL_NAME
+        if self.model in names:
+            have = self("modelFieldNames", modelName=self.model)
             for f in FIELDS:
                 if f not in have:
-                    self("modelFieldAdd", modelName=MODEL_NAME, fieldName=f, index=len(have))
+                    self("modelFieldAdd", modelName=self.model, fieldName=f, index=len(have))
                     have.append(f)
             self.ensure_templates()
             return
-        self("createModel", modelName=MODEL_NAME, inOrderFields=FIELDS, css=CSS, isCloze=False,
+        self("createModel", modelName=self.model, inOrderFields=FIELDS, css=CSS, isCloze=False,
              cardTemplates=[{"Name": n, "Front": q, "Back": "{{FrontSide}}" + BACK} for n, q in TEMPLATES])
         return
 
     def ensure_templates(self):
         """Card types added in later versions (sentence and scene cards)."""
-        have = set(self("modelTemplates", modelName=MODEL_NAME))
+        have = set(self("modelTemplates", modelName=self.model))
         for n, q in TEMPLATES:
             if n not in have:
                 try:
-                    self("modelTemplateAdd", modelName=MODEL_NAME, template={"Name": n, "Front": q, "Back": "{{FrontSide}}" + BACK})
+                    self("modelTemplateAdd", modelName=self.model, template={"Name": n, "Front": q, "Back": "{{FrontSide}}" + BACK})
                 except RuntimeError:
                     pass
         try:
-            self("updateModelStyling", model={"name": MODEL_NAME, "css": CSS})
+            self("updateModelStyling", model={"name": self.model, "css": CSS})
         except RuntimeError:
             pass
 
     def store_media(self, path):
-        name = "lyricards_" + Path(path).name
+        name = "kashimochi_" + Path(path).name
         data = base64.b64encode(Path(path).read_bytes()).decode()
         self("storeMediaFile", filename=name, data=data)
         return name
 
 
 def anki_deck_name(name):
-    return f"Lyricards::{name}"
+    return f"Kashimochi::{name}"
