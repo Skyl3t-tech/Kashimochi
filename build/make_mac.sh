@@ -48,11 +48,19 @@ else
   "${PIP[@]}" install --no-warn-script-location -r requirements.txt "onnxruntime==1.19.2" "av==14.0.1"
   SP="$DL/python/lib/python3.12/site-packages"
   "${PIP[@]}" freeze --all | grep -v -E '^(pip|setuptools|wheel)==' > "$DL/frozen.txt"
+  # each package into its own folder, then merged: pip --target --upgrade replaces whole top folders, so packages
+  # sharing one (PyObjCTools is in pyobjc-core and in the framework packages) would wipe each other's files
+  mkdir -p "$DL/old-wheels"
   while IFS= read -r req; do
-    "${PIP[@]}" install --quiet --no-deps --upgrade --only-binary=:all: --platform "macosx_${MIN%%.*}_0_$ARCH" \
-      --python-version 3.12 --implementation cp --target "$DL/old-wheels" "$req" 2>/dev/null \
-      || echo "  $req: no macOS ${MIN} wheel (kept as installed)"
+    rm -rf "$DL/one-wheel"
+    if "${PIP[@]}" install --quiet --no-deps --only-binary=:all: --platform "macosx_${MIN%%.*}_0_$ARCH" \
+      --python-version 3.12 --implementation cp --target "$DL/one-wheel" "$req" 2>/dev/null; then
+      cp -R "$DL/one-wheel/." "$DL/old-wheels/"
+    else
+      echo "  $req: no macOS ${MIN} wheel (kept as installed)"
+    fi
   done < "$DL/frozen.txt"
+  rm -rf "$DL/one-wheel"
   # swap in what was found: remove the installed copy of each of those packages, then copy the macOS 12 one
   for di in "$DL/old-wheels"/*.dist-info; do
     name=$(sed -n 's/^Name: //p' "$di/METADATA" | head -1)
@@ -101,7 +109,7 @@ done < <(find "$C" -type f \( -perm -u+x -o -name "*.so" -o -name "*.dylib" \) -
 if [ "$TOO_NEW" = 1 ]; then echo "Some parts need a newer macOS than $MIN (listed above)"; [ "$FLAVOUR" = main ] || exit 1; fi
 
 # 5. Check it starts: the packages load with the bundled Python
-"$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy, anki.collection; print('packages ok')"
+"$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy, anki.collection, PyObjCTools.KeyValueCoding, AppKit, WebKit, webview.platforms.cocoa; print('packages ok')"
 "$C/Resources/tools/ffmpeg" -version | head -1
 "$C/Resources/tools/yt-dlp" --version
 # the three languages: word splitting and dictionary lookups
