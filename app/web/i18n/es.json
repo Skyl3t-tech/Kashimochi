@@ -1373,5 +1373,7 @@
  "From now on, meanings, translations and new cards are in {x}.": "A partir de ahora, los significados, las traducciones y las tarjetas nuevas están en {x}.",
  "Pick the languages you're learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.": "Elige los idiomas que estás aprendiendo y tu nivel en cada uno: las palabras destacadas se eligen para ese nivel. Puedes cambiarlo todo cuando quieras en Ajustes.",
  "Meanings, translations and cards are written in this language.": "Los significados, las traducciones y las tarjetas se escriben en este idioma.",
- "My languages": "Mis idiomas"
+ "My languages": "Mis idiomas",
+ "Move up": "Subir",
+ "Move down": "Bajar"
 }

@@ -348,7 +348,7 @@
  "Stop": "Arrêter",
  "Stopped": "Arrêtée",
  "Stopping…": "Arrêt…",
- "Strength": "Solidité",
+ "Strength": "Maîtrise",
  "Study calendar": "Calendrier d'étude",
  "Subtitles ({x})": "Sous-titres ({x})",
  "Suggest names": "Suggérer les noms",
@@ -953,7 +953,7 @@
  "One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.": "Un fichier avec votre liste de chansons, paroles, paquets et cartes, playlists, réglages, pochettes et prises, enregistré dans le dossier d'export.",
  "Only songs added from a link can start over.": "Seules les chansons ajoutées depuis un lien peuvent recommencer à zéro.",
  "Other keys of the karaoke versions, made ahead so changing key is instant": "Autres tonalités des versions karaoké, préparées à l'avance pour changer de tonalité instantanément",
- "Pick a song for me": "Choisis une chanson pour moi",
+ "Pick a song for me": "Choisir une chanson pour moi",
  "Pitch lane": "Ligne de hauteur",
  "Play or pause": "Lecture ou pause",
  "Prepared keys": "Tonalités préparées",
@@ -976,7 +976,7 @@
  "Start this song over?": "Recommencer cette chanson à zéro ?",
  "Starting over…": "Redémarrage à zéro…",
  "Storage": "Stockage",
- "Surprise me": "Surprends-moi",
+ "Surprise me": "Surprenez-moi",
  "Takes and mixes": "Prises et mixages",
  "The backup is saved.": "La sauvegarde est enregistrée.",
  "The file didn't arrive.": "Le fichier n'est pas arrivé.",
@@ -1373,5 +1373,7 @@
  "From now on, meanings, translations and new cards are in {x}.": "Désormais, les sens, les traductions et les nouvelles cartes sont en {x}.",
  "Pick the languages you're learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.": "Choisissez les langues que vous apprenez et votre niveau dans chacune : les mots marquants sont choisis pour ce niveau. Vous pouvez tout changer à tout moment dans les Réglages.",
  "Meanings, translations and cards are written in this language.": "Les sens, les traductions et les cartes sont écrits dans cette langue.",
- "My languages": "Mes langues"
+ "My languages": "Mes langues",
+ "Move up": "Monter",
+ "Move down": "Descendre"
 }

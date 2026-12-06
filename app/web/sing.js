@@ -1078,7 +1078,7 @@ async function pageQueue() {
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
         <div style="flex:1;min-width:0"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div></div>
         ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
-        <button class="icon-btn" data-up title="Earlier" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Later" ${i < q.length - 1 ? '' : 'disabled'}>↓</button>
+        <button class="icon-btn" data-up title="Move up" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Move down" ${i < q.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove">${icon('close', 16)}</button></div>`; }).join('')}</div>`
       : `<div class="card empty"><div class="big">🎤</div>The queue is empty. In Sing, open a song's menu (⋯ or right-click) and choose Add to the queue.</div>`}
   </div>`;
@@ -1251,7 +1251,7 @@ async function pagePlaylist({ id }) {
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
         <div style="flex:1;min-width:0;cursor:pointer" data-sing><b class="notr">${nmH(s)}</b><div class="faint notr">${[nmH(s, 'artist'), esc((s.tags || []).join(', '))].filter(Boolean).join(' · ')}</div></div>
         ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
-        <button class="icon-btn" data-up title="Earlier" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Later" ${i < ids.length - 1 ? '' : 'disabled'}>↓</button>
+        <button class="icon-btn" data-up title="Move up" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Move down" ${i < ids.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove from the playlist">${icon('close', 16)}</button></div>`; }).join('')}</div>`
       : `<div class="card empty"><div class="big">🎶</div>This playlist is empty. Add songs with the button above.</div>`}
   </div>`;
