@@ -1,0 +1,44 @@
+# Guide voice (1.8): a listening test of Seed-VC singing voice conversion on VocalSet singers, next to the usual
+# pitch shift, attached to the "guide-voice-demo" release. Run by hand.
+name: Guide voice demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [build/guidevoice/demo.py, .github/workflows/guidevoice.yml]
+permissions:
+  contents: write
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip > /dev/null
+          git clone --depth 1 https://github.com/Plachtaa/seed-vc seedvc
+          pip install --quiet torch==2.4.0 torchaudio==2.4.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "numpy<2" scipy==1.13.1 librosa==0.10.2 "huggingface-hub>=0.28.1" munch==4.0.0 einops==0.8.0 \
+            transformers==4.46.3 soundfile pydub hydra-core pyyaml descript-audio-codec==1.0.0
+      - name: VocalSet (CC BY 4.0)
+        run: |
+          curl -sSL -o vocalset.zip "https://zenodo.org/records/1442513/files/VocalSet11.zip?download=1"
+          unzip -q vocalset.zip -d vocalset && rm vocalset.zip
+          find vocalset -maxdepth 3 -type d | head -30
+      - name: Listening test
+        run: python build/guidevoice/demo.py vocalset seedvc out
+      - name: Attach to the "guide-voice-demo" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: guide-voice-demo
+          name: Guide voice demo (1.8 listening test)
+          body: "Seed-VC (GPL-3.0) singing voice conversion on VocalSet singers (CC BY 4.0, Wilkins et al. 2018): originals, the 1.7 pitch shift, and the guide voice, in the original key and ±3 semitones. Not an app release."
+          prerelease: true
+          make_latest: false
+          files: |
+            out/*.mp3
+            out/demo.json
