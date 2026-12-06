@@ -174,7 +174,9 @@ async function loadNotes() {
 }
 
 // ---------- undo / redo: the clips and lanes, sections and outro, and the melody ----------
-function stateNow() { return JSON.stringify({ proj: ST.proj, sections: ST.meta.sections, outro: ST.meta.outro, notes: ST.notes, tempos: ST.meta.tempos, beat0: ST.meta.beat0 }); }
+// the lyric lines as undo sees them: their text, times, and words timed by hand
+const linesNow = () => ST.song.lines.map(l => ({ idx: l.idx, text: l.text, start: l.start, end: l.end, words: l.kt_hand ? wordSpans(l) : null }));
+function stateNow() { return JSON.stringify({ proj: ST.proj, sections: ST.meta.sections, outro: ST.meta.outro, notes: ST.notes, tempos: ST.meta.tempos, beat0: ST.meta.beat0, lines: linesNow() }); }
 function snapshot() { ST.undo.push(stateNow()); if (ST.undo.length > 60) ST.undo.shift(); ST.redo = []; undoButtons(); }
 function undoButtons() { const u = $('#st-undo'), r = $('#st-redo'); if (u) u.disabled = !ST.undo?.length; if (r) r.disabled = !ST.redo?.length; }
 function restore(json) {
@@ -184,7 +186,25 @@ function restore(json) {
   saveMeta({ sections: ST.meta.sections, outro: ST.meta.outro, tempos: ST.meta.tempos, beat0: ST.meta.beat0 });
   if (JSON.stringify(ST.notes) !== notesBefore) saveNotes();
   ST.selClip = null; ST.selNotes = new Set();
+  if (x.lines) restoreLines(x.lines);
   drawStudio(); studioRefresh(); loadBuffers();
+}
+// lines whose words, times or hand-timed words differ from the saved state are put back as they were
+async function restoreLines(saved) {
+  const now = new Map(linesNow().map(l => [l.idx, l])), times = [], texts = [], words = [];
+  for (const w of saved) {
+    const c = now.get(w.idx); if (!c) continue;
+    if (c.text !== w.text) texts.push(w);
+    if (w.start != null && (c.start !== w.start || c.end !== w.end)) times.push({ idx: w.idx, start: w.start, end: w.end });
+    if (JSON.stringify(c.words) !== JSON.stringify(w.words)) words.push(w);
+  }
+  if (!times.length && !texts.length && !words.length) return;
+  try {  // the words first (they can reset the timing), then the times, then the words timed by hand
+    for (const w of texts) await api('edit_line', { id: ST.id, idx: w.idx, text: w.text });
+    if (times.length) await api('set_line_times', { id: ST.id, changes: times });
+    for (const w of words) await api('set_word_times', { id: ST.id, idx: w.idx, words: w.words });
+  } catch (e) { toast(e.message, 'bad'); }
+  refreshLines();
 }
 function stUndo() { if (!ST.undo.length) return; ST.redo.push(stateNow()); restore(ST.undo.pop()); undoButtons(); }
 function stRedo() { if (!ST.redo.length) return; ST.undo.push(stateNow()); restore(ST.redo.pop()); undoButtons(); }
@@ -939,7 +959,7 @@ function bindTimeline() {
       const o = { x: e.clientX, s: l.start, e: l.end, kt: JSON.stringify(l.kt || []) }; let moved = false;
       el.setPointerCapture(e.pointerId);
       el.onpointermove = ev => {
-        const dt = (ev.clientX - o.x) / ST.pps; if (Math.abs(ev.clientX - o.x) > 3) moved = true; if (!moved) return;
+        const dt = (ev.clientX - o.x) / ST.pps; if (!moved && Math.abs(ev.clientX - o.x) > 3) { moved = true; snapshot(); } if (!moved) return;
         if (mode === 'move') { const s2 = snap(o.s + dt, 2, ev.altKey); l.start = s2; l.end = s2 + (o.e - o.s); }
         else if (mode === 'l') l.start = Math.min(o.e - 0.2, snap(o.s + dt, 2, ev.altKey));
         else l.end = Math.max(o.s + 0.2, snap(o.e + dt, 2, ev.altKey));
@@ -955,6 +975,7 @@ function bindTimeline() {
     };
     el.ondblclick = async () => {
       const t = await askText(tr('The words of this line'), l.text); if (t == null || t === l.text) return;
+      snapshot();
       try { const r = await api('edit_line', { id: ST.id, idx: l.idx, text: t }); Object.assign(l, r); await refreshLines(); } catch (err) { toast(err.message, 'bad'); }
     };
   });
@@ -967,7 +988,7 @@ function lineMenu(l, e) {
   menu({ x: e.clientX, y: e.clientY }, [
     { label: tr('Jump here'), icon: 'play', run: () => studioSeek(l.start, true) },
     { label: tr('Change the words…'), icon: 'edit', run: () => $(`.st-line[data-idx="${l.idx}"]`)?.dispatchEvent(new MouseEvent('dblclick')) },
-    ...(l.kt_hand ? [{ label: tr('Words back to automatic timing'), icon: 'undo', run: async () => { await api('set_word_times', { id: ST.id, idx: l.idx, words: null }); refreshLines(); } }] : [])]);
+    ...(l.kt_hand ? [{ label: tr('Words back to automatic timing'), icon: 'undo', run: async () => { snapshot(); await api('set_word_times', { id: ST.id, idx: l.idx, words: null }); refreshLines(); } }] : [])]);
 }
 
 // ---------- the words of each line: when each one is sung (the karaoke fill) ----------
@@ -990,7 +1011,7 @@ function bindWords() {
       const o = { x: e.clientX, a: w[0], b: w[1] }; let moved = false;
       el.setPointerCapture(e.pointerId);
       el.onpointermove = ev => {
-        const dt = (ev.clientX - o.x) / ST.pps; if (Math.abs(ev.clientX - o.x) > 2) moved = true; if (!moved) return;
+        const dt = (ev.clientX - o.x) / ST.pps; if (!moved && Math.abs(ev.clientX - o.x) > 2) { moved = true; snapshot(); } if (!moved) return;
         if (mode === 'move') { const d = Math.max(lo - o.a, Math.min(hi - o.b, dt)); w[0] = o.a + d; w[1] = o.b + d; }
         else if (mode === 'l') w[0] = Math.max(lo, Math.min(o.b - 0.03, o.a + dt));
         else w[1] = Math.min(hi, Math.max(o.a + 0.03, o.b + dt));
