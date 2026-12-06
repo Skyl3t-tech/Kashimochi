@@ -1,16 +1,26 @@
 # Builds the Windows installer and the Mac apps (Apple Silicon macOS 14+, Apple Silicon macOS 12-13, Intel macOS 12+). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
-# both to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact).
+# both to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact; with "release",
+# it's attached to that release too; with "only", just those builds are made, e.g. "legacy intel").
 # The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip), uploaded once.
 name: Build installer
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Attach the files to this release (a tag like v1.6.0); empty: keep them as artifacts only"
+        required: false
+        default: ""
+      only:
+        description: "Only these builds (windows main legacy intel); empty: all"
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
   windows:
-    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    if: (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')) && (github.event_name == 'release' || inputs.only == '' || contains(inputs.only, 'windows'))
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,10 +46,10 @@ jobs:
           name: Kashimochi-Setup
           path: build/Kashimochi-Setup.exe
       - name: Attach to the release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.release != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name }}
+          tag_name: ${{ github.event.release.tag_name || inputs.release }}
           files: build/Kashimochi-Setup.exe
 
   mac:
@@ -58,32 +68,37 @@ jobs:
             runner: macos-15-intel
             dmg: Kashimochi-mac-intel.dmg
     runs-on: ${{ matrix.runner }}
+    env:
+      RUN: ${{ github.event_name == 'release' || inputs.only == '' || contains(inputs.only, matrix.flavour) }}
     steps:
       - uses: actions/checkout@v4
       - name: Get the dictionaries
+        if: env.RUN == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p build/downloads
           gh release download dicts --pattern lyricards-dicts.zip --dir build/downloads
       - name: Build
+        if: env.RUN == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash build/make_mac.sh ${{ matrix.flavour }}
       - uses: actions/upload-artifact@v4
+        if: env.RUN == 'true'
         with:
           name: Kashimochi-mac-${{ matrix.flavour }}
           path: build/${{ matrix.dmg }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && env.RUN == 'true'
         with:
           name: mac-screenshot-${{ matrix.flavour }}
           path: build/mac-screenshot.png
           if-no-files-found: ignore
       - name: Attach to the release
-        if: github.event_name == 'release'
+        if: env.RUN == 'true' && (github.event_name == 'release' || inputs.release != '')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name }}
+          tag_name: ${{ github.event.release.tag_name || inputs.release }}
           files: build/${{ matrix.dmg }}
