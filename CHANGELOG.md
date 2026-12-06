@@ -14,6 +14,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **Speed per language** (Settings › Lyrics): songs and clips in a language start at the speed you set for it (95 % to 70 %, keeping the key).
 
+**Fixes**
+- Deleting a large deck no longer slows the app down: it's deleted in the background, a few hundred words at a time, and its card on the Decks page shows the progress until it's gone.
+- Large decks are faster to open, count and review (the library now has lookups by deck, word and card).
+
 ## 1.6.0
 
 **A mochi look**

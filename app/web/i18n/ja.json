@@ -1300,5 +1300,8 @@
  "Name, e.g. Practice": "名前（例：練習）",
  "Delete “{n}”": "「{n}」を削除",
  "Dim the video": "動画を暗くする",
- "The speed its songs and clips start at": "この言語の曲とクリップの再生速度"
+ "The speed its songs and clips start at": "この言語の曲とクリップの再生速度",
+ "Deleting…": "削除中…",
+ "Deleting the deck… You can keep using the app meanwhile.": "デッキを削除しています…その間もアプリを使えます。",
+ "“{n}” is deleted.": "「{n}」を削除しました。"
 }

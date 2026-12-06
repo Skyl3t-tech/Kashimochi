@@ -987,3 +987,4 @@ body.studio-full .st-heads { width: 380px; }
 .vlook-pop .lk-profs { display: flex; flex-wrap: wrap; gap: 6px; }
 .vlook-pop .lk-profs .chip { padding: 4px 10px; font-size: 12.5px; }
 #vv, #vbox .sing-bg { transition: filter .25s; }
+.deck-del { opacity: .7; cursor: progress; }

@@ -1470,7 +1470,10 @@ async function pageDecks() {
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
     <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd">${icon('plus', 18)} New deck</button></div></div>
-    ${decks.length ? `<div class="grid cols-3">${decks.map(d => `<div class="card" style="cursor:pointer" data-d="${d.id}">
+    ${decks.length ? `<div class="grid cols-3">${decks.map(d => d.deleting != null ? `<div class="card deck-del" data-del="${d.id}">
+      <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span></div>
+      <h2 style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${tr('Deleting…')} <span class="mono" data-delv>${Math.round(d.deleting * 100)}%</span></div>
+      <div class="meter" style="margin-top:18px"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span><span class="spacer"></span>${d.anki_deck ? `<span class="tag accent">${icon('sync', 13)} Anki</span>` : ''}</div>
       <h2 style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
       <div class="row" style="margin-top:18px"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
@@ -1604,7 +1607,7 @@ async function pageDeck({ id }) {
   };
   $('#dmore').onclick = e => menu(e.currentTarget, [
     { icon: 'edit', label: 'Rename', run: async () => { const n = prompt('Deck name', d.name); if (n) { await call('update_deck', { id, name: n }); pageDeck({ id }); } } },
-    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: async () => { if (await confirmSheet('Delete this deck?', `${plural(d.notes, 'word')} and their review history are removed. This can't be undone.`, 'Delete', true)) { await call('delete_deck', { id }); go('decks'); } } }]);
+    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: async () => { if (await confirmSheet('Delete this deck?', `${plural(d.notes, 'word')} and their review history are removed. This can't be undone.`, 'Delete', true)) { await call('delete_deck', { id }); toast(tr('Deleting the deck… You can keep using the app meanwhile.')); go('decks'); } } }]);
   $$('#kinds .chip').forEach(c => c.onclick = async () => {
     c.classList.toggle('on');
     const kinds = $$('#kinds .chip.on').map(x => x.dataset.k);
@@ -2055,6 +2058,14 @@ function resetSong(s, after) {
     if (parts.includes('words') && S.page === 'song' && S.song?.song?.id === s.id) go('song', { id: s.id });
   };
 }
+// a deck being deleted: its card on the Decks page fills up, then goes
+S.listeners.deck_delete = [m => {
+  if (m.error) return toast(m.error, 'bad');
+  if (m.done) { toast(tr('“{n}” is deleted.').replace('{n}', m.name || '')); if (S.page === 'decks') pageDecks(); return; }
+  const c = $(`[data-del="${m.id}"]`); if (!c) return;
+  $('[data-delbar]', c).style.width = (m.progress * 100) + '%';
+  $('[data-delv]', c).textContent = Math.round(m.progress * 100) + '%';
+}];
 S.listeners.reanalyze = [m => {
   if (m.error) return toast(m.error, 'bad');
   const done = { timing: 'The lyric timing is done.', melody: 'The melody, tempo and key are done.', translation: 'The translation is done.' }[m.part];

@@ -1300,5 +1300,8 @@
  "Name, e.g. Practice": "名稱，例如：練習",
  "Delete “{n}”": "刪除「{n}」",
  "Dim the video": "調暗影片",
- "The speed its songs and clips start at": "該語言歌曲和片段的起始速度"
+ "The speed its songs and clips start at": "該語言歌曲和片段的起始速度",
+ "Deleting…": "正在刪除…",
+ "Deleting the deck… You can keep using the app meanwhile.": "正在刪除卡組……期間可以繼續使用應用程式。",
+ "“{n}” is deleted.": "「{n}」已刪除。"
 }

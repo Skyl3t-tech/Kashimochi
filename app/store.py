@@ -86,6 +86,10 @@ class Store:
             CREATE TABLE IF NOT EXISTS translations(song_id TEXT PRIMARY KEY, cues TEXT, label TEXT);
             CREATE TABLE IF NOT EXISTS mt(target TEXT, src TEXT, text TEXT, PRIMARY KEY(target, src));
             CREATE TABLE IF NOT EXISTS collections(name TEXT PRIMARY KEY, url TEXT, created REAL);
+            -- lookups by deck, note and card: without them, large decks (thousands of words) are slow to count and delete
+            CREATE INDEX IF NOT EXISTS notes_deck ON notes(deck_id);
+            CREATE INDEX IF NOT EXISTS cards_note ON cards(note_id);
+            CREATE INDEX IF NOT EXISTS reviews_card ON reviews(card_id);
         """)
         self.db.commit()
 
@@ -102,6 +106,17 @@ class Store:
             cur = self.db.execute(sql, args)
             self.db.commit()
             return cur.lastrowid
+
+    def delete_notes(self, ids):
+        """Some notes, their cards and their review history, in one go."""
+        if not ids:
+            return
+        marks = ",".join("?" * len(ids))
+        with self.lock:
+            self.db.execute(f"DELETE FROM reviews WHERE card_id IN (SELECT id FROM cards WHERE note_id IN ({marks}))", ids)
+            self.db.execute(f"DELETE FROM cards WHERE note_id IN ({marks})", ids)
+            self.db.execute(f"DELETE FROM notes WHERE id IN ({marks})", ids)
+            self.db.commit()
 
     def many(self, sql, rows):
         with self.lock:

@@ -1300,5 +1300,8 @@
  "Name, e.g. Practice": "Nom, ex. Entraînement",
  "Delete “{n}”": "Supprimer « {n} »",
  "Dim the video": "Assombrir la vidéo",
- "The speed its songs and clips start at": "La vitesse de départ de ses chansons et extraits"
+ "The speed its songs and clips start at": "La vitesse de départ de ses chansons et extraits",
+ "Deleting…": "Suppression…",
+ "Deleting the deck… You can keep using the app meanwhile.": "Suppression du paquet… Vous pouvez continuer à utiliser l'app en attendant.",
+ "“{n}” is deleted.": "« {n} » est supprimé."
 }

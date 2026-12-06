@@ -2806,6 +2806,9 @@ class Api:
         rows = self.store.q("SELECT * FROM decks ORDER BY name COLLATE NOCASE")
         for d in rows:
             d["kinds"] = json.loads(d["kinds"] or "[]")
+            if d["id"] in getattr(self, "deleting", {}):
+                d.update(deleting=self.deleting[d["id"]], notes=0, due=0, new=0)
+                continue
             d["notes"] = self.store.one("SELECT COUNT(*) n FROM notes WHERE deck_id = ?", (d["id"],))["n"]
             d["due"] = self.store.one("SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ? "
                                       "AND c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps > 0 AND c.due <= ?", (d["id"], now))["n"]
@@ -2835,11 +2838,36 @@ class Api:
         return True
 
     def delete_deck(self, id):
-        for n in self.store.q("SELECT id FROM notes WHERE deck_id = ?", (id,)):
-            self.store.x("DELETE FROM cards WHERE note_id = ?", (n["id"],))
-        self.store.x("DELETE FROM notes WHERE deck_id = ?", (id,))
-        self.store.x("DELETE FROM decks WHERE id = ?", (id,))
-        self.events.emit("decks")
+        """Deletes a deck in the background, a few hundred words at a time (the rest of the app keeps working
+        meanwhile), with "deck_delete" events for its progress. The deck shows as being deleted until it's gone."""
+        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
+        if not deck:
+            return True
+        if not hasattr(self, "deleting"):
+            self.deleting = {}
+        if id in self.deleting:
+            return True
+        self.deleting[id] = 0.0
+
+        def work():
+            try:
+                ids = [r["id"] for r in self.store.q("SELECT id FROM notes WHERE deck_id = ?", (id,))]
+                total = len(ids) or 1
+                for i in range(0, len(ids), 400):
+                    self.store.delete_notes(ids[i:i + 400])
+                    self.deleting[id] = min(1, (i + 400) / total)
+                    self.events.emit("deck_delete", id=id, progress=self.deleting[id])
+                    time.sleep(0.02)  # room for the rest of the app between two batches
+                self.store.delete_notes([r["id"] for r in self.store.q("SELECT id FROM notes WHERE deck_id = ?", (id,))])  # any added meanwhile
+                self.store.x("DELETE FROM decks WHERE id = ?", (id,))
+                self.events.emit("deck_delete", id=id, done=True, name=deck["name"])
+            except Exception as e:
+                traceback.print_exc()
+                self.events.emit("deck_delete", id=id, error=f"Couldn't delete the deck: {e}")
+            finally:
+                self.deleting.pop(id, None)
+                self.events.emit("decks")
+        threading.Thread(target=work, daemon=True).start()
         return True
 
     def deck_for(self, lang):
