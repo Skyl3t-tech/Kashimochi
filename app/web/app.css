@@ -1001,48 +1001,18 @@ body.studio-full .st-heads { width: 380px; }
 .set-subs { display: none; flex-direction: column; gap: 2px; margin: 2px 0 8px 18px; padding-left: 10px; border-left: 2px solid var(--surface-3); }
 .set-grp.open .set-subs { display: flex; }
 .set-nav .set-sub { padding: 8px 12px; font-size: 14px; }
-/* Lyrics look fonts: on the lyrics box of either look (Study or Karaoke), per script. Some come with Windows'
-   optional language fonts or with Office; when one is missing the next in the list is used. */
-[data-kfont] #vsub { --en: var(--font); }
-[data-kfont="karaoke"] #vsub { --ja: "HGSoeiKakugothicUB", "HG創英角ｺﾞｼｯｸUB", "Meiryo", "Yu Gothic", "Hiragino Sans", sans-serif; --ko: "HYHeadLine-Medium", "HY헤드라인M", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-  --zh: "Microsoft JhengHei", "Microsoft YaHei", "PingFang TC", sans-serif; --en: "Arial Black", "Segoe UI Black", "Helvetica Neue", sans-serif; }
-[data-kfont="karaoke"] #vsub .vsub-line { font-weight: 900; letter-spacing: .02em; }
-[data-kfont="default"] #vsub { --ja: var(--font); --ko: var(--font); --zh: var(--font); --en: var(--font); }
-[data-kfont="rounded"] #vsub { --ja: "M PLUS Rounded 1c", "HGMaruGothicMPRO", "HG丸ｺﾞｼｯｸM-PRO", "Hiragino Maru Gothic ProN", sans-serif; --ko: "M PLUS Rounded 1c", "HYPost-Medium", "Malgun Gothic", sans-serif;
-  --zh: "YouYuan", "幼圆", "M PLUS Rounded 1c", "Microsoft YaHei", sans-serif; --en: "M PLUS Rounded 1c", "Nunito", "Arial Rounded MT Bold", sans-serif; }
-[data-kfont="rounded"] #vsub .vsub-line { font-weight: 800; }
-[data-kfont="pop"] #vsub { --ja: "HGSoeiKakupoptai", "HG創英角ﾎﾟｯﾌﾟ体", "HGPSoeiKakupoptai", "HGP創英角ﾎﾟｯﾌﾟ体", "M PLUS Rounded 1c", sans-serif; --ko: "HYHeadLine-Medium", "HY헤드라인M", "Malgun Gothic", sans-serif;
-  --zh: "STHupo", "华文琥珀", "STCaiyun", "华文彩云", "SimHei", sans-serif; --en: "Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive; }
-[data-kfont="pop"] #vsub .vsub-line { font-weight: 900; }
-[data-kfont="serif"] #vsub { --ja: "Yu Mincho", "MS Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; --ko: "Batang", "AppleMyungjo", "Noto Serif KR", serif;
-  --zh: "SimSun", "MingLiU", "Songti SC", "Noto Serif SC", serif; --en: "Georgia", "Times New Roman", serif; }
-[data-kfont="brush"] #vsub { --ja: "HGGyoshotai", "HG行書体", "HGSeikaishotaiPRO", "HG正楷書体-PRO", "UD Digi Kyokasho NK-R", "Yu Mincho", serif; --ko: "Gungsuh", "궁서", "HYGungSo-Bold", "Batang", serif;
-  --zh: "STXingkai", "华文行楷", "KaiTi", "Kaiti SC", "STKaiti", serif; --en: "Segoe Script", "Brush Script MT", "Snell Roundhand", cursive; }
-[data-kfont="textbook"] #vsub { --ja: "UD Digi Kyokasho NK-R", "UD Digi Kyokasho N-R", "Klee", "Yu Mincho", serif; --ko: "HYPost-Light", "HY엽서L", "Gungsuh", "Batang", serif;
-  --zh: "FZShuTi", "方正舒体", "LiSu", "隶书", "KaiTi", serif; --en: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
-[data-kfont="easy"] #vsub { --ja: "BIZ UDPGothic", "Meiryo", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif; --ko: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-  --zh: "Microsoft YaHei", "Microsoft JhengHei", "PingFang SC", sans-serif; --en: "Verdana", "Tahoma", sans-serif; }
-[data-kfont="mono"] #vsub { --ja: "MS Gothic", "Osaka-Mono", monospace; --ko: "GulimChe", "DotumChe", monospace; --zh: "FangSong", "仿宋", "NSimSun", monospace; --en: "Consolas", "Courier New", monospace; }
-/* the song page's lines: the Study look's font */
-[data-lfont] :is(#lyrics, #vlines) { --en: var(--font); }
-[data-lfont="karaoke"] :is(#lyrics, #vlines) { --ja: "HGSoeiKakugothicUB", "HG創英角ｺﾞｼｯｸUB", "Meiryo", "Yu Gothic", "Hiragino Sans", sans-serif; --ko: "HYHeadLine-Medium", "HY헤드라인M", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-  --zh: "Microsoft JhengHei", "Microsoft YaHei", "PingFang TC", sans-serif; --en: "Arial Black", "Segoe UI Black", "Helvetica Neue", sans-serif; }
-[data-lfont="default"] :is(#lyrics, #vlines) { --ja: var(--font); --ko: var(--font); --zh: var(--font); --en: var(--font); }
-[data-lfont="rounded"] :is(#lyrics, #vlines) { --ja: "M PLUS Rounded 1c", "HGMaruGothicMPRO", "HG丸ｺﾞｼｯｸM-PRO", "Hiragino Maru Gothic ProN", sans-serif; --ko: "M PLUS Rounded 1c", "HYPost-Medium", "Malgun Gothic", sans-serif;
-  --zh: "YouYuan", "幼圆", "M PLUS Rounded 1c", "Microsoft YaHei", sans-serif; --en: "M PLUS Rounded 1c", "Nunito", "Arial Rounded MT Bold", sans-serif; }
-[data-lfont="pop"] :is(#lyrics, #vlines) { --ja: "HGSoeiKakupoptai", "HG創英角ﾎﾟｯﾌﾟ体", "HGPSoeiKakupoptai", "HGP創英角ﾎﾟｯﾌﾟ体", "M PLUS Rounded 1c", sans-serif; --ko: "HYHeadLine-Medium", "HY헤드라인M", "Malgun Gothic", sans-serif;
-  --zh: "STHupo", "华文琥珀", "STCaiyun", "华文彩云", "SimHei", sans-serif; --en: "Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive; }
-[data-lfont="serif"] :is(#lyrics, #vlines) { --ja: "Yu Mincho", "MS Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; --ko: "Batang", "AppleMyungjo", "Noto Serif KR", serif;
-  --zh: "SimSun", "MingLiU", "Songti SC", "Noto Serif SC", serif; --en: "Georgia", "Times New Roman", serif; }
-[data-lfont="brush"] :is(#lyrics, #vlines) { --ja: "HGGyoshotai", "HG行書体", "HGSeikaishotaiPRO", "HG正楷書体-PRO", "UD Digi Kyokasho NK-R", "Yu Mincho", serif; --ko: "Gungsuh", "궁서", "HYGungSo-Bold", "Batang", serif;
-  --zh: "STXingkai", "华文行楷", "KaiTi", "Kaiti SC", "STKaiti", serif; --en: "Segoe Script", "Brush Script MT", "Snell Roundhand", cursive; }
-[data-lfont="textbook"] :is(#lyrics, #vlines) { --ja: "UD Digi Kyokasho NK-R", "UD Digi Kyokasho N-R", "Klee", "Yu Mincho", serif; --ko: "HYPost-Light", "HY엽서L", "Gungsuh", "Batang", serif;
-  --zh: "FZShuTi", "方正舒体", "LiSu", "隶书", "KaiTi", serif; --en: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
-[data-lfont="easy"] :is(#lyrics, #vlines) { --ja: "BIZ UDPGothic", "Meiryo", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif; --ko: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-  --zh: "Microsoft YaHei", "Microsoft JhengHei", "PingFang SC", sans-serif; --en: "Verdana", "Tahoma", sans-serif; }
-[data-lfont="mono"] :is(#lyrics, #vlines) { --ja: "MS Gothic", "Osaka-Mono", monospace; --ko: "GulimChe", "DotumChe", monospace; --zh: "FangSong", "仿宋", "NSimSun", monospace; --en: "Consolas", "Courier New", monospace; }
 /* the style and font choices: a neat grid of buttons inside the pill */
 .lk-ks, .lk-font { display: grid; grid-template-columns: 1fr 1fr; width: 100%; box-sizing: border-box; border-radius: 18px; }
 .lk-font { grid-template-columns: 1fr 1fr 1fr; }
 .lk-ks button, .lk-font button { justify-content: center; text-align: center; padding: 8px 6px; border-radius: 14px; min-width: 0; white-space: normal; line-height: 1.2; }
 select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-right: 34px; }
+/* lyrics fonts: the look's font for the song's script (set on the box around the lyrics), and the Study look's
+   fonts for the song page's lines */
+#vsub { font-family: var(--lyr-font, inherit); }
+#vsub .vsub-line { font-weight: var(--lyr-weight, 400); }
+:is(#lyrics, #vlines)[lang="ja"] { font-family: var(--lf-ja, var(--ja)); }
+:is(#lyrics, #vlines)[lang="ko"] { font-family: var(--lf-ko, var(--ko)); }
+:is(#lyrics, #vlines)[lang="zh"] { font-family: var(--lf-zh, var(--zh)); }
+:is(#lyrics, #vlines)[lang="en"] { font-family: var(--lf-en, var(--font)); }
+.lk-font { grid-template-columns: 1fr 1fr; }
+.lk-font button { font-size: 15px; }

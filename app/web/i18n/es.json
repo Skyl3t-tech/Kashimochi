@@ -1332,5 +1332,9 @@
  "Remove the tag": "Quitar la etiqueta",
  "Remove “{n}”?": "¿Quitar «{n}»?",
  "It only comes off the songs; the songs stay.": "Solo se quita de las canciones; las canciones se quedan.",
- "Right-click to rename or remove": "Clic derecho para renombrar o quitar"
+ "Right-click to rename or remove": "Clic derecho para renombrar o quitar",
+ "Getting the font…": "Descargando la fuente…",
+ "Each language has its own fonts. Fonts from Google Fonts download the first time you pick them.": "Cada idioma tiene sus fuentes. Las de Google Fonts se descargan la primera vez que las eliges.",
+ "System": "Sistema",
+ "System bold": "Sistema negrita"
 }

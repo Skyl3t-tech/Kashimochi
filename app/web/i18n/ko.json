@@ -1332,5 +1332,9 @@
  "Remove the tag": "태그 제거",
  "Remove “{n}”?": "“{n}”을(를) 제거할까요?",
  "It only comes off the songs; the songs stay.": "곡에서 태그만 빠지고 곡은 그대로 남습니다.",
- "Right-click to rename or remove": "오른쪽 클릭으로 이름 바꾸기·제거"
+ "Right-click to rename or remove": "오른쪽 클릭으로 이름 바꾸기·제거",
+ "Getting the font…": "글꼴을 받는 중…",
+ "Each language has its own fonts. Fonts from Google Fonts download the first time you pick them.": "언어마다 글꼴이 따로 있습니다. Google Fonts 글꼴은 처음 고를 때 내려받습니다.",
+ "System": "시스템",
+ "System bold": "시스템 굵게"
 }

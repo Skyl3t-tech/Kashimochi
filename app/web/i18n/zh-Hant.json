@@ -1332,5 +1332,9 @@
  "Remove the tag": "移除標籤",
  "Remove “{n}”?": "移除「{n}」？",
  "It only comes off the songs; the songs stay.": "只會從歌曲上移除，歌曲保留。",
- "Right-click to rename or remove": "右鍵重新命名或移除"
+ "Right-click to rename or remove": "右鍵重新命名或移除",
+ "Getting the font…": "正在取得字型…",
+ "Each language has its own fonts. Fonts from Google Fonts download the first time you pick them.": "每種語言都有自己的字型。Google Fonts 字型在第一次選擇時下載。",
+ "System": "系統",
+ "System bold": "系統粗體"
 }

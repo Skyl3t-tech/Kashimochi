@@ -23,12 +23,32 @@ const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese', en: 'English' }
 // The lyrics' look, kept apart for Study and Karaoke (Settings › Lyrics look, or the lyrics button by the player):
 // what's shown, karaoke style, sizes, position, background, colours. A look not set yet falls back on the shared settings.
 const LOOK_KEYS = ['readings', 'sing_lyrics', 'sing_tr', 'show_translation', 'kara_style', 'kara_outline', 'kara_shadow', 'sub_scale', 'sub_rt',
-  'sub_ro', 'sub_tr', 'sub_pos', 'sub_xy', 'sub_bg', 'video_dim', 'kara_fill', 'kara_rest', 'kara_edge', 'kara_font'];
+  'sub_ro', 'sub_tr', 'sub_pos', 'sub_xy', 'sub_bg', 'video_dim', 'kara_fill', 'kara_rest', 'kara_edge', 'fonts'];
 const lookMode = () => S.page === 'sing' ? 'karaoke' : 'study';
+// Lyrics fonts: chosen per script (each language has its own list, S.boot.fonts), the computer's own or downloaded
+// the first time they're picked. Study starts with the system font, Karaoke with its bold one.
+function lyricFont(lang, mode = lookMode()) {
+  const list = S.boot?.fonts?.[lang] || [], key = lk('fonts', mode)?.[lang] || (mode === 'karaoke' ? 'sysbold' : 'sys');
+  return list.find(f => f.key === key) || list[0] || { key: 'sys', family: '', stack: 'sans-serif', weight: 400 };
+}
+function fontStack(lang, f) {
+  const sys = (S.boot?.fonts?.[lang] || [])[0]?.stack || 'sans-serif';
+  if (!f.family) return f.stack || sys;
+  ensureFont(f);
+  return `"${f.family}", ${sys}`;
+}
+const fontsReady = {};
+function ensureFont(f) {
+  if (!f.file || fontsReady[f.key]) return fontsReady[f.key] || Promise.resolve();
+  fontsReady[f.key] = api('font_ensure', { key: f.key }).then(r => {
+    const face = new FontFace(f.family, `url(${media(r.url)})`);
+    return face.load().then(x => { document.fonts.add(x); });
+  }).catch(e => { delete fontsReady[f.key]; toast(e.message || String(e), 'bad'); });
+  return fontsReady[f.key];
+}
 function lk(k, mode = lookMode()) {
   const st = S.boot.settings, o = st['look_' + mode];
   if (o && o[k] !== undefined) return o[k];
-  if (k === 'kara_font' && mode === 'study') return st.lyrics_font || 'default';  // the former "Lyrics font" setting
   return st[k];
 }
 function lookOf(mode = lookMode()) { const o = {}; LOOK_KEYS.forEach(k => { const v = lk(k, mode); if (v !== undefined) o[k] = v; }); return JSON.parse(JSON.stringify(o)); }
@@ -231,7 +251,12 @@ function applyTheme() {
   else delete document.documentElement.dataset.custom;
   document.documentElement.style.setProperty('--round', st.roundness ?? 1.2);
   document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
-  document.documentElement.dataset.lfont = lk('kara_font', 'study') || 'default';  // the Study look's font, for the song page's lines too
+  // the Study look's fonts, for the song page's lines too (one per script)
+  for (const lang of Object.keys(S.boot.fonts || {})) {
+    const f = lyricFont(lang, 'study');
+    document.documentElement.style.setProperty('--lf-' + lang, fontStack(lang, f));
+    document.documentElement.style.setProperty('--lfw-' + lang, f.weight || 400);
+  }
   // the karaoke look's colours for everything outside the lyrics box (count-in dots, Studio preview); the lyrics box
   // itself carries its own look (style, font, colours), so Study and Karaoke can differ
   document.documentElement.style.setProperty('--k-fill', lk('kara_fill', 'karaoke') || '#ffd84d');
@@ -1923,9 +1948,9 @@ async function pageSettings() {
   const ytShow = r => {
     if (!$('#ytv')) return;
     const b = $('#ytu');
-    if (r.newer) { $('#ytv').textContent = tr('Version {v}. A newer version ({n}) is out: update it if songs stop downloading.').replace('{v}', r.version).replace('{n}', r.latest); b.hidden = false; }
-    else if (r.latest) { $('#ytv').innerHTML = `${esc(tr('Version {v}.').replace('{v}', r.version))} <span class="tag good">${icon('check', 13)} ${esc(tr('Up to date'))}</span>`; b.hidden = true; }
-    else { $('#ytv').textContent = tr('Version {v}. Sites change often; if songs stop downloading, update it.').replace('{v}', r.version || '?'); b.hidden = false; }
+    if (r.newer) { $('#ytv').textContent = tr('Version {v}. A newer version ({n}) is out: update it if songs stop downloading.').replace('{v}', r.version).replace('{n}', r.latest); b.style.display = ''; }
+    else if (r.latest) { $('#ytv').innerHTML = `${esc(tr('Version {v}.').replace('{v}', r.version))} <span class="tag good">${icon('check', 13)} ${esc(tr('Up to date'))}</span>`; b.style.display = 'none'; }
+    else { $('#ytv').textContent = tr('Version {v}. Sites change often; if songs stop downloading, update it.').replace('{v}', r.version || '?'); b.style.display = ''; }
   };
   api('ytdlp_check').then(ytShow).catch(() => { });
   $('#ytu').onclick = async () => { const b = $('#ytu'); b.disabled = true; b.textContent = tr('Updating…'); const r = await call('update_ytdlp'); b.disabled = false; b.innerHTML = `${icon('download', 16)} ${tr('Update')}`; if (r) { toast(r.message); api('ytdlp_check').then(ytShow).catch(() => { }); } };
@@ -2222,7 +2247,6 @@ const typeChips = (pos, how) => (pos = posKind(pos)) || how ? `<span class="wtyp
 const contrLine = (parts, lang = 'ko') => parts ? `<div class="contr"><span class="tag soft">Contraction</span> <span lang="${lang}">${esc(parts)}</span></div>` : '';
 // the dictionary form under a word, when it's written differently in the lyrics
 const dictLine = n => n.form && n.form !== n.lemma ? `<div class="dict-form"><span class="faint">Dictionary form</span> <b lang="${n.lang}">${esc(n.lemma)}</b>${n.reading ? ` <span class="faint">${esc(n.reading)}</span>` : ''}</div>` : '';
-const KARA_FONTS = [['karaoke', 'Karaoke (bold)'], ['default', 'Default'], ['rounded', 'Rounded'], ['pop', 'Pop'], ['serif', 'Serif'], ['brush', 'Brush'], ['textbook', 'Handwritten'], ['easy', 'Easy to read'], ['mono', 'Typewriter']];
 const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
 const LLM_CHOICES = [['qwen3:4b', 'Light', 'qwen3:4b, about 2.5 GB. For computers without a strong graphics card'], ['qwen3:8b', 'Recommended', 'qwen3:8b, about 5 GB'], ['qwen3:14b', 'Best', 'qwen3:14b, about 9 GB. Needs a strong graphics card']];

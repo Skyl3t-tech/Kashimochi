@@ -1332,5 +1332,9 @@
  "Remove the tag": "タグを外す",
  "Remove “{n}”?": "「{n}」を外しますか？",
  "It only comes off the songs; the songs stay.": "曲からタグが外れるだけで、曲はそのまま残ります。",
- "Right-click to rename or remove": "右クリックで名前変更・削除"
+ "Right-click to rename or remove": "右クリックで名前変更・削除",
+ "Getting the font…": "フォントを取得中…",
+ "Each language has its own fonts. Fonts from Google Fonts download the first time you pick them.": "言語ごとにフォントがあります。Google Fonts のフォントは初めて選んだときにダウンロードされます。",
+ "System": "システム",
+ "System bold": "システム太字"
 }

@@ -1332,5 +1332,9 @@
  "Remove the tag": "Retirer l'étiquette",
  "Remove “{n}”?": "Retirer « {n} » ?",
  "It only comes off the songs; the songs stay.": "Elle est seulement retirée des chansons ; les chansons restent.",
- "Right-click to rename or remove": "Clic droit pour renommer ou retirer"
+ "Right-click to rename or remove": "Clic droit pour renommer ou retirer",
+ "Getting the font…": "Téléchargement de la police…",
+ "Each language has its own fonts. Fonts from Google Fonts download the first time you pick them.": "Chaque langue a ses polices. Celles de Google Fonts se téléchargent la première fois que vous les choisissez.",
+ "System": "Système",
+ "System bold": "Système gras"
 }

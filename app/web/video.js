@@ -336,7 +336,7 @@ function drawKaraokeSub(a, timed) {
   if (hidden) { box.innerHTML = `<span class="vsub-hidden">${icon('eyeoff', 18)} Press H or click to show</span>`; }
   else {
     const st = S.boot.settings, sing = S.page === 'sing';
-    const words = !sing || lk('sing_lyrics') !== false, showTr = sing ? lk('sing_tr') : lk('show_translation');
+    const words = true, showTr = sing ? lk('sing_tr') : lk('show_translation');
     const slot = p => {
       const l = timed[p]; if (!l) return '';
       return `${words ? `<div class="vsub-line" data-idx="${l.idx}">${segsHtml(l, lang)}</div>` : ''}${roLineOn(lang) ? `<div class="vsub-ro">${esc(roLine(l, lang))}</div>` : ''}${showTr && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
@@ -578,7 +578,9 @@ function paintLook(box, L, lang, mode = lookMode()) {
     .forEach(([v, k]) => box.style.setProperty(v, L[k] ?? 1));
   box.classList.toggle('no-ruby', !topOn(lang, mode));
   holder.dataset.kstyle = L.kara_style || 'outline';
-  holder.dataset.kfont = L.kara_font || 'karaoke';
+  const f = lyricFont(lang, mode);
+  holder.style.setProperty('--lyr-font', fontStack(lang, f));
+  holder.style.setProperty('--lyr-weight', f.weight || 400);
   holder.style.setProperty('--k-fill', L.kara_fill || '#ffd84d');
   holder.style.setProperty('--k-rest', L.kara_rest || '#ffffff');
   holder.style.setProperty('--k-edge', L.kara_edge || '#1b2a6b');
@@ -608,7 +610,7 @@ function saveSubLook(v, mode = lookMode()) {
 // came. (Saved looks from before were one list for both: each mode starts with a copy of it.)
 const LOOK_DEFAULTS = { readings: {}, sing_lyrics: true, sing_tr: false, show_translation: true, kara_style: 'outline', kara_outline: 1,
   kara_shadow: 1, sub_scale: 1, sub_rt: 1, sub_ro: 1, sub_tr: 1, sub_pos: 'bottom', sub_xy: [50, 82], sub_bg: 0.62, video_dim: 0,
-  kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b', kara_font: 'karaoke' };
+  kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b', fonts: {} };
 function lookProfiles(mode = lookMode()) {
   const saved = S.boot.settings.look_profiles;
   if (Array.isArray(saved)) return saved.filter(p => !['Study', 'Sing-along', tr('Study'), tr('Sing-along')].includes(p.name));
@@ -638,6 +640,8 @@ async function dropLook(mode, name, after) {
   await lookProfilesSet(mode, lookProfiles(mode).filter(p => p.name !== name));
   after && after();
 }
+// a font's button is written in the font once it's on this computer
+const fontStackLabel = (lang, f) => !f.family ? (f.stack || '') : fontsReady[f.key] || !f.file ? `"${f.family}", ${(S.boot.fonts[lang] || [])[0]?.stack || 'sans-serif'}` : 'inherit';
 // The look's controls, in the player's lyrics menu and in Settings › Lyrics look. o: { mode, lang, player (in the
 // player: sync, no colours), hasTr (the song has a translation), changed() after each change }
 const KSTYLES = [['outline', 'Outline fills'], ['fill', 'Words fill'], ['word', 'Whole word'], ['dot', 'Bouncing dot']];
@@ -646,7 +650,7 @@ function lookControls(host, o) {
     const L = lookOf(o.mode), kara = o.mode === 'karaoke', lang = o.lang, scroll = host.scrollTop;
     const pct = v => Math.round((v ?? 1) * 100);
     const trKey = kara ? 'sing_tr' : 'show_translation';
-    const on = { lyrics: !kara || L.sing_lyrics !== false, ruby: rdg(lang, 'ruby', o.mode), ro: rdg(lang, 'ro', o.mode), tr: !!L[trKey],
+    const on = { lyrics: true, ruby: rdg(lang, 'ruby', o.mode), ro: rdg(lang, 'ro', o.mode), tr: !!L[trKey],
       top: topOn(lang, o.mode), line: roLineOn(lang, o.mode) };
     const tgl = (k, label, val, off) => `<label class="row rp-row lk-tg ${off ? 'off' : ''}"><span style="flex:1">${tr(label)}</span><label class="switch"><input type="checkbox" data-show="${k}" ${val ? 'checked' : ''} ${off ? 'disabled' : ''}><span></span></label></label>`;
     const sl = (k, label, v, min, max) => `<div class="lk-sl"><span>${tr(label)}</span><span class="mono faint" data-slv="${k}">${pct(v)}%</span></div><input type="range" data-sl="${k}" min="${min}" max="${max}" step="5" value="${pct(v)}">`;
@@ -656,7 +660,6 @@ function lookControls(host, o) {
     host.innerHTML = `<div class="lk-group"><div class="t">${tr('Looks')}</div>
       <div class="lk-profs"><button class="chip ${sameLook(L, LOOK_DEFAULTS) ? 'on' : ''}" data-lkdef>${tr('Default')}</button>${profs.map((p, i) => `<button class="chip ${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" data-lksave>+ ${tr('Save this look')}</button></div></div>
       <div class="lk-group"><div class="t lk-h">${tr("What's shown")}</div>
-      ${kara ? tgl('lyrics', 'Lyrics', on.lyrics) : ''}
       ${hasRuby(lang) ? tgl('ruby', rubyName, on.ruby) : ''}
       ${hasRo(lang) ? tgl('ro', lang === 'ko' ? 'Romanization' : 'Rōmaji', on.ro) : ''}
       ${hasRo(lang) || hasRuby(lang) ? `<div class="faint lk-note">${tr(lang === 'ko' ? 'Romanization goes above the words.' : lang === 'ja' ? 'Above the words; with both on, rōmaji goes under the line.' : 'Above the words.')}</div>` : ''}
@@ -670,7 +673,8 @@ function lookControls(host, o) {
       <div class="lk-group"><div class="t lk-h">${tr('Karaoke style')}</div>
       <div class="seg lk-ks">${KSTYLES.map(([k, l]) => `<button data-ks="${k}" class="${(L.kara_style || 'outline') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
       ${sl('kara_outline', 'Outline', L.kara_outline, 0, 200)}${sl('kara_shadow', 'Shadow', L.kara_shadow, 0, 200)}
-      ${o.player ? '' : `<div class="lk-sl"><span>${tr('Font')}</span></div><div class="seg lk-font">${KARA_FONTS.map(([k, l]) => `<button data-kf="${k}" class="${(L.kara_font || 'karaoke') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
+      ${o.player ? '' : `<div class="lk-sl"><span>${tr('Font')} · ${esc(LANG_LABEL[lang] || lang)}</span></div><div class="seg lk-font">${(S.boot.fonts[lang] || []).map(f => `<button data-kf="${f.key}" class="${lyricFont(lang, o.mode).key === f.key ? 'on' : ''}" style="font-family:${esc(fontStackLabel(lang, f))};font-weight:${f.weight || 400}">${esc(tr(f.label))}</button>`).join('')}</div>
+      <div class="faint lk-note">${tr('Each language has its own fonts. Fonts from Google Fonts download the first time you pick them.')}</div>
       <div class="lk-sl"><span>${tr('Colours')}</span></div><div class="kcols lk-cols">${KARA_PRESETS.map(c => `<button class="kswatch ${(L.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
         <label class="kpick" title="${tr('Fill colour')}">${tr('Fill')} <input type="color" data-kcol="kara_fill" value="${L.kara_fill || '#ffd84d'}"></label>
         <label class="kpick" title="${tr('Colour before it fills')}">${tr('Before')} <input type="color" data-kcol="kara_rest" value="${L.kara_rest || '#ffffff'}"></label>
@@ -690,13 +694,17 @@ function lookControls(host, o) {
     const save = v => { saveSubLook(v, o.mode); o.changed && o.changed(); };
     $$('[data-show]', host).forEach(c => c.onchange = async () => {
       const k = c.dataset.show;
-      if (k === 'lyrics') save({ sing_lyrics: c.checked });
-      else if (k === 'tr') save({ [trKey]: c.checked });
+      if (k === 'tr') save({ [trKey]: c.checked });
       else { await setRdg(lang, k, c.checked, o.mode); applySubLook(); o.changed && o.changed(); }
       draw();
     });
     $$('[data-ks]', host).forEach(b => b.onclick = () => { save({ kara_style: b.dataset.ks }); draw(); });
-    $$('[data-kf]', host).forEach(b => b.onclick = () => { save({ kara_font: b.dataset.kf }); draw(); });
+    $$('[data-kf]', host).forEach(b => b.onclick = async () => {
+      const f = (S.boot.fonts[lang] || []).find(x => x.key === b.dataset.kf);
+      if (f?.file && !fontsReady[f.key]) toast(tr('Getting the font…'));
+      await ensureFont(f || {});
+      save({ fonts: { ...(lookOf(o.mode).fonts || {}), [lang]: b.dataset.kf } }); draw();
+    });
     $$('[data-kc]', host).forEach(b => b.onclick = () => { save({ kara_fill: b.dataset.kc }); draw(); });
     $$('[data-kcol]', host).forEach(i => i.oninput = () => save({ [i.dataset.kcol]: i.value }));
     $$('[data-kreset]', host).forEach(b => b.onclick = () => { save({ kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b' }); draw(); });
@@ -805,7 +813,7 @@ function lookSettings(card) {
     box.className = 'vsub' + (kara ? ' kara' : ''); box.setAttribute('lang', lang);
     const a = lookSampleLine(lang, 0, 0.4), b = lookSampleLine(lang, 1, a.end + 0.6);
     lines = [a, b];
-    const showTr = kara ? L.sing_tr : L.show_translation, ro = roLineOn(lang, mode), words = !kara || L.sing_lyrics !== false;
+    const showTr = kara ? L.sing_tr : L.show_translation, ro = roLineOn(lang, mode), words = true;
     const one = l => `${words ? `<div class="vsub-line">${l.html}</div>` : ''}${ro ? `<div class="vsub-ro">${esc(l.ro)}</div>` : ''}${showTr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
     box.innerHTML = kara ? `<div class="kara-row top cur">${one(a)}</div><div class="kara-row bottom">${one(b)}</div>` : one(a);
     paintLook(box, L, lang, mode);

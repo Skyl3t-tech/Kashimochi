@@ -70,3 +70,5 @@ Reading lyrics shown in a video uses PaddleOCR's PP-OCRv6 and PP-OCRv5 (Korean) 
 Reading and writing Anki deck packages uses Anki's own engine, the `anki` Python package (Ankitects Pty Ltd and contributors, GNU Affero General Public License v3.0 or later; source: https://github.com/ankitects/anki).
 
 The English dictionary is built from Open English WordNet 2024 (english-wordnet contributors, https://github.com/globalwordnet/english-wordnet), licensed CC BY 4.0, with word frequencies from wordfreq (Robyn Speer, CC BY-SA 4.0).
+
+Lyrics fonts picked in Settings › Lyrics look are downloaded from the Google Fonts repository (https://github.com/google/fonts) the first time they're used: each is under the SIL Open Font License 1.1, except Permanent Marker (Apache License 2.0). M PLUS Rounded 1c ships with the app (OFL 1.1).
