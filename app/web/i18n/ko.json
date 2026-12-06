@@ -1310,5 +1310,9 @@
  "The singing screen": "노래 화면",
  "Song pages and clips": "곡 페이지와 클립",
  "A sample line, playing as it would in the player.": "플레이어에서처럼 재생되는 예시 줄입니다.",
- "The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.": "이 언어의 곡과 클립 시작 속도(키 유지). 읽기와 로마자는 아래 가사 모양에 있습니다."
+ "The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.": "이 언어의 곡과 클립 시작 속도(키 유지). 읽기와 로마자는 아래 가사 모양에 있습니다.",
+ "Appearance": "모양",
+ "Lyrics & languages": "가사와 언어",
+ "Audio and video": "오디오와 영상",
+ "App": "앱"
 }

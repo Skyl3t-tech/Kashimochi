@@ -1758,7 +1758,7 @@ async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
   const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;
   $('#main').innerHTML = `<div class="page"><div class="hero" style="justify-content:flex-start;gap:14px"><button class="icon-btn" id="set-back" title="Back">${icon('back')}</button><div><h1>Settings</h1></div></div>
-    <div class="section-title">Look</div>
+    <div class="section-title" data-sec="look">Look</div>
     <div class="card">
       <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Kurogoma (dark)' }[t]}</button>`).join('')}</div></div></div>
@@ -1769,19 +1769,19 @@ async function pageSettings() {
         <div class="c"><select class="input" id="song-names" style="width:260px">${[['both', 'Both (native script first)'], ['latin_first', 'Both (alphabet first)'], ['native', 'Only the native script'], ['latin', 'Only the alphabet']].map(([k, l]) => `<option value="${k}" ${(st.song_names || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Text size</div><div class="d">Lyrics and cards</div></div><div class="c" style="width:260px"><input type="range" min="80" max="140" step="5" value="${st.font_size}" id="fs"><span class="mono" id="fsv" style="width:46px">${st.font_size}%</span></div></div>
     </div>
-    <div class="section-title">Lyrics</div>
+    <div class="section-title" data-sec="lyrics">Lyrics</div>
     <div class="card">
       ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code] || l.name}</span></div><div class="d">${tr('The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.')}</div></div>
         <div class="c"><label class="row faint" style="gap:8px;margin-left:14px" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
       <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
       <div class="setting"><div><div class="t">Look for synced lyrics on LRCLIB</div><div class="d">After a transcription, tell me when LRCLIB has the song's lyrics</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
     </div>
-    <div class="section-title">${tr('Lyrics look')}</div>
+    <div class="section-title" data-sec="lyricslook">${tr('Lyrics look')}</div>
     <div class="card" id="look-set"></div>
-    <div class="section-title">Lyrics sites</div>
+    <div class="section-title" data-sec="sites">Lyrics sites</div>
     <div class="card"><div class="muted" style="margin:4px 4px 10px">Searched from a song's Lyrics → Lyrics sites. Sites change their pages and some turn away automatic visits, so switch off the ones that don't work for you, and add the ones you use.</div>
       <div id="sites"></div><div class="row" style="margin-top:12px"><button class="btn tonal" id="site-add">${icon('plus', 18)} Add a site</button><button class="btn" id="site-reset">Restore the suggestions</button></div></div>
-    <div class="section-title">Transcription</div>
+    <div class="section-title" data-sec="transcription">Transcription</div>
     <div class="card">
       <div class="setting"><div><div class="t">Speech model</div><div class="d">Downloads once, the first time it's used</div></div><div class="c"><select class="input" id="model" style="width:390px">${S.boot.models.map(m => `<option value="${m.id}" ${m.id === st.model ? 'selected' : ''}>${modelLabel(m)}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Songs at a time</div><div class="d">One at a time finishes each song sooner; the rest wait in line (their audio still downloads meanwhile). Several at once share the processor, so each one takes longer.</div></div>
@@ -1791,7 +1791,7 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Clean vocals</div><div class="d">Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. ${isMac() ? 'On a Mac it runs on the processor: it works, but takes a while for each song.' : 'Needs a powerful graphics card to be fast (an NVIDIA card set up above); on the processor it works, but much more slowly.'}</div><div class="d" id="voc-step"></div></div>
         <div class="c" id="voc-c"></div></div>
     </div>
-    <div class="section-title">Video</div>
+    <div class="section-title" data-sec="video">Video</div>
     <div class="card">
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
       <div class="setting"><div><div class="t">Lyrics font</div><div class="d">${isMac() ? 'For the lyrics on the song page and the video.' : "For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)"}</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
@@ -1802,9 +1802,9 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Jellyfin</div><div class="d">Your server's address and an API key (Jellyfin Dashboard → API Keys)</div></div>
         <div class="c"><input class="input" id="jf-url" value="${esc(st.jellyfin_url)}" placeholder="http://192.168.1.10:8096" style="width:230px"><input class="input" id="jf-key" value="${esc(st.jellyfin_key)}" placeholder="API key" style="width:200px" type="password"><button class="btn" id="jf-test">Test</button></div></div>
     </div>
-    <div class="section-title">Karaoke and microphone</div>
+    <div class="section-title" data-sec="karaoke">Karaoke and microphone</div>
     <div class="card" id="mic-set"></div>
-    <div class="section-title">Translations</div>
+    <div class="section-title" data-sec="translations">Translations</div>
     <div class="card">
       <div class="muted" style="font-size:13.5px;margin-bottom:6px">${TR_NOTE}</div>
       <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
@@ -1831,26 +1831,26 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">API key</div><div class="d" id="dl-usage"></div></div>
         <div class="c"><input class="input" id="dl-key" type="password" value="${esc(st.deepl_key)}" placeholder="xxxxxxxx-…:fx" style="width:300px"><button class="btn" id="dl-test">Test</button></div></div>
     </div>
-    <div class="section-title">Stand-out words</div>
+    <div class="section-title" data-sec="standout">Stand-out words</div>
     <div class="card">
       ${S.boot.languages.map(l => `<div class="setting"><div><div class="t"><span lang="${l.code}">${l.native}</span> level</div></div><div class="c"><select class="input" data-level="${l.code}" style="width:330px">${S.boot.levels.map(([k, lab]) => `<option value="${k}" ${st.level[l.code] === k ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></div></div>`).join('')}
       <div class="setting"><div><div class="t">Words to pick per song</div></div><div class="c" style="width:260px"><input type="range" min="4" max="30" value="${st.picks}" id="picks"><span class="mono" id="pv" style="width:30px">${st.picks}</span></div></div>
       <div class="setting"><div><div class="t">Suggest names</div><div class="d">People and places mentioned in songs</div></div><div class="c">${sw('include_names', st.include_names)}</div></div>
     </div>
-    <div class="section-title">Review</div>
+    <div class="section-title" data-sec="review">Review</div>
     <div class="card">
       <div class="setting"><div><div class="t">New cards per day</div></div><div class="c" style="width:260px"><input type="range" min="0" max="100" step="5" value="${st.new_per_day}" id="npd"><span class="mono" id="npdv" style="width:30px">${st.new_per_day}</span></div></div>
       <div class="setting"><div><div class="t">Space out cards of the same word</div><div class="d">Once you've seen a word today, its other cards (other card types, other lyrics it was saved from) wait until tomorrow.</div></div><div class="c">${sw('bury_siblings', st.bury_siblings !== false)}</div></div>
       <div class="setting"><div><div class="t">How much to remember</div><div class="d">Higher means more reviews. 90% is a good balance.</div></div><div class="c" style="width:260px"><input type="range" min="80" max="97" value="${Math.round(st.retention * 100)}" id="ret"><span class="mono" id="retv" style="width:40px">${Math.round(st.retention * 100)}%</span></div></div>
       <div class="setting"><div><div class="t">Card types for new decks</div></div><div class="c"><div class="chips" id="defkinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${st.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
     </div>
-    <div class="section-title">Anki</div>
+    <div class="section-title" data-sec="anki">Anki</div>
     <div class="card">
       <div class="setting"><div><div class="t">AnkiConnect address</div><div class="d">Anki needs to be open with the AnkiConnect add-on</div></div><div class="c"><input class="input" id="aurl" value="${esc(st.anki_url)}" style="width:260px"><button class="btn" id="atest">Test</button></div></div>
       <div class="setting"><div><div class="t">Count a word as known in Anki after</div><div class="d">Used when syncing and when bringing words from Anki</div></div><div class="c"><select class="input" id="akd" style="width:160px">${[7, 14, 21, 30, 60].map(n => `<option ${+st.anki_known_days === n ? 'selected' : ''} value="${n}">${n} days</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Save exported decks to</div><div class="d mono">${esc(st.export_folder || 'Downloads')}</div></div><div class="c"><button class="btn" id="expf">${icon('folder', 18)} Change</button></div></div>
     </div>
-    <div class="section-title">Dictionaries</div>
+    <div class="section-title" data-sec="dicts">Dictionaries</div>
     <div class="card">
       ${Object.entries(S.boot.dicts).map(([c, d]) => `<div class="setting"><div style="min-width:0"><div class="t"><span lang="${c}">${LANG_LABEL[c]}</span> <span class="faint" style="font-weight:500">${LANG_NAME[c]}</span></div>
         <div class="d">Built in: ${d.installed ? `${esc(d.source)} · ${(d.entries || 0).toLocaleString()} entries` : 'missing'}</div>
@@ -1859,9 +1859,9 @@ async function pageSettings() {
         <div class="c">${d.extra ? `<button class="btn small" data-dict-rm="${c}">Remove</button>` : `<button class="btn small tonal" data-dict-dl="${c}">${icon('download', 16)} Wiktionary</button>`}
           <button class="btn small" data-dict-imp="${c}" title="Import a Yomitan dictionary (.zip)">${icon('upload', 16)} Yomitan .zip</button></div></div>`).join('')}
     </div>
-    <div class="section-title">Storage</div>
+    <div class="section-title" data-sec="storage">Storage</div>
     <div class="card" id="storage-set"><div class="muted">Measuring…</div></div>
-    <div class="section-title">Backup</div>
+    <div class="section-title" data-sec="backup">Backup</div>
     <div class="card">
       <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
         <label class="row" style="gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
@@ -1869,7 +1869,7 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time Kashimochi starts. The library you have now is kept aside, in a folder next to it.</div></div>
         <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>
     </div>
-    <div class="section-title">About</div>
+    <div class="section-title" data-sec="about">About</div>
     <div class="card">
       <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">Kashimochi ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
       <div class="setting"><div><div class="t">${tr('Updates')}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
@@ -2071,21 +2071,44 @@ S.listeners.reanalyze = [m => {
 }];
 
 // the settings as a side menu: one part at a time
+// Settings: a few groups in the side menu, each opening into the sections it holds
+const SET_GROUPS = [
+  ['appearance', 'Appearance', 'palette', ['look', 'lyricslook']],
+  ['lyrics', 'Lyrics & languages', 'translate', ['lyrics', 'sites', 'translations', 'standout', 'dicts']],
+  ['media', 'Audio and video', 'mic', ['karaoke', 'video', 'transcription']],
+  ['study', 'Study', 'decks', ['review', 'anki']],
+  ['app', 'App', 'settings', ['storage', 'backup', 'about']],
+];
 function settingsTabs() {
   const page = $('#main .page'); if (!page) return;
-  const kids = [...page.children], groups = [];
+  const kids = [...page.children], secs = {}, order = [];
+  let cur = null;
   kids.slice(1).forEach(el => {
-    if (el.classList.contains('section-title')) groups.push({ title: el, els: [] });
-    else if (groups.length) groups[groups.length - 1].els.push(el);
+    if (el.classList.contains('section-title')) { cur = el.dataset.sec || ('s' + order.length); secs[cur] = { title: el, els: [] }; order.push(cur); }
+    else if (cur) secs[cur].els.push(el);
   });
+  // any section not in a group (added later) goes to the last group
+  const groups = SET_GROUPS.map(([k, label, ic, list]) => ({ k, label, ic, list: list.filter(x => secs[x]) }));
+  order.filter(x => !groups.some(g => g.list.includes(x))).forEach(x => groups[groups.length - 1].list.push(x));
   const lay = document.createElement('div'); lay.className = 'set-layout';
-  lay.innerHTML = `<nav class="set-nav">${groups.map((g, i) => `<button data-i="${i}">${g.title.innerHTML}</button>`).join('')}</nav><div class="set-body"></div>`;
+  lay.innerHTML = `<nav class="set-nav">${groups.filter(g => g.list.length).map(g => `<div class="set-grp" data-g="${g.k}">
+      <button class="set-g" data-g="${g.k}">${icon(g.ic, 18)}<span>${tr(g.label)}</span>${icon('chevron', 16)}</button>
+      <div class="set-subs">${g.list.map(x => `<button class="set-sub" data-s="${x}">${secs[x].title.innerHTML}</button>`).join('')}</div></div>`).join('')}</nav><div class="set-body"></div>`;
   const body = $('.set-body', lay);
-  groups.forEach((g, i) => { const p = document.createElement('div'); p.className = 'set-panel'; p.dataset.i = i; p.append(g.title, ...g.els); body.append(p); });
+  order.forEach(x => { const p = document.createElement('div'); p.className = 'set-panel'; p.dataset.s = x; p.append(secs[x].title, ...secs[x].els); body.append(p); });
   page.append(lay);
-  const show = i => { S.setTab = i; $$('.set-nav button', lay).forEach(b => b.classList.toggle('on', +b.dataset.i === i)); $$('.set-panel', lay).forEach(p => p.hidden = +p.dataset.i !== i); };
-  $$('.set-nav button', lay).forEach(b => b.onclick = () => { show(+b.dataset.i); $('#main').scrollTop = 0; });
-  show(Math.min(S.setTab || 0, groups.length - 1));
+  const groupOf = x => groups.find(g => g.list.includes(x));
+  const show = x => {
+    if (!secs[x]) x = order[0];
+    S.setTab = x;
+    const g = groupOf(x);
+    $$('.set-grp', lay).forEach(e => e.classList.toggle('open', e.dataset.g === g?.k));
+    $$('.set-sub', lay).forEach(b => b.classList.toggle('on', b.dataset.s === x));
+    $$('.set-panel', lay).forEach(p => p.hidden = p.dataset.s !== x);
+  };
+  $$('.set-g', lay).forEach(b => b.onclick = () => { const g = groups.find(y => y.k === b.dataset.g); show(g.list.includes(S.setTab) ? S.setTab : g.list[0]); $('#main').scrollTop = 0; });
+  $$('.set-sub', lay).forEach(b => b.onclick = () => { show(b.dataset.s); $('#main').scrollTop = 0; });
+  show(typeof S.setTab === 'string' ? S.setTab : order[0]);
 }
 
 // once: sing or study first? (the other is one click away, at the top of the side bar)

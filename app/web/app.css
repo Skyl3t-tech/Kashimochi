@@ -1005,3 +1005,12 @@ body.studio-full .st-heads { width: 380px; }
 @media (max-width: 900px) { #look-set .lk-body { grid-template-columns: 1fr; } #look-set .lk-prev-col { position: static; } }
 .look-prev .vsub.kara .vsub-line, .look-prev.sing .vsub.kara .vsub-line { font-size: calc(34px * var(--sub-scale, 1)); }
 .look-prev .vsub:not(.kara) .vsub-line { font-size: 30px; }
+/* Settings menu: groups that open into their sections */
+.set-grp { display: flex; flex-direction: column; }
+.set-nav .set-g { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); }
+.set-nav .set-g span { flex: 1; }
+.set-nav .set-g svg:last-child { opacity: .5; transition: transform .2s; }
+.set-grp.open .set-g svg:last-child { transform: rotate(90deg); }
+.set-subs { display: none; flex-direction: column; gap: 2px; margin: 2px 0 8px 18px; padding-left: 10px; border-left: 2px solid var(--surface-3); }
+.set-grp.open .set-subs { display: flex; }
+.set-nav .set-sub { padding: 8px 12px; font-size: 14px; }

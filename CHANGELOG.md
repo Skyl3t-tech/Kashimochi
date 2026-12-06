@@ -14,6 +14,8 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Dim the video**, so the lyrics stand out.
 - **Saved looks**: save a whole look under a name and switch in one click. "Study" (everything shown, the video dimmed) and "Sing-along" (lyrics and furigana, outlined words) are there to start with; change them, add your own, right-click to delete.
 
+**Settings, tidied**: the side menu has five groups (Appearance, Lyrics & languages, Audio and video, Study, App), each opening into its sections.
+
 **Speed per language** (Settings › Lyrics): songs and clips in a language start at the speed you set for it (95 % to 70 %, keeping the key).
 
 **Fixes**

@@ -1310,5 +1310,9 @@
  "The singing screen": "歌唱画面",
  "Song pages and clips": "曲のページとクリップ",
  "A sample line, playing as it would in the player.": "プレーヤーでの表示と同じように流れるサンプルの行です。",
- "The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.": "この言語の曲とクリップの再生速度（キーはそのまま）。読み仮名とローマ字は下の「歌詞の見た目」にあります。"
+ "The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.": "この言語の曲とクリップの再生速度（キーはそのまま）。読み仮名とローマ字は下の「歌詞の見た目」にあります。",
+ "Appearance": "外観",
+ "Lyrics & languages": "歌詞と言語",
+ "Audio and video": "音声と動画",
+ "App": "アプリ"
 }
