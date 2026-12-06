@@ -914,6 +914,18 @@ function syllableStarts() {
   for (const l of ST.song.lines) for (const seg of l.kt || []) for (const c of seg || []) if (c && c[0] != null) out.push(c[0]);
   return out.sort((a, b) => a - b);
 }
+// the tidied melody of any song (the singing screen's pitch lane and score use it), with that song's grid
+function melodyFor(song, raw) {
+  const keep = { meta: ST.meta, beats: ST.beats, beat0i: ST.beat0i, grid: ST.grid, dur: ST.dur, song: ST.song };
+  try {
+    const s = song.song, js = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch (e) { return d; } };
+    ST.meta = { bpm: s.bpm || 0, beat0: s.beat0 || 0, key: s.song_key || '', meter: s.meter || '4/4', division: s.grid_div || '1/16', swing: s.swing || 0,
+      tempos: js(s.tempos, []), tidy: { strength: 1, words: true, key: false, ...js(s.tidy, {}) }, sections: [], outro: null };
+    ST.grid = true; ST.dur = s.duration || 600; ST.song = song;
+    buildBeats();
+    return tidyNotes(raw);
+  } finally { Object.assign(ST, keep); }
+}
 function retidy() { if (!ST.notesEdited && ST.rawNotes) ST.notes = tidyNotes(ST.rawNotes); }
 function tidyNotes(src, o = ST.meta.tidy) {
   const step = t => gridStep(t) || 0.125, scale = o.key ? scaleOf(ST.meta.key) : null;

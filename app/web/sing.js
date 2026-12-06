@@ -856,7 +856,19 @@ async function drawMicSettings() {
 const PT = { ref: null, notes: [], trail: [] };
 async function pitchLoad(id) {
   PT.ref = null; PT.notes = []; PT.trail = []; PT.id = id; pitchRun();
-  try { const r = await api('pitch', { id }); if (PT.id !== id || !r) return; PT.ref = r; PT.notes = notesOf(r); PT.voiced = r.frames.filter(Boolean).length; }
+  try {
+    const [r, mel] = await Promise.all([api('pitch', { id }), api('notes_of', { id }).catch(() => null)]);
+    if (PT.id !== id || !r) return;
+    PT.ref = r; PT.voiced = r.frames.filter(Boolean).length;
+    // the melody as the Studio shows it: fixed by hand, or the detected one tidied to the song's grid
+    const notes = mel ? (mel.edited ? mel.notes : (S.song?.song?.id === id ? melodyFor(S.song, mel.detected || []) : mel.notes)) : null;
+    if (notes && notes.length) {
+      const hop = r.hop, ref = new Float32Array(r.frames.length);
+      PT.notes = notes.map(([a, b, m]) => ({ i0: Math.max(0, Math.round(a / hop)), i1: Math.max(0, Math.round(b / hop) - 1), m: Math.round(m) })).filter(n => n.i1 >= n.i0);
+      for (const n of PT.notes) for (let i = n.i0; i <= n.i1 && i < ref.length; i++) ref[i] = n.m;
+      PT.melody = ref;
+    } else { PT.notes = notesOf(r); PT.melody = null; }
+  }
   catch (e) { }
 }
 function pitchRun() { PT.run = { hits: 0, ref: 0, last: -1 }; PT.hitAt = new Uint8Array(PT.ref ? PT.ref.frames.length : 0); }
@@ -896,7 +908,7 @@ function pitchLoop() {
   if (!show) return;
   const p = player(), hop = PT.ref.hop, t = p.currentTime - (S.song.song.sync || 0);
   const key = S.song.stems_key ? (S.song.karaoke?.key || 0) : 0;
-  const refAt = i => { const v = PT.ref.frames[i]; return v ? v / 10 + key : 0; };
+  const refAt = i => { const v = PT.melody ? PT.melody[i] : PT.ref.frames[i] / 10; return v ? v + key : 0; };
   const idx = Math.round(t / hop), ref = refAt(idx);
   // your voice, brought to the octave of the melody
   let me;
