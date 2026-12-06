@@ -163,6 +163,33 @@ def main():
     log = open(lf, "a", encoding="utf-8", buffering=1)
     print(f"\n===== Kashimochi started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
     sys.stdout = sys.stderr = log
+    import logging
+    import platform
+    for h in logging.getLogger("pywebview").handlers:  # pywebview's messages (it set them up before the log was open)
+        if isinstance(h, logging.StreamHandler):
+            h.setStream(log)
+    print(f"{platform.platform()} · Python {platform.python_version()} · pywebview {getattr(webview, '__version__', '?')}", file=log)
+    try:
+        run(log)
+    except BaseException:
+        traceback.print_exc(file=log)
+        log.flush()
+        couldnt_open(traceback.format_exc().strip().splitlines()[-1])
+    os._exit(0)
+
+
+def couldnt_open(why):
+    """The window couldn't open: say so on screen instead of quitting silently (a Mac shows nothing otherwise)."""
+    msg = f"Kashimochi couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
+    if sys.platform == "darwin":
+        import subprocess
+        q = msg.replace("\\", "\\\\").replace('"', '\\"')
+        subprocess.run(["osascript", "-e", f'display alert "Kashimochi" message "{q}" as critical'], capture_output=True)
+    else:
+        print(msg)
+
+
+def run(log):
     kill_leftovers()
     win = Window()
     srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit,
@@ -174,9 +201,9 @@ def main():
     storage = DATA / "webview"
     try:
         webview.start(private_mode=False, storage_path=str(storage), icon=str(ROOT / "icon.ico"))
+        print("window closed", file=log)
     finally:
         api.shutdown()  # a transcription in progress stops with the window
-        os._exit(0)
 
 
 def allow_microphone():
