@@ -54,12 +54,18 @@ jobs:
         with:
           name: Kashimochi-Setup
           path: build/Kashimochi-Setup.exe
+      # copies under the former name: copies from 1.4 (Lyricards) look for these and install them by themselves
+      - name: Copy under the former name
+        if: github.event_name == 'release' || inputs.release != ''
+        run: Copy-Item build/Kashimochi-Setup.exe build/Lyricards-Setup.exe
       - name: Attach to the release
         if: github.event_name == 'release' || inputs.release != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name || inputs.release }}
-          files: build/Kashimochi-Setup.exe
+          files: |
+            build/Kashimochi-Setup.exe
+            build/Lyricards-Setup.exe
 
   mac:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
@@ -113,9 +119,15 @@ jobs:
           name: mac-screenshot-${{ matrix.flavour }}
           path: build/mac-screenshot.png
           if-no-files-found: ignore
+      - name: Copy under the former name (main build only, for copies from 1.4)
+        if: env.RUN == 'true' && matrix.flavour == 'main' && (github.event_name == 'release' || inputs.release != '')
+        run: cp "build/${{ matrix.dmg }}" build/Lyricards-mac.dmg
       - name: Attach to the release
         if: env.RUN == 'true' && (github.event_name == 'release' || inputs.release != '')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name || inputs.release }}
-          files: build/${{ matrix.dmg }}
+          fail_on_unmatched_files: false
+          files: |
+            build/${{ matrix.dmg }}
+            build/Lyricards-mac.dmg

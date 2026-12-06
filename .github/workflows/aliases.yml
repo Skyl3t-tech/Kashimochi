@@ -1,0 +1,22 @@
+# Adds the installer and the main Mac disk image under the app's former name (Lyricards-Setup.exe, Lyricards-mac.dmg)
+# to a release that's already out, so copies from 1.4 (which look for those names) update by themselves.
+name: Former-name copies
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release tag, e.g. v1.7.0"
+        required: true
+permissions:
+  contents: write
+jobs:
+  aliases:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p Kashimochi-Setup.exe -p Kashimochi-mac.dmg
+          mv Kashimochi-Setup.exe Lyricards-Setup.exe
+          mv Kashimochi-mac.dmg Lyricards-mac.dmg
+          gh release upload "${{ inputs.release }}" -R "${{ github.repository }}" Lyricards-Setup.exe Lyricards-mac.dmg --clobber
