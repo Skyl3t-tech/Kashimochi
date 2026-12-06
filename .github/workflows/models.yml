@@ -1,0 +1,32 @@
+# Makes the lyric-timing model (MMS forced aligner → ONNX, 8-bit) and attaches it to the release tagged "models",
+# where the app downloads it from. Run by hand from the Actions tab.
+name: Lyric timing model
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  aligner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install --quiet torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet onnx onnxruntime numpy soundfile
+      - name: Export and check
+        run: python build/export_aligner.py out
+      - name: Attach to the "models" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: models
+          name: Models
+          body: "Models the app downloads when they're first needed (not an app release)."
+          prerelease: true
+          make_latest: false
+          files: |
+            out/mms-fa-int8.onnx
+            out/mms-fa-labels.json
