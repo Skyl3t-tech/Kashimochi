@@ -16,7 +16,12 @@ out.mkdir(parents=True, exist_ok=True)
 bundle = torchaudio.pipelines.MMS_FA
 model = bundle.get_model(with_star=False).eval()
 labels = bundle.get_dict(star=None)
-(out / "mms-fa-labels.json").write_text(json.dumps(labels), encoding="utf-8")
+# the pipeline's wrapper normalizes the waveform with a shape the exporter can't follow: the app does that part
+# itself (_normalize) and the inner model is exported
+normalize = bool(getattr(model, "normalize_waveform", False))
+inner = getattr(model, "model", model)
+(out / "mms-fa-labels.json").write_text(json.dumps({**labels, "_normalize": normalize}), encoding="utf-8")
+print("normalize the waveform:", normalize)
 
 
 class Emissions(torch.nn.Module):
@@ -30,7 +35,7 @@ class Emissions(torch.nn.Module):
 
 
 full = out / "mms-fa-full.onnx"
-torch.onnx.export(Emissions(model), torch.randn(1, 16000 * 4), str(full), input_names=["waveform"],
+torch.onnx.export(Emissions(inner), torch.randn(1, 16000 * 4), str(full), input_names=["waveform"],
                   output_names=["emission"], dynamic_axes={"waveform": {1: "samples"}, "emission": {1: "frames"}},
                   opset_version=17)
 from onnxruntime.quantization import QuantType, quantize_dynamic  # noqa: E402

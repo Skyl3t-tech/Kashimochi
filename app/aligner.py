@@ -22,12 +22,17 @@ class Aligner:
         opts.log_severity_level = 3
         self.sess = ort.InferenceSession(str(model_path), opts, providers=["CPUExecutionProvider"])
         self.input = self.sess.get_inputs()[0].name
-        self.labels = json.loads(Path(labels_path).read_text(encoding="utf-8"))  # token -> index, "-" is the blank
+        meta = json.loads(Path(labels_path).read_text(encoding="utf-8"))  # token -> index, "-" is the blank
+        self.normalize = bool(meta.pop("_normalize", False))  # the model wants its input scaled to mean 0, variance 1
+        self.labels = meta
         self.blank = self.labels.get("-", 0)
 
     def emissions(self, wave):
         """Log-probabilities per 20 ms frame (frames x tokens) for 16 kHz mono audio."""
-        x = np.asarray(wave, np.float32)[None, :]
+        x = np.asarray(wave, np.float32)
+        if self.normalize:
+            x = (x - x.mean()) / np.sqrt(x.var() + 1e-5)
+        x = x[None, :]
         out = self.sess.run(None, {self.input: x})[0][0]
         out = out - out.max(axis=1, keepdims=True)
         return out - np.log(np.exp(out).sum(axis=1, keepdims=True))
