@@ -35,6 +35,13 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Two more Mac downloads: **Kashimochi-mac-legacy.dmg** for Apple Silicon Macs on macOS 11 to 13, and **Kashimochi-mac-intel.dmg** for Intel Macs (macOS 11 or later). Each one updates itself from its own download.
 - **Kashimochi-mac.dmg** now says what it really needs: macOS 14 or later.
 
+**Studio, round two**
+- **Record in the Studio**: a click on every beat (K) and a one-bar count-in; a section's menu has **Record this section** (it stops at the section's end).
+- **Edit takes**: split at the playhead (S) or where you right-click, fade in and out from a clip's top corners, duplicate, delete; moving and trimming snap to the grid (hold Alt for free moves); **undo and redo** (Ctrl+Z, Ctrl+Shift+Z); zoom further, also with Ctrl+wheel.
+- **Mixer**: each lane has **echo** and **reverb** (FX), heard while playing and the same in the exported mix.
+- **Word timing**: a Words row shows when each word is sung; drag a word or its edges to fix the karaoke fill. Right-click a line to go back to automatic timing.
+- **Melody editor**: a piano roll with a keyboard to click; move, re-pitch, lengthen, add and delete notes; **Hear** plays the melody on a piano; a **MIDI keyboard** plays along and, with MIDI notes on, adds what you play to the melody. You can always go back to the detected melody.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

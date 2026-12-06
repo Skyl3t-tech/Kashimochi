@@ -625,7 +625,7 @@ body.vfull-on { overflow: hidden; }
 .st-transport { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 10px; border-radius: 999px; margin-bottom: 14px; }
 .st-transport #st-time { min-width: 70px; font-size: 15px; }
 .st-body { display: flex; padding: 0; overflow: hidden; }
-.st-heads { flex: none; width: 290px; border-right: 1px solid var(--line, rgba(127,127,127,.18)); }
+.st-heads { flex: none; width: 320px; border-right: 1px solid var(--line, rgba(127,127,127,.18)); }
 .st-ruler-h { height: 26px; }
 .st-lyr-h { height: 30px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; }
 .st-head { padding: 8px 12px; box-sizing: border-box; border-top: 1px solid var(--line, rgba(127,127,127,.12)); display: flex; flex-direction: column; justify-content: center; gap: 6px; }
@@ -866,3 +866,36 @@ h2, h3 { font-weight: 800; }
 #vsub.kara.mem-3 .vsub-line .ks.mh:not(.sung), #vsub.kara.mem-3 .vsub-line .ks.mh:not(.sung) * {
   color: transparent !important; -webkit-text-stroke-color: transparent !important; background: none !important; text-shadow: none !important; }
 #vsub.kara.mem-3 .vsub-ro, #vsub.kara.mem-2 .vsub-ro { visibility: hidden; }
+/* Studio: toggles, words, fades, selection, piano roll, effects */
+.st-tog { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line, rgba(127,127,127,.3));
+  background: none; color: var(--text-2, var(--text)); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.st-tog.small { height: 24px; padding: 0 8px; font-size: 11.5px; gap: 4px; }
+.st-tog.on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+.st-tog.rec { background: #e5484d; color: #fff; border-color: transparent; }
+.st-sep { width: 1px; height: 22px; background: var(--line, rgba(127,127,127,.3)); margin: 0 4px; }
+.st-transport .icon-btn:disabled { opacity: .35; }
+.st-words { position: relative; border-top: 1px solid var(--line); z-index: 1; }
+.st-word { position: absolute; top: 5px; height: 20px; line-height: 20px; font-size: 11px; padding: 0 3px; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); cursor: grab; color: var(--text); }
+.st-word.hand { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+.st-word .edge { position: absolute; top: 0; bottom: 0; width: 5px; cursor: ew-resize; }
+.st-word .edge.l { left: 0; } .st-word .edge.r { right: 0; }
+.st-clip.sel { box-shadow: 0 0 0 2px var(--accent); }
+.st-clip .fh { position: absolute; top: 0; width: 10px; height: 10px; margin: 0 -5px; border-radius: 50%; background: var(--surface); border: 2px solid currentColor; cursor: ew-resize; z-index: 3; opacity: 0; transition: opacity .15s; box-sizing: border-box; }
+.st-clip:hover .fh, .st-clip.sel .fh { opacity: 1; }
+.st-notes-h { gap: 6px; }
+.st-mel-tools { gap: 4px; flex-wrap: wrap; margin-bottom: 2px; }
+.st-notes-h { position: relative; padding-right: 70px !important; }
+.st-piano { position: absolute; right: 8px; top: 4px; width: 54px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line, rgba(127,127,127,.3)); }
+.st-piano .pk { box-sizing: border-box; font-size: 8.5px; line-height: 1; display: flex; align-items: center; justify-content: flex-end; padding-right: 3px; cursor: pointer; user-select: none; }
+.st-piano .pk.w { background: #fbfbfb; color: #777; border-bottom: 1px solid #ddd; }
+.st-piano .pk.b { background: #2a2730; width: 62%; border-bottom: 1px solid #111; }
+.st-piano .pk.down, .st-piano .pk:active { background: var(--accent) !important; }
+.st-noteslane.edit .st-notes { cursor: crosshair; }
+.st-notes .row-b { fill: color-mix(in srgb, var(--text) 5%, transparent); }
+.st-notes .row-c { fill: none; }
+.st-noteslane.edit .st-notes rect.nt { fill: color-mix(in srgb, var(--accent) 70%, transparent); stroke: color-mix(in srgb, var(--accent) 90%, #000); stroke-width: .6; cursor: grab; }
+.st-notes rect.nt.sel { fill: var(--accent) !important; stroke: var(--text); stroke-width: 1.4; }
+.st-btn.fx { width: auto; padding: 0 4px; font-size: 10px; }
+.st-btn.fx.on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+.st-fx-pop { padding: 14px; }

@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS cards(
 CREATE INDEX IF NOT EXISTS cards_due ON cards(due);
 CREATE TABLE IF NOT EXISTS playlists(id INTEGER PRIMARY KEY, name TEXT, songs TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, card_id INTEGER, rating INTEGER, at TEXT, ms INTEGER);
+CREATE TABLE IF NOT EXISTS word_times(song_id TEXT, idx INTEGER, text TEXT, words TEXT, PRIMARY KEY(song_id, idx));
 """
 
 
@@ -122,7 +123,7 @@ class Store:
 
     def delete_song(self, sid):
         with self.lock:
-            for t in ("lines", "transcripts", "translations"):
+            for t in ("lines", "transcripts", "translations", "word_times"):
                 self.db.execute(f"DELETE FROM {t} WHERE song_id = ?", (sid,))
             self.db.execute("DELETE FROM songs WHERE id = ?", (sid,))
             self.db.commit()
@@ -130,7 +131,7 @@ class Store:
     def clear_song_text(self, sid):
         """The lyrics, timings and translations of a song (to make them again)."""
         with self.lock:
-            for t in ("lines", "transcripts", "translations"):
+            for t in ("lines", "transcripts", "translations", "word_times"):
                 self.db.execute(f"DELETE FROM {t} WHERE song_id = ?", (sid,))
             self.db.commit()
 
@@ -147,6 +148,16 @@ class Store:
                 (sid, i, l.get("start"), l.get("end"), l["text"], json.dumps(l.get("segs", []), ensure_ascii=False))
                 for i, l in enumerate(lines)])
             self.db.commit()
+
+    # words timed by hand in the Studio: per line, [start, end] for each word (seg); kept while the line's text is the same
+    def word_times(self, sid):
+        return {r["idx"]: (r["text"], json.loads(r["words"])) for r in self.q("SELECT * FROM word_times WHERE song_id = ?", (sid,))}
+
+    def set_word_times(self, sid, idx, text, words):
+        if words is None:
+            self.x("DELETE FROM word_times WHERE song_id = ? AND idx = ?", (sid, idx))
+        else:
+            self.x("INSERT OR REPLACE INTO word_times VALUES(?,?,?,?)", (sid, idx, text, json.dumps(words)))
 
     def transcript(self, sid):
         r = self.one("SELECT * FROM transcripts WHERE song_id = ?", (sid,))

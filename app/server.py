@@ -227,6 +227,51 @@ def karaoke_times(lines, words):
         l["kt"], l["kx"] = per, round(found / len(chars), 2)
 
 
+# The Studio's effects, the same in the window (studio.js) and in the exported mix: echo = two repeats a beat apart
+# (or 3/8 s without a tempo); reverb = a room made of short repeats. Amounts 0-1.
+REVERB_TAPS = [(0.023, 0.50), (0.037, 0.44), (0.051, 0.40), (0.067, 0.35), (0.083, 0.31), (0.101, 0.27),
+               (0.127, 0.23), (0.151, 0.19), (0.179, 0.16), (0.211, 0.13), (0.251, 0.10), (0.293, 0.08)]
+
+
+def studio_fx(l, bpm, length):
+    """ffmpeg filters for a layer's fades, echo and reverb (after its trim)."""
+    out = ""
+    fi, fo = max(0.0, float(l.get("fade_in") or 0)), max(0.0, float(l.get("fade_out") or 0))
+    if fi > 0.01:
+        out += f",afade=t=in:st=0:d={fi:.3f}"
+    if fo > 0.01 and length < 1e8:
+        out += f",afade=t=out:st={max(0.0, length - fo):.3f}:d={fo:.3f}"
+    taps = []
+    echo = max(0.0, min(1.0, float(l.get("echo") or 0)))
+    if echo > 0.01:
+        d = 60 / bpm if bpm > 0 else 0.375
+        taps += [(d, 0.5 * echo), (2 * d, 0.25 * echo)]
+    rev = max(0.0, min(1.0, float(l.get("reverb") or 0)))
+    if rev > 0.01:
+        taps += [(t, g * rev) for t, g in REVERB_TAPS]
+    if taps:
+        out += ",apad=pad_dur=1.5,aecho=1:1:" + "|".join(f"{t * 1000:.0f}" for t, _ in taps) + ":" + "|".join(f"{g:.3f}" for _, g in taps)
+    return out
+
+
+def apply_word_times(lines, by_idx):
+    """Words timed by hand (the Studio) replace the worked-out fill: each word's time spread over its characters."""
+    for l in lines:
+        got = by_idx.get(l.get("idx"))
+        segs = l.get("segs") or []
+        if not got or got[0] != l.get("text") or len(got[1]) != len(segs):
+            continue
+        per = []
+        for sg, w in zip(segs, got[1]):
+            n = sum(1 for c in sg.get("t", "") if KEEP.match(c))
+            if not w or not n:
+                per.append([])
+                continue
+            a, b = float(w[0]), max(float(w[0]), float(w[1]))
+            per.append([[round(a + (b - a) * k / n, 3), round(a + (b - a) * (k + 1) / n, 3)] for k in range(n)])
+        l["kt"], l["kx"], l["kt_hand"] = per, 1.0, True
+
+
 class Api:
     def __init__(self, window_hooks=None):
         DATA.mkdir(parents=True, exist_ok=True)
@@ -727,6 +772,7 @@ class Api:
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
+            apply_word_times(out["lines"], self.store.word_times(id))
             if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
                 self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
         except Exception:
@@ -1936,7 +1982,9 @@ class Api:
             pan = max(-1.0, min(1.0, float(l.get("pan") or 0)))
             lg, rg = min(1.0, 1 - pan), min(1.0, 1 + pan)
             ms = int(max(0.0, float(l.get("at") or 0)) * 1000)
-            parts.append(f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={float(l.get('vol', 1)) * 1.6:.3f},"
+            length = (float(te) if te else 1e9) - ts
+            fx = studio_fx(l, float(project.get("bpm") or 0), length)
+            parts.append(f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={float(l.get('vol', 1)) * 1.6:.3f}{fx},"
                          f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c0,adelay={ms}|{ms}[a{i}]")
         if not parts:
             raise UserError("Nothing to hear: every track is muted.")
@@ -2022,6 +2070,7 @@ class Api:
         from the line's time and what was heard in it)."""
         lines = self.store.lines(id)
         by = {l["idx"]: l for l in lines}
+        hand = self.store.word_times(id)
         for c in changes or []:
             l = by.get(int(c["idx"]))
             if l is None:
@@ -2030,14 +2079,52 @@ class Api:
             if en - st < 0.2:
                 en = st + 0.2
             self.store.x("UPDATE lines SET start = ?, end = ? WHERE song_id = ? AND idx = ?", (round(st, 2), round(en, 2), id, l["idx"]))
+            if l["idx"] in hand and l.get("start") is not None:  # words timed by hand move with their line
+                text, words = hand[l["idx"]]
+                if abs((en - st) - ((l.get("end") or 0) - l["start"])) < 0.02:
+                    d = st - l["start"]
+                    self.store.set_word_times(id, l["idx"], text, [[round(w[0] + d, 3), round(w[1] + d, 3)] if w else w for w in words])
+                else:
+                    self.store.set_word_times(id, l["idx"], text, None)
+        self.events.emit("timing", id=id)
+        return True
+
+    def set_word_times(self, id, idx, words=None):
+        """A line's words timed by hand in the Studio: [[start, end]] per word (seg), or None to go back to the
+        worked-out timing. Returns the line's karaoke fill as it now is."""
+        l = next((x for x in self.store.lines(id) if x["idx"] == int(idx)), None)
+        if not l:
+            raise UserError("This line is no longer there.")
+        if words is not None:
+            words = [[round(max(0.0, float(w[0])), 3), round(max(float(w[0]), float(w[1])), 3)] if w else None for w in words]
+        self.store.set_word_times(id, l["idx"], l["text"], words)
         self.events.emit("timing", id=id)
         return True
 
     def notes_of(self, id):
-        """The singer's melody as notes [[start, end, midi]] for the Studio's note lane."""
+        """The singer's melody as notes [[start, end, midi]] for the Studio's note lane: the one fixed by hand in
+        the Studio if there is one ({"edited": true}), else the one worked out from the separated voice."""
+        f = KARAOKE_DIR / f"{id}.notes.json"
+        if f.exists():
+            try:
+                return {"notes": json.loads(f.read_text(encoding="utf-8")), "edited": True}
+            except ValueError:
+                pass
         import analysis as A
         pt = self.pitch(id)
-        return A.notes(pt["frames"], pt["hop"]) if pt else []
+        return {"notes": A.notes(pt["frames"], pt["hop"]) if pt else [], "edited": False}
+
+    def notes_save(self, id, notes=None):
+        """The melody fixed by hand ([[start, end, midi]]), or None to go back to the detected one."""
+        f = KARAOKE_DIR / f"{id}.notes.json"
+        if notes is None:
+            f.unlink(missing_ok=True)
+            return self.notes_of(id)
+        clean = sorted([[round(max(0.0, float(a)), 3), round(max(float(a) + 0.03, float(b)), 3), int(round(float(m)))]
+                        for a, b, m in notes if 20 <= float(m) <= 108], key=lambda n: n[0])
+        KARAOKE_DIR.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(clean), encoding="utf-8")
+        return {"notes": clean, "edited": True}
 
     def take_pitch(self, id, take):
         """A take's (or layer's) sung pitch, MIDI x10 per 20 ms, dated from the take's own start. Made once."""
