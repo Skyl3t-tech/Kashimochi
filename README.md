@@ -45,13 +45,16 @@ Paste a link, and Kashimochi downloads the song, writes down its lyrics on your 
 
 The Mac version is new and still being tested. Please [report problems](../../issues).
 
-1. Download **Kashimochi-mac.dmg** from the [latest release](../../releases/latest), open it and drag **Kashimochi** into **Applications**.
+1. Download the disk image for your Mac from the [latest release](../../releases/latest), open it and drag **Kashimochi** into **Applications**:
+   - **Kashimochi-mac.dmg**: Apple Silicon (M1 or later), macOS 14 Sonoma or later.
+   - **Kashimochi-mac-legacy.dmg**: Apple Silicon on macOS 11 Big Sur to 13 Ventura.
+   - **Kashimochi-mac-intel.dmg**: Macs with an Intel processor, macOS 11 Big Sur or later.
 2. Open Kashimochi. The app isn't signed with a paid Apple developer account, so the first time macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the message about Kashimochi. You only do this once.
 3. The welcome tour sets things up, including the speech model download.
 
 Your songs, decks and settings are kept in `~/Library/Application Support/Lyricards` (the app's former name, kept so nothing moves).
 
-**Requirements:** a Mac with Apple Silicon (M1 or later), macOS 12 or later. Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card.
+**Requirements:** macOS 11 Big Sur or later (Apple Silicon or Intel). Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card.
 
 ## Using your own data responsibly
 
@@ -72,7 +75,7 @@ Put `ffmpeg.exe`, `yt-dlp.exe` and `deno.exe` in a `tools/` folder next to `app/
 
 **Dictionaries:** `build/build_dicts.py` builds `ja.db`, `ko.db` and `zh.db` from JMdict (jmdict-simplified JSON), CC-CEDICT and Kengdic. `build/build_freq.py` adds the wordfreq frequency tables. The installer build takes them from a release tagged `dicts` (asset `lyricards-dicts.zip`).
 
-**Mac app:** `build/make_mac.sh` builds `Kashimochi.app` and `Kashimochi-mac.dmg` on an Apple Silicon Mac, with a relocatable Python from python-build-standalone. The same workflow builds it on GitHub's Mac machines.
+**Mac app:** `build/make_mac.sh [main|legacy|intel]` builds `Kashimochi.app` and its disk image (see the top of the script for what each one is) on a Mac of the matching processor, with a relocatable Python from python-build-standalone. The same workflow builds it on GitHub's Mac machines.
 
 **Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` does this whenever a release with a `v…` tag is published, and attaches the installer to it.
 

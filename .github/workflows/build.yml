@@ -1,4 +1,4 @@
-# Builds the Windows installer and the Mac app (Apple Silicon). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
+# Builds the Windows installer and the Mac apps (Apple Silicon macOS 14+, Apple Silicon macOS 11-13, Intel). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
 # both to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact).
 # The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip), uploaded once.
 name: Build installer
@@ -48,7 +48,20 @@ jobs:
 
   mac:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flavour: main     # Apple Silicon, macOS 14+
+            runner: macos-latest
+            dmg: Kashimochi-mac.dmg
+          - flavour: legacy   # Apple Silicon, macOS 11-13
+            runner: macos-15
+            dmg: Kashimochi-mac-legacy.dmg
+          - flavour: intel    # Intel Macs, macOS 11+
+            runner: macos-15-intel
+            dmg: Kashimochi-mac-intel.dmg
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - name: Get the dictionaries
@@ -61,16 +74,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bash build/make_mac.sh
-          cp build/Kashimochi-mac.dmg build/Lyricards-mac.dmg  # for copies from before 1.5.0 (they look for the former name)
+          bash build/make_mac.sh ${{ matrix.flavour }}
+          if [ "${{ matrix.flavour }}" = main ]; then cp build/Kashimochi-mac.dmg build/Lyricards-mac.dmg; fi  # for copies from before 1.5.0 (they look for the former name)
       - uses: actions/upload-artifact@v4
         with:
-          name: Kashimochi-mac
-          path: build/Kashimochi-mac.dmg
+          name: Kashimochi-mac-${{ matrix.flavour }}
+          path: build/${{ matrix.dmg }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-screenshot
+          name: mac-screenshot-${{ matrix.flavour }}
           path: build/mac-screenshot.png
           if-no-files-found: ignore
       - name: Attach to the release
@@ -79,5 +92,5 @@ jobs:
         with:
           tag_name: ${{ github.event.release.tag_name }}
           files: |
-            build/Kashimochi-mac.dmg
-            build/Lyricards-mac.dmg
+            build/${{ matrix.dmg }}
+            ${{ matrix.flavour == 'main' && 'build/Lyricards-mac.dmg' || '' }}

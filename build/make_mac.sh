@@ -1,6 +1,11 @@
 #!/bin/bash
-# Builds build/Kashimochi.app and build/Kashimochi-mac.dmg on a Mac with Apple Silicon (arm64).
-# Used by .github/workflows/build.yml; can also be run by hand from the repository root: bash build/make_mac.sh
+# Builds build/Kashimochi.app and a disk image. Used by .github/workflows/build.yml; can also be run by hand from
+# the repository root: bash build/make_mac.sh [main|legacy|intel]
+#   main    Apple Silicon, macOS 14 and newer (the current onnxruntime and PyAV need 14)  → Kashimochi-mac.dmg
+#   legacy  Apple Silicon, macOS 11 and newer                                            → Kashimochi-mac-legacy.dmg
+#   intel   Intel Macs, macOS 11 and newer (run it on an Intel Mac)                     → Kashimochi-mac-intel.dmg
+#   legacy and intel use older onnxruntime (1.19.2) and PyAV (14.0.1), the last with wheels for macOS 11;
+#   macOS 11 is as far back as it goes: ctranslate2 (Whisper) has nothing older.
 # Needs: curl, unzip, clang (Xcode command line tools), the GitHub CLI (gh) to find the Python build,
 #        and the dictionaries: build/downloads/lyricards-dicts.zip (ja.db, ko.db, zh.db).
 set -euo pipefail
@@ -10,20 +15,52 @@ DL="$ROOT/build/downloads"
 APP="$ROOT/build/Kashimochi.app"
 C="$APP/Contents"
 VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' app/server.py)
+FLAVOUR="${1:-main}"
+case "$FLAVOUR" in
+  main)   ARCH=arm64;  MIN=14.0; DMG="Kashimochi-mac.dmg" ;;
+  legacy) ARCH=arm64;  MIN=11.0; DMG="Kashimochi-mac-legacy.dmg" ;;
+  intel)  ARCH=x86_64; MIN=11.0; DMG="Kashimochi-mac-intel.dmg" ;;
+  *) echo "unknown build: $FLAVOUR"; exit 1 ;;
+esac
+if [ "$ARCH" = arm64 ]; then PBS=aarch64; FFA=arm64; DENO=aarch64; else PBS=x86_64; FFA=amd64; DENO=x86_64; fi
+[ "$(uname -m)" = "$ARCH" ] || { echo "build $FLAVOUR needs a $ARCH Mac (this one is $(uname -m))"; exit 1; }
+echo "Building $DMG: $ARCH, macOS $MIN+"
 mkdir -p "$DL"
-rm -rf "$APP" "$ROOT/build/Kashimochi-mac.dmg" "$ROOT/build/dmg"
+rm -rf "$APP" "$ROOT/build/$DMG" "$ROOT/build/dmg"
 mkdir -p "$C/MacOS" "$C/Resources/tools"
 
 # 1. Python 3.12: a relocatable build (python-build-standalone), with the app's packages in it.
 #    Its bin/ becomes Contents/MacOS and its lib/ Contents/lib, so the app runs its own Python.
-if [ ! -f "$DL/python.tar.gz" ]; then
+PYTGZ="$DL/python-$PBS.tar.gz"
+if [ ! -f "$PYTGZ" ]; then
   ASSET=$(gh release view -R astral-sh/python-build-standalone --json assets -q '.assets[].name' \
-          | grep -E '^cpython-3\.12\.[0-9]+\+[0-9]+-aarch64-apple-darwin-install_only\.tar\.gz$' | head -1)
+          | grep -E "^cpython-3\.12\.[0-9]+\+[0-9]+-$PBS-apple-darwin-install_only\.tar\.gz$" | head -1)
   echo "Python: $ASSET"
-  gh release download -R astral-sh/python-build-standalone --pattern "$ASSET" --output "$DL/python.tar.gz"
+  gh release download -R astral-sh/python-build-standalone --pattern "$ASSET" --output "$PYTGZ"
 fi
-rm -rf "$DL/python" && mkdir -p "$DL/python" && tar -xzf "$DL/python.tar.gz" -C "$DL/python" --strip-components 1
-"$DL/python/bin/python3" -m pip install --no-warn-script-location --disable-pip-version-check -r requirements.txt
+rm -rf "$DL/python" && mkdir -p "$DL/python" && tar -xzf "$PYTGZ" -C "$DL/python" --strip-components 1
+PIP=("$DL/python/bin/python3" -m pip --disable-pip-version-check)
+if [ "$FLAVOUR" = main ]; then
+  "${PIP[@]}" install --no-warn-script-location -r requirements.txt
+else
+  # the same packages, but with the last onnxruntime/PyAV that have wheels for macOS 11, and every compiled
+  # package taken as the wheel made for macOS 11 (pip on a newer Mac would pick wheels that need the newer macOS)
+  "${PIP[@]}" install --no-warn-script-location -r requirements.txt "onnxruntime==1.19.2" "av==14.0.1"
+  SP="$DL/python/lib/python3.12/site-packages"
+  "${PIP[@]}" freeze --all | grep -v -E '^(pip|setuptools|wheel)==' > "$DL/frozen.txt"
+  while IFS= read -r req; do
+    "${PIP[@]}" install --quiet --no-deps --upgrade --only-binary=:all: --platform "macosx_${MIN%%.*}_0_$ARCH" \
+      --python-version 3.12 --implementation cp --target "$DL/old-wheels" "$req" 2>/dev/null \
+      || echo "  $req: no macOS ${MIN} wheel (kept as installed)"
+  done < "$DL/frozen.txt"
+  # swap in what was found: remove the installed copy of each of those packages, then copy the macOS 11 one
+  for di in "$DL/old-wheels"/*.dist-info; do
+    name=$(sed -n 's/^Name: //p' "$di/METADATA" | head -1)
+    "${PIP[@]}" uninstall -y -q "$name" > /dev/null 2>&1 || true
+  done
+  cp -R "$DL/old-wheels/." "$SP/"
+  rm -rf "$DL/old-wheels"
+fi
 find "$DL/python" -name "__pycache__" -type d -prune -exec rm -rf {} +
 rm -rf "$DL/python/lib/python3.12/test" "$DL/python/share" "$DL/python/include"
 # keep only the interpreter in bin (the other scripts point at the build machine's paths)
@@ -32,13 +69,13 @@ cp -a "$DL/python/bin/." "$C/MacOS/"
 cp -a "$DL/python/lib" "$C/lib"
 
 # 2. The launcher (the app's main program)
-clang -O2 -arch arm64 -mmacosx-version-min=12.0 -o "$C/MacOS/Kashimochi" build/mac/launcher.c
+clang -O2 -arch "$ARCH" -mmacosx-version-min="$MIN" -o "$C/MacOS/Kashimochi" build/mac/launcher.c
 
 # 3. Tools: yt-dlp (macOS build), ffmpeg (static arm64 build from ffmpeg.martin-riedl.de), deno (yt-dlp uses it for YouTube)
 curl -fsSL -o "$C/Resources/tools/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
-curl -fsSL -o "$DL/ffmpeg.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip"
-unzip -o -q "$DL/ffmpeg.zip" -d "$DL/ffmpeg" && cp "$(find "$DL/ffmpeg" -type f -name ffmpeg | head -1)" "$C/Resources/tools/ffmpeg"
-curl -fsSL -o "$DL/deno.zip" "https://github.com/denoland/deno/releases/latest/download/deno-aarch64-apple-darwin.zip"
+curl -fsSL -o "$DL/ffmpeg.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$FFA/release/ffmpeg.zip"
+rm -rf "$DL/ffmpeg" && unzip -o -q "$DL/ffmpeg.zip" -d "$DL/ffmpeg" && cp "$(find "$DL/ffmpeg" -type f -name ffmpeg | head -1)" "$C/Resources/tools/ffmpeg"
+curl -fsSL -o "$DL/deno.zip" "https://github.com/denoland/deno/releases/latest/download/deno-$DENO-apple-darwin.zip"
 unzip -o -q "$DL/deno.zip" -d "$C/Resources/tools"
 chmod +x "$C/Resources/tools/"*
 
@@ -48,7 +85,20 @@ cp -R app "$C/Resources/app"
 find "$C/Resources/app" -name "__pycache__" -type d -prune -exec rm -rf {} +
 cp LICENSE THIRD_PARTY_NOTICES.md "$C/Resources/"
 cp build/mac/icon.icns "$C/Resources/icon.icns"
-sed "s/@VERSION@/$VERSION/g" build/mac/Info.plist > "$C/Info.plist"
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@MINOS@/$MIN/g" build/mac/Info.plist > "$C/Info.plist"
+[ "$FLAVOUR" = main ] || echo "mac-$FLAVOUR" > "$C/Resources/build.txt"   # so it updates from its own disk image
+
+# 4b. Everything compiled inside must run on macOS $MIN: list any program or library built for a newer one
+TOO_NEW=0
+while IFS= read -r -d '' f; do
+  file -b "$f" | grep -q "Mach-O" || continue
+  v=$(otool -l "$f" 2>/dev/null | awk '/LC_BUILD_VERSION/{b=1} b&&/minos/{print $2; exit} /LC_VERSION_MIN_MACOSX/{m=1} m&&/version/{print $2; exit}')
+  [ -n "$v" ] || continue
+  if [ "$(printf '%s\n%s\n' "$MIN" "$v" | sort -V | tail -1)" != "$MIN" ] && [ "$v" != "$MIN" ]; then
+    echo "  needs macOS $v: ${f#$C/}"; TOO_NEW=1
+  fi
+done < <(find "$C" -type f \( -perm -u+x -o -name "*.so" -o -name "*.dylib" \) -print0)
+if [ "$TOO_NEW" = 1 ]; then echo "Some parts need a newer macOS than $MIN (listed above)"; [ "$FLAVOUR" = main ] || exit 1; fi
 
 # 5. Check it starts: the packages load with the bundled Python
 "$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy; print('packages ok')"
@@ -93,5 +143,5 @@ fi
 tail -20 "$HOME/Library/Application Support/Lyricards/data/log.txt" 2>/dev/null || true
 pkill -f "Kashimochi.app/Contents/MacOS/python3" || true
 sleep 2
-hdiutil create -volname "Kashimochi" -srcfolder build/dmg -ov -format UDZO "build/Kashimochi-mac.dmg"
-echo "Built build/Kashimochi-mac.dmg"
+hdiutil create -volname "Kashimochi" -srcfolder build/dmg -ov -format UDZO "build/$DMG"
+echo "Built build/$DMG"

@@ -31,6 +31,10 @@ The text under each version is what goes in the GitHub release notes, and what t
   - **The words**: show them all, blur some (Hints), blank some (Gaps), or hide them all (From memory); each word shows as it's sung.
   - Slower speed without changing the key, and the guide vocal turned up while practising.
 
+**Older Macs**
+- Two more Mac downloads: **Kashimochi-mac-legacy.dmg** for Apple Silicon Macs on macOS 11 to 13, and **Kashimochi-mac-intel.dmg** for Intel Macs (macOS 11 or later). Each one updates itself from its own download.
+- **Kashimochi-mac.dmg** now says what it really needs: macOS 14 or later.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

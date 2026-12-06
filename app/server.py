@@ -75,6 +75,14 @@ class UserError(Exception):
 
 
 UPDATE_FILES = {"win32": ("Kashimochi-Setup.exe", "Lyricards-Setup.exe"), "darwin": ("Kashimochi-mac.dmg", "Lyricards-mac.dmg")}  # new name first; the old one until every copy has the new updater
+# Macs that can't run the main Mac build (Intel, or macOS 11-13) get their own disk image; build.txt in the app
+# says which one this copy is, so it updates from the same kind
+try:
+    _FLAVOUR = (ROOT / "build.txt").read_text(encoding="utf-8").strip()
+except OSError:
+    _FLAVOUR = ""
+if _FLAVOUR in ("mac-intel", "mac-legacy"):
+    UPDATE_FILES["darwin"] = (f"Kashimochi-{_FLAVOUR}.dmg",)
 # Mac: once the app has closed, swap Kashimochi.app for the one in the new disk image and open it again.
 # If the app's folder can't be written to, the disk image opens instead, for dragging into Applications.
 MAC_UPDATE_SCRIPT = r"""#!/bin/bash
