@@ -1375,5 +1375,10 @@
  "Meanings, translations and cards are written in this language.": "释义、翻译和卡片都用这种语言。",
  "My languages": "我的语言",
  "Move up": "上移",
- "Move down": "下移"
+ "Move down": "下移",
+ "Translated from the English meanings": "由英文释义翻译",
+ "In English: no dictionary or translation service for {x} yet": "显示英文：暂无{x}词典或翻译服务",
+ "downloading…": "正在下载…",
+ "translated from English": "由英文翻译",
+ "Word meanings in {x}": "{x}释义"
 }

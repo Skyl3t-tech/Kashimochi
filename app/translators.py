@@ -119,7 +119,14 @@ class LocalLLM:
     def _chunk(self, lines, source, target, context, kind):
         src, dst = LANG_NAMES.get(source, "the original language"), LANG_NAMES.get(target, "English")
         what = "song lyrics" if kind == "song" else "lines of dialogue from a video"
-        system = (f"You translate {what} from {src} into natural, idiomatic {dst} for a language learner. "
+        if kind == "gloss":  # a dictionary's English meanings of a word (the word is in the context)
+            system = (f"You translate short English dictionary meanings into {dst}, for a learner's word card. "
+                      "Keep each meaning short, like a bilingual dictionary would write it; no explanations or notes. "
+                      "Keep the same number of meanings and the same order. "
+                      'Answer only with JSON: {"lines": ["...", "..."]}')
+        else:
+            system = None
+        system = system or (f"You translate {what} from {src} into natural, idiomatic {dst} for a language learner. "
                   "Keep the meaning and tone of each line; don't add explanations, romanization or notes. "
                   "Translate every line on its own, keeping the same number of lines and the same order. "
                   'Answer only with JSON: {"lines": ["...", "..."]}')

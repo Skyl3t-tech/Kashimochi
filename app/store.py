@@ -85,6 +85,9 @@ class Store:
                 created REAL);
             CREATE TABLE IF NOT EXISTS translations(song_id TEXT PRIMARY KEY, cues TEXT, label TEXT);
             CREATE TABLE IF NOT EXISTS mt(target TEXT, src TEXT, text TEXT, PRIMARY KEY(target, src));
+            -- dictionary meanings translated from English into the language learnt from, where no dictionary has them
+            CREATE TABLE IF NOT EXISTS gloss_mt(lang TEXT, head TEXT, reading TEXT, base TEXT, glosses TEXT,
+                                                PRIMARY KEY(lang, head, reading, base));
             CREATE TABLE IF NOT EXISTS collections(name TEXT PRIMARY KEY, url TEXT, created REAL);
             -- lookups by deck, note and card: without them, large decks (thousands of words) are slow to count and delete
             CREATE INDEX IF NOT EXISTS notes_deck ON notes(deck_id);

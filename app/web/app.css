@@ -1009,3 +1009,4 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 :is(#lyrics, #vlines)[lang="en"] { font-family: var(--lf-en, var(--font)); }
 .lk-font { grid-template-columns: 1fr 1fr; }
 .lk-font button { font-size: 15px; }
+.entry .tr-note { font-size: 12px; margin: -2px 0 4px 22px; }

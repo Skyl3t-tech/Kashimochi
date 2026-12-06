@@ -1355,7 +1355,7 @@ async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
         <span class="spacer"></span>${statusTag(r.status)}</div>
       ${f && (f.form !== k || f.pos || f.parts) ? `<div class="dict-sub">${f.form !== k ? `<span class="faint">Dictionary form</span> <b lang="${lang}">${esc(k)}</b> <span class="faint">${esc(r.reading || '')}</span>` : ''}${typeChips(f.pos, f.how)}</div>${contrLine(f.parts, lang)}` : ''}
       ${r.entries.length ? r.entries.map(e => `<div class="entry notr">${e.head !== k || e.reading ? `<div class="faint" lang="${lang}">${esc(e.head)}${e.reading && lang !== 'ko' ? ' · ' + esc(e.reading) : e.reading ? ' · ' + esc(e.reading) : ''}${e.pos ? ' · ' + esc(e.pos) : ''}</div>` : ''}
-        <ol>${e.glosses.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>`).join('') :
+        <ol>${e.glosses.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('')}</ol>${e.src === 'mt' ? `<div class="faint tr-note">${tr('Translated from the English meanings')}</div>` : e.src === 'en' && baseLang() !== 'en' ? `<div class="faint tr-note">${tr('In English: no dictionary or translation service for {x} yet').replace('{x}', UI_LANGS.find(([c]) => c === baseLang())[1])}</div>` : ''}</div>`).join('') :
         `<div class="entry muted">Not in the dictionary. You can still add it and write the meaning yourself.</div>`}
       ${line ? `<div class="hint" style="margin-top:6px" lang="${lang}">${esc(line.text)}</div>` : ''}
       ${r.songs.length > 1 ? `<div class="section-title" style="margin-left:0">Also in</div><div class="faint">${r.songs.filter(x => x.id !== S.song?.song.id).slice(0, 4).map(x => esc(x.title)).join(' · ')}</div>` : ''}
@@ -1870,7 +1870,7 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="languages">${tr('Your languages')}</div>
     <div class="card">
-      <div class="setting"><div><div class="t">${tr('Learning from')}</div><div class="d">${tr('Meanings, translations and new cards are written in this language. It starts as the app language; changing it here leaves the app language as it is.')}</div></div>
+      <div class="setting"><div><div class="t">${tr('Learning from')}</div><div class="d">${tr('Meanings, translations and new cards are written in this language. It starts as the app language; changing it here leaves the app language as it is.')}</div><div class="d" id="mean-step"></div></div>
         <div class="c"><select class="input notr" id="base-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${baseLang() === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">${tr("I'm learning")}</div><div class="d">${tr('Home, the Library and new songs start with these languages; the others stay one click away.')}</div></div>
         <div class="c"><div class="chips" id="learn-langs">${allLangs().map(c => `<button class="chip ${learnLangs().includes(c) ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div></div></div>
@@ -1986,6 +1986,7 @@ async function pageSettings() {
       <div class="faint" style="font-size:13px;margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
   </div>`;
   const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
+  drawMeanings();
   $('#base-lang').onchange = async e => { await save({ base_lang: e.target.value === S.boot.settings.ui_lang ? '' : e.target.value }); baseChanged(); };
   $$('#learn-langs .chip').forEach(b => b.onclick = async () => {
     const on = learnLangs().includes(b.dataset.l), next = on ? learnLangs().filter(c => c !== b.dataset.l) : [...learnLangs(), b.dataset.l];
@@ -2197,8 +2198,19 @@ S.listeners.reanalyze = [m => {
 
 // the settings as a side menu: one part at a time
 // Settings: a few groups in the side menu, each opening into the sections it holds
+// Settings › Your languages: where the word meanings in the language learnt from come from
+async function drawMeanings() {
+  const el = $('#mean-step'); if (!el) return;
+  const m = await api('meanings_status').catch(() => null);
+  if (!m || !m.pairs.length) { el.textContent = ''; return; }
+  const name = UI_LANGS.find(([c]) => c === m.base)[1];
+  const parts = m.pairs.map(p => `${LANG_LABEL[p.lang]}: ${p.busy ? tr('downloading…') : p.words ? tr('{n} words').replace('{n}', p.words.toLocaleString()) : tr('translated from English')}`);
+  el.textContent = tr('Word meanings in {x}').replace('{x}', name) + ' — ' + parts.join(' · ');
+}
+S.listeners.meanings = [() => drawMeanings()];
 // the language learnt from changed: new meanings, translations and cards follow it
 function baseChanged() {
+  setTimeout(drawMeanings, 300);
   const name = UI_LANGS.find(([c]) => c === baseLang())[1];
   toast(tr('From now on, meanings, translations and new cards are in {x}.').replace('{x}', name));
 }

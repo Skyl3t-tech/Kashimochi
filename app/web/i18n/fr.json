@@ -1375,5 +1375,10 @@
  "Meanings, translations and cards are written in this language.": "Les sens, les traductions et les cartes sont écrits dans cette langue.",
  "My languages": "Mes langues",
  "Move up": "Monter",
- "Move down": "Descendre"
+ "Move down": "Descendre",
+ "Translated from the English meanings": "Traduit des sens en anglais",
+ "In English: no dictionary or translation service for {x} yet": "En anglais : pas encore de dictionnaire ni de service de traduction vers {x}",
+ "downloading…": "téléchargement…",
+ "translated from English": "traduit de l'anglais",
+ "Word meanings in {x}": "Sens des mots en {x}"
 }

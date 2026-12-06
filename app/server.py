@@ -36,7 +36,7 @@ import bases
 import srs
 import video as vid
 from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
-from translators import LocalLLM, Microsoft, TranslateError
+from translators import LANG_NAMES, LocalLLM, Microsoft, TranslateError
 from ankifiles import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
 from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, ROOT, env, python
 from store import Settings, Store, pos_kind
@@ -159,6 +159,8 @@ VOCALS_DIR = DATA / "vocals"
 FONTS_DIR = DATA / "fonts"  # lyrics fonts, downloaded the first time they're picked
 TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice alone, and a .json about it
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
+MEANINGS_DIR = DATA / "meanings"  # dictionaries with meanings in other languages than English (<lang>-<base>.db)
+MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/meanings/"
 VOCODER_DIR = MODELS / "vocoder"  # the singing vocoder that sings the guide vocal in other keys, downloaded once
 VOCODER_URL = ("https://github.com/openvpi/vocoders/releases/download/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/"
                "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.oudep")
@@ -517,6 +519,8 @@ class Api:
 
     def settings_update(self, values):
         out = self.settings.update(values)
+        if {"base_lang", "learn_langs", "ui_lang"} & set(values):
+            self.meanings_get()  # the meaning dictionaries for the language learnt from, in the background
         if "parallel" in values:
             with self.tcond:
                 self._announce_queue()
@@ -3145,9 +3149,158 @@ class Api:
         return "\n".join(l["text"] for l in lines)
 
     # ------------------------------------------------------------------ words
+    # ---------- meanings in the language learnt from (Settings › Your languages)
+    def _pair_db(self, lang, base):
+        """A dictionary with meanings of `lang` words written in `base` (downloaded or built), or None."""
+        f = MEANINGS_DIR / f"{lang}-{base}.db"
+        if not f.exists():
+            return None
+        cache = getattr(self, "_pairs", None) or {}
+        self._pairs = cache
+        key = (lang, base, f.stat().st_mtime)
+        if key not in cache:
+            import sqlite3
+            db = sqlite3.connect(f"file:{f}?mode=ro", uri=True, check_same_thread=False)
+            cache[key] = db
+        return cache[key]
+
+    def _pairs_wanted(self):
+        base = bases.base_of(self.settings)
+        if base == "en":
+            return []
+        learn = [l for l in (self.settings.get("learn_langs") or []) if l in languages.LANGUAGES] or list(languages.LANGUAGES)
+        return [f"{l}-{base}" for l in learn if bases.SAME.get(base) != l]
+
+    def _pairs_available(self):
+        """The pairs the "meanings" release has ({pair: words}), asked once per run."""
+        if getattr(self, "_pairs_avail", None) is None:
+            try:
+                req = urllib.request.Request(MEANINGS_URL + "meanings.json", headers={"User-Agent": "Kashimochi"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    self._pairs_avail = json.loads(r.read())
+            except Exception as e:
+                print("meaning dictionaries:", e)
+                return {}
+        return self._pairs_avail
+
+    def meanings_status(self):
+        """For Settings › Your languages: each learnt language's meanings in the language learnt from."""
+        import sqlite3
+        out = []
+        for pair in self._pairs_wanted():
+            f = MEANINGS_DIR / f"{pair}.db"
+            words = 0
+            if f.exists():
+                try:
+                    db = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
+                    words = int(dict(db.execute("SELECT key, value FROM meta").fetchall()).get("words") or 0)
+                    db.close()
+                except Exception:
+                    words = 0
+            out.append({"pair": pair, "lang": pair.split("-")[0], "words": words, "busy": pair in getattr(self, "_mean_busy", set())})
+        return {"base": bases.base_of(self.settings), "pairs": out}
+
+    def meanings_get(self):
+        """Downloads the meaning dictionaries the languages learnt and the language learnt from need (a few MB each)."""
+        want = [p for p in self._pairs_wanted() if not (MEANINGS_DIR / f"{p}.db").exists()]
+        busy = self.__dict__.setdefault("_mean_busy", set())
+        want = [p for p in want if p not in busy]
+        if not want:
+            return False
+        busy.update(want)
+
+        def work():
+            import zipfile
+            try:
+                avail = self._pairs_available()
+                MEANINGS_DIR.mkdir(parents=True, exist_ok=True)
+                for pair in want:
+                    if pair not in avail:
+                        continue
+                    part = MEANINGS_DIR / f"{pair}.db.zip.part"
+                    try:
+                        req = urllib.request.Request(MEANINGS_URL + f"{pair}.db.zip", headers={"User-Agent": "Kashimochi"})
+                        with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
+                            shutil.copyfileobj(r, out)
+                        with zipfile.ZipFile(part) as z:
+                            tmp = MEANINGS_DIR / f"{pair}.db.tmp"
+                            tmp.write_bytes(z.read(f"{pair}.db"))
+                        os.replace(tmp, MEANINGS_DIR / f"{pair}.db")
+                        self.events.emit("meanings", pair=pair, done=True)
+                    except Exception as e:
+                        print(f"meaning dictionary {pair}:", e)
+                    finally:
+                        part.unlink(missing_ok=True)
+            finally:
+                busy.difference_update(want)
+                self.events.emit("meanings", finished=True)
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def _in_base(self, lang, lemma, entries, translate=True):
+        """The dictionary entries with their meanings in the language learnt from: from a dictionary in that language
+        when there is one (marked "src": "dict"), otherwise the English meanings translated by the translation service
+        and kept (marked "src": "mt"), otherwise English as it is."""
+        base = bases.base_of(self.settings)
+        if base == "en" or bases.SAME.get(base) == lang:
+            return entries
+        pair, out = self._pair_db(lang, base), []
+        if pair is not None and not any(pair.execute("SELECT 1 FROM meanings WHERE head = ? LIMIT 1", (e["head"],)).fetchone()
+                                        for e in entries):
+            rows = pair.execute("SELECT head, reading, glosses FROM meanings WHERE head = ? ORDER BY rank LIMIT 3", (lemma,)).fetchall()
+            if rows:  # in the pair's dictionary under the form looked up (or only there), not under the entries' heads
+                pos = entries[0].get("pos", "") if entries else ""
+                return [{"head": h, "reading": r, "pos": pos, "glosses": json.loads(g), "src": "dict"} for h, r, g in rows]
+        if not entries:
+            return entries
+        for i, e in enumerate(entries):
+            got = None
+            if pair is not None:
+                row = pair.execute("SELECT glosses FROM meanings WHERE head = ? AND (reading = ? OR reading = '' OR ? = '') "
+                                   "ORDER BY rank LIMIT 1", (e["head"], e.get("reading") or "", e.get("reading") or "")).fetchone()
+                if row:
+                    got = {**e, "glosses": json.loads(row[0]), "src": "dict"}
+            if got is None:
+                row = self.store.one("SELECT glosses FROM gloss_mt WHERE lang = ? AND head = ? AND reading = ? AND base = ?",
+                                     (lang, e["head"], e.get("reading") or "", base))
+                if row:
+                    got = {**e, "glosses": json.loads(row["glosses"]), "src": "mt"}
+                elif translate and i < 2:  # the first meanings are the ones shown and put on cards
+                    tr = self._translate_glosses(lang, e, base)
+                    if tr:
+                        got = {**e, "glosses": tr, "src": "mt"}
+            out.append(got or {**e, "src": "en"})
+        return out
+
+    def _translate_glosses(self, lang, e, base):
+        glosses = [g for g in e.get("glosses") or [] if g][:4]
+        if not glosses:
+            return None
+        st, prov = self.settings, self.settings.get("tr_default") or "deepl"
+        ctx = f"Dictionary meanings of the {LANG_NAMES.get(lang, lang)} word {e['head']}" + \
+            (f" ({e['reading']})" if e.get("reading") and e["reading"] != e["head"] else "")
+        try:
+            if prov == "deepl" and st.get("deepl_key"):
+                out = DeepL(st.get("deepl_key")).translate(glosses, "en", bases.DEEPL[base], context=ctx)
+            elif prov == "ms" and st.get("ms_key"):
+                out = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(glosses, "en", base)
+            elif prov == "llm" or oe.installed():
+                out = self._llm().translate(glosses, "en", base, context=ctx, kind="gloss")
+            else:
+                return None
+        except Exception as ex:  # no service, no key, nothing running: the English meanings stay
+            print("meanings:", ex)
+            return None
+        out = [o.strip() for o in out if o and o.strip()]
+        if len(out) != len(glosses):
+            return None
+        self.store.x("INSERT OR REPLACE INTO gloss_mt VALUES(?,?,?,?,?)",
+                     (lang, e["head"], e.get("reading") or "", base, json.dumps(out, ensure_ascii=False)))
+        return out
+
     def word(self, lang, lemma, reading=None):
         L = self.lang(lang)
-        entries = L.lookup(lemma, 6, reading or None)
+        entries = self._in_base(lang, lemma, L.lookup(lemma, 6, reading or None))
         st = self.store.vocab(lang).get(lemma, "new")
         notes = self.store.q("SELECT n.*, d.name deck FROM notes n LEFT JOIN decks d ON d.id = n.deck_id "
                              "WHERE n.lang = ? AND n.lemma = ?", (lang, lemma))
@@ -3314,7 +3467,7 @@ class Api:
             if self.store.one("SELECT id FROM notes WHERE deck_id = ? AND lemma = ?", (deck_id, lemma)):
                 skipped += 1
                 continue
-            entries = L.lookup(lemma, 3, it.get("hint") or None)
+            entries = self._in_base(s["lang"], lemma, L.lookup(lemma, 3, it.get("hint") or None))
             meaning = it.get("meaning") or ("; ".join(entries[0]["glosses"][:3]) if entries else "")
             reading = it.get("reading") if it.get("reading") is not None else L.word_reading(lemma, entries[0] if entries else None, it.get("hint"))
             line = lines.get(it.get("line_idx"))
@@ -5089,6 +5242,9 @@ def start(port=0, hooks=None, token=None):
     server = LocalServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from
+    t.daemon = True
+    t.start()
     return server, api, Handler.token
 
 

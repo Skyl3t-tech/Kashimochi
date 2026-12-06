@@ -1,0 +1,36 @@
+# Builds the meaning dictionaries (word meanings in French, Spanish, Japanese, Korean and Chinese, from JMdict and
+# Wiktionary) and attaches them to the release tagged "meanings", where the app downloads the pairs it needs.
+# Run by hand from the Actions tab (or on a push that changes the build script).
+name: Meaning dictionaries
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [build/build_meanings.py, .github/workflows/meanings.yml]
+permissions:
+  contents: write
+jobs:
+  meanings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet opencc-python-reimplemented || pip install --quiet opencc
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python build/build_meanings.py out --work work
+      - name: Attach to the "meanings" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: meanings
+          name: Meaning dictionaries
+          body: "Word meanings in other languages than English, downloaded by the app when you learn from one of them (not an app release). JMdict (EDRDG) and Wiktionary (via kaikki.org), CC BY-SA."
+          prerelease: true
+          make_latest: false
+          files: |
+            out/*.db.zip
+            out/meanings.json

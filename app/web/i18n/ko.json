@@ -1375,5 +1375,10 @@
  "Meanings, translations and cards are written in this language.": "뜻, 번역, 카드가 이 언어로 쓰입니다.",
  "My languages": "내 언어",
  "Move up": "위로",
- "Move down": "아래로"
+ "Move down": "아래로",
+ "Translated from the English meanings": "영어 뜻을 번역함",
+ "In English: no dictionary or translation service for {x} yet": "영어로 표시: 아직 {x} 사전이나 번역 서비스가 없습니다",
+ "downloading…": "다운로드 중…",
+ "translated from English": "영어에서 번역",
+ "Word meanings in {x}": "{x} 단어 뜻"
 }

@@ -1375,5 +1375,10 @@
  "Meanings, translations and cards are written in this language.": "意味・翻訳・カードはこの言語で書かれます。",
  "My languages": "自分の言語",
  "Move up": "上へ",
- "Move down": "下へ"
+ "Move down": "下へ",
+ "Translated from the English meanings": "英語の意味から翻訳",
+ "In English: no dictionary or translation service for {x} yet": "英語のまま：{x}の辞書や翻訳サービスがまだありません",
+ "downloading…": "ダウンロード中…",
+ "translated from English": "英語から翻訳",
+ "Word meanings in {x}": "{x}での単語の意味"
 }
