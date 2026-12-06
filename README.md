@@ -52,6 +52,14 @@ The Mac version is new and still being tested. Please [report problems](../../is
 2. Open Kashimochi. The app isn't signed with a paid Apple developer account, so the first time macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the message about Kashimochi. You only do this once.
 3. The welcome tour sets things up, including the speech model download.
 
+**If it still won't open** (it says it's damaged, or it starts and no window appears): open **Terminal** and run
+
+```
+xattr -cr /Applications/Kashimochi.app
+```
+
+then open it again. If a window still doesn't appear, an alert says why, and the details are in `~/Library/Application Support/Lyricards/data/log.txt` (attach it to a [bug report](../../issues)). Check that you have the disk image for your Mac's processor (Apple menu › About This Mac).
+
 Your songs, decks and settings are kept in `~/Library/Application Support/Lyricards` (the app's former name, kept so nothing moves).
 
 **Requirements:** macOS 12 Monterey or later (Apple Silicon or Intel). Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card.
