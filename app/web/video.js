@@ -824,21 +824,8 @@ function lookSettings(card) {
     const total = (lines[1]?.end || 6) + 1.2, t = (performance.now() / 1000) % total;
     const kara = mode === 'karaoke';
     if (kara) { const second = t > lines[0].end + 0.3; $$('.kara-row', box).forEach((r, i) => r.classList.toggle('cur', i === (second ? 1 : 0))); }
-    for (const k of box.querySelectorAll('.ks')) {
-      if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
-      let p = 0; for (const [s, e] of k._k) p += Math.max(0, Math.min(1, (t - s) / (e - s)));
-      k.style.setProperty('--p', (p / k._k.length * 100).toFixed(1) + '%');
-      if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
-    }
-    if (prev.dataset.kstyle === 'dot' && kara) {
-      const line = box.querySelector('.kara-row.cur .vsub-line');
-      if (line) {  // the same hop as in the player
-        let dot = line.querySelector('.kdot'); if (!dot) { dot = document.createElement('i'); dot.className = 'kdot'; line.appendChild(dot); }
-        const lr = line.getBoundingClientRect(), z = line.offsetWidth / (lr.width || 1); let x = null, hop = 0, kEl = null;
-        for (const k of line.querySelectorAll('.ks')) { const n = k._k.length; for (let i = 0; i < n; i++) { const [s, e] = k._k[i]; if (t < s) { x = i / n; kEl = k; break; } if (t < e) { const f = (t - s) / (e - s); x = (i + f) / n; hop = Math.sin(Math.PI * f); kEl = k; break; } } if (kEl) break; }
-        if (kEl) { const r = kEl.getBoundingClientRect(); dot.style.opacity = 1; dot.style.left = ((r.left - lr.left + r.width * x) * z) + 'px'; dot.style.top = ((r.top - lr.top) * z) + 'px'; dot.style.setProperty('--hop', hop.toFixed(3)); } else dot.style.opacity = 0;
-      }
-    }
+    for (const k of box.querySelectorAll('.ks')) ksFill(k, t);
+    if (prev.dataset.kstyle === 'dot' && kara) kdot(t, box.querySelector('.kara-row.cur .vsub-line'));
   };
   const setMode = m => {
     mode = S.lookSetMode = m;

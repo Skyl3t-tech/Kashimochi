@@ -1,0 +1,19 @@
+#!/bin/bash
+# Quick checks run on every push (and by hand): Python errors (pyflakes), the window's JavaScript (eslint, the
+# scripts joined in the order index.html loads them), the translation files, and the language modules on a line each.
+set -e
+cd "$(dirname "$0")/../.."
+python -m pyflakes app/*.py app/lang/*.py build/*.py
+mkdir -p /tmp/kcheck && cat app/web/icons.js app/web/i18n.js app/web/app.js app/web/video.js app/web/sing.js app/web/studio.js > /tmp/kcheck/all.js
+cp build/checks/.eslintrc.json /tmp/kcheck/
+(cd /tmp/kcheck && npx --yes eslint@8 --no-eslintrc -c .eslintrc.json all.js)
+python - <<'PY'
+import json, glob, re
+en = set()
+for f in glob.glob("app/web/i18n/*.json"):
+    d = json.load(open(f, encoding="utf-8"))
+    bad = [k for k, v in d.items() if set(re.findall(r"\{\w+\}", k)) != set(re.findall(r"\{\w+\}", v))]
+    assert not bad, f"{f}: placeholders differ in {bad[:3]}"
+print("translations ok")
+PY
+echo "checks ok"

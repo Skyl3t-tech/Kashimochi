@@ -26,18 +26,6 @@ about than then that this these those there here i me my mine myself you your yo
 she her hers herself it its itself we us our ours ourselves they them their theirs themselves who whom whose
 what which be am is are was were been being have has had having do does did doing done will would shall should
 can could may might must not no yes oh ooh ah uh yeah hey la na da woah whoa mm hmm ha just""".split())
-VOWELS = re.compile(r"[aeiouy]+", re.I)
-
-
-def syllables(word):
-    """Rough count of a word's sung syllables (vowel groups, a silent final e dropped), at least 1."""
-    w = word.lower()
-    n = len(VOWELS.findall(w))
-    if w.endswith("e") and not w.endswith(("le", "ee", "ye")) and n > 1:
-        n -= 1
-    return max(1, n)
-
-
 class English(Language):
     code = "en"
     name = "English"
@@ -51,14 +39,6 @@ class English(Language):
         if db is None:
             return False
         return db.execute("SELECT 1 FROM forms WHERE form = ? LIMIT 1", (form,)).fetchone() is not None
-
-    def _pos_of(self, form):
-        db = self.db()
-        if db is None:
-            return ""
-        r = db.execute("SELECT e.pos FROM forms f JOIN entries e ON e.id = f.id WHERE f.form = ? ORDER BY e.rank LIMIT 1",
-                       (form,)).fetchone()
-        return r[0] if r else ""
 
     def lemma(self, word):
         """(dictionary form, part of speech) of a word as sung."""

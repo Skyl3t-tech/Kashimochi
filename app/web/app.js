@@ -97,19 +97,21 @@ function karaokeLoop() {
   if (!(S.boot?.settings.karaoke || S.song?.karaoke_view) || !playingPage()) return;
   const m = songClock(); if (!m) return;
   const t = m.currentTime - (S.song?.song?.sync || 0);
-  for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) {
-    if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
-    let p = 0; // each character fills over the time it's sung, so the fill follows the syllables and stops in pauses
-    for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
-    const v = (p / k._k.length * 100).toFixed(1) + '%';
-    if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
-    if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
-  }
+  for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) ksFill(k, t);
   if (document.querySelector('[data-kstyle="dot"] #vsub.kara')) kdot(t);
 }
+// a karaoke word's fill at time t: each character fills over the time it's sung, so the fill follows the syllables
+// and stops in pauses (--p); "sung" once it has started
+function ksFill(k, t) {
+  if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
+  let p = 0;
+  for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
+  const v = (p / k._k.length * 100).toFixed(1) + '%';
+  if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
+  if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
+}
 // Bouncing dot: hops from syllable to syllable over the line being sung, waits on the next one in pauses
-function kdot(t) {
-  const line = document.querySelector('[data-kstyle="dot"] #vsub.kara .kara-row.cur .vsub-line');
+function kdot(t, line = document.querySelector('[data-kstyle="dot"] #vsub.kara .kara-row.cur .vsub-line')) {
   if (!line) return;
   let dot = line.querySelector('.kdot');
   if (!dot) { dot = document.createElement('i'); dot.className = 'kdot'; line.appendChild(dot); }
@@ -953,7 +955,6 @@ function editLine(line) {
   inp.onkeydown = e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
   inp.onblur = () => done(true);
 }
-function shortGloss(w) { return w._gloss ?? ''; }
 async function drawWords() {
   const d = S.song, card = $('#words-card');
   const picked = d.words.filter(w => w.picked);
@@ -2273,7 +2274,6 @@ const typeChips = (pos, how) => (pos = posKind(pos)) || how ? `<span class="wtyp
 const contrLine = (parts, lang = 'ko') => parts ? `<div class="contr"><span class="tag soft">Contraction</span> <span lang="${lang}">${esc(parts)}</span></div>` : '';
 // the dictionary form under a word, when it's written differently in the lyrics
 const dictLine = n => n.form && n.form !== n.lemma ? `<div class="dict-form"><span class="faint">Dictionary form</span> <b lang="${n.lang}">${esc(n.lemma)}</b>${n.reading ? ` <span class="faint">${esc(n.reading)}</span>` : ''}</div>` : '';
-const LYR_FONTS = [['default', 'Default'], ['serif', 'Serif'], ['brush', 'Handwritten'], ['easy', 'Easy to read']];
 const KARA_PRESETS = ['#ffd84d', '#ff6fae', '#5fd3ff', '#7dffa0', '#ff8a3d', '#ffffff'];
 const LLM_CHOICES = [['qwen3:4b', 'Light', 'qwen3:4b, about 2.5 GB. For computers without a strong graphics card'], ['qwen3:8b', 'Recommended', 'qwen3:8b, about 5 GB'], ['qwen3:14b', 'Best', 'qwen3:14b, about 9 GB. Needs a strong graphics card']];
 const UI_LANGS = [['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['es', 'Español']];

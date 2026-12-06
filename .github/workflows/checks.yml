@@ -1,0 +1,19 @@
+# Quick checks on every push: Python and JavaScript errors, the translation files (about a minute).
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: pip install --quiet pyflakes
+      - run: bash build/checks/run.sh

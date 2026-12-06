@@ -110,7 +110,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn:active { transform: scale(.97); }
 .btn.primary { background: var(--accent); color: var(--on-accent); }
 .btn.tonal { background: var(--accent-2); color: var(--accent-ink); }
-.btn.ghost { background: transparent; color: var(--accent-ink); }
 .btn.danger { background: var(--bad-2); color: var(--bad); }
 .btn.small { padding: 7px 14px; font-size: 13.5px; }
 .btn.big { padding: 15px 28px; font-size: 16px; }
@@ -135,7 +134,6 @@ select.input { appearance: none; padding-right: 40px; cursor: pointer;
 .chip { border: 0; border-radius: 999px; padding: 8px 16px; background: var(--surface-2); color: var(--text-2);
   cursor: pointer; font-weight: 600; font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
 .chip.on { background: var(--accent); color: var(--on-accent); }
-.chip.static { cursor: default; }
 .tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; font-size: 12px;
   font-weight: 700; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
 .tag.accent { background: var(--accent-2); color: var(--accent-ink); }
@@ -419,7 +417,7 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 .def.on { border-color: var(--accent-ink); background: var(--accent-2); }
 .def.on .n { background: var(--accent); color: #fff; }
 .def.on .ck { opacity: 1; }
-.meaning, .tr-mean { white-space: pre-line; }
+.meaning { white-space: pre-line; }
 .busy-note { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 12px;
   padding: 12px 20px; border-radius: 999px; background: var(--text); color: var(--bg, #fff); font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
 .busy-note .spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; flex: none; }
@@ -475,9 +473,6 @@ body.vfull-on { overflow: hidden; }
 .kswatch.on { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kpick { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); }
 .kpick input { width: 28px; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; }
-.kprev { background: #222; border-radius: 10px; padding: 2px 12px; font-size: 18px; }
-.kprev .ks { --fill: var(--k-fill, #ffd84d); --rest: color-mix(in srgb, var(--k-rest, #fff) 60%, transparent);
-  background: linear-gradient(90deg, var(--fill) var(--p), var(--rest) var(--p)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ask-box { margin-top: 4px; background: var(--surface-2); border-radius: 16px; padding: 14px 16px; }
 .ask-box.bad { color: var(--bad); }
 /* the add form on the blue Home card */
@@ -493,13 +488,11 @@ body.vfull-on { overflow: hidden; }
 /* first-run setup: installing Ollama */
 .wz-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .wz-step { display: flex; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); }
-.wz-step.todo { opacity: .55; }
 .wz-step .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--surface-3); }
 .wz-step.cur .num { background: var(--accent); color: var(--on-accent); }
 .wz-step.done .num { background: var(--good); color: #fff; }
 .wz-step .t { font-weight: 600; }
 .wz-step .d { color: var(--text-2); font-size: 13.5px; margin-top: 2px; }
-.wz-list { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
 .wz-opt { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
 .wz-opt input { margin-top: 3px; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--accent-ink); animation: spin 0.9s linear infinite; display: inline-block; }
@@ -660,7 +653,6 @@ body.vfull-on { overflow: hidden; }
 .sing-pitch { position: absolute; left: 0; right: 0; top: 0; height: 26%; width: 100%; z-index: 1; background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,0)); pointer-events: none; }
 .sing-pitch[hidden] { display: none; }
 #s-pt.on { background: var(--accent-2); color: var(--accent-ink); }
-.score-big { font-family: var(--font-display); font-size: 84px; font-weight: 800; line-height: 1.1; color: var(--accent-ink); margin: 6px 0; }
 .sing .vsub { transition: opacity .5s; }
 .sing .vsub.away { opacity: 0; pointer-events: none; }
 .sing .vcontrols .mic-ctl.on .mic-meter { width: 30px; margin: 0 2px; }
@@ -769,10 +761,10 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 .tag-sug-row .icon-btn { width: 28px; height: 28px; opacity: .55; }
 .tag-sug-row .icon-btn:hover { opacity: 1; color: var(--bad); }
 /* karaoke lyrics (Karaoke view, singing screen): their own font, and an outline that fills as they're sung */
-[data-kstyle="outline"] #vsub.kara .vsub-line .ks, [data-kstyle="outline"] .kprev .ks {
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks {
   background: linear-gradient(90deg, var(--k-fill, #ffd84d) var(--p, 0%), var(--k-edge, #1b2a6b) var(--p, 0%)); -webkit-background-clip: text; background-clip: text;
   -webkit-text-stroke: .17em transparent; paint-order: stroke fill; color: var(--k-rest, #fff) !important; }
-[data-kstyle="outline"] #vsub.kara .vsub-line .ks *, [data-kstyle="outline"] .kprev .ks * { color: var(--k-rest, #fff) !important; }
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks * * { color: var(--k-rest, #fff) !important; }
 [data-kstyle="outline"] #vsub.kara .vsub-line .ks rt { -webkit-text-stroke-width: .2em; }
 [data-kstyle="outline"] #vsub.kara .vsub-line { text-shadow: none; }
 [data-kstyle="fill"] #vsub.kara .vsub-line .ks { -webkit-text-stroke: .06em var(--k-edge, #1b2a6b); paint-order: stroke fill; }
@@ -797,7 +789,6 @@ h2, h3 { font-weight: 800; }
 .empty::before { content: ""; display: block; width: 92px; height: 78px; margin: 0 auto 14px; background: url(mochi.svg) center / contain no-repeat;
   animation: mochi-bob 2.6s ease-in-out infinite; }
 @keyframes mochi-bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-5px) scale(.98, 1.03); } 55% { transform: translateY(-5px) scale(.98, 1.03); } 80% { transform: translateY(0) scale(1.04, .96); } }
-.mochi-load { display: inline-block; width: 46px; height: 40px; background: url(mochi.svg) center / contain no-repeat; animation: mochi-hop .9s ease-in-out infinite; }
 @keyframes mochi-hop { 0%, 100% { transform: translateY(0) scale(1.06, .94); } 50% { transform: translateY(-10px) scale(.96, 1.04); } }
 /* palette swatches in Settings: a little mochi in each flavour */
 .pal-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
@@ -961,12 +952,11 @@ body.studio-full .st-heads { width: 380px; }
 :is([data-kstyle="fill"], [data-kstyle="dot"]) #vsub.kara .vsub-line .ks { -webkit-text-stroke: calc(.06em * min(var(--k-ol, 1), 1)) var(--k-edge, #1b2a6b); paint-order: stroke fill;
   /* the fill is painted under the stroke: past 100 % the edge grows outwards, as a glow behind the word */
   filter: drop-shadow(0 0 calc(.035em * max(var(--k-ol, 1) - 1, 0)) var(--k-edge, #1b2a6b)) drop-shadow(0 0 calc(.035em * max(var(--k-ol, 1) - 1, 0)) var(--k-edge, #1b2a6b)); }
-[data-kstyle="word"] :is(#vsub.kara .vsub-line, .kprev) .ks { background: none; -webkit-text-stroke: calc(.06em * var(--k-ol, 1)) var(--k-edge, #1b2a6b); paint-order: stroke fill;
+[data-kstyle="word"] #vsub.kara .vsub-line .ks { background: none; -webkit-text-stroke: calc(.06em * var(--k-ol, 1)) var(--k-edge, #1b2a6b); paint-order: stroke fill;
   color: var(--k-rest, #fff) !important; transition: color .12s; }
-[data-kstyle="word"] :is(#vsub.kara .vsub-line, .kprev) .ks * { color: inherit !important; }
-[data-kstyle="word"] :is(#vsub.kara .vsub-line .ks.sung, .kprev .ks) { color: var(--k-fill, #ffd84d) !important; }
+[data-kstyle="word"] #vsub.kara .vsub-line .ks * { color: inherit !important; }
+[data-kstyle="word"] #vsub.kara .vsub-line .ks.sung { color: var(--k-fill, #ffd84d) !important; }
 [data-kstyle="word"] #vsub.kara .vsub-line .ks rt { color: #d7dbe6 !important; }
-[data-kstyle="dot"] .kprev .ks { -webkit-text-stroke: .06em var(--k-edge, #1b2a6b); paint-order: stroke fill; }
 #vsub.kara .vsub-line { position: relative; }
 .kdot { position: absolute; width: .3em; height: .3em; margin: -.42em 0 0 -.15em; border-radius: 50%; pointer-events: none;
   background: var(--k-fill, #ffd84d); box-shadow: 0 0 0 calc(.05em * var(--k-ol, 1)) var(--k-edge, #1b2a6b); transform: translateY(calc(var(--hop, 0) * -.45em)); transition: opacity .2s; }

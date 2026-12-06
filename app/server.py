@@ -1822,22 +1822,6 @@ class Api:
             return f
         return None
 
-    def _karaoke_video(self, sid, s):
-        """The song's video with the music without the singer as its sound (the picture is copied as it is: quick)."""
-        music, video = KARAOKE_DIR / f"{sid}.m4a", vid.VIDEOS / (s.get("video") or "")
-        out = KARAOKE_DIR / f"{sid}.mp4"
-        if not s.get("video") or not video.exists() or not music.exists():
-            return None
-        if out.exists() and out.stat().st_mtime >= max(music.stat().st_mtime, video.stat().st_mtime):
-            return out
-        code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(video), "-i", str(music),
-                                  "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-shortest", "-movflags", "+faststart", str(out)], timeout=600)
-        if code != 0:
-            print("karaoke video failed:", err[-300:])
-            out.unlink(missing_ok=True)
-            return None
-        return out
-
     def make_karaoke(self, id):
         """Makes the song's karaoke version in the background: the music without the singer (and the video with it)."""
         s = self.store.song(id)
@@ -2694,15 +2678,6 @@ class Api:
         if s:
             self.store.save_song(id, sung_count=int(s.get("sung_count") or 0) + 1, sung_at=time.time())
         return True
-
-    def save_score(self, id, score):
-        """A finished song's score; returns the best one so far."""
-        s = self.store.song(id)
-        if not s:
-            return None
-        best = max(float(score or 0), float(s.get("best_score") or 0))
-        self.store.save_song(id, best_score=round(best, 1))
-        return best
 
     def stop_karaoke(self, id):
         if id in self.kara:
@@ -4118,12 +4093,6 @@ class Api:
                 self.events.emit("songs")
                 return
         self._queue_transcription(cid, None)
-
-    def source_delete(self, id):
-        for f in vid.SOURCES.glob(f"{id}*"):
-            f.unlink(missing_ok=True)
-        self.store.x("DELETE FROM sources WHERE id = ?", (id,))
-        return True
 
     def recent_sources(self):
         rows = self.store.q("SELECT id, kind, ref, title, duration, status FROM sources WHERE status = 'ready' "
