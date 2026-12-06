@@ -90,7 +90,7 @@ async function pageStudio({ id }) {
     </div>
     <div class="faint" style="margin-top:10px;font-size:13px">${tr('Drag a clip, a lyric line or a word to move it, and its edges to trim or re-time it; the top corners of a clip fade it. Right-click for more. Space plays, R records from here, S splits, Ctrl+Z undoes, Ctrl+wheel zooms.')}</div>
   </div>`;
-  $('#back').onclick = () => go('sing', { id });
+  $('#back').onclick = () => go('kstudio');
   $('#st-pp').onclick = () => ST.playing ? studioPause() : studioPlay();
   $('#st-home').onclick = () => studioSeek(0);
   $('#st-zoom').oninput = e => zoomTo(+e.target.value);
