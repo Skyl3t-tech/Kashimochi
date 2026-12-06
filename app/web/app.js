@@ -1081,17 +1081,37 @@ document.addEventListener('keydown', e => {
 async function drawLlm() {
   const box = $('#llm-actions'); if (!box) return;
   const r = await api('llm_status');
+  if (!box.isConnected) return;
   const model = S.boot.settings.llm_model || 'qwen3:8b';
-  if (!r.running) {
-    $('#llm-state').textContent = 'Not running. Install Ollama (free), open it, then press Check again.';
-    box.innerHTML = `<button class="btn tonal" id="llm-get">${icon('download', 18)} Get Ollama</button><button class="btn" id="llm-check">Check again</button>`;
-    $('#llm-get').onclick = () => api('open_url', { url: 'https://ollama.com/download' });
-    $('#llm-check').onclick = drawLlm;
+  const size = isMac() ? '' : tr(', about 1.7 GB');
+  if (r.busy) {
+    $('#llm-state').textContent = tr('Setting up the local AI… It carries on if you leave this page.');
+    box.innerHTML = '<span class="spin"></span>';
     return;
   }
-  $('#llm-state').textContent = r.has_model ? `Running, with ${model} ready.` : `Running. ${model} isn't downloaded yet.`;
-  box.innerHTML = r.has_model ? `<span class="tag good">Ready</span>` : `<button class="btn primary" id="llm-pull" ${r.busy ? 'disabled' : ''}>${icon('download', 18)} Download ${esc(model)}</button>`;
-  if ($('#llm-pull')) $('#llm-pull').onclick = async () => { await call('llm_pull'); $('#llm-pull').disabled = true; $('#llm-step').textContent = 'Starting…'; };
+  if (!r.running) {
+    if (r.can_builtin) {
+      $('#llm-state').textContent = r.builtin ? tr("The local AI is installed but didn't start.") + (r.error ? ' ' + r.error : '')
+        : tr('Not set up yet. One button: Kashimochi downloads the local AI (Ollama{size}) and the translation model into its own folder. Nothing else to install.').replace('{size}', size);
+      box.innerHTML = `<button class="btn primary" id="llm-install">${icon('download', 18)} ${tr(r.builtin ? 'Try again' : 'Set up the local AI')}</button>`;
+      $('#llm-install').onclick = async () => { await call('llm_install'); if ($('#llm-step')) $('#llm-step').textContent = tr('Starting…'); drawLlm(); };
+    } else {
+      $('#llm-state').textContent = tr('Not running. Install Ollama (free), open it, then press Check again.');
+      box.innerHTML = `<button class="btn tonal" id="llm-get">${icon('download', 18)} Get Ollama</button><button class="btn" id="llm-check">${tr('Check again')}</button>`;
+      $('#llm-get').onclick = () => api('open_url', { url: 'https://ollama.com/download' });
+      $('#llm-check').onclick = drawLlm;
+    }
+    return;
+  }
+  const where = r.builtin ? tr('Built in') : tr('Your Ollama');
+  $('#llm-state').textContent = r.has_model ? tr('{w}, with {m} ready.').replace('{w}', where).replace('{m}', model) : tr("{w}. {m} isn't downloaded yet.").replace('{w}', where).replace('{m}', model);
+  box.innerHTML = (r.has_model ? `<span class="tag good">${tr('Ready')}</span>` : `<button class="btn primary" id="llm-pull">${icon('download', 18)} ${tr('Download {m}').replace('{m}', esc(model))}</button>`) +
+    (r.builtin ? `<button class="btn small" id="llm-rm" title="${tr('Removes the built-in local AI and its models')}">${icon('trash', 16)}</button>` : '');
+  if ($('#llm-pull')) $('#llm-pull').onclick = async () => { await call(r.builtin ? 'llm_install' : 'llm_pull'); if ($('#llm-pull')) $('#llm-pull').disabled = true; if ($('#llm-step')) $('#llm-step').textContent = tr('Starting…'); };
+  if ($('#llm-rm')) $('#llm-rm').onclick = async () => {
+    if (!(await confirmSheet(tr('Remove the local AI?'), tr('Its engine and models are deleted from Kashimochi\'s folder. Translations with the local AI stop until you set it up again.'), tr('Remove'), true))) return;
+    await call('llm_remove'); toast(tr('The local AI is removed.')); drawLlm();
+  };
 }
 S.listeners.llm = [m => {
   const el = $('#llm-step'); if (!el) return;
@@ -2295,26 +2315,23 @@ async function setupWizard() {
       const llm = await api('llm_status').catch(() => ({}));
       const model = S.boot.settings.llm_model || 'qwen3:8b';
       olReady = !!(llm.running && llm.has_model);
-      const step1 = llm.running, step2 = llm.running && llm.has_model;
-      box.innerHTML = `<h2>Set up the local AI</h2><p class="muted">Ollama is a free app that runs AI models on your computer. Kashimochi uses it to translate lyrics, privately and without an account. Two steps, done once.</p>
-        <div class="wz-steps">
-          <div class="wz-step ${step1 ? 'done' : 'cur'}"><span class="num">${step1 ? icon('check', 16) : '1'}</span><div style="flex:1;min-width:0">
-            <div class="t">Install Ollama</div>
-            ${step1 ? '<div class="d">Ollama is running on this computer.</div>' : `<ol class="d wz-list"><li>Press Download Ollama: the download page opens in your browser.</li>${isMac() ? '<li>Open the download, move Ollama to Applications and open it.</li><li>A llama icon appears in the menu bar at the top of the screen. Kashimochi notices it here.</li>' : '<li>Run OllamaSetup.exe and press Install.</li><li>Ollama starts by itself (a llama icon appears next to the clock). Kashimochi notices it here.</li>'}</ol>
-            <div class="row" style="margin-top:10px;gap:10px"><button class="btn tonal" id="ol-get">${icon('download', 18)} Download Ollama</button><span class="faint row" style="gap:8px"><span class="spin"></span>Waiting for Ollama…</span></div>
-            <div class="faint" style="font-size:12.5px;margin-top:8px">${isMac() ? 'Already installed? Open Ollama from Applications.' : 'Already installed? Open Ollama from the Start menu.'}</div>`}</div></div>
-          <div class="wz-step ${step2 ? 'done' : step1 ? 'cur' : 'todo'}"><span class="num">${step2 ? icon('check', 16) : '2'}</span><div style="flex:1;min-width:0">
-            <div class="t">Download a translation model</div>
-            ${step2 ? `<div class="d">${esc(model)} is ready. Translations will work offline.</div>` : `<div class="d">The AI that does the translating. It downloads once, through Ollama.</div>
-            <div class="stack" style="margin-top:8px;gap:6px">${LLM_CHOICES.map(([id, label, d]) => `<label class="wz-opt"><input type="radio" name="olm" value="${id}" ${model === id ? 'checked' : ''} ${step1 ? '' : 'disabled'}><div><b>${label}</b> <span class="faint">${d}</span></div></label>`).join('')}</div>
-            <div class="row" style="margin-top:10px;gap:10px"><button class="btn primary" id="ol-pull" ${step1 && !llm.busy ? '' : 'disabled'}>${icon('download', 18)} Download</button><span class="faint" id="ol-step">${llm.busy ? 'Downloading…' : ''}</span></div>
-            <div class="progress" id="ol-bar" style="margin-top:10px;${llm.busy ? '' : 'display:none'}"><div style="width:0"></div></div>`}</div></div>
-        </div>
-        <div class="faint" style="font-size:13px;margin-top:12px">You can also do this later in Settings › Translations.</div>${nav(true, olReady ? 'Next' : 'Skip for now')}`;
-      if ($('#ol-get', box)) $('#ol-get', box).onclick = () => api('open_url', { url: isMac() ? 'https://ollama.com/download/mac' : 'https://ollama.com/download/windows' });
+      const own = llm.running && !llm.builtin;  // an Ollama installed separately: only the model to get
+      const size = isMac() ? '' : tr(', about 1.7 GB');
+      box.innerHTML = `<h2>${tr('Set up the local AI')}</h2><p class="muted">${tr('Kashimochi translates lyrics with an AI that runs on your computer, privately and without an account. One button: it downloads the AI engine (Ollama{size}) and a translation model into its own folder, then keeps them up and running by itself.').replace('{size}', size)}</p>
+        <div class="wz-steps"><div class="wz-step ${olReady ? 'done' : 'cur'}"><span class="num">${olReady ? icon('check', 16) : '1'}</span><div style="flex:1;min-width:0">
+          <div class="t">${tr(olReady ? 'The local AI is ready' : 'Choose a translation model')}</div>
+          ${olReady ? `<div class="d">${esc(model)} ${tr('is ready. Translations work offline.')}</div>` : `
+          <div class="stack" style="margin-top:8px;gap:6px">${LLM_CHOICES.map(([id, label, d]) => `<label class="wz-opt"><input type="radio" name="olm" value="${id}" ${model === id ? 'checked' : ''} ${llm.busy ? 'disabled' : ''}><div><b>${tr(label)}</b> <span class="faint">${tr(d)}</span></div></label>`).join('')}</div>
+          <div class="row" style="margin-top:10px;gap:10px"><button class="btn primary" id="ol-go" ${llm.busy ? 'disabled' : ''}>${icon('download', 18)} ${tr(own ? 'Download the model' : 'Set up the local AI')}</button><span class="faint" id="ol-step">${llm.busy ? tr('Downloading…') : ''}</span></div>
+          <div class="progress" id="ol-bar" style="margin-top:10px;${llm.busy ? '' : 'display:none'}"><div style="width:0"></div></div>
+          <div class="faint" style="font-size:12.5px;margin-top:8px">${tr('It keeps downloading in the background: you can go on with the setup and use the app meanwhile.')}</div>`}</div></div></div>
+        <div class="faint" style="font-size:13px;margin-top:12px">${tr('You can also do this later in Settings › Translations.')}</div>${nav(true, olReady ? 'Next' : llm.busy ? 'Next' : 'Skip for now')}`;
       $$('[name=olm]', box).forEach(r => r.onchange = () => save({ llm_model: r.value }));
-      if ($('#ol-pull', box)) $('#ol-pull', box).onclick = async () => { await save({ llm_model: $('[name=olm]:checked', box)?.value || model }); await call('llm_pull'); $('#ol-pull', box).disabled = true; $('#ol-step', box).textContent = tr('Starting…'); $('#ol-bar', box).style.display = ''; };
-      if (!step1) olTimer = setInterval(async () => { const r = await api('llm_status').catch(() => ({})); if (r.running && steps[step] === 'ollama') draw(); }, 3000);
+      if ($('#ol-go', box)) $('#ol-go', box).onclick = async () => {
+        await save({ llm_model: $('[name=olm]:checked', box)?.value || model });
+        await call(own || !llm.can_builtin ? 'llm_pull' : 'llm_install');
+        if ($('#ol-go', box)) { $('#ol-go', box).disabled = true; $('#ol-step', box).textContent = tr('Starting…'); $('#ol-bar', box).style.display = ''; }
+      };
     }
     if (k === 'done') box.innerHTML = `<h2>All set</h2><p class="muted">Add a song with its link, or paste several links — or a whole playlist — with Batch links. The lyrics are written down, the stand-out words are underlined, and anything you click can become a card.</p>
       <div class="row" style="margin-top:18px"><button class="btn primary" id="wadd">${icon('plus', 18)} ${addLabel()}</button><button class="btn tonal" id="wbatch">${icon('paste', 18)} Batch links</button></div>

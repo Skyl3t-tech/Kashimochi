@@ -28,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import lang as languages
+import ollama_engine as oe
 import lyrics as lyr
 import media
 import scoring
@@ -435,6 +436,7 @@ class Api:
         self.kara = {}  # songs whose karaoke version is being made: progress, time left
         self.key_q, self.key_worker, self.key_want, self.key_lock = {}, {}, {}, threading.Lock()  # karaoke keys being made
         self.closing = False
+        self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
         # two lines of work: downloads (light, one after another) and transcriptions (heavy;
         # how many run together is the "parallel" setting, 1 by default)
@@ -2633,6 +2635,7 @@ class Api:
 
     def shutdown(self):
         self.closing = True
+        self.engine.stop()
         for p in list(self.active.values()):
             try:
                 p.kill()
@@ -4063,7 +4066,7 @@ class Api:
                 out = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(todo, s.get("lang"), target)
             elif prov == "llm":
                 self.events.emit("song", id=s["id"], status="translating", step="The local AI is translating...")
-                out = LocalLLM(st.get("llm_url"), st.get("llm_model")).translate(
+                out = self._llm().translate(
                     todo, s.get("lang"), target, context="\n".join(lines), kind="video" if s.get("kind") == "video" else "song")
             else:
                 raise UserError("Unknown translation service.")
@@ -4085,10 +4088,70 @@ class Api:
         except TranslateError as e:
             return {"ok": False, "error": str(e)}
 
+    def _llm(self, start=True):
+        """The local AI to translate with: the built-in one (started if needed) when it's installed, otherwise an
+        Ollama installed on this computer (or the address set in the settings)."""
+        url = self.settings.get("llm_url") or "http://127.0.0.1:11434"
+        if oe.installed() and url == "http://127.0.0.1:11434":
+            if start:
+                try:
+                    url = self.engine.start()
+                except oe.EngineError as e:
+                    raise TranslateError(str(e))
+            else:
+                url = oe.URL
+        return LocalLLM(url, self.settings.get("llm_model"))
+
     def llm_status(self):
-        st = LocalLLM(self.settings.get("llm_url"), self.settings.get("llm_model")).status()
+        try:
+            st = self._llm().status()
+        except TranslateError as e:
+            st = {"running": False, "error": str(e), "models": []}
         st["busy"] = getattr(self, "_llm_busy", False)
+        st["builtin"] = oe.installed()
+        st["can_builtin"] = self._builtin_ok()
         return st
+
+    @staticmethod
+    def _builtin_ok():
+        """Windows, and the main Mac build (Ollama's Mac engine needs a recent macOS: older Macs install it themselves)."""
+        return oe.supported() and _FLAVOUR not in ("mac-intel", "mac-legacy")
+
+    def llm_install(self):
+        """Sets up the built-in local AI in the background: the engine (about 1.7 GB on Windows), then the model."""
+        if getattr(self, "_llm_busy", False):
+            return True
+        if not self._builtin_ok():
+            raise UserError("The built-in local AI isn't available on this computer: install Ollama from ollama.com instead.")
+        self._llm_busy = True
+
+        def work():
+            emit = lambda f, text, eta=-1: self.events.emit("llm", progress=f, step=text, eta=eta)  # noqa: E731
+            try:
+                if not oe.installed():
+                    self.engine.install(lambda f, text, eta: emit(0.5 * f, text, eta))
+                emit(0.5, "Starting the local AI…")
+                url = self.engine.start()
+                llm = LocalLLM(url, self.settings.get("llm_model"))
+                if not llm.status().get("has_model"):
+                    llm.pull(lambda f, text, eta: emit(0.5 + 0.5 * f, text, eta))
+                self.events.emit("llm", done=True, step="The local AI is ready: translations work offline now.")
+            except (oe.EngineError, TranslateError) as e:
+                self.events.emit("llm", error=True, step=str(e))
+            except Exception as e:
+                traceback.print_exc()
+                self.events.emit("llm", error=True, step=f"Couldn't set up the local AI: {e}")
+            finally:
+                self._llm_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def llm_remove(self):
+        """Removes the built-in local AI and its models (an Ollama installed separately stays)."""
+        if getattr(self, "_llm_busy", False):
+            raise UserError("Wait until the download is done.")
+        self.engine.remove()
+        return True
 
     def llm_pull(self):
         if getattr(self, "_llm_busy", False):
@@ -4097,7 +4160,7 @@ class Api:
 
         def work():
             try:
-                LocalLLM(self.settings.get("llm_url"), self.settings.get("llm_model")).pull(
+                self._llm().pull(
                     lambda f, text, eta: self.events.emit("llm", progress=f, step=text, eta=eta))
                 self.events.emit("llm", done=True, step="The model is ready.")
             except TranslateError as e:

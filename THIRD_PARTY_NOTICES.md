@@ -72,3 +72,5 @@ Reading and writing Anki deck packages uses Anki's own engine, the `anki` Python
 The English dictionary is built from Open English WordNet 2024 (english-wordnet contributors, https://github.com/globalwordnet/english-wordnet), licensed CC BY 4.0, with word frequencies from wordfreq (Robyn Speer, CC BY-SA 4.0).
 
 Lyrics fonts picked in Settings › Lyrics look are downloaded from the Google Fonts repository (https://github.com/google/fonts) the first time they're used: each is under the SIL Open Font License 1.1, except Permanent Marker (Apache License 2.0). M PLUS Rounded 1c ships with the app (OFL 1.1).
+
+The built-in local AI downloads Ollama (https://github.com/ollama/ollama, MIT License) from its GitHub releases when you set it up; translation models are downloaded through it from the Ollama library under their own licenses (Qwen3: Apache 2.0).

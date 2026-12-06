@@ -63,6 +63,9 @@ class Microsoft:
         return self.translate(["안녕하세요"], "ko", "en")[0]
 
 
+NOT_RUNNING = "The local AI isn't running. Set it up in Settings › Translations › Local AI (or open Ollama if you installed it yourself)."
+
+
 class LocalLLM:
     """Ollama's API on this PC (http://127.0.0.1:11434)."""
 
@@ -75,7 +78,7 @@ class LocalLLM:
             with urllib.request.urlopen(self.url + path, timeout=10) as r:
                 return json.loads(r.read())
         except OSError:
-            raise TranslateError("Ollama isn't running. Install it from ollama.com (or open it), then try again.")
+            raise TranslateError(NOT_RUNNING)
 
     def status(self):
         try:
@@ -104,7 +107,7 @@ class LocalLLM:
                         progress(f, f"Downloading {self.model}: {done / 1e9:.1f} of {total / 1e9:.1f} GB",
                                  spent * (1 - f) / f if f > 0.02 and spent > 3 else -1)
         except OSError:
-            raise TranslateError("Ollama isn't running. Install it from ollama.com (or open it), then try again.")
+            raise TranslateError(NOT_RUNNING)
 
     def translate(self, lines, source, target, context="", kind="song"):
         out = []
@@ -135,7 +138,7 @@ class LocalLLM:
                     return self._chunk_plain(lines, system, user)
                 raise TranslateError(f"Ollama answered with an error ({e.code}).")
             except OSError:
-                raise TranslateError("Ollama isn't running. Install it from ollama.com (or open it), then try again.")
+                raise TranslateError(NOT_RUNNING)
             got = parse_lines((res.get("message") or {}).get("content", ""))
             if len(got) == len(lines):
                 return got

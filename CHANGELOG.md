@@ -4,6 +4,11 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 ## Next version (not released yet)
 
+**The local AI, built in**
+- Translations with the local AI no longer need Ollama installed separately: one button (in the setup, or Settings › Translations) downloads the AI engine (Ollama, about 1.7 GB on Windows) and the translation model into Kashimochi's own folder, in the background while you use the app. It starts when translations need it and stops when Kashimochi closes.
+- An Ollama you installed yourself still works (it's used when there's no built-in one), and the built-in one uses its own port and models, so the two don't get in each other's way.
+- Settings › Translations shows which one is used, and can remove the built-in one.
+
 **English songs** (and the alphabet)
 - English is now a study language, like Korean, Japanese and Chinese: songs in English are recognised, their lyrics are split into words you can click, look up and turn into cards, with stand-out words, the karaoke fill, translations and its own look and speed.
 - Words are taken back to their dictionary form (dreams → dream, ran → run, lovin' → love), and sung contractions are explained on the card (gonna = going to, don't = do + not, she's = she + is).
