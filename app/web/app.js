@@ -189,6 +189,8 @@ function go(page, params = {}) {
     if (S.page === 'sing') takeStop();
     if (page !== 'studio' && !player().paused && S.song && !isClip(S.song)) miniOpen(); else stopPlayer();
   }
+  // back to the song from the mini player: its page opens at once from what's already loaded
+  S.backFrom = (page === 'song' || page === 'sing') && S.mini?.d?.song?.id === params.id ? S.mini.d : null;
   if (page === 'song' || page === 'sing') miniHide();
   if (page === 'studio') miniClose();
   if (S.page === 'studio' && page !== 'studio') studioStop();
@@ -355,7 +357,7 @@ function tileMenu(anchor, s) {
     ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     ...(ready ? [{ icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } }] : []),
     '-',
-    ...(isSong && s.url && !busy ? [{ icon: 'undo', label: 'Start over', run: () => resetSong(s, refresh) }] : []),
+    ...(isSong && (s.url || s.status === 'ready') && !busy ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, refresh) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
     { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => {
       if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); refresh(); } } },
@@ -719,7 +721,8 @@ function resumeAt(el, d, scrollFn) {
 window.addEventListener('beforeunload', () => savePosition(true));
 async function pageSong({ id, preload }) {
   const navAt = S.nav;
-  let data = preload && preload.song?.id === id ? preload : null;
+  let data = preload && preload.song?.id === id ? preload : S.backFrom?.song?.id === id ? S.backFrom : null;
+  S.backFrom = null;
   if (!data) try { data = await api('song', { id }); } catch (e) { toast(e.message, 'bad'); return go('library'); }
   if (navAt !== S.nav) return;
   S.song = data;
@@ -788,7 +791,7 @@ async function pageSong({ id, preload }) {
     ...(s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
     '-',
-    ...(s.url && s.status === 'ready' ? [{ icon: 'undo', label: 'Start over', run: () => resetSong(s) }] : []),
+    ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
     { icon: 'trash', label: 'Delete song', danger: true, run: async () => { if (await confirmSheet('Delete this song?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
   ]);
@@ -1958,7 +1961,7 @@ async function drawStorage() {
         ${k === 'keys' && by.keys?.bytes ? `<button class="btn small" data-clean="keys">Remove</button>` : ''}
         ${k === 'vocals' && by.vocals?.bytes ? `<button class="btn small" data-clean="vocals">Remove</button>` : ''}
         ${k === 'karaoke' && by.karaoke?.bytes ? `<button class="btn small" data-clean="old" title="Karaoke versions of songs not sung in 60 days (made again when you sing them)">Remove unsung</button>` : ''}</div></div>`).join('')}
-    <div class="d" style="margin-top:10px">To start one song over (as if it had just been added), use Start over in its menu.</div>`;
+    <div class="d" style="margin-top:10px">To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.</div>`;
   hydrate(box);
   $('#sto-open').onclick = () => folder && api('show_in_folder', { path: folder + (folder.includes('\\') ? '\\library.db' : '/library.db') });
   $$('[data-clean]', box).forEach(b => b.onclick = async () => {
@@ -1978,13 +1981,50 @@ S.listeners.backup = [m => {
   else if (m.error) { toast(m.error, 'bad'); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
   else if (el) el.textContent = `${tr('Making the backup…')} ${Math.round((m.progress || 0) * 100)}%`;
 }];
-// a song again from the start, as if it had just been added
-async function resetSong(s, after) {
-  if (!(await confirmSheet('Start this song over?', 'Its sound, video, lyrics, timings, translations and karaoke version are made again, as if it had just been added. Lyrics you pasted or edited are replaced. Your cards, takes and playlists stay.', 'Start over', true))) return;
-  await call('reset_song', { id: s.id });
-  toast('Starting over…');
-  after ? after() : go(S.sec === 'karaoke' ? 'karaoke' : 'library');
+// Re-analyze song: choose what to make again; "Everything" is the former Start over
+const REANALYZE = [
+  ['timing', 'Lyric timing', 'Listens to the singing again and moves each line and word to where it\'s sung. Timings you set by hand and the sync are replaced.'],
+  ['melody', 'Melody, tempo and key', 'Hears the melody again from the voice, with the tempo and key. Notes you edited are replaced.'],
+  ['words', 'Words', 'Splits the lines into words again and picks the stand-out words.'],
+  ['translation', 'Translation', 'Translates the lyrics again.'],
+  ['karaoke', 'Karaoke version', 'Takes the voice out again; the melody and timing follow.'],
+];
+function resetSong(s, after) {
+  const ready = s.status === 'ready';
+  const row = (k, t, d, on, off) => `<label class="setting" style="cursor:pointer"><div><div class="t">${esc(tr(t))}</div><div class="d">${esc(tr(d))}</div></div>
+    <div class="c"><label class="switch"><input type="checkbox" data-ra="${k}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span></span></label></div></label>`;
+  const sh = sheet(`<h2>${esc(tr('Re-analyze song'))}</h2><p class="muted">${esc(tr('Choose what to make again. Your cards, takes and playlists stay.'))}</p>
+    ${REANALYZE.map(([k, t, d]) => row(k, t, d, ready && k === 'timing', !ready || (k === 'melody' && !s.kara))).join('')}
+    ${row('all', 'Everything (start over)', 'Downloads the song again and makes its sound, video, lyrics, timings, translations and karaoke version as if it had just been added. Lyrics you pasted or edited are replaced.', !ready, !s.url)}
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ra-go">${esc(tr('Re-analyze'))}</button></div>`);
+  const boxes = $$('[data-ra]', sh.el), all = boxes.find(b => b.dataset.ra === 'all');
+  const sync = () => {
+    boxes.forEach(b => { if (b !== all) b.closest('.setting').style.opacity = all.checked ? .45 : ''; });
+    $('#ra-go', sh.el).className = 'btn ' + (all.checked ? 'danger' : 'primary');
+    $('#ra-go', sh.el).disabled = !boxes.some(b => b.checked && !b.disabled);
+  };
+  boxes.forEach(b => b.onchange = () => { if (b !== all && b.checked) all.checked = false; if (b === all && b.checked) boxes.forEach(x => x !== all && (x.checked = false)); sync(); });
+  sync();
+  $('#ra-go', sh.el).onclick = async () => {
+    sh.close();
+    if (all.checked) {
+      await call('reset_song', { id: s.id });
+      toast('Starting over…');
+      return after ? after() : go(S.sec === 'karaoke' ? 'karaoke' : 'library');
+    }
+    const parts = boxes.filter(b => b.checked && b !== all).map(b => b.dataset.ra);
+    const r = await call('reanalyze_song', { id: s.id, parts });
+    if (!r) return;
+    toast(parts.includes('words') && parts.length === 1 ? 'The words are split again.' : 'Analyzing it again…');
+    if (parts.includes('words') && S.page === 'song' && S.song?.song?.id === s.id) go('song', { id: s.id });
+  };
 }
+S.listeners.reanalyze = [m => {
+  if (m.error) return toast(m.error, 'bad');
+  const done = { timing: 'The lyric timing is done.', melody: 'The melody, tempo and key are done.', translation: 'The translation is done.' }[m.part];
+  if (done) toast(done);
+  if (m.part === 'translation' && S.page === 'song' && S.song?.song?.id === m.id) go('song', { id: m.id });
+}];
 
 // the settings as a side menu: one part at a time
 function settingsTabs() {

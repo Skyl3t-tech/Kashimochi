@@ -155,9 +155,9 @@ function karaTileMenu(anchor, s) {
     { icon: 'mic', label: 'Sing', run: () => go('sing', { id: s.id }) },
     { icon: 'plus', label: 'Add to the queue', run: () => queueAdd(s.id) },
     { icon: 'next', label: 'Play next', run: () => queueAdd(s.id, true) },
-    { icon: 'decks', label: 'Add to a playlist…', run: () => playlistPick(anchor, s.id) },
+    { icon: 'decks', label: 'Add to a playlist', run: () => playlistPick(anchor, s.id) },
     { icon: 'edit', label: 'Edit the details', run: () => editSongInfo(s, () => S.kdraw ? loadSongs().then(S.kdraw) : null) },
-    ...(s.url && s.status === 'ready' ? [{ icon: 'undo', label: 'Start over', run: () => resetSong(s, () => loadSongs().then(() => S.kdraw && S.kdraw())) }] : []),
+    ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, () => loadSongs().then(() => S.kdraw && S.kdraw())) }] : []),
     { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
   ]);
 }
@@ -167,7 +167,9 @@ function karaTileMenu(anchor, s) {
 async function pageSing({ id, practice }) {
   const navAt = S.nav;
   let d;
-  try { [d] = await Promise.all([api('song', { id }), S.songs?.length ? null : loadSongs()]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
+  const back = S.backFrom?.song?.id === id ? S.backFrom : null; S.backFrom = null;
+  if (back && S.songs?.length) d = back;
+  else try { [d] = await Promise.all([api('song', { id }), S.songs?.length ? null : loadSongs()]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
   if (navAt !== S.nav) return;
   if (isClip(d) || !d.song.audio) return go('song', { id });
   const s = d.song, st = S.boot.settings, ready = !!d.karaoke?.ready;

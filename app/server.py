@@ -627,6 +627,75 @@ class Api:
         self.jobs.put(("song", id, {}))
         return True
 
+    REANALYZE = ("timing", "words", "translation", "melody", "karaoke")
+
+    def reanalyze_song(self, id, parts):
+        """Re-analyze song: only the chosen parts made again (Start over, "everything", is reset_song).
+        timing: the words listened to again (on the clean voice when there is one), the lines lined up with the
+        singing, hand timings and sync dropped; words: split again; translation: translated again; melody: heard
+        again, with tempo and key; karaoke: the voice taken out again (timing and melody follow it)."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        parts = [p for p in self.REANALYZE if p in (parts or [])]
+        if not parts:
+            raise UserError("Choose what to analyze again.")
+        if s.get("status") in ("working", "queued") or id in self.kara:
+            raise UserError("Wait until it's done, then try again.")
+        if not self.store.lines(id):
+            raise UserError("This song has no lyrics yet: start it over instead.")
+        if "words" in parts:
+            self.analyze(id)
+        if "karaoke" in parts:
+            if not s.get("audio"):
+                raise UserError("This song has no sound yet.")
+            (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
+            for f in KARAOKE_DIR.glob(f"{id}.*") if KARAOKE_DIR.exists() else []:
+                f.unlink(missing_ok=True)
+            self.make_karaoke(id)  # the melody, tempo and timing are worked out again after it
+        if "timing" in parts:
+            for idx in list(self.store.word_times(id)):
+                self.store.set_word_times(id, idx, None, None)
+            self.store.save_song(id, sync=0)
+            if "karaoke" not in parts:
+                with self.tcond:
+                    if id not in [x[0] for x in self.tq] and id not in self.running:
+                        self.tq.append((id, "relisten"))
+                        self.tcond.notify_all()
+        if "melody" in parts and "karaoke" not in parts:
+            def melody():
+                try:
+                    if (VOCALS_DIR / f"{id}.flac").exists():
+                        self.redetect_melody(id)
+                    self.analyze_song(id, force=True)
+                    self.events.emit("timing", id=id)
+                    self.events.emit("reanalyze", id=id, part="melody", done=True)
+                except Exception as e:
+                    print("re-analyze melody:", id, e)
+                    self.events.emit("reanalyze", id=id, part="melody", error=f"Couldn't hear the melody again: {e}")
+            threading.Thread(target=melody, daemon=True).start()
+        if "translation" in parts:
+            def translate():
+                try:
+                    lines = [l["text"] for l in self.store.lines(id)]
+                    choice = s.get("tr_choice") if (s.get("tr_choice") or "subs") != "subs" else self._default_target()
+                    key = self._mt_key(choice)
+                    if lines:
+                        self.store.x(f"DELETE FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})", (key, *lines))
+                    self.store.x("DELETE FROM translations WHERE song_id = ? AND label NOT LIKE '%subtitles%'", (id,))
+                    self._fill(self.store.song(id), choice)
+                    self.store.save_song(id, tr_choice=choice)
+                    self.events.emit("song", id=id, status="translated")
+                    self.events.emit("reanalyze", id=id, part="translation", done=True)
+                except UserError as e:
+                    self.events.emit("reanalyze", id=id, part="translation", error=str(e))
+                except Exception as e:
+                    traceback.print_exc()
+                    self.events.emit("reanalyze", id=id, part="translation", error=f"Couldn't translate it again: {e}")
+            threading.Thread(target=translate, daemon=True).start()
+        self.events.emit("songs")
+        return {"parts": parts}
+
     # ------------------------------------------------------------------ backup
     def export_backup(self, media=False):
         """One .zip in the export folder: the library (songs, lyrics, decks, cards, playlists), settings, covers and
@@ -1130,7 +1199,7 @@ class Api:
     def _announce_queue(self):
         """Tells each waiting song where it is in line (call with tcond held)."""
         for i, (sid, model) in enumerate(self.tq):
-            if model in ("timing", "retime"):
+            if model in ("timing", "retime", "relisten"):
                 continue
             ahead = len(self.running) + i
             step = f"Waiting to be transcribed ({ahead} song{'s' if ahead != 1 else ''} ahead)"
@@ -1149,20 +1218,22 @@ class Api:
                 self.running.add(sid)
                 self._announce_queue()
             try:
-                if model in ("timing", "retime"):
+                if model == "relisten":
+                    self._relisten(sid)
+                elif model in ("timing", "retime"):
                     self._job_timing(sid, clean=model == "retime")
                 elif sid not in self.stopped:
                     self._job_transcribe(sid, model)
                     if self.settings.get("check_lrclib"):
                         threading.Thread(target=self._check_lrclib, args=(sid,), daemon=True).start()
             except UserError as e:
-                if model in ("timing", "retime"):
+                if model in ("timing", "retime", "relisten"):
                     print("timing:", e)
                 else:
                     self._fail(sid, str(e))
             except Exception as e:
                 traceback.print_exc()
-                if model not in ("timing", "retime"):
+                if model not in ("timing", "retime", "relisten"):
                     self._fail(sid, f"Something went wrong: {e}")
             finally:
                 with self.tcond:
@@ -1346,6 +1417,31 @@ class Api:
             self.store.save_transcript(sid, result["words"], model)
         self._auto_sync(sid)
         self.events.emit("timing", id=sid)
+
+    def _relisten(self, sid):
+        """Re-analyze song › Lyric timing: the words listened to again, then each line moved to where it's sung
+        (only near where it is now, so a line can't jump to a repeat of it elsewhere)."""
+        s = self.store.song(sid)
+        if not s or not s.get("audio"):
+            return
+        voice = VOCALS_DIR / f"{sid}.flac"
+        try:
+            result = self._run_whisper(sid, s, self.settings.get("model") or "turbo", quiet=True, voice=voice if voice.exists() else None)
+            words = result.get("words")
+            if words:
+                self.store.save_transcript(sid, words, self.settings.get("model") or "turbo")
+                lines = self.store.lines(sid)
+                sung = lyr.align([{**l, "start": None, "end": None} for l in lines], words, fill=False)
+                for l, a in zip(lines, sung):
+                    if a["start"] is None:
+                        continue
+                    if l["start"] is None or l["start"] - 4 <= a["start"] <= max(l["end"] or 0, l["start"] + 8) + 2:
+                        l["start"], l["end"] = a["start"], a["end"]
+                self.store.save_lines(sid, lines)
+            self._auto_sync(sid)
+        finally:
+            self.events.emit("reanalyze", id=sid, part="timing", done=True)
+            self.events.emit("timing", id=sid)
 
     def _retime_after_karaoke(self, sid):
         """The karaoke version is made: if the words were timed on the full song, time them again on the clean
@@ -4293,7 +4389,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, json.dumps({"error": f"no method {name}"}))
         try:
             args = json.loads(raw or b"{}")
+            t0 = time.time()
             result = fn(**args)
+            if time.time() - t0 > 0.5:  # in the log, to find what makes a page slow to open
+                print(f"slow: {name} {time.time() - t0:.2f}s")
             self._send(200, json.dumps({"ok": True, "result": result}, ensure_ascii=False, default=str))
         except UserError as e:
             self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
