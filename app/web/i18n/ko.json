@@ -1327,5 +1327,10 @@
  "Typewriter": "타자기",
  "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "버전 {v}. 새 버전({n})이 나왔습니다. 곡이 내려받아지지 않으면 업데이트하세요.",
  "Version {v}.": "버전 {v}.",
- "Up to date": "최신 버전"
+ "Up to date": "최신 버전",
+ "Rename…": "이름 바꾸기…",
+ "Remove the tag": "태그 제거",
+ "Remove “{n}”?": "“{n}”을(를) 제거할까요?",
+ "It only comes off the songs; the songs stay.": "곡에서 태그만 빠지고 곡은 그대로 남습니다.",
+ "Right-click to rename or remove": "오른쪽 클릭으로 이름 바꾸기·제거"
 }

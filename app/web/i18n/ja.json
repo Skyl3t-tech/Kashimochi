@@ -1327,5 +1327,10 @@
  "Typewriter": "タイプライター",
  "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "バージョン {v}。新しいバージョン（{n}）があります。曲がダウンロードできなくなったら更新してください。",
  "Version {v}.": "バージョン {v}。",
- "Up to date": "最新です"
+ "Up to date": "最新です",
+ "Rename…": "名前を変更…",
+ "Remove the tag": "タグを外す",
+ "Remove “{n}”?": "「{n}」を外しますか？",
+ "It only comes off the songs; the songs stay.": "曲からタグが外れるだけで、曲はそのまま残ります。",
+ "Right-click to rename or remove": "右クリックで名前変更・削除"
 }

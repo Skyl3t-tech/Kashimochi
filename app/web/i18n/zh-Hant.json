@@ -1327,5 +1327,10 @@
  "Typewriter": "打字機",
  "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "版本 {v}。有新版本（{n}）：如果歌曲無法下載，請更新。",
  "Version {v}.": "版本 {v}。",
- "Up to date": "已是最新"
+ "Up to date": "已是最新",
+ "Rename…": "重新命名…",
+ "Remove the tag": "移除標籤",
+ "Remove “{n}”?": "移除「{n}」？",
+ "It only comes off the songs; the songs stay.": "只會從歌曲上移除，歌曲保留。",
+ "Right-click to rename or remove": "右鍵重新命名或移除"
 }

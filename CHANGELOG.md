@@ -25,6 +25,8 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Dim the video**, so the lyrics stand out.
 - **Saved looks**: save a whole look under a name and switch in one click, separately for Study and Karaoke; **Default** puts a look back as it came. "Study" (everything shown, the video dimmed) and "Sing-along" (lyrics and furigana, outlined words) are there to start with; change them, add your own, right-click to delete.
 
+**Tags**: right-click a tag in the Library to rename or remove it; the counts update as soon as you tag a song.
+
 **About**: the downloader (yt-dlp) says when it's up to date, and shows Update only when a newer version is out.
 
 **Jellyfin removed**: clips are cut from links or files on your computer.

@@ -1327,5 +1327,10 @@
  "Typewriter": "Máquina de escribir",
  "Version {v}. A newer version ({n}) is out: update it if songs stop downloading.": "Versión {v}. Hay una versión más nueva ({n}): actualízala si las canciones dejan de descargarse.",
  "Version {v}.": "Versión {v}.",
- "Up to date": "Actualizado"
+ "Up to date": "Actualizado",
+ "Rename…": "Renombrar…",
+ "Remove the tag": "Quitar la etiqueta",
+ "Remove “{n}”?": "¿Quitar «{n}»?",
+ "It only comes off the songs; the songs stay.": "Solo se quita de las canciones; las canciones se quedan.",
+ "Right-click to rename or remove": "Clic derecho para renombrar o quitar"
 }

@@ -446,7 +446,7 @@ async function pageLibrary() {
       <button class="chip ${!f.tag && f.status === 'all' ? 'on' : ''}" data-tag="">All</button>
       ${attention ? `<button class="chip ${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
       ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} ${esc(t.name)} <span class="faint">${t.count}</span></button>`).join('')}
-      ${f.tag ? `<button class="chip" id="tag-edit">${icon('edit', 14)} Rename or remove</button>` : ''}</div>` : ''}
+</div>` : ''}
     <div id="song-grid"></div></div>`;
   bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });
   $('#lib-q').oninput = e => { f.q = e.target.value; drawSongGrid(); };
@@ -456,7 +456,17 @@ async function pageLibrary() {
     else { f.tag = f.tag === b.dataset.tag ? '' : b.dataset.tag; f.status = 'all'; }
     pageLibrary();
   });
-  if ($('#tag-edit')) $('#tag-edit').onclick = () => renameTagSheet(f.tag);
+  // right-click a tag: rename or remove it
+  $$('#lib-tags .chip[data-tag]').forEach(b => { if (!b.dataset.tag) return; b.oncontextmenu = e => {
+    e.preventDefault();
+    const name = b.dataset.tag;
+    menu({ x: e.clientX, y: e.clientY }, [
+      { icon: 'edit', label: tr('Rename…'), run: () => renameTagSheet(name) },
+      { icon: 'trash', label: tr('Remove the tag'), danger: true, run: async () => {
+        if (!(await confirmSheet(tr('Remove “{n}”?').replace('{n}', name), tr('It only comes off the songs; the songs stay.'), tr('Remove'), true))) return;
+        await call('rename_tag', { old: name, new: '' }); if (S.libFilter.tag === name) S.libFilter.tag = ''; pageLibrary(); } },
+    ]);
+  }; b.title = (b.title ? b.title + ' · ' : '') + tr('Right-click to rename or remove'); });
   $('#lib-add').onclick = addSongSheet;
   $('#lib-batch').onclick = () => batchSheet();
   $('#lib-clip').onclick = () => go('clipper');
