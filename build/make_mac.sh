@@ -101,7 +101,7 @@ done < <(find "$C" -type f \( -perm -u+x -o -name "*.so" -o -name "*.dylib" \) -
 if [ "$TOO_NEW" = 1 ]; then echo "Some parts need a newer macOS than $MIN (listed above)"; [ "$FLAVOUR" = main ] || exit 1; fi
 
 # 5. Check it starts: the packages load with the bundled Python
-"$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy, anki.collection; print("packages ok")"
+"$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy, anki.collection; print('packages ok')"
 "$C/Resources/tools/ffmpeg" -version | head -1
 "$C/Resources/tools/yt-dlp" --version
 # the three languages: word splitting and dictionary lookups
