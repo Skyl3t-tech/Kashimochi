@@ -1358,5 +1358,6 @@
  "It keeps downloading in the background: you can go on with the setup and use the app meanwhile.": "Sigue descargando en segundo plano: puedes continuar con la configuración y usar la app mientras tanto.",
  "Precise lyric timing": "Sincronización precisa de la letra",
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "Cuando una canción tiene su versión karaoke, cada sílaba de la letra se coloca donde se canta en la voz del cantante (un modelo de alineación forzada, unos 355 MB, descargado la primera vez). Las líneas de las que no está seguro conservan su sincronización habitual.",
- "The lyric timing model is ready.": "El modelo de sincronización está listo."
+ "The lyric timing model is ready.": "El modelo de sincronización está listo.",
+ "Text": "Texto"
 }

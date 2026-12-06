@@ -1358,5 +1358,6 @@
  "It keeps downloading in the background: you can go on with the setup and use the app meanwhile.": "下载会在后台继续：你可以继续设置并同时使用应用。",
  "Precise lyric timing": "精确歌词时间",
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "歌曲有了伴奏版后，歌词的每个音节都会放在歌手声音中实际唱出的位置（强制对齐模型，约 355 MB，首次下载）。不确定的行保持原来的时间。",
- "The lyric timing model is ready.": "歌词时间模型已就绪。"
+ "The lyric timing model is ready.": "歌词时间模型已就绪。",
+ "Text": "文字"
 }

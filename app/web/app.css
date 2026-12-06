@@ -947,6 +947,9 @@ body.studio-full .st-heads { width: 380px; }
 #vsub { --sh: calc((1 - var(--sub-bg, .62)) * var(--k-sh, 1)); }
 #vsub .vsub-line, #vsub .vsub-tr, #vsub .vsub-ro { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, var(--sh))) drop-shadow(0 1px 2px rgba(0, 0, 0, var(--sh)))
   drop-shadow(0 2px calc(5px * var(--k-sh, 1)) rgba(0, 0, 0, calc(var(--sh) * .5))); }
+/* Study lyrics on the video: a plain outline, as thick as the Outline slider */
+#vsub:not(.kara) .vsub-line > * { --w: calc(.03em * var(--k-ol, 1)); --c: var(--k-edge, #1b2a6b);
+  filter: drop-shadow(var(--w) 0 0 var(--c)) drop-shadow(calc(-1 * var(--w)) 0 0 var(--c)) drop-shadow(0 var(--w) 0 var(--c)) drop-shadow(0 calc(-1 * var(--w)) 0 var(--c)); }
 [data-kstyle="outline"] #vsub.kara .vsub-line .ks { -webkit-text-stroke-width: calc(.17em * var(--k-ol, 1)); }
 [data-kstyle="outline"] #vsub.kara .vsub-line .ks rt { -webkit-text-stroke-width: calc(.2em * var(--k-ol, 1)); }
 :is([data-kstyle="fill"], [data-kstyle="dot"]) #vsub.kara .vsub-line .ks { -webkit-text-stroke: calc(.06em * min(var(--k-ol, 1), 1)) var(--k-edge, #1b2a6b); paint-order: stroke fill;

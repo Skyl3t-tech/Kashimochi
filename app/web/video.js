@@ -577,7 +577,7 @@ function paintLook(box, L, lang, mode = lookMode()) {
   [['--rt-scale', 'sub_rt'], ['--ro-scale', 'sub_ro'], ['--tr-scale', 'sub_tr'], ['--k-ol', 'kara_outline'], ['--k-sh', 'kara_shadow']]
     .forEach(([v, k]) => box.style.setProperty(v, L[k] ?? 1));
   box.classList.toggle('no-ruby', !topOn(lang, mode));
-  holder.dataset.kstyle = L.kara_style || 'outline';
+  holder.dataset.kstyle = (mode === 'karaoke' ? L.kara_style : lk('kara_style', 'karaoke')) || 'outline';  // the style is set in the Karaoke look only
   const f = lyricFont(lang, mode);
   holder.style.setProperty('--lyr-font', fontStack(lang, f));
   holder.style.setProperty('--lyr-weight', f.weight || 400);
@@ -670,8 +670,8 @@ function lookControls(host, o) {
       ${on.top ? sl('sub_rt', topName(lang, o.mode), L.sub_rt, 50, 200) : ''}
       ${on.line ? sl('sub_ro', 'Rōmaji', L.sub_ro, 50, 200) : ''}
       ${on.tr ? sl('sub_tr', 'Translation', L.sub_tr, 50, 200) : ''}</div>
-      <div class="lk-group"><div class="t lk-h">${tr('Karaoke style')}</div>
-      <div class="seg lk-ks">${KSTYLES.map(([k, l]) => `<button data-ks="${k}" class="${(L.kara_style || 'outline') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
+      <div class="lk-group"><div class="t lk-h">${tr(kara ? 'Karaoke style' : 'Text')}</div>
+      ${kara ? `<div class="seg lk-ks">${KSTYLES.map(([k, l]) => `<button data-ks="${k}" class="${(L.kara_style || 'outline') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>` : ''}
       ${sl('kara_outline', 'Outline', L.kara_outline, 0, 200)}${sl('kara_shadow', 'Shadow', L.kara_shadow, 0, 200)}
       ${o.player ? '' : `<div class="lk-sl"><span>${tr('Font')} · ${esc(LANG_LABEL[lang] || lang)}</span></div><div class="seg lk-font">${(S.boot.fonts[lang] || []).map(f => `<button data-kf="${f.key}" class="${lyricFont(lang, o.mode).key === f.key ? 'on' : ''}" style="font-family:${esc(fontStackLabel(lang, f))};font-weight:${f.weight || 400}">${esc(tr(f.label))}</button>`).join('')}</div>
       <div class="faint lk-note">${tr('Each language has its own fonts. Fonts from Google Fonts download the first time you pick them.')}</div>
