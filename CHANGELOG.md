@@ -46,6 +46,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Time signature** (4/4, 3/4, 2/4, 5/4, 6/8, 12/8, 7/8) and **grid** (1/4, 1/8, 1/16, 1/32, 1/8 and 1/16 triplets), with **swing**. Bars, beats and grid steps show on the timeline; notes, clips and lines snap to the grid (sections and the outro to beats).
 - **Bar 1 here** puts the first downbeat where it belongs; **tempo changes** can be added, moved to a new BPM or deleted, and **Detect** now finds where a song speeds up or slows down. The beat detection itself is more precise over a whole song.
 - **Bars on the ruler**: count in bars instead of minutes and seconds.
+- **Follow the melody** (on by default, with **Keep in the key**): notes that don't fit the line around them come back into it: octave slips, short spikes and leaps that come straight back, grace notes folded into their note, stray off-beat starts moved to the beat, breaths and clicks in rests removed, small gaps closed. On a test melody sung with vibrato, scoops, late entries and cracks, 14 of 15 notes came out right (8 with the grid alone).
 - The singing screen's pitch lane and score now use the same melody as the Studio (tidied, or as you fixed it).
 - **A tidy melody**: the notes heard in the voice are turned into whole notes on the grid (all the way, or partway with the strength slider), blips removed, octave slips fixed, a note per sung syllable, and optionally kept in the song's key.
 

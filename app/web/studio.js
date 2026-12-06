@@ -30,7 +30,7 @@ async function pageStudio({ id }) {
   const js = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch (e) { return d; } };
   ST.meta = { bpm: song.song.bpm || 0, beat0: song.song.beat0 || 0, key: song.song.song_key || '', outro: song.song.outro ?? null, sections: secs,
     meter: song.song.meter || '4/4', division: song.song.grid_div || '1/16', swing: song.song.swing || 0, tempos: js(song.song.tempos, []),
-    tidy: { strength: 1, words: true, key: false, ...js(song.song.tidy, {}) } };
+    tidy: { strength: 1, words: true, key: true, flow: true, ...js(song.song.tidy, {}) } };
   ST.ruler = stPref('ruler') || 'time';
   buildBeats();
   ST.proj.layers.forEach((l, i) => { if (l.name === 'Main vocal') l.name = tr('Main vocal'); if (!l.lane) l.lane = 'L' + i + '-' + Math.random().toString(36).slice(2, 6); });
@@ -920,7 +920,7 @@ function melodyFor(song, raw) {
   try {
     const s = song.song, js = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch (e) { return d; } };
     ST.meta = { bpm: s.bpm || 0, beat0: s.beat0 || 0, key: s.song_key || '', meter: s.meter || '4/4', division: s.grid_div || '1/16', swing: s.swing || 0,
-      tempos: js(s.tempos, []), tidy: { strength: 1, words: true, key: false, ...js(s.tidy, {}) }, sections: [], outro: null };
+      tempos: js(s.tempos, []), tidy: { strength: 1, words: true, key: true, flow: true, ...js(s.tidy, {}) }, sections: [], outro: null };
     ST.grid = true; ST.dur = s.duration || 600; ST.song = song;
     buildBeats();
     return tidyNotes(raw);
@@ -928,24 +928,26 @@ function melodyFor(song, raw) {
 }
 function retidy() { if (!ST.notesEdited && ST.rawNotes) ST.notes = tidyNotes(ST.rawNotes); }
 function tidyNotes(src, o = ST.meta.tidy) {
-  const step = t => gridStep(t) || 0.125, scale = o.key ? scaleOf(ST.meta.key) : null;
-  const pitch = m => {
-    if (!scale) return Math.round(m);
-    let best = Math.round(m), d = Infinity;
-    for (let c = Math.floor(m) - 1; c <= Math.ceil(m) + 1; c++) if (scale.includes(((c % 12) + 12) % 12) && Math.abs(c - m) < d) { d = Math.abs(c - m); best = c; }
-    return best;
-  };
-  let n = src.filter(x => x[1] > x[0]).map(x => [x[0], x[1], pitch(x[2])]).sort((a, b) => a[0] - b[0]);
+  const step = t => gridStep(t) || 0.125, beat = t => beatLen(t) || 0.5;
+  const scale = o.key !== false ? scaleOf(ST.meta.key) : null, flow = o.flow !== false;
+  // 1. the notes as heard (pitch kept exact for now), blips out, the same note across a tiny gap made one
+  let n = src.filter(x => x[1] > x[0]).map(x => [x[0], x[1], +x[2]]).sort((a, b) => a[0] - b[0]);
   n = n.filter(x => x[1] - x[0] >= Math.min(0.08, step(x[0]) * 0.4));
+  // a short note alone in a rest (a breath, a click, a consonant): not singing
+  n = n.filter((x, i) => !(x[1] - x[0] < 0.12 && (i === 0 || x[0] - n[i - 1][1] > 0.15) && (i === n.length - 1 || n[i + 1][0] - x[1] > 0.15)));
   const syl = o.words ? syllableStarts() : [];
   const sylIn = (a, b) => syl.some(s => s > a && s < b);
+  const isSyl = t => syl.some(s => Math.abs(s - t) < 0.04);
   const merged = [];
   for (const x of n) {
     const last = merged[merged.length - 1];
-    if (last && last[2] === x[2] && x[0] - last[1] < step(x[0]) * 0.6 && !sylIn(last[1] - 0.03, x[0] + 0.03)) last[1] = Math.max(last[1], x[1]);
-    else merged.push(x);
+    if (last && Math.abs(last[2] - x[2]) < 0.6 && x[0] - last[1] < step(x[0]) * 0.6 && !sylIn(last[1] - 0.03, x[0] + 0.03)) {
+      const la = last[1] - last[0], lb = x[1] - x[0];
+      last[2] = (last[2] * la + x[2] * lb) / (la + lb); last[1] = Math.max(last[1], x[1]);
+    } else merged.push(x);
   }
   n = merged;
+  // 2. a note per sung syllable
   if (o.words && syl.length) {
     const out = [];
     for (const x of n) {
@@ -960,6 +962,23 @@ function tidyNotes(src, o = ST.meta.tidy) {
       n[k][0] = s; if (k > 0 && n[k - 1][1] > s) n[k - 1][1] = s;
     }
   }
+  // 3. the melody's flow: notes that don't belong to the line around them come back into it
+  if (flow && n.length > 2) flowPitches(n, beat);
+  // 4. whole notes, in the key: an out-of-key note goes to the key's note on the side the melody is heading
+  for (let i = 0; i < n.length; i++) n[i][2] = inKey(n[i][2], scale, n[i - 1]?.[2], n[i + 1]?.[2]);
+  if (flow && n.length > 2) {
+    flowPitches(n, beat, true);  // once more, with whole notes: lone spikes left by the rounding
+    // a note brought back into the line that now repeats its neighbour, joined to it, is the same note held
+    const out = [];
+    for (const x of n) {
+      const last = out[out.length - 1];
+      if (last && (x[3] || last[3]) && last[2] === x[2] && x[0] - last[1] < step(x[0]) && !isSyl(x[0])) { last[1] = Math.max(last[1], x[1]); last[3] = true; }
+      else out.push(x);
+    }
+    n = out;
+  }
+  // 5. on the grid
+  n.forEach(x => { x.rl = x[1] - x[0]; x.rs = x[0]; });  // as sung, for the rhythm's checks
   const str = Math.max(0, Math.min(1, o.strength ?? 1));
   if (ST.grid && ST.beats && str > 0) {
     for (const x of n) {
@@ -970,8 +989,89 @@ function tidyNotes(src, o = ST.meta.tidy) {
     }
   }
   n.sort((a, b) => a[0] - b[0]);
+  // 6. the rhythm's flow: a short note on a weak step (not where a syllable starts) is an ornament of the one before,
+  // or belongs on the nearest stronger beat; small gaps between sung notes are closed (the voice holds the note)
+  if (flow && ST.grid && ST.beats && str >= 0.5) n = flowRhythm(n, step, beat, isSyl);
   for (let i = 0; i < n.length - 1; i++) if (n[i][1] > n[i + 1][0]) n[i][1] = n[i + 1][0];
-  return n.filter(x => x[1] - x[0] > 0.03).map(x => [Math.round(x[0] * 1000) / 1000, Math.round(x[1] * 1000) / 1000, x[2]]);
+  return n.filter(x => x[1] - x[0] > 0.03).map(x => [Math.round(x[0] * 1000) / 1000, Math.round(x[1] * 1000) / 1000, Math.round(x[2])]);
+}
+function inKey(m, scale, prev, next) {
+  const r = Math.round(m);
+  if (!scale) return r;
+  const ok = c => scale.includes(((c % 12) + 12) % 12);
+  if (ok(r) && Math.abs(r - m) < 0.6) return r;
+  let lo = Math.floor(m), hi = Math.ceil(m);
+  while (!ok(lo)) lo--; while (!ok(hi)) hi++;
+  if (lo === hi) return lo;
+  const dLo = m - lo, dHi = hi - m;
+  if (Math.abs(dLo - dHi) > 0.35) return dLo < dHi ? lo : hi;
+  const toward = next ?? prev;  // about halfway: the side the melody goes
+  return toward == null ? (dLo <= dHi ? lo : hi) : (toward >= m ? hi : lo);
+}
+// pitches that jump out of the line: an octave slip (far from the notes around, by about 12), a short spike away
+// from two neighbours that agree, a short dip-and-back; each goes back into the line
+function flowPitches(n, beat, whole = false) {
+  const len = x => x[1] - x[0];
+  const near = (i, k) => { const out = []; for (let j = Math.max(0, i - k); j <= Math.min(n.length - 1, i + k); j++) if (j !== i) out.push(j); return out; };
+  const median = idx => { const v = idx.flatMap(j => Array(Math.max(1, Math.round(len(n[j]) / 0.1))).fill(n[j][2])).sort((a, b) => a - b); return v[v.length >> 1]; };
+  // octaves first: compared with the weighted median of the notes around
+  for (let i = 0; i < n.length; i++) {
+    const med = median(near(i, 4)), d = n[i][2] - med;
+    if (Math.abs(d) > 8) { n[i][2] -= 12 * Math.round(d / 12); n[i][3] = true; }
+  }
+  // spikes: a note at least 4 semitones from both neighbours, which are within 2 of each other, held less than a beat
+  // and joined to them (no rest): sung as a slide or a crack, not as a note of the melody
+  for (let i = 1; i < n.length - 1; i++) {
+    const p = n[i - 1], x = n[i], q = n[i + 1], b = beat(x[0]);
+    const joined = x[0] - p[1] < b * 0.75 && q[0] - x[1] < b * 0.75;
+    if (!joined || len(x) >= b) continue;
+    if (Math.abs(x[2] - p[2]) >= 4 && Math.abs(x[2] - q[2]) >= 4 && Math.abs(p[2] - q[2]) <= 2) { x[2] = len(p) >= len(q) ? p[2] : q[2]; x[3] = true; }
+  }
+  // a big leap that comes straight back (up-down or down-up over 7+ semitones) on a short note
+  for (let i = 1; i < n.length - 1; i++) {
+    const p = n[i - 1], x = n[i], q = n[i + 1];
+    if (len(x) >= beat(x[0]) * 0.75) continue;
+    const a = x[2] - p[2], c = q[2] - x[2];
+    if (Math.abs(a) >= 7 && Math.abs(c) >= 7 && Math.sign(a) !== Math.sign(c)) { x[2] = p[2] + (q[2] - p[2]) / 2; x[3] = true; }
+  }
+  if (whole) for (const x of n) x[2] = Math.round(x[2]);
+}
+// metrical weight of a time: 4 bar, 3 beat, 2 half beat, 1 quarter of a beat, 0 anything finer
+function weightOf(t) {
+  const b = ST.beats, i = Math.max(0, Math.min(beatIndex(t + 0.02), b.length - 2)), a = b[i], L = b[i + 1] - a, f = (t - a) / L;
+  const at = (x, tol = 0.06) => Math.abs(f - x) * L < Math.max(0.02, L * tol);
+  if (at(0) || at(1)) { const j = at(1) ? i + 1 : i; return isDownbeat(j) ? 4 : 3; }
+  if (at(0.5)) return 2;
+  if (at(0.25) || at(0.75) || at(1 / 3) || at(2 / 3)) return 1;
+  return 0;
+}
+function flowRhythm(n, step, beat, isSyl) {
+  const out = [];
+  for (const x of n) {
+    const prev = out[out.length - 1], len = x[1] - x[0], w = weightOf(x[0]), st = step(x[0]);
+    if (w <= 1 && !isSyl(x[0])) {
+      // an ornament: short, right after a note it barely moves from → part of that note
+      // (a grace note: very short as sung, and sung right after the other one)
+      if (prev && len <= st * 1.5 && x.rl < 0.15 && x.rs - (prev.rs + prev.rl) < 0.1 && Math.abs(x[2] - prev[2]) <= 2) { prev[1] = Math.max(prev[1], x[1]); continue; }
+      // otherwise its start goes to the nearest half beat or stronger, when that's within a step and stays after the last note
+      const b = beat(x[0]), cand = [snapTo(x[0], b / 2, -1), snapTo(x[0], b / 2, 1)].filter(t => Math.abs(t - x[0]) <= st * 1.01 && (!prev || t >= prev[0] + st * 0.9) && t < x[1] - st * 0.5);
+      if (cand.length) { const t = cand.sort((a, c) => Math.abs(a - x[0]) - Math.abs(c - x[0]))[0]; if (prev && prev[1] > t) prev[1] = t; x[0] = t; }
+    }
+    // a lone tiny note in a rest: a breath or a click, not singing
+    if (len <= st * 1.01 && (!prev || x[0] - prev[1] >= beat(x[0]) / 2) && !isSyl(x[0])) { x.lone = true; }
+
+    out.push(x);
+  }
+  // a tiny note with rests on both sides isn't part of the melody
+  const kept = out.filter((x, i) => !(x.lone && (i === out.length - 1 || out[i + 1][0] - x[1] >= beat(x[1]) / 2)));
+  for (let i = 0; i < kept.length - 1; i++) { const gap = kept[i + 1][0] - kept[i][1]; if (gap > 0 && gap < beat(kept[i][1]) / 2) kept[i][1] = kept[i + 1][0]; }
+  return kept;
+}
+// the nearest point of a 'size' grid laid on the beats, before (-1) or after (1) t
+function snapTo(t, size, dir) {
+  const b = ST.beats, i = Math.max(0, Math.min(beatIndex(t), b.length - 2)), a = b[i], L = b[i + 1] - a, per = Math.max(1, Math.round(L / size));
+  const k = (t - a) / (L / per);
+  return a + (dir < 0 ? Math.floor(k + 1e-6) : Math.ceil(k - 1e-6)) * (L / per);
 }
 function tidyPop(anchor) {
   $$('.vlook-pop').forEach(x => x.remove());
@@ -981,7 +1081,8 @@ function tidyPop(anchor) {
     <div class="t">${tr('On the grid')} <span class="mono faint" id="td-sv">${Math.round((o.strength ?? 1) * 100)}%</span></div><input type="range" id="td-s" min="0" max="100" step="10" value="${Math.round((o.strength ?? 1) * 100)}">
     <div class="faint" style="margin:2px 0 8px">${tr('100%: right on the grid. Less: only partway, more like it was sung.')}</div>
     <label class="row rp-row" style="padding:6px 2px"><span style="flex:1">${tr('A note per syllable')}<div class="faint" style="font-size:12px">${tr('Notes start where the words are sung')}</div></span><label class="switch"><input type="checkbox" id="td-w" ${o.words ? 'checked' : ''}><span></span></label></label>
-    <label class="row rp-row" style="padding:6px 2px"><span style="flex:1">${tr('Keep in the key')}${ST.meta.key ? ` <span class="faint">(${esc(ST.meta.key)})</span>` : ''}<div class="faint" style="font-size:12px">${tr('Notes outside it go to the nearest one in it')}</div></span><label class="switch"><input type="checkbox" id="td-k" ${o.key ? 'checked' : ''} ${ST.meta.key ? '' : 'disabled'}><span></span></label></label>
+    <label class="row rp-row" style="padding:6px 2px"><span style="flex:1">${tr('Follow the melody')}<div class="faint" style="font-size:12px">${tr('No sudden spikes, octave slips or stray off-beat notes: each note fits the line around it')}</div></span><label class="switch"><input type="checkbox" id="td-f" ${o.flow !== false ? 'checked' : ''}><span></span></label></label>
+    <label class="row rp-row" style="padding:6px 2px"><span style="flex:1">${tr('Keep in the key')}${ST.meta.key ? ` <span class="faint">(${esc(ST.meta.key)})</span>` : ''}<div class="faint" style="font-size:12px">${tr('Notes outside it go to the nearest one in it')}</div></span><label class="switch"><input type="checkbox" id="td-k" ${o.key !== false ? 'checked' : ''} ${ST.meta.key ? '' : 'disabled'}><span></span></label></label>
     ${ST.notesEdited ? `<div class="faint" style="margin:8px 0">${tr('Your melody was changed by hand, so these settings don\'t change it on their own.')}</div><button class="btn tonal small" id="td-apply">${tr('Tidy my melody now')}</button>` : ''}`;
   document.body.appendChild(pop);
   const r = anchor.getBoundingClientRect();
@@ -991,6 +1092,7 @@ function tidyPop(anchor) {
   $('#td-s', pop).oninput = e => { fillRange(e.target); $('#td-sv', pop).textContent = e.target.value + '%'; o.strength = +e.target.value / 100; clearTimeout(ST.tdT); ST.tdT = setTimeout(save, 120); };
   $('#td-w', pop).onchange = e => { o.words = e.target.checked; save(); };
   $('#td-k', pop).onchange = e => { o.key = e.target.checked; save(); };
+  $('#td-f', pop).onchange = e => { o.flow = e.target.checked; save(); };
   if ($('#td-apply', pop)) $('#td-apply', pop).onclick = () => { snapshot(); ST.notes = tidyNotes(ST.notes); saveNotes(); drawStudio(); pop.remove(); };
   pop.onclick = e => e.stopPropagation();
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
