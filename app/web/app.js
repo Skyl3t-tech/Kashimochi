@@ -1432,7 +1432,7 @@ document.addEventListener('keydown', e => {
 // ================================================================ DECKS
 async function pageDecks() {
   const navAt = S.nav;
-  const [decks, anki] = await Promise.all([api('decks'), api('anki_status')]);
+  const decks = await api('decks');  // Anki's status comes after: reaching it can take a moment when it's closed
   S.decks = decks;
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
@@ -1445,17 +1445,25 @@ async function pageDecks() {
       `<div class="card empty"><div class="big">🗂️</div>No decks yet. Add words from a song, or import an Anki deck.</div>`}
     <div id="fmt-banner"></div>
     <div class="section-title">Anki</div>
-    <div class="card"><div class="row"><div><h2>${anki.ok ? 'Connected to Anki' : 'Anki isn\'t connected'}</h2>
-      <div class="muted">${anki.ok ? `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.` : 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.'}</div></div>
-      <span class="spacer"></span>${anki.ok ? `<button class="btn tonal" id="from-anki">${icon('download', 18)} Bring words from Anki</button>` : `<button class="btn" id="anki-retry">${icon('sync', 18)} Check again</button>`}</div></div>
+    <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>
   </div>`;
   $$('[data-d]').forEach(c => c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); });
   $$('[data-review]').forEach(b => b.onclick = () => go('review', { deck: +b.dataset.review }));
   $('#nd').onclick = newDeckSheet;
   $('#imp').onclick = importApkg;
-  $('#anki-retry') && ($('#anki-retry').onclick = pageDecks);
-  $('#from-anki') && ($('#from-anki').onclick = () => fromAnkiSheet(anki.decks));
   formatBanner($('#fmt-banner'));
+  ankiCard();
+}
+async function ankiCard() {
+  const card = $('#anki-card'); if (!card) return;
+  const anki = await api('anki_status').catch(() => ({ ok: false }));
+  if (!card.isConnected) return;
+  card.innerHTML = `<div class="row"><div><h2>${anki.ok ? 'Connected to Anki' : 'Anki isn\'t connected'}</h2>
+      <div class="muted">${anki.ok ? `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.` : 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.'}</div></div>
+      <span class="spacer"></span>${anki.ok ? `<button class="btn tonal" id="from-anki">${icon('download', 18)} Bring words from Anki</button>` : `<button class="btn" id="anki-retry">${icon('sync', 18)} Check again</button>`}</div>`;
+  hydrate(card);
+  $('#anki-retry') && ($('#anki-retry').onclick = () => { card.innerHTML = `<div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div>`; ankiCard(); });
+  $('#from-anki') && ($('#from-anki').onclick = () => fromAnkiSheet(anki.decks));
 }
 function newDeckSheet() {
   let lang = S.boot.languages[0].code;

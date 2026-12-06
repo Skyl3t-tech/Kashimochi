@@ -221,11 +221,13 @@ class AnkiConnect:
     def __init__(self, url="http://127.0.0.1:8765"):
         self.url = url
 
-    def __call__(self, action, **params):
+    def __call__(self, action, _timeout=30, **params):
         body = json.dumps({"action": action, "version": 6, "params": params}).encode()
         try:
-            with urllib.request.urlopen(urllib.request.Request(self.url, body, {"Content-Type": "application/json"}),
-                                        timeout=30) as r:
+            # no proxy: a system proxy would otherwise be asked for 127.0.0.1 too
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(urllib.request.Request(self.url, body, {"Content-Type": "application/json"}),
+                             timeout=_timeout) as r:
                 res = json.loads(r.read())
         except OSError:
             raise ConnectionError("Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on "

@@ -3000,7 +3000,7 @@ class Api:
 
     def anki_status(self):
         try:
-            v = self.anki()("version")
+            v = self.anki()("version", _timeout=3)
             return {"ok": True, "version": v, "decks": self.anki()("deckNames")}
         except Exception as e:
             return {"ok": False, "error": str(e)}
