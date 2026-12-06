@@ -1281,5 +1281,14 @@
  "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "要重做一首歌（時間、旋律、翻譯……或全部），請使用其選單中的「重新分析歌曲」。",
  "Choose one.": "請選擇一項。",
  "Makes a deck here with these words (and marks nothing as known).": "用這些詞在這裡建立卡組（不標記為已掌握）。",
- "Only marks these words as known here: no deck is made.": "只把這些詞標記為已掌握，不建立卡組。"
+ "Only marks these words as known here: no deck is made.": "只把這些詞標記為已掌握，不建立卡組。",
+ "What's shown": "顯示內容",
+ "No translation for this song yet (Study › Translation).": "這首歌還沒有翻譯（學習 › 翻譯）。",
+ "Karaoke style": "卡拉OK樣式",
+ "Whole word": "整詞",
+ "Bouncing dot": "跳動的點",
+ "Shadow": "陰影",
+ "Sizes": "大小",
+ "How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu": "演唱時歌詞的亮起方式：描邊填色（像KTV一樣）、文字填色、整詞亮起，或有一個點在上面跳動。也可在演唱畫面的歌詞選單中設定",
+ "Lyrics: what's shown, style, sizes, position and sync": "歌詞：顯示內容、樣式、大小、位置和同步"
 }

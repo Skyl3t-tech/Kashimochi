@@ -365,7 +365,12 @@ function drawKaraokeSub(a, timed) {
   const hidden = S.vid.hide && !S.vid.revealed?.has(-2);
   if (hidden) { box.innerHTML = `<span class="vsub-hidden">${icon('eyeoff', 18)} Press H or click to show</span>`; }
   else {
-    const slot = p => { const l = timed[p]; return l ? `<div class="vsub-line" data-idx="${l.idx}">${segsHtml(l, lang)}</div>${rdg(lang, 'ro') ? `<div class="vsub-ro">${esc(roLine(l, lang))}</div>` : ''}` : ''; };
+    const st = S.boot.settings, sing = S.page === 'sing';
+    const words = !sing || st.sing_lyrics !== false, showTr = sing ? st.sing_tr : st.show_translation;
+    const slot = p => {
+      const l = timed[p]; if (!l) return '';
+      return `${words ? `<div class="vsub-line" data-idx="${l.idx}">${segsHtml(l, lang)}</div>` : ''}${rdg(lang, 'ro') ? `<div class="vsub-ro">${esc(roLine(l, lang))}</div>` : ''}${showTr && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
+    };
     const top = a % 2 === 0 ? a : a + 1, bottom = a % 2 === 0 ? a + 1 : a; // even lines above, odd lines below
     box.innerHTML = `<div class="kara-row top ${top === a ? 'cur' : ''}">${slot(top)}</div><div class="kara-row bottom ${bottom === a ? 'cur' : ''}">${slot(bottom)}</div>`;
   }
@@ -598,6 +603,9 @@ function applySubLook() {
   box.style.left = pos === 'custom' ? x + '%' : '';
   box.style.top = pos === 'custom' ? y + '%' : '';
   box.style.setProperty('--sub-bg', st.sub_bg ?? 0.62);
+  [['--rt-scale', 'sub_rt'], ['--ro-scale', 'sub_ro'], ['--tr-scale', 'sub_tr'], ['--k-ol', 'kara_outline'], ['--k-sh', 'kara_shadow']]
+    .forEach(([v, k]) => box.style.setProperty(v, st[k] ?? 1));
+  box.classList.toggle('no-ruby', !rdg(S.song?.song?.lang, 'ruby'));
 }
 let subLookT;
 function saveSubLook(v) {
@@ -633,25 +641,65 @@ function bindSubDrag() {
   // a drag isn't a click on a word
   box.addEventListener('click', e => { if (Date.now() - (S.vid.dragged || 0) < 300) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
+// the Lyrics menu: what's shown (singing screen), karaoke style, sizes, position, background, sync
+const KSTYLES = [['outline', 'Outline fills'], ['fill', 'Words fill'], ['word', 'Whole word'], ['dot', 'Bouncing dot']];
 function lookPop(refresh) {
-  const old = $('.vlook-pop');
+  const old = $('.vlook-pop.look');
   if (old && !refresh) { old.remove(); return; }
-  old?.remove();
+  const scroll = old ? old.scrollTop : 0;
+  old?.remove(); $$('.vlook-pop').forEach(x => x.remove());
   const st = S.boot.settings, pos = st.sub_pos || 'bottom', bg = Math.round((st.sub_bg ?? 0.62) * 100);
+  const sing = S.page === 'sing', lang = S.song?.song?.lang, kara = sing || S.song?.karaoke_view;
+  const pct = v => Math.round((v ?? 1) * 100);
+  const tgl = (k, label, on, off) => `<label class="row rp-row lk-tg ${off ? 'off' : ''}"><span style="flex:1">${tr(label)}</span><label class="switch"><input type="checkbox" data-show="${k}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span></span></label></label>`;
+  const sl = (k, label, v, min, max) => `<div class="lk-sl"><span>${tr(label)}</span><span class="mono faint" data-slv="${k}">${pct(v)}%</span></div><input type="range" data-sl="${k}" min="${min}" max="${max}" step="5" value="${pct(v)}">`;
   const pop = document.createElement('div');
-  pop.className = 'vlook-pop';
-  pop.innerHTML = `<div class="t">Position</div>
-    <div class="seg" id="sl-pos">${[['bottom', 'Bottom'], ['top', 'Top']].map(([k, l]) => `<button data-v="${k}" class="${pos === k ? 'on' : ''}">${l}</button>`).join('')}${pos === 'custom' ? '<button class="on" disabled>Moved</button>' : ''}</div>
-    <div class="faint" style="margin-top:6px">Or drag the lyrics anywhere on the video</div>
-    <div class="t" style="margin-top:14px">Background <span class="mono faint" id="sl-bgv">${bg}%</span></div>
+  pop.className = 'vlook-pop look';
+  pop.innerHTML = `${sing ? `<div class="t">${tr("What's shown")}</div>
+    ${tgl('lyrics', 'Lyrics', st.sing_lyrics !== false)}
+    ${hasRuby(lang) ? tgl('ruby', lang === 'zh' ? 'Pinyin' : 'Furigana', rdg(lang, 'ruby')) : ''}
+    ${tgl('ro', 'Romanization', rdg(lang, 'ro'))}
+    ${tgl('tr', 'Translation', !!st.sing_tr, !S.song?.translation)}
+    ${S.song?.translation ? '' : `<div class="faint lk-note">${tr('No translation for this song yet (Study › Translation).')}</div>`}` : ''}
+    ${kara ? `<div class="t lk-h">${tr('Karaoke style')}</div>
+    <div class="seg lk-ks" id="sl-ks">${KSTYLES.map(([k, l]) => `<button data-v="${k}" class="${(st.kara_style || 'outline') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
+    ${sl('kara_outline', 'Outline', st.kara_outline, 0, 200)}${sl('kara_shadow', 'Shadow', st.kara_shadow, 0, 200)}` : ''}
+    <div class="t lk-h">${tr('Sizes')}</div>
+    ${sl('sub_scale', 'Lyrics', st.sub_scale, 60, 200)}
+    ${hasRuby(lang) ? sl('sub_rt', lang === 'zh' ? 'Pinyin' : 'Furigana', st.sub_rt, 50, 200) : ''}
+    ${sl('sub_ro', 'Romanization', st.sub_ro, 50, 200)}${sl('sub_tr', 'Translation', st.sub_tr, 50, 200)}
+    <div class="t lk-h">${tr('Position')}</div>
+    <div class="seg" id="sl-pos">${[['bottom', 'Bottom'], ['top', 'Top']].map(([k, l]) => `<button data-v="${k}" class="${pos === k ? 'on' : ''}">${tr(l)}</button>`).join('')}${pos === 'custom' ? `<button class="on" disabled>${tr('Moved')}</button>` : ''}</div>
+    <div class="faint" style="margin-top:6px">${tr('Or drag the lyrics anywhere on the video')}</div>
+    <div class="t lk-h">${tr('Background')} <span class="mono faint" id="sl-bgv">${bg}%</span></div>
     <input type="range" id="sl-bg" min="0" max="100" step="5" value="${bg}">
-    <div class="faint" style="margin-top:4px">At 0 the words get an outline instead of a box</div>
-    ${S.page === 'sing' ? `<div class="t" style="margin-top:14px">Karaoke sync</div><div class="row look-sync">${syncCtl(true)}</div>
+    <div class="faint" style="margin-top:4px">${tr('At 0 the words get an outline instead of a box')}</div>
+    ${sing ? `<div class="t lk-h">${tr('Karaoke sync')}</div><div class="row look-sync">${syncCtl(true)}</div>
     <div class="faint" style="margin-top:4px">${tr('Earlier or later, for this song')}</div>` : ''}`;
   $('#v-look').parentElement.appendChild(pop);
-  if (S.page === 'sing') bindSync();
+  pop.scrollTop = scroll;
+  $$('input[type=range]', pop).forEach(fillRange);
+  if (sing) bindSync();
   pop.onclick = e => e.stopPropagation();
+  const redraw = () => { S.vid.ka = undefined; highlightVideoLine(true); };
+  $$('[data-show]', pop).forEach(c => c.onchange = async () => {
+    const k = c.dataset.show, on = c.checked;
+    if (k === 'lyrics') saveSubLook({ sing_lyrics: on });
+    else if (k === 'tr') saveSubLook({ sing_tr: on });
+    else { await setRdg(lang, k, on); applySubLook(); }
+    redraw();
+  });
+  $$('#sl-ks button', pop).forEach(b => b.onclick = () => {
+    $$('#sl-ks button', pop).forEach(x => x.classList.toggle('on', x === b));
+    document.documentElement.dataset.kstyle = b.dataset.v; saveSubLook({ kara_style: b.dataset.v }); redraw();
+  });
+  $$('[data-sl]', pop).forEach(r => r.oninput = () => {
+    const k = r.dataset.sl, v = +r.value / 100;
+    $(`[data-slv="${k}"]`, pop).textContent = r.value + '%'; fillRange(r);
+    if (k === 'sub_scale') { $('#vsub')?.style.setProperty('--sub-scale', v); $('#subsz-v') && ($('#subsz-v').textContent = Math.round(v * 100) + '%'); }
+    saveSubLook({ [k]: v });
+  });
   $$('#sl-pos button[data-v]', pop).forEach(b => b.onclick = () => { saveSubLook({ sub_pos: b.dataset.v }); lookPop(true); });
-  $('#sl-bg', pop).oninput = e => { $('#sl-bgv').textContent = e.target.value + '%'; saveSubLook({ sub_bg: +e.target.value / 100 }); };
+  $('#sl-bg', pop).oninput = e => { $('#sl-bgv').textContent = e.target.value + '%'; fillRange(e.target); saveSubLook({ sub_bg: +e.target.value / 100 }); };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }

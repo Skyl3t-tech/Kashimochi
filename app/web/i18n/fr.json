@@ -1281,5 +1281,14 @@
  "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "Pour refaire une chanson (sa synchronisation, sa mélodie, sa traduction… ou tout), utilisez Réanalyser la chanson dans son menu.",
  "Choose one.": "Choisissez une option.",
  "Makes a deck here with these words (and marks nothing as known).": "Crée ici un paquet avec ces mots (sans rien marquer comme connu).",
- "Only marks these words as known here: no deck is made.": "Marque seulement ces mots comme connus ici : aucun paquet n'est créé."
+ "Only marks these words as known here: no deck is made.": "Marque seulement ces mots comme connus ici : aucun paquet n'est créé.",
+ "What's shown": "Affichage",
+ "No translation for this song yet (Study › Translation).": "Pas encore de traduction pour cette chanson (Étude › Traduction).",
+ "Karaoke style": "Style karaoké",
+ "Whole word": "Mot entier",
+ "Bouncing dot": "Point rebondissant",
+ "Shadow": "Ombre",
+ "Sizes": "Tailles",
+ "How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu": "Comment les mots s'allument quand ils sont chantés : leur contour se remplit (comme au karaoké), les mots se remplissent, chaque mot s'allume en entier, ou un point rebondit dessus. Aussi dans le menu des paroles de l'écran de chant",
+ "Lyrics: what's shown, style, sizes, position and sync": "Paroles : affichage, style, tailles, position et synchronisation"
 }

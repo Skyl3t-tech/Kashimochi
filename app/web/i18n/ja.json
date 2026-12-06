@@ -1281,5 +1281,14 @@
  "To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.": "1曲をやり直すには（タイミング、メロディ、翻訳…またはすべて）、そのメニューの「曲を再解析」を使います。",
  "Choose one.": "どちらかを選んでください。",
  "Makes a deck here with these words (and marks nothing as known).": "これらの単語でここにデッキを作ります（既知にはしません）。",
- "Only marks these words as known here: no deck is made.": "これらの単語を既知にするだけで、デッキは作りません。"
+ "Only marks these words as known here: no deck is made.": "これらの単語を既知にするだけで、デッキは作りません。",
+ "What's shown": "表示する項目",
+ "No translation for this song yet (Study › Translation).": "この曲にはまだ翻訳がありません（学習 › 翻訳）。",
+ "Karaoke style": "カラオケのスタイル",
+ "Whole word": "単語ごと",
+ "Bouncing dot": "跳ねる点",
+ "Shadow": "影",
+ "Sizes": "サイズ",
+ "How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu": "歌われるときの単語の光り方：縁取りが塗られる（カラオケ店のように）、文字が塗られる、単語ごとに光る、または点が上を跳ねる。歌唱画面の歌詞メニューにもあります",
+ "Lyrics: what's shown, style, sizes, position and sync": "歌詞：表示項目、スタイル、サイズ、位置、同期"
 }

@@ -951,3 +951,35 @@ body.studio-full .st-heads { width: 380px; }
 .st-rs { position: absolute; left: 0; right: 0; bottom: -3px; height: 7px; cursor: row-resize; z-index: 5; }
 .st-rs:hover, .st-rs:active { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .st-head { overflow: hidden; }
+
+/* ---------- the Lyrics menu: sizes, outline and shadow strength, karaoke styles ---------- */
+.vlook-pop.look { width: 290px; max-height: min(70vh, 620px); overflow-y: auto; }
+.vlook-pop .lk-h { margin-top: 14px; }
+.vlook-pop .lk-tg { padding: 5px 2px; }
+.vlook-pop .lk-tg.off { opacity: .5; }
+.vlook-pop .lk-note { margin: 0 2px 4px; font-size: 12px; }
+.vlook-pop .lk-sl { display: flex; justify-content: space-between; font-size: 13px; margin-top: 6px; }
+.vlook-pop .lk-ks { flex-wrap: wrap; }
+#vsub rt { font-size: calc(50% * var(--rt-scale, 1)); }
+#vsub .vsub-ro, #vsub.kara .vsub-ro { font-size: calc(15px * var(--ro-scale, 1)); }
+#vsub .vsub-tr { font-size: calc(16px * var(--scale, 1) * var(--tr-scale, 1)); }
+.sing #vsub.kara .vsub-tr { font-size: calc(clamp(15px, 1.5vw, 22px) * var(--tr-scale, 1)); margin-top: 4px; }
+.vsub.kara .kara-row.top .vsub-tr { margin-left: 0; }
+.vsub.kara .kara-row.bottom .vsub-tr { margin-right: 0; }
+#vsub { --sh: calc((1 - var(--sub-bg, .62)) * var(--k-sh, 1)); }
+#vsub .vsub-line, #vsub .vsub-tr, #vsub .vsub-ro { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, var(--sh))) drop-shadow(0 1px 2px rgba(0, 0, 0, var(--sh)))
+  drop-shadow(0 2px calc(5px * var(--k-sh, 1)) rgba(0, 0, 0, calc(var(--sh) * .5))); }
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks { -webkit-text-stroke-width: calc(.17em * var(--k-ol, 1)); }
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks rt { -webkit-text-stroke-width: calc(.2em * var(--k-ol, 1)); }
+:is([data-kstyle="fill"], [data-kstyle="dot"]) #vsub.kara .vsub-line .ks { -webkit-text-stroke: calc(.06em * min(var(--k-ol, 1), 1)) var(--k-edge, #1b2a6b); paint-order: stroke fill;
+  /* the fill is painted under the stroke: past 100 % the edge grows outwards, as a glow behind the word */
+  filter: drop-shadow(0 0 calc(.035em * max(var(--k-ol, 1) - 1, 0)) var(--k-edge, #1b2a6b)) drop-shadow(0 0 calc(.035em * max(var(--k-ol, 1) - 1, 0)) var(--k-edge, #1b2a6b)); }
+[data-kstyle="word"] :is(#vsub.kara .vsub-line, .kprev) .ks { background: none; -webkit-text-stroke: calc(.06em * var(--k-ol, 1)) var(--k-edge, #1b2a6b); paint-order: stroke fill;
+  color: var(--k-rest, #fff) !important; transition: color .12s; }
+[data-kstyle="word"] :is(#vsub.kara .vsub-line, .kprev) .ks * { color: inherit !important; }
+[data-kstyle="word"] :is(#vsub.kara .vsub-line .ks.sung, .kprev .ks) { color: var(--k-fill, #ffd84d) !important; }
+[data-kstyle="word"] #vsub.kara .vsub-line .ks rt { color: #d7dbe6 !important; }
+[data-kstyle="dot"] .kprev .ks { -webkit-text-stroke: .06em var(--k-edge, #1b2a6b); paint-order: stroke fill; }
+#vsub.kara .vsub-line { position: relative; }
+.kdot { position: absolute; width: .3em; height: .3em; margin: -.42em 0 0 -.15em; border-radius: 50%; pointer-events: none;
+  background: var(--k-fill, #ffd84d); box-shadow: 0 0 0 calc(.05em * var(--k-ol, 1)) var(--k-edge, #1b2a6b); transform: translateY(calc(var(--hop, 0) * -.45em)); transition: opacity .2s; }

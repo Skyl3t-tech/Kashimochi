@@ -2,6 +2,14 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
+## Next version (not released yet)
+
+**Your lyrics, your way** (singing screen › lyrics button)
+- **What's shown**, in one menu: the lyrics, furigana or pinyin, romanization, and now the **translation** under each karaoke line (or only the translation, with the lyrics off).
+- **Karaoke styles**: outline fills, words fill, and two new ones: **whole word** (each word lights up as it starts) and **bouncing dot** (a dot hops over the syllables, waiting on the next one in pauses).
+- **Outline** and **shadow** strength.
+- **Sizes** of their own for the lyrics, the furigana or pinyin, the romanization and the translation.
+
 ## 1.6.0
 
 **A mochi look**

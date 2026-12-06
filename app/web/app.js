@@ -52,6 +52,32 @@ function karaokeLoop() {
     if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
     if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
   }
+  if (document.documentElement.dataset.kstyle === 'dot') kdot(t);
+}
+// Bouncing dot: hops from syllable to syllable over the line being sung, waits on the next one in pauses
+function kdot(t) {
+  const line = document.querySelector('#vsub.kara .kara-row.cur .vsub-line');
+  if (!line) return;
+  let dot = line.querySelector('.kdot');
+  if (!dot) { dot = document.createElement('i'); dot.className = 'kdot'; line.appendChild(dot); }
+  const lr = line.getBoundingClientRect(), z = line.offsetWidth / (lr.width || 1);
+  let x = null, hop = 0, kEl = null;
+  for (const k of line.querySelectorAll('.ks')) {
+    const cs = k._k; if (!cs || !cs.length) continue;
+    const n = cs.length;
+    for (let i = 0; i < n; i++) {
+      const [s, e] = cs[i];
+      if (t < s) { x = i / n; kEl = k; break; }
+      if (t < e) { const f = (t - s) / (e - s); x = (i + f) / n; hop = Math.sin(Math.PI * f); kEl = k; break; }
+    }
+    if (kEl) break;
+  }
+  if (!kEl) { dot.style.opacity = 0; return; }
+  const r = kEl.getBoundingClientRect();
+  dot.style.opacity = 1;
+  dot.style.left = ((r.left - lr.left + r.width * x) * z) + 'px';
+  dot.style.top = ((r.top - lr.top) * z) + 'px';
+  dot.style.setProperty('--hop', hop.toFixed(3));
 }
 requestAnimationFrame(karaokeLoop);
 const S = { live: {}, boot: null, page: 'home', params: {}, songs: [], decks: [], song: null, review: null, listeners: {} };
@@ -1748,7 +1774,7 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
       <div class="setting"><div><div class="t">Lyrics font</div><div class="d">${isMac() ? 'For the lyrics on the song page and the video.' : "For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)"}</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Karaoke lyrics font</div><div class="d">For the karaoke lyrics (Karaoke view and the singing screen), apart from the lyrics font above</div></div><div class="c"><div class="seg" id="kfont">${KARA_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.kara_font || 'karaoke') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Karaoke lyrics style</div><div class="d">What fills with colour as the words are sung: their outline (as in karaoke boxes), or the words themselves</div></div><div class="c"><div class="seg" id="kstyle">${[['outline', 'Outline fills'], ['fill', 'Words fill']].map(([k, l]) => `<button data-v="${k}" class="${(st.kara_style || 'outline') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Karaoke lyrics style</div><div class="d">How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu</div></div><div class="c"><div class="seg" id="kstyle">${KSTYLES.map(([k, l]) => `<button data-v="${k}" class="${(st.kara_style || 'outline') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Karaoke colours</div><div class="d">The colour that fills as the words are sung, the words' colour before, and their outline</div></div><div class="c kcols">
         ${KARA_PRESETS.map(c => `<button class="kswatch ${(st.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
         <label class="kpick" title="Fill colour">Fill <input type="color" id="k-fill" value="${st.kara_fill || '#ffd84d'}"></label>
@@ -1859,7 +1885,7 @@ async function pageSettings() {
   $('#k-rest').onchange = e => kset({ kara_rest: e.target.value });
   $('#k-edge').onchange = e => kset({ kara_edge: e.target.value });
   $$('#kfont button').forEach(b => b.onclick = async () => { $$('#kfont button').forEach(x => x.classList.toggle('on', x === b)); await save({ kara_font: b.dataset.v }); });
-  $$('#kstyle button').forEach(b => b.onclick = async () => { $$('#kstyle button').forEach(x => x.classList.toggle('on', x === b)); await save({ kara_style: b.dataset.v }); });
+  $$('#kstyle button').forEach(b => b.onclick = async () => { $$('#kstyle button').forEach(x => x.classList.toggle('on', x === b)); document.documentElement.dataset.kstyle = b.dataset.v; await save({ kara_style: b.dataset.v }); });
   $('#k-reset').onclick = () => { kset({ kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b' }); $('#k-edge').value = '#1b2a6b'; };
   drawSites();
   api('ytdlp_version').then(r => { if (r.version && $('#ytv')) $('#ytv').textContent = `Version ${r.version}. Sites change often; if songs stop downloading, update it.`; });
