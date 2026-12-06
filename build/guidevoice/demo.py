@@ -51,7 +51,7 @@ for kind, who in refs.items():
 times = {}
 for kind, who in srcs.items():
     src = work / f"src-{kind}.wav"
-    clip(excerpts(who)[0], src, 25)
+    clip(excerpts(who)[0], src, 15)
     mp3(src, f"1-{kind}-original.mp3")
     for semi in (0, 3, -3):
         tag = f"{'+' if semi > 0 else ''}{semi}"
@@ -63,13 +63,13 @@ for kind, who in srcs.items():
         od = work / f"vc-{kind}-{semi}"
         t0 = time.time()
         subprocess.run([sys.executable, "inference.py", "--source", str(src), "--target", str(work / f"ref-{kind}.wav"),
-                        "--output", str(od), "--diffusion-steps", "30", "--f0-condition", "True",
+                        "--output", str(od), "--diffusion-steps", os.environ.get("STEPS", "10"), "--f0-condition", "True",
                         "--auto-f0-adjust", "False", "--semi-tone-shift", str(semi), "--fp16", "False"],
                        cwd=seed, check=True)
         times[f"{kind} {tag}"] = round(time.time() - t0, 1)
         wav = sorted(od.glob("*.wav"))[-1]
         mp3(wav, f"3-{kind}-{tag}-guide-voice.mp3")
-info = {"seconds_of_audio": 25, "processor_seconds": times,
+info = {"seconds_of_audio": 15, "processor_seconds": times,
         "references": refs, "sources": srcs, "machine": os.cpu_count()}
 (out / "demo.json").write_text(json.dumps(info, indent=1))
 print(json.dumps(info, indent=1))
