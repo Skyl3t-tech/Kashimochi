@@ -195,12 +195,12 @@ function go(page, params = {}) {
   S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
   const sec = pageSection(page);
   showSection(sec); if (page !== 'settings') (S.lastPage ||= {})[sec] = { page, params };
-  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' || page === 'studio') && n.dataset.page === 'karaoke') || (page === 'kplaylist' && n.dataset.page === 'kplaylists')));
+  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' && !params.practice) && n.dataset.page === 'karaoke') || ((page === 'studio' || page === 'ktakes') && n.dataset.page === 'kstudio') || (page === 'sing' && params.practice && n.dataset.page === 'kpractice') || (page === 'kplaylist' && n.dataset.page === 'kplaylists')));
   $('#main').scrollTop = 0;
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kplaylists: pagePlaylists, kplaylist: pagePlaylist }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));

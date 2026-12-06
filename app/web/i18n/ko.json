@@ -1206,5 +1206,20 @@
  "Tidy the melody: on the grid, a note per syllable, in the key": "멜로디 정리: 그리드에, 음절마다 한 음, 키 안에",
  "Time signature": "박자표",
  "Your melody was changed by hand, so these settings don't change it on their own.": "멜로디를 직접 고쳤으므로 이 설정만으로는 바뀌지 않습니다.",
- "{n} tempo changes": "템포 변경 {n}곳"
+ "{n} tempo changes": "템포 변경 {n}곳",
+ "A section from the Studio, a few lines, or the line you are on, again and again, with a score for each pass.": "스튜디오의 섹션, 몇 줄, 지금 줄을 계속 반복하고 매번 점수를 매깁니다.",
+ "Hints, gaps, then from memory: each word shows as it is sung.": "힌트, 빈칸, 그리고 외워서. 단어는 불릴 때 나타납니다.",
+ "Keep practising": "계속 연습하기",
+ "Layer your takes over the music: harmonies, ad-libs; fix the timing of the lyrics and the melody; make a mix.": "음악 위에 테이크를 쌓으세요: 화음, 애드리브. 가사와 멜로디 타이밍을 고치고 믹스를 만드세요.",
+ "Learn a song part by part: loop a verse or the chorus, hear a line then sing it back, hide the words bit by bit, slow it down.": "노래를 부분별로 익히세요: 벌스나 후렴 반복, 한 줄 듣고 따라 부르기, 가사를 조금씩 가리기, 느리게 듣기.",
+ "Loop a part": "구간 반복",
+ "Not practised yet": "아직 연습하지 않음",
+ "Open in the Studio": "스튜디오에서 열기",
+ "Other songs": "다른 노래",
+ "Pick a song": "노래 고르기",
+ "Projects": "프로젝트",
+ "Songs with a karaoke version show up here. Make one from Sing.": "노래방 버전이 있는 노래가 여기 나타납니다. 부르기에서 만들 수 있습니다.",
+ "Start a project": "프로젝트 시작",
+ "Your projects": "내 프로젝트",
+ "best": "최고"
 }

@@ -1206,5 +1206,20 @@
  "Tidy the melody: on the grid, a note per syllable, in the key": "整理旋律：对齐网格、每个音节一个音、保持在调内",
  "Time signature": "拍号",
  "Your melody was changed by hand, so these settings don't change it on their own.": "你的旋律是手动改过的，这些设置不会自动改变它。",
- "{n} tempo changes": "{n} 处速度变化"
+ "{n} tempo changes": "{n} 处速度变化",
+ "A section from the Studio, a few lines, or the line you are on, again and again, with a score for each pass.": "工作室里的段落、几行或当前这一行，反复练习，每一遍都有得分。",
+ "Hints, gaps, then from memory: each word shows as it is sung.": "提示、填空，再到背唱：每个字唱到时才显示。",
+ "Keep practising": "继续练习",
+ "Layer your takes over the music: harmonies, ad-libs; fix the timing of the lyrics and the melody; make a mix.": "在音乐上叠加你的录音：和声、即兴；修正歌词和旋律的时间；制作混音。",
+ "Learn a song part by part: loop a verse or the chorus, hear a line then sing it back, hide the words bit by bit, slow it down.": "一段一段学会一首歌：循环主歌或副歌，听一行再唱一行，逐步隐藏歌词，放慢速度。",
+ "Loop a part": "循环一段",
+ "Not practised yet": "还没练过",
+ "Open in the Studio": "在工作室中打开",
+ "Other songs": "其他歌曲",
+ "Pick a song": "选一首歌",
+ "Projects": "项目",
+ "Songs with a karaoke version show up here. Make one from Sing.": "有卡拉OK版本的歌曲会显示在这里。可以在“唱歌”里制作。",
+ "Start a project": "开始一个项目",
+ "Your projects": "你的项目",
+ "best": "最高"
 }

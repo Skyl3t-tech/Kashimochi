@@ -1943,6 +1943,17 @@ class Api:
         rel = f"/media/karaoke/{music.name}" if music.parent == KARAOKE_DIR else f"/media/audio/{urllib.parse.quote(music.name)}"
         return {"project": proj, "takes": takes, "music_url": rel, "duration": s.get("duration")}
 
+    def studio_projects(self):
+        """Songs that have a Studio project: [{id, layers, updated}], the latest first."""
+        out = []
+        for f in TAKES_DIR.glob("*.studio.json") if TAKES_DIR.exists() else []:
+            try:
+                proj = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            out.append({"id": f.name[:-len(".studio.json")], "layers": len(proj.get("layers") or []), "updated": f.stat().st_mtime})
+        return sorted(out, key=lambda x: -x["updated"])
+
     def studio_save(self, id, project):
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         tmp = TAKES_DIR / f"{id}.studio.tmp"

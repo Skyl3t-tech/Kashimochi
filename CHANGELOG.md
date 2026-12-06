@@ -48,6 +48,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Bars on the ruler**: count in bars instead of minutes and seconds.
 - **A tidy melody**: the notes heard in the voice are turned into whole notes on the grid (all the way, or partway with the strength slider), blips removed, octave slips fixed, a note per sung syllable, and optionally kept in the song's key.
 
+**New Karaoke tabs**
+- **Practice**: its own tab. Pick a song (the ones you practised lately come first, with the part and your best score) and it opens ready to practise.
+- **Studio**: its own tab, with your projects, the songs ready for a new one, and **My takes** (moved here from the side bar).
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

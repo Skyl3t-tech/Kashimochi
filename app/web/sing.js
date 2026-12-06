@@ -1,7 +1,7 @@
 // ================================================================ KARAOKE SECTION
 // Two sections share the app: Study (everything to learn from a song) and Karaoke (only what's needed to sing).
 // The rail shows the pages of the section you're in; each section remembers the page you were on.
-const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke', studio: 'karaoke', kqueue: 'karaoke', ktakes: 'karaoke', kplaylists: 'karaoke', kplaylist: 'karaoke' };
+const PAGE_SEC = { karaoke: 'karaoke', sing: 'karaoke', studio: 'karaoke', kqueue: 'karaoke', ktakes: 'karaoke', kstudio: 'karaoke', kpractice: 'karaoke', kplaylists: 'karaoke', kplaylist: 'karaoke' };
 const pageSection = p => PAGE_SEC[p] || (p === 'settings' ? (S.sec || 'study') : 'study');
 const playingPage = () => S.page === 'song' || S.page === 'sing';
 function showSection(sec) {
@@ -164,7 +164,7 @@ function karaTileMenu(anchor, s) {
 
 // ---------------------------------------------------------------- singing a song
 // Only what's needed to sing: the karaoke lyrics, the guide vocal, the key. No word cards, no translation.
-async function pageSing({ id }) {
+async function pageSing({ id, practice }) {
   const navAt = S.nav;
   let d;
   try { [d] = await Promise.all([api('song', { id }), S.songs?.length ? null : loadSongs()]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
@@ -246,11 +246,12 @@ async function pageSing({ id }) {
   $('#s-q').onclick = () => sqToggle();
   $('#s-prac').onclick = e => { e.stopPropagation(); pracPop(); };
   if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();
+  if (practice && !S.prac) setTimeout(() => { if (S.page === 'sing' && !$('.prac-pop')) pracPop(); }, 400);
   sqBadge(); if (S.sqOpen) sqPanel();
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
     { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },
-    { icon: 'record', label: 'My takes', run: () => go('ktakes', { id }) },
+    { icon: 'record', label: 'My takes', run: () => go('kstudio', { tab: 'takes', id }) },
   ]);
   if (S.autoplay === id) { S.autoplay = null; setTimeout(() => { if (S.page === 'sing' && S.song?.song?.id === id && ready) p.play().catch(() => { }); }, 1200); }
   p.ontimeupdate = () => {
@@ -461,6 +462,14 @@ function pracStart(part) {
   pracGuide(); pracChip();
   $('#s-prac')?.classList.add('on');
   if (p.paused && S.song.karaoke_view) p.play().catch(() => { });
+  pracSave();
+}
+function pracSave() {
+  const pr = S.prac; if (!pr) return;
+  const h = pracHist(), old = h[pr.song] || {};
+  const best = pr.scores.length ? Math.max(...pr.scores, old.part === pr.label ? old.best ?? 0 : 0) : (old.part === pr.label ? old.best : null);
+  h[pr.song] = { at: Date.now(), part: pr.label, mode: pr.mode, best: best ?? null };
+  pracHist(h);
 }
 function pracStop(quiet) {
   if (!S.prac) return;
@@ -501,7 +510,7 @@ function pracTick(p) {
   }
   if (t >= end) {
     const run = typeof PT !== 'undefined' && PT.run;
-    if (run && run.ref > 20) pr.scores.push(Math.round(run.hits / run.ref * 100));
+    if (run && run.ref > 20) { pr.scores.push(Math.round(run.hits / run.ref * 100)); pracSave(); }
     pr.pass++; jump(pr.from - 1); pracChip();
   }
 }
@@ -1071,15 +1080,13 @@ async function pageQueue() {
 }
 
 // ---------------------------------------------------------------- my takes
-async function pageTakes({ id } = {}) {
-  const navAt = S.nav;
-  const [list] = await Promise.all([api('takes', {}), loadSongs()]);
-  if (navAt !== S.nav) return;
+// My takes: now inside the Studio tab
+const pageTakes = (p = {}) => pageStudioHome({ ...p, tab: 'takes' });
+function renderTakes(box, list, id) {
   const groups = {};
   list.forEach(t => (groups[t.song] ||= []).push(t));
   const order = Object.keys(groups).sort((a, b) => (a === id ? -1 : b === id ? 1 : groups[b][0].created - groups[a][0].created));
-  $('#main').innerHTML = `<div class="page">
-    <div class="hero"><div><h1>My takes</h1><div class="sub">Your recorded takes and Studio mixes. Save a copy to share them.</div></div></div>
+  box.innerHTML = `<div>
     ${order.length ? order.map(sid => { const s = S.songs.find(x => x.id === sid) || { title: groups[sid][0].title, artist: groups[sid][0].artist };
       return `<div class="section-title notr">${nmH(s)} <span class="faint">${nmH(s, 'artist')}</span></div>
       <div class="takes">${groups[sid].map(t => `<div class="take" data-n="${esc(t.name)}">
@@ -1089,7 +1096,8 @@ async function pageTakes({ id } = {}) {
         <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>`; }).join('')
       : `<div class="card empty"><div class="big">🎙️</div>No takes yet. While singing, turn the microphone on and press the record button (or R).</div>`}
   </div>`;
-  $$('.take').forEach(el => {
+  hydrate(box);
+  $$('.take', box).forEach(el => {
     const t = list.find(x => x.name === el.dataset.n), a = $('audio', el);
     a.onplay = () => { player().pause(); $$('.take audio').forEach(x => x !== a && x.pause()); };
     $('[data-save]', el).onclick = async () => { try { const r = await api('export_take', { name: t.name }); toast('Saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } catch (e) { toast(e.message, 'bad'); } };
@@ -1097,6 +1105,77 @@ async function pageTakes({ id } = {}) {
     $('[data-del]', el).onclick = async () => { if (await confirmSheet('Delete this take?', 'The recording is removed from your computer.', 'Delete', true)) { await call('delete_take', { name: t.name }); el.remove(); } };
   });
 }
+// ---------------------------------------------------------------- the Studio tab: projects and takes
+async function pageStudioHome({ tab = 'projects', id } = {}) {
+  const navAt = S.nav;
+  const [projects, takes] = await Promise.all([api('studio_projects').catch(() => []), api('takes', {}).catch(() => []), loadSongs()]);
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><div><h1>Studio</h1><div class="sub">${tr('Layer your takes over the music: harmonies, ad-libs; fix the timing of the lyrics and the melody; make a mix.')}</div></div></div>
+    <div class="row" style="margin-bottom:18px;gap:10px;flex-wrap:wrap"><div class="seg" id="sh-tab"><button data-t="projects" class="${tab === 'projects' ? 'on' : ''}">${tr('Projects')}</button><button data-t="takes" class="${tab === 'takes' ? 'on' : ''}">${tr('My takes')} <span class="faint">${takes.length || ''}</span></button></div>
+      <input class="input" id="sh-q" placeholder="${tr('Search your songs')}" style="max-width:280px" ${tab === 'takes' ? 'hidden' : ''}></div>
+    <div id="sh-body"></div></div>`;
+  $$('#sh-tab button').forEach(b => b.onclick = () => pageStudioHome({ tab: b.dataset.t }));
+  const body = $('#sh-body');
+  if (tab === 'takes') return renderTakes(body, takes, id);
+  const has = new Map(projects.map(p => [p.id, p]));
+  const draw = () => {
+    const q = $('#sh-q').value.trim().toLowerCase(), m = s => !q || nmAll(s).toLowerCase().includes(q);
+    const mine = projects.map(p => S.songs.find(s => s.id === p.id)).filter(s => s && m(s));
+    const ready = S.songs.filter(s => s.kara && !has.has(s.id) && m(s));
+    body.innerHTML = `${mine.length ? `<div class="section-title">${tr('Your projects')}</div><div class="songs">${mine.map(s => studioTile(s, has.get(s.id))).join('')}</div>` : ''}
+      <div class="section-title" style="margin-top:${mine.length ? 26 : 0}px">${tr('Start a project')}</div>
+      ${ready.length ? `<div class="songs">${ready.map(s => studioTile(s)).join('')}</div>` : `<div class="card empty"><div class="big">🎚️</div>${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`}`;
+    hydrate(body);
+    $$('.k-tile', body).forEach(t => t.onclick = () => go('studio', { id: t.dataset.id }));
+  };
+  $('#sh-q').oninput = draw;
+  draw();
+}
+function studioTile(s, p) {
+  return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
+    <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}
+      <span class="k-play">${icon('sliders', 34)}</span></div>
+    <div class="meta"><div class="title notr">${nmH(s)}</div><div class="artist notr">${nmH(s, 'artist')}</div>
+      <div class="foot">${p ? `<span class="tag accent">${plural(p.layers, 'layer')}</span><span class="spacer"></span><span class="faint">${new Date(p.updated * 1000).toLocaleDateString()}</span>` : `<span class="faint">${tr('Open in the Studio')}</span>`}</div></div></div>`;
+}
+
+// ---------------------------------------------------------------- the Practice tab
+// What was practised lately (this computer only): song → {at, part, mode, best, passes}
+const pracHist = (v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('lyricards.prac') || '{}'); localStorage.setItem('lyricards.prac', JSON.stringify(v)); } catch (e) { return {}; } };
+async function pagePractice() {
+  const navAt = S.nav;
+  await loadSongs();
+  if (navAt !== S.nav) return;
+  const hist = pracHist();
+  $('#main').innerHTML = `<div class="page">
+    <div class="hero"><div><h1>${tr('Practice')}</h1><div class="sub">${tr('Learn a song part by part: loop a verse or the chorus, hear a line then sing it back, hide the words bit by bit, slow it down.')}</div></div></div>
+    <div class="prac-how">
+      <div class="card"><b>${icon('loop', 18)} ${tr('Loop a part')}</b><div class="faint">${tr('A section from the Studio, a few lines, or the line you are on, again and again, with a score for each pass.')}</div></div>
+      <div class="card"><b>${icon('headphones', 18)} ${tr('Listen, then sing')}</b><div class="faint">${tr('Each line plays with the singer, then again for you to sing.')}</div></div>
+      <div class="card"><b>${icon('eye', 18)} ${tr('Learn the words')}</b><div class="faint">${tr('Hints, gaps, then from memory: each word shows as it is sung.')}</div></div>
+    </div>
+    <div class="row" style="margin:22px 0 14px;gap:10px"><input class="input" id="pr-q" placeholder="${tr('Search your songs')}" style="max-width:280px"></div>
+    <div id="pr-body"></div></div>`;
+  const draw = () => {
+    const q = $('#pr-q').value.trim().toLowerCase(), m = s => !q || nmAll(s).toLowerCase().includes(q);
+    const ready = S.songs.filter(s => s.kara && m(s));
+    const recent = ready.filter(s => hist[s.id]).sort((a, b) => hist[b.id].at - hist[a.id].at);
+    const rest = ready.filter(s => !hist[s.id]);
+    const tile = s => { const h = hist[s.id]; return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
+      <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}<span class="k-play">${icon('loop', 34)}</span></div>
+      <div class="meta"><div class="title notr">${nmH(s)}</div><div class="artist notr">${nmH(s, 'artist')}</div>
+        <div class="foot">${h ? `<span class="tag accent">${esc(h.part || '')}</span>${h.best != null ? `<span class="faint">${tr('best')} ${h.best}%</span>` : ''}<span class="spacer"></span><span class="faint">${new Date(h.at).toLocaleDateString()}</span>` : `<span class="faint">${tr('Not practised yet')}</span>`}</div></div></div>`; };
+    $('#pr-body').innerHTML = (recent.length ? `<div class="section-title">${tr('Keep practising')}</div><div class="songs">${recent.map(tile).join('')}</div>` : '')
+      + `<div class="section-title" style="margin-top:${recent.length ? 26 : 0}px">${recent.length ? tr('Other songs') : tr('Pick a song')}</div>`
+      + (rest.length ? `<div class="songs">${rest.map(tile).join('')}</div>` : recent.length ? '' : `<div class="card empty"><div class="big">🎤</div>${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`);
+    hydrate($('#pr-body'));
+    $$('#pr-body .k-tile').forEach(t => t.onclick = () => go('sing', { id: t.dataset.id, practice: true }));
+  };
+  $('#pr-q').oninput = draw;
+  draw();
+}
+
 // the queue's count on the side bar, from the start
 setTimeout(() => { try { const q = queue(); const b = $('#badge-queue'); if (b) { b.textContent = q.length; b.classList.toggle('show', q.length > 0); } } catch (e) { } }, 1500);
 
