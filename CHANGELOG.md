@@ -42,6 +42,12 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Word timing**: a Words row shows when each word is sung; drag a word or its edges to fix the karaoke fill. Right-click a line to go back to automatic timing.
 - **Melody editor**: a piano roll with a keyboard to click; move, re-pitch, lengthen, add and delete notes; **Hear** plays the melody on a piano; a **MIDI keyboard** plays along and, with MIDI notes on, adds what you play to the melody. You can always go back to the detected melody.
 
+**Studio: the grid and the melody in time**
+- **Time signature** (4/4, 3/4, 2/4, 5/4, 6/8, 12/8, 7/8) and **grid** (1/4, 1/8, 1/16, 1/32, 1/8 and 1/16 triplets), with **swing**. Bars, beats and grid steps show on the timeline; notes, clips and lines snap to the grid (sections and the outro to beats).
+- **Bar 1 here** puts the first downbeat where it belongs; **tempo changes** can be added, moved to a new BPM or deleted, and **Detect** now finds where a song speeds up or slows down. The beat detection itself is more precise over a whole song.
+- **Bars on the ruler**: count in bars instead of minutes and seconds.
+- **A tidy melody**: the notes heard in the voice are turned into whole notes on the grid (all the way, or partway with the strength slider), blips removed, octave slips fixed, a note per sung syllable, and optionally kept in the song's key.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

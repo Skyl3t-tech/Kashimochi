@@ -2031,23 +2031,28 @@ class Api:
         if not s or not s.get("audio"):
             raise UserError("This song has no sound yet.")
         if s.get("bpm") and not force:
-            return {"bpm": s["bpm"], "beat0": s.get("beat0") or 0, "key": s.get("song_key")}
+            return {"bpm": s["bpm"], "beat0": s.get("beat0") or 0, "key": s.get("song_key"), "tempos": json.loads(s.get("tempos") or "[]")}
         import numpy as np
         import analysis as A
         src = self._studio_music(id, s, 0)
         p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(src), "-ac", "1", "-ar", str(A.SR),
                             "-t", "240", "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW,
                            stdin=subprocess.DEVNULL)
-        bpm, beat0 = A.tempo(np.frombuffer(p.stdout, np.float32))
+        x = np.frombuffer(p.stdout, np.float32)
+        bpm, beat0 = A.tempo(x)
+        tempos = []
+        if bpm:
+            bpm, beat0, tempos = A.tempo_map(x, bpm, beat0 or 0)
         key = None
         pt = self.pitch(id)
         if pt:
             key = A.key(pt["frames"])[0]
-        self.store.save_song(id, bpm=bpm or 0, beat0=beat0 or 0, song_key=key)
-        return {"bpm": bpm or 0, "beat0": beat0 or 0, "key": key}
+        self.store.save_song(id, bpm=bpm or 0, beat0=beat0 or 0, song_key=key, tempos=json.dumps(tempos))
+        return {"bpm": bpm or 0, "beat0": beat0 or 0, "key": key, "tempos": tempos}
 
     def song_meta(self, id, values):
-        """The Studio's notes on a song: tempo, first beat, key, outro (seconds, or None) and sections [{t, name}]."""
+        """The Studio's notes on a song: tempo, first beat (bar 1), key, outro (seconds, or None), sections [{t, name}],
+        meter ("4/4"), grid division ("1/16", "1/8T"…), swing (0-1), tempo changes [{t, bpm}], melody tidying {…}."""
         s = self.store.song(id)
         if not s:
             raise UserError("This song is no longer in the library.")
@@ -2057,6 +2062,17 @@ class Api:
                 out[k] = None if values[k] is None else round(float(values[k]), 3)
         if "key" in values:
             out["song_key"] = values["key"] or None
+        if "meter" in values:
+            out["meter"] = str(values["meter"] or "4/4")[:6]
+        if "division" in values:
+            out["grid_div"] = str(values["division"] or "1/16")[:6]
+        if "swing" in values:
+            out["swing"] = max(0.0, min(1.0, float(values["swing"] or 0)))
+        if "tempos" in values:
+            out["tempos"] = json.dumps(sorted(({"t": round(float(x["t"]), 3), "bpm": round(max(20.0, min(300.0, float(x["bpm"]))), 2)}
+                                               for x in values["tempos"] or []), key=lambda x: x["t"]))
+        if "tidy" in values:
+            out["tidy"] = json.dumps(values["tidy"] or {})
         if "sections" in values:
             secs = sorted(({"t": round(float(x["t"]), 2), "name": str(x.get("name") or "")[:40]} for x in values["sections"] or []),
                           key=lambda x: x["t"])
@@ -2103,16 +2119,18 @@ class Api:
 
     def notes_of(self, id):
         """The singer's melody as notes [[start, end, midi]] for the Studio's note lane: the one fixed by hand in
-        the Studio if there is one ({"edited": true}), else the one worked out from the separated voice."""
+        the Studio if there is one ({"edited": true}), else the one worked out from the separated voice (always
+        given as "detected": the Studio tidies it to the song's grid)."""
+        import analysis as A
+        pt = self.pitch(id)
+        detected = A.notes(pt["frames"], pt["hop"]) if pt else []
         f = KARAOKE_DIR / f"{id}.notes.json"
         if f.exists():
             try:
-                return {"notes": json.loads(f.read_text(encoding="utf-8")), "edited": True}
+                return {"notes": json.loads(f.read_text(encoding="utf-8")), "edited": True, "detected": detected}
             except ValueError:
                 pass
-        import analysis as A
-        pt = self.pitch(id)
-        return {"notes": A.notes(pt["frames"], pt["hop"]) if pt else [], "edited": False}
+        return {"notes": detected, "edited": False, "detected": detected}
 
     def notes_save(self, id, notes=None):
         """The melody fixed by hand ([[start, end, midi]]), or None to go back to the detected one."""

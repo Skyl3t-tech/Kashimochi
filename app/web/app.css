@@ -822,9 +822,15 @@ h2, h3 { font-weight: 800; }
 .pal.on { color: var(--text); }
 .st-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; margin: -4px 0 14px; border-radius: calc(18px * var(--round)); }
 .st-num { width: 92px; padding: 6px 10px; }
-.st-grid { position: absolute; left: 0; bottom: 0; pointer-events: none; z-index: 0;
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--text) 16%, transparent) 1px, transparent 1px),
-    linear-gradient(to right, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px); background-repeat: repeat; }
+.st-grid { position: absolute; left: 0; height: calc(100% - 26px); pointer-events: none; z-index: 0; overflow: visible; }
+.st-grid path { fill: none; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
+.st-grid .g-bar { stroke: color-mix(in srgb, var(--text) 24%, transparent); stroke-width: 1.2; }
+.st-grid .g-beat { stroke: color-mix(in srgb, var(--text) 10%, transparent); stroke-width: 1; }
+.st-grid .g-step { stroke: color-mix(in srgb, var(--text) 5%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
+.st-ruler span.bar { font-weight: 800; color: var(--text-2, var(--text)); border-left-color: color-mix(in srgb, var(--text) 35%, transparent); }
+.st-tempo { position: absolute; top: 4px; height: 22px; line-height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; font-weight: 800;
+  background: color-mix(in srgb, var(--text) 10%, var(--surface)); color: var(--text); cursor: pointer; white-space: nowrap; z-index: 2; border-left: 2px solid var(--text); }
+.st-tools .st-sel { height: 30px; padding: 0 26px 0 10px; font-size: 13px; width: auto !important; flex: none; min-width: 0; }
 .st-secs, .st-noteslane { position: relative; border-top: 1px solid var(--line); }
 .st-sec { position: absolute; top: 4px; height: 22px; line-height: 22px; padding: 0 10px 0 8px; border-radius: 6px 11px 11px 6px; font-size: 12px; font-weight: 700;
   background: var(--accent); color: var(--on-accent); white-space: nowrap; cursor: grab; z-index: 2; border-left: 3px solid color-mix(in srgb, var(--accent) 60%, black); }

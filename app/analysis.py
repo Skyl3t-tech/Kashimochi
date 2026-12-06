@@ -60,15 +60,103 @@ def tempo(x):
         lagf = lag + (0.5 * (a - c) / den if den else 0)
     else:
         lagf = float(lag)
-    bpm = 60 * fps / lagf
-    period = lagf
     lowenv = onsets(x, low=True)
     if lowenv.std() > 1e-6:
         env = 0.7 * (lowenv - lowenv.mean()) / (lowenv.std() + 1e-9) + 0.3 * env
-    phases = np.arange(int(period))
-    hits = [env[(p + np.arange(int((len(env) - 1 - p) / period)) * period).astype(int)].sum() for p in phases]
-    first = phases[int(np.argmax(hits))] / fps + NFFT / 2 / SR * 0.5  # frames are dated by their start: a bit later
+    bpm, first = _fit(env, 60 * fps / lagf)
     return round(float(bpm), 2), round(float(first), 3)
+
+
+def _fit(env, bpm, spread=0.012):
+    """The tempo (within ±spread) and first beat whose beats land on the most onsets: a small error in the tempo
+    adds up over a whole song, so tempo and phase are fitted together."""
+    fps = SR / HOP
+    best = (-np.inf, bpm, 0.0)
+    for b in np.linspace(bpm * (1 - spread), bpm * (1 + spread), 49):
+        per = 60 * fps / b
+        k = np.arange(int((len(env) - 1) / per))
+        for p in range(int(per)):
+            idx = (p + k * per).astype(int)
+            idx = idx[idx < len(env)]
+            h = env[idx].sum()
+            if h > best[0]:
+                best = (h, b, p)
+    # frames are dated by their start; an onset shows in the frame whose window it enters
+    return best[1], best[2] / fps + 0.06
+
+
+def tempo_map(x, bpm, beat0, win=20.0, hop=10.0):
+    """Where a song's tempo changes: (bpm at the start, its first beat, [{t, bpm}] with t on the new tempo's beat).
+    No changes when it stays within 2.5% of bpm all through. Each window's tempo is looked for near the song's (-25% to +33%: not a double or a half)."""
+    if not bpm:
+        return bpm, beat0, []
+    fps = SR / HOP
+    env = onsets(x)
+    if len(env) < fps * win * 2:
+        return bpm, beat0, []
+    lo, hi = bpm * 0.75, bpm * 1.33
+    wins = []
+    n, step = int(win * fps), int(hop * fps)
+    for a in range(0, len(env) - n + 1, step):
+        e = env[a:a + n]
+        if e.std() < 1e-6:
+            wins.append(None)
+            continue
+        e = (e - e.mean()) / (e.std() + 1e-9)
+        ac = np.correlate(e, e, "full")[n - 1:]
+        lags = np.arange(int(60 * fps / hi), int(60 * fps / lo) + 2)
+        lags = lags[lags < len(ac) - 1]
+        k = int(lags[np.argmax(ac[lags])])
+        a0, b0, c0 = ac[k - 1], ac[k], ac[k + 1]
+        den = a0 - 2 * b0 + c0
+        kf = k + (0.5 * (a0 - c0) / den if den else 0)
+        wins.append((a / fps, 60 * fps / kf))
+    got = [w for w in wins if w]
+    if not got or all(abs(w[1] / bpm - 1) < 0.025 for w in got):
+        return bpm, beat0, []
+    # runs of windows at the same tempo (within 2%) make a segment; short runs join their neighbour
+    segs = []
+    for t, b in got:
+        if segs and abs(b / segs[-1][1] - 1) < 0.02:
+            segs[-1][2].append(b)
+            segs[-1][1] = float(np.median(segs[-1][2]))
+        else:
+            segs.append([t, b, [b]])
+    segs = [s for s in segs if len(s[2]) >= 2] or segs[:1]
+    # each stretch's tempo and phase, fitted on its own onsets (up to where the next one starts)
+    fitted = []
+    for i, (t, b, _) in enumerate(segs):
+        a = int(t * fps)
+        e = int(segs[i + 1][0] * fps + win * fps * 0.5) if i + 1 < len(segs) else len(env)
+        b2, ph = _fit(env[a:min(len(env), e)], b, 0.02)
+        fitted.append((t + ph, b2))
+    first0, bpm0 = fitted[0]
+    if segs[0][0] > win:  # the start wasn't covered: keep the song's own
+        bpm0, first0 = bpm, beat0
+    beat0 = first0 % (60 / bpm0) if first0 > 60 / bpm0 else first0
+    out, prev, pfirst = [], bpm0, beat0
+    for t, b in fitted[1:]:
+        if abs(b / prev - 1) < 0.02:
+            continue
+        # where the change really is: the beat of the new tempo before which the old beats fit best, and after
+        # which the new ones do (looked for over the window before the new stretch was found)
+        def hits(first, bb, a, e):
+            per = 60 / bb
+            k0 = int(np.ceil((a - first) / per))
+            ts = first + per * np.arange(k0, k0 + max(0, int((e - a) / per) + 1))
+            ts = ts[(ts >= a) & (ts < e)]
+            i = ((ts - 0.06) * fps).astype(int)  # back to the onset's own frame (see _fit), ±2 frames
+            return sum(env[np.clip(i + d, 0, len(env) - 1)] for d in range(-2, 3)).sum()
+        per = 60 / b
+        cands = t + per * np.arange(-int(win / per), int(win / per) + 1)
+        cands = cands[cands > pfirst + 4 * 60 / prev]
+        if len(cands):
+            A0, B0 = cands.min() - 1, cands.max() + 1  # the same stretch for every candidate
+            sc = [hits(pfirst, prev, A0, c) + hits(c, b, c, B0) for c in cands]
+            t = float(cands[int(np.argmax(sc))])
+        out.append({"t": round(float(t), 3), "bpm": round(float(b), 2)})
+        prev, pfirst = b, t
+    return round(float(bpm0), 2), round(float(beat0), 3), out
 
 
 def key(frames):
@@ -89,7 +177,20 @@ def key(frames):
 
 def notes(frames, hop, min_len=0.09):
     """The melody as notes: [[start, end, midi], …] from MIDI x10 frames: frames that stay within half a semitone
-    make one note; very short ones (slides, consonants) are left out."""
+    make one note; very short ones (slides, consonants) are left out. A frame that jumps an octave (or more) away
+    from the notes around it is taken back to their octave first: the pitch tracker's usual slip."""
+    m = np.asarray([f / 10 if f else 0 for f in frames], np.float64)
+    voiced = m > 0
+    if voiced.sum() > 9:
+        idx = np.flatnonzero(voiced)
+        v = m[idx]
+        k = 15
+        pad = np.pad(v, k, mode="edge")
+        med = np.median(np.lib.stride_tricks.sliding_window_view(pad, 2 * k + 1), axis=1)
+        off = np.round((med - v) / 12)
+        v = v + 12 * np.where(np.abs(med - v) > 8, off, 0)
+        m[idx] = v
+    frames = [int(round(x * 10)) for x in m]
     out, cur = [], None
     for i, f in enumerate(frames):
         v = f / 10 if f else 0
