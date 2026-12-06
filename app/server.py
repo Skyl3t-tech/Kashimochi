@@ -35,7 +35,7 @@ import srs
 import video as vid
 from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
 from translators import LocalLLM, Microsoft, TranslateError
-from anki import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
+from ankifiles import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
 from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, ROOT, env, python
 from store import Settings, Store, pos_kind
 
@@ -3176,7 +3176,7 @@ class Api:
         return out
 
     # ------------------------------------------------------------------ Anki files
-    def export_deck(self, id, folder=""):
+    def export_deck(self, id, folder="", with_progress=True):
         deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
         notes = self.deck_notes(id)
         for n in notes:
@@ -3186,8 +3186,11 @@ class Api:
         safe = re.sub(r'[<>:"/\\|?*]', "_", deck["name"])
         path = folder / f"{safe}.apkg"
         kinds = json.loads(deck["kinds"] or "[]")
+        progress = {(str(c["note_id"]), c["kind"]): c for c in self.store.q(
+            "SELECT c.note_id, c.kind, c.fsrs, c.reps, c.suspended FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ?", (id,))}
         export_apkg(deck["name"], id, notes, path, CLIPS,
-                    lambda n: [c["kind"] for c in n["cards"] if c["suspended"] != 2] or kinds, vid.FRAMES)
+                    lambda n: [c["kind"] for c in n["cards"] if c["suspended"] != 2] or kinds, vid.FRAMES,
+                    progress=progress if with_progress else None)
         return {"path": str(path), "count": len(notes)}
 
     def import_preview(self, token):

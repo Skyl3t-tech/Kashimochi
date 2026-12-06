@@ -46,6 +46,7 @@ else
   # the same packages, but with the last onnxruntime/PyAV that have wheels for macOS 11, and every compiled
   # package taken as the wheel made for macOS 11 (pip on a newer Mac would pick wheels that need the newer macOS)
   "${PIP[@]}" install --no-warn-script-location -r requirements.txt "onnxruntime==1.19.2" "av==14.0.1"
+  "${PIP[@]}" uninstall -y -q anki  # Anki's engine needs macOS 12: these builds read .apkg files by hand
   SP="$DL/python/lib/python3.12/site-packages"
   "${PIP[@]}" freeze --all | grep -v -E '^(pip|setuptools|wheel)==' > "$DL/frozen.txt"
   while IFS= read -r req; do

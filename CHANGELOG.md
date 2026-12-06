@@ -73,6 +73,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Detect again** (↻ by the notes): the melody is heard again in the singer's voice, and the key worked out again; undo brings back what you had.
 - **Melody editor**: drag across the roll to pick several notes (Shift adds), then move, re-pitch or lengthen them all at once; Delete, arrow keys (a semitone, Shift an octave; a grid step left or right), Ctrl+A and Ctrl+D (copy) work on them too.
 
+**Anki**
+- Decks (.apkg) are now read with Anki's own engine: files from any Anki version, with their media, without the "export again with 'Support older Anki versions'" step.
+- Exported decks keep your progress: cards you've already reviewed here arrive in Anki as review cards with their FSRS memory and next date (instead of as new cards); suspended cards stay suspended.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*

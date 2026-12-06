@@ -12,3 +12,5 @@ pywebview==6.2.1
 zstandard==0.25.0
 numpy
 sounddevice==0.5.6
+# Anki's own engine: reads any .apkg, exports decks with their review progress (AGPL-3.0; not on macOS 11)
+anki==26.9.5

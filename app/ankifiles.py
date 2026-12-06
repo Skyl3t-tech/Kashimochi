@@ -2,7 +2,6 @@
 AnkiConnect add-on (code 2055492159)."""
 import base64
 import json
-import os
 import re
 import shutil
 import sqlite3
@@ -63,7 +62,10 @@ def note_fields(note, kinds, audio_name="", song="", image_name=""):
 
 
 # ---------- .apkg export ----------
-def export_apkg(deck_name, deck_id, notes, path, media_dir, kinds_of, frames_dir=None):
+def export_apkg(deck_name, deck_id, notes, path, media_dir, kinds_of, frames_dir=None, progress=None):
+    """The deck as an .apkg (made with genanki: the same note type and ids every time, so importing it again updates
+    the notes). progress: {(note id, card kind): card} from this app's reviews; with Anki's engine, the cards then
+    arrive in Anki where they are in their reviews (FSRS memory, next date) instead of as new cards."""
     import genanki
     model = genanki.Model(MODEL_ID, MODEL_NAME, fields=[{"name": f} for f in FIELDS],
                           templates=[{"name": n, "qfmt": q, "afmt": "{{FrontSide}}" + BACK} for n, q in TEMPLATES],
@@ -86,8 +88,62 @@ def export_apkg(deck_name, deck_id, notes, path, media_dir, kinds_of, frames_dir
                                    tags=[t for t in (n.get("tags") or "").split() if t]))
     pkg = genanki.Package(deck)
     pkg.media_files = media
+    if progress and anki_engine():
+        raw = Path(str(path) + ".plain.apkg")
+        pkg.write_to_file(str(raw))
+        try:
+            _with_progress(raw, path, progress)
+            raw.unlink(missing_ok=True)
+            return len(notes)
+        except Exception as e:
+            print("export with progress failed, plain deck instead:", e)
+            raw.replace(path)
+            return len(notes)
     pkg.write_to_file(str(path))
     return len(notes)
+
+
+def _with_progress(src, out, progress):
+    """src imported into a scratch collection, each card given its review state from this app, exported again."""
+    import json
+    from datetime import datetime, timezone
+
+    from anki.collection import Collection, ExportAnkiPackageOptions, ImportAnkiPackageOptions, ImportAnkiPackageRequest
+    from anki.import_export_pb2 import ExportLimit
+    from anki.cards import FSRSMemoryState
+    tmp = Path(tempfile.mkdtemp(prefix="kashimochi-anki-"))
+    col = None
+    try:
+        col = Collection(str(tmp / "collection.anki2"))
+        col.import_anki_package(ImportAnkiPackageRequest(package_path=str(src), options=ImportAnkiPackageOptions(with_scheduling=True)))
+        now = datetime.now(timezone.utc)
+        for cid in col.find_cards(""):
+            card = col.get_card(cid)
+            note = card.note()
+            kind = CARD_KINDS[card.ord] if card.ord < len(CARD_KINDS) else None
+            c = progress.get((str(note["LyricardsId"]) if "LyricardsId" in note else "", kind))
+            if not c:
+                continue
+            if c.get("suspended") == 1:
+                card.queue = -1
+            f = json.loads(c.get("fsrs") or "{}")
+            if c.get("reps") and f.get("state") == 2 and f.get("stability"):
+                due = datetime.fromisoformat(f["due"])
+                last = datetime.fromisoformat(f["last_review"]) if f.get("last_review") else now
+                card.type = 2
+                if card.queue != -1:
+                    card.queue = 2
+                card.ivl = max(1, round((due - last).total_seconds() / 86400))
+                card.due = col.sched.today + max(0, round((due - now).total_seconds() / 86400))
+                card.reps = int(c["reps"])
+                card.memory_state = FSRSMemoryState(stability=float(f["stability"]), difficulty=float(f["difficulty"]))
+            col.update_card(card)
+        col.export_anki_package(out_path=str(out), limit=ExportLimit(),
+                                options=ExportAnkiPackageOptions(with_scheduling=True, with_deck_configs=False, with_media=True, legacy=True))
+    finally:
+        if col:
+            col.close()
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ---------- .apkg import ----------
@@ -132,8 +188,61 @@ def _zstd(data):
     return zstandard.ZstdDecompressor().stream_reader(data).read() if data[:4] == b"\x28\xb5\x2f\xfd" else data
 
 
+# ---------- Anki's own engine (the "anki" package), when it's there ----------
+MEDIA_RX = re.compile(r"\.(mp3|ogg|m4a|wav|opus|webm|flac|jpg|jpeg|png|gif|webp)$", re.I)
+CARD_KINDS = ["recognition", "production", "listening", "cloze", "sentence", "scene"]  # in TEMPLATES order
+
+
+def anki_engine():
+    """Anki's collection engine, or None (older Macs; or not installed): the files are then read by hand."""
+    try:
+        import anki.collection as engine
+        return bool(engine)
+    except Exception:
+        return False
+
+
+def _read_apkg_engine(path, media_out):
+    from anki.collection import Collection, ImportAnkiPackageOptions, ImportAnkiPackageRequest
+    tmp = Path(tempfile.mkdtemp(prefix="kashimochi-anki-"))
+    col = None
+    try:
+        col = Collection(str(tmp / "collection.anki2"))
+        col.import_anki_package(ImportAnkiPackageRequest(package_path=str(path), options=ImportAnkiPackageOptions(with_scheduling=False)))
+        notes, used = [], set()
+        for nid in col.find_notes(""):
+            n = col.get_note(nid)
+            notes.append({"mid": str(n.mid), "fields": list(n.fields), "tags": " ".join(n.tags)})
+            used.add(n.mid)
+        models = {str(m["id"]): {"name": m["name"], "fields": [f["name"] for f in m["flds"]]} for m in col.models.all() if m["id"] in used}
+        saved = {}
+        mdir = Path(col.media.dir())
+        if media_out and mdir.exists():
+            Path(media_out).mkdir(parents=True, exist_ok=True)
+            for f in mdir.iterdir():
+                if f.is_file() and MEDIA_RX.search(f.name):
+                    dest = Path(media_out) / ("anki_" + re.sub(r"[^\w.\-]", "_", f.name))
+                    shutil.copyfile(f, dest)
+                    saved[f.name] = dest.name
+        return {"models": models, "notes": notes, "media": saved}
+    finally:
+        if col:
+            col.close()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def read_apkg(path, media_out=None):
-    """-> {"models": {mid: {"name", "fields"}}, "notes": [{mid, fields: [..], tags}], "media": {old_name: saved_name}}"""
+    """-> {"models": {mid: {"name", "fields"}}, "notes": [{mid, fields: [..], tags}], "media": {old_name: saved_name}}
+    With Anki's own engine (any Anki version's file, its media); without it, read here."""
+    if anki_engine():
+        try:
+            return _read_apkg_engine(path, media_out)
+        except Exception as e:
+            print("anki engine import failed, reading it by hand:", e)
+    return _read_apkg_by_hand(path, media_out)
+
+
+def _read_apkg_by_hand(path, media_out=None):
     tmp = Path(tempfile.mkdtemp(prefix="lyricards-apkg-"))
     try:
         with zipfile.ZipFile(path) as z:
