@@ -24,7 +24,7 @@ async function pageStudio({ id }) {
   studioStop();
   S.song = song;
   Object.assign(ST, { id, d, song, proj: d.project, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], notesEdited: false,
-    sel: null, selPitch: null, scores: {}, selClip: null, selNote: null, undo: [], redo: [], melEdit: false, midiRec: null,
+    sel: null, selPitch: null, scores: {}, selClip: null, selNotes: new Set(), undo: [], redo: [], melEdit: false, midiRec: null,
     click: !!stPref('click'), countin: stPref('countin') ?? true, hearMel: !!stPref('hearMel') });
   let secs = []; try { secs = JSON.parse(song.song.sections || '[]'); } catch (e) { }
   const js = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch (e) { return d; } };
@@ -34,12 +34,16 @@ async function pageStudio({ id }) {
   ST.ruler = stPref('ruler') || 'time';
   buildBeats();
   ST.proj.layers.forEach((l, i) => { if (l.name === 'Main vocal') l.name = tr('Main vocal'); if (!l.lane) l.lane = 'L' + i + '-' + Math.random().toString(36).slice(2, 6); });
+  syncLanes();
+  ST.proj.singer ||= { vol: 1, pan: 0, mute: true, solo: false };
+  ST.proj.master ||= { vol: 1, limiter: true };
+  document.body.classList.add('studio-full');
   const s = song.song;
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
-      <div class="row" style="gap:8px"><button class="btn tonal" id="st-add">${icon('plus', 18)} Add a take</button>
+      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${tr('Full screen')} (F)">${icon('expand', 20)}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>
     <div class="st-transport card">
@@ -56,7 +60,12 @@ async function pageStudio({ id }) {
       <button class="icon-btn" id="st-redo" title="${tr('Redo')} (Ctrl+Shift+Z)">${icon('redo', 20)}</button>
       <button class="icon-btn" id="st-split" title="${tr('Split the clip at the playhead')} (S)">${icon('scissors', 20)}</button>
       <span class="spacer"></span>
-      <span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="400" step="5" value="${ST.pps}" style="width:140px">
+      <span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="400" step="5" value="${ST.pps}" style="width:110px">
+      <span class="st-sep"></span>
+      <div class="st-master" title="${tr('Master: the whole mix, as heard and as exported')}"><b>${tr('Master')}</b>
+        <input type="range" id="st-mvol" min="0" max="150" step="5" value="${Math.round(ST.proj.master.vol * 100)}" style="width:100px">
+        <canvas id="st-meter" width="90" height="22"></canvas>
+        <button class="st-tog small ${ST.proj.master.limiter ? 'on' : ''}" id="st-limit" title="${tr('Limiter: keeps the mix from clipping')}">${tr('Limiter')}</button></div>
     </div>
     <div class="st-tools card">
       <label class="row" style="gap:6px"><span class="faint">${tr('Tempo')}</span><input class="input st-num" type="number" id="st-bpm" min="40" max="240" step="0.1" value="${ST.meta.bpm ? Math.round(ST.meta.bpm * 10) / 10 : ''}" placeholder="—"><span class="faint">BPM</span></label>
@@ -97,9 +106,16 @@ async function pageStudio({ id }) {
   $('#st-add').onclick = e => {
     const used = new Set(ST.proj.layers.map(l => l.take));
     const free = ST.d.takes.filter(t => !used.has(t.name));
-    if (!free.length) return toast('Every take is already in. Record a new layer with the record button.');
-    menu(e.currentTarget, free.map(t => ({ icon: 'record', label: `${new Date(t.created * 1000).toLocaleString()} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) })));
+    menu(e.currentTarget, [
+      { icon: 'plus', label: tr('Empty track (to record into)'), run: () => { snapshot(); const ln = newLane(); ST.arm = ln.key; drawStudio(); saveProject(); } },
+      { icon: 'download', label: tr('Import an audio file…'), run: () => importAudio(null) },
+      ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString()} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
   };
+  $('#st-fs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => { }); };
+  fillRange($('#st-mvol'));
+  $('#st-mvol').addEventListener('pointerdown', snapshot);
+  $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };
+  $('#st-limit').onclick = () => { snapshot(); ST.proj.master.limiter = !ST.proj.master.limiter; $('#st-limit').classList.toggle('on', ST.proj.master.limiter); masterWire(); saveProject(); };
   $('#st-export').onclick = async () => {
     const b = $('#st-export'); b.disabled = true; const old = b.innerHTML; b.textContent = tr('Making the mix…');
     try {
@@ -167,7 +183,7 @@ function restore(json) {
   if (x.tempos) { ST.meta.tempos = x.tempos; ST.meta.beat0 = x.beat0; buildBeats(); }
   saveMeta({ sections: ST.meta.sections, outro: ST.meta.outro, tempos: ST.meta.tempos, beat0: ST.meta.beat0 });
   if (JSON.stringify(ST.notes) !== notesBefore) saveNotes();
-  ST.selClip = null; ST.selNote = null;
+  ST.selClip = null; ST.selNotes = new Set();
   drawStudio(); studioRefresh(); loadBuffers();
 }
 function stUndo() { if (!ST.undo.length) return; ST.redo.push(stateNow()); restore(ST.undo.pop()); undoButtons(); }
@@ -272,7 +288,7 @@ async function decode(url) {
   return await studioCtx().decodeAudioData(await r.arrayBuffer());
 }
 async function loadBuffers() {
-  const jobs = [['music', ST.d.music_url], ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`])];
+  const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`])];
   await Promise.all(jobs.map(async ([k, url]) => {
     if (ST.bufs[k]) return;
     try { ST.bufs[k] = await decode(url); ST.peaks[k] = peaksOf(ST.bufs[k]); }
@@ -287,9 +303,43 @@ function peaksOf(buf, per = 0.02) {
   return out;
 }
 const heardTracks = () => {
-  const solo = ST.proj.music.solo || ST.proj.layers.some(l => l.solo);
+  const solo = ST.proj.music.solo || ST.proj.singer?.solo || ST.proj.layers.some(l => l.solo);
   return x => !x.mute && (!solo || x.solo);
 };
+// the master: every track goes through it (volume, then a limiter), with a level meter on the way out
+function masterIn() {
+  const ctx = studioCtx();
+  if (ST.busCtx !== ctx) {
+    ST.busCtx = ctx;
+    ST.bus = ctx.createGain(); ST.bus.gain.value = ST.proj.master?.vol ?? 1;
+    ST.lim = ctx.createDynamicsCompressor();
+    Object.assign(ST.lim, {}); ST.lim.threshold.value = -1.5; ST.lim.knee.value = 0; ST.lim.ratio.value = 20; ST.lim.attack.value = 0.002; ST.lim.release.value = 0.12;
+    ST.split = ctx.createChannelSplitter(2);
+    ST.meters = [ctx.createAnalyser(), ctx.createAnalyser()]; ST.meters.forEach(a => { a.fftSize = 1024; });
+    ST.split.connect(ST.meters[0], 0); ST.split.connect(ST.meters[1], 1);
+    ST.out = ctx.createGain(); ST.out.connect(ctx.destination); ST.out.connect(ST.split);
+    masterWire();
+  }
+  return ST.bus;
+}
+function masterWire() {
+  if (!ST.bus) return;
+  try { ST.bus.disconnect(); ST.lim.disconnect(); } catch (e) { }
+  if (ST.proj.master?.limiter !== false) { ST.bus.connect(ST.lim); ST.lim.connect(ST.out); } else ST.bus.connect(ST.out);
+}
+function drawMeter() {
+  const cv = $('#st-meter'); if (!cv || !ST.meters) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, buf = ST.mbuf ||= new Float32Array(1024);
+  c.clearRect(0, 0, W, H);
+  ST.meters.forEach((a, k) => {
+    a.getFloatTimeDomainData(buf);
+    let pk = 0; for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > pk) pk = v; }
+    const hold = ST.peaks2 ||= [0, 0]; hold[k] = Math.max(pk, hold[k] * 0.94);
+    const db = 20 * Math.log10(Math.max(1e-5, hold[k])), f = Math.max(0, Math.min(1, (db + 48) / 48));
+    c.fillStyle = 'color-mix(in srgb, currentColor 12%, transparent)'; c.fillStyle = 'rgba(127,127,127,.18)'; c.fillRect(0, k * 12, W, 9);
+    c.fillStyle = db > -1 ? '#e5484d' : db > -9 ? '#f5a524' : '#3ddc84'; c.fillRect(0, k * 12, W * f, 9);
+  });
+}
 // a soft piano-like tone, for the melody, the keys and a MIDI keyboard; returns a stop(when) function
 function synthNote(midi, when = null, dur = null, vol = 0.35) {
   const ctx = studioCtx(); ctx.resume();
@@ -320,16 +370,26 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
   const m = ST.proj.music;
   if (heard(m) && ST.bufs.music && from < ST.bufs.music.duration) {
     const src = ctx.createBufferSource(); src.buffer = ST.bufs.music;
-    const g = ctx.createGain(); g.gain.value = m.vol; src.connect(g); g.connect(ctx.destination);
+    const g = ctx.createGain(); g.gain.value = m.vol; src.connect(g); g.connect(masterIn());
+    src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
+  }
+  // the singer's own voice (taken out of the song), with its pan and effects
+  const sg = ST.proj.singer;
+  if (sg && heard(sg) && ST.bufs.singer && from < ST.bufs.singer.duration) {
+    const src = ctx.createBufferSource(); src.buffer = ST.bufs.singer;
+    const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g);
+    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; g.connect(out); out.connect(masterIn());
+    fxTaps(ctx, g, out, sg);
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   for (const l of ST.proj.layers) {
     const b = ST.bufs[l.voice]; if (!b || !heard(l)) continue;
     const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
     const late = Math.max(0, from - l.at); if (late >= len) continue;
-    const when = t0 + Math.max(0, l.at - from), v = l.vol * 1.6;
+    const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6);
     const src = ctx.createBufferSource(); src.buffer = b;
-    const g = ctx.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; g.channelInterpretation = 'speakers';
+    const g = ctx.createGain();
+    if (!l.stereo) { g.channelCount = 1; g.channelCountMode = 'explicit'; g.channelInterpretation = 'speakers'; }
     // fades: the gain's shape over the clip, from where it starts playing
     const fi = Math.min(len, l.fade_in || 0), fo = Math.min(len, l.fade_out || 0);
     const at = x => when + Math.max(0, x - late), val = x => v * Math.min(fi > 0.01 && x < fi ? x / fi : 1, fo > 0.01 && x > len - fo ? Math.max(0, (len - x) / fo) : 1);
@@ -339,11 +399,8 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     src.connect(g);
     const out = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
     if (out.pan) out.pan.value = l.pan || 0;
-    g.connect(out); out.connect(ctx.destination);
-    const taps = [];
-    if (l.echo > 0.01) { const d = ST.meta.bpm > 0 ? 60 / ST.meta.bpm : 0.375; taps.push([d, 0.5 * l.echo], [2 * d, 0.25 * l.echo]); }
-    if (l.reverb > 0.01) REVERB_TAPS.forEach(([t, k]) => taps.push([t, k * l.reverb]));
-    for (const [t, k] of taps) { const dl = ctx.createDelay(1.5); dl.delayTime.value = t; const tg = ctx.createGain(); tg.gain.value = k; g.connect(dl); dl.connect(tg); tg.connect(out); }
+    g.connect(out); out.connect(masterIn());
+    fxTaps(ctx, g, out, l);
     src.start(when, ts + late, len - late);
     ST.srcs.push({ src });
   }
@@ -368,6 +425,12 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
   $('#st-pp').innerHTML = icon('pause', 26);
   studioTick();
 }
+function fxTaps(ctx, from, to, l) {  // echo and reverb: delayed copies, as in the exported mix
+  const taps = [];
+  if (l.echo > 0.01) { const d = ST.meta.bpm > 0 ? 60 / ST.meta.bpm : 0.375; taps.push([d, 0.5 * l.echo], [2 * d, 0.25 * l.echo]); }
+  if (l.reverb > 0.01) REVERB_TAPS.forEach(([t, k]) => taps.push([t, k * l.reverb]));
+  for (const [t, k] of taps) { const dl = ctx.createDelay(1.5); dl.delayTime.value = t; const tg = ctx.createGain(); tg.gain.value = k; from.connect(dl); dl.connect(tg); tg.connect(to); }
+}
 function studioStopSources() { (ST.srcs || []).forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.srcs = []; }
 function studioPause() {
   if (ST.rec) studioRecStop();
@@ -376,6 +439,7 @@ function studioPause() {
   if ($('#st-pp')) $('#st-pp').innerHTML = icon('play', 26);
 }
 function studioStop() { studioStopSources(); ST.playing = false; if (ST.rec) studioRecStop(); }
+window.addEventListener('lyricards:page', () => { if (S.page !== 'studio') { document.body.classList.remove('studio-full'); if (ST.playing) studioPause(); } });
 const studioNow = () => ST.playing ? ST.start.t + (ST.ctx.currentTime - ST.start.ctx) : ST.t;
 function studioSeek(t, keepScroll) {
   ST.t = Math.max(0, Math.min(ST.dur, t));
@@ -388,7 +452,7 @@ function studioTick() {
   if (t >= ST.dur) { studioPause(); ST.t = 0; drawHead(); return; }
   if (ST.rec?.stopAt != null && t >= ST.rec.stopAt) studioRecStop();
   if (ST.rec?.startAt != null && !ST.rec.started && t >= ST.rec.startAt) ST.rec.begin();
-  ST.t = Math.max(0, t); drawHead(); followHead();
+  ST.t = Math.max(0, t); drawHead(); followHead(); drawMeter();
   if (ST.playing) requestAnimationFrame(studioTick);
 }
 // changing a volume, pan, mute, solo or effect while playing: heard at once (by playing again from here)
@@ -397,25 +461,59 @@ let projT;
 function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('studio_save', { id: ST.id, project: ST.proj }).catch(() => { }), 500); }
 
 // ---------- lanes: the clips of one lane share its name and mixer ----------
+// The project's lanes (tracks) in order: {key, name, color, vol, pan, mute, solo, echo, reverb}; a lane can be empty.
+// The clips (layers) carry their lane's settings too: the exported mix reads them there.
+const LANE_COLORS = ['#e4587a', '#f08c3a', '#d6a700', '#4cae5b', '#22a6a0', '#3d8bdb', '#8a63d2', '#c95bb5'];
+const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb'];
+function syncLanes() {
+  ST.proj.lanes ||= [];
+  for (const l of ST.proj.layers) {
+    let ln = ST.proj.lanes.find(x => x.key === l.lane);
+    if (!ln) ST.proj.lanes.push(ln = { key: l.lane, name: l.name, color: LANE_COLORS[ST.proj.lanes.length % LANE_COLORS.length], vol: l.vol ?? 1, pan: l.pan || 0, mute: !!l.mute, solo: !!l.solo, echo: l.echo || 0, reverb: l.reverb || 0 });
+    for (const k of LANE_KEYS) l[k] = ln[k];
+  }
+}
+function newLane(name) {
+  const ln = { key: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name || tr('Track') + ' ' + (ST.proj.lanes.length + 1),
+    color: LANE_COLORS[ST.proj.lanes.length % LANE_COLORS.length], vol: 1, pan: 0, mute: false, solo: false, echo: 0, reverb: 0 };
+  ST.proj.lanes.push(ln); return ln;
+}
 function lanes() {
-  const out = [];
-  ST.proj.layers.forEach((l, i) => { let ln = out.find(x => x.key === l.lane); if (!ln) out.push(ln = { key: l.lane, clips: [] }); ln.clips.push(i); });
-  return out;
+  syncLanes();
+  return ST.proj.lanes.map(ln => ({ key: ln.key, lane: ln, clips: ST.proj.layers.map((l, i) => l.lane === ln.key ? i : -1).filter(i => i >= 0) }));
 }
 const laneOf = key => ST.proj.layers.filter(l => l.lane === key);
-function setLane(key, v) { laneOf(key).forEach(l => Object.assign(l, v)); }
+const laneObj = key => ST.proj.lanes.find(x => x.key === key);
+function setLane(key, v) { Object.assign(laneObj(key) || {}, v); laneOf(key).forEach(l => Object.assign(l, v)); }
+// bring an audio file in: onto a lane (or a new one), at the playhead
+function importAudio(key) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aac';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    toast(tr('Bringing the file in…'));
+    try {
+      const token = await upload(f);
+      const t = await api('import_take', { id: ST.id, token, start: ST.t, name: f.name.replace(/\.[^.]+$/, '') });
+      ST.d.takes.unshift(t);
+      await addLayer(t.name, t.label, () => ({ at: ST.t, trim_start: 0, stereo: true }), key);
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+  inp.click();
+}
 
 // ---------- drawing ----------
 function trackHead(x, i, ln) {
-  const isMusic = i < 0, sc = !isMusic && ST.scores[ln.key];
-  return `<div class="st-head" data-i="${i}" ${ln ? `data-lane="${esc(ln.key)}"` : ''} style="height:${LANE_H}px">
-    <div class="row" style="gap:6px">${isMusic ? `<b>${tr('Music')}</b>` : `<input class="st-name" value="${esc(x.name)}" spellcheck="false">`}
+  const fixed = i < 0 && !ln, sc = ln && ST.scores[ln.key], isSinger = x === ST.proj.singer;
+  const color = ln ? ln.lane.color : isSinger ? '#9a7bd1' : null;
+  const name = ln ? ln.lane.name : isSinger ? tr('Singer') : tr('Music');
+  return `<div class="st-head ${ln && ST.arm === ln.key ? 'armed' : ''}" data-i="${i}" ${ln ? `data-lane="${esc(ln.key)}"` : ''} ${isSinger ? 'data-singer' : ''} style="height:${LANE_H}px;${color ? `--c:${color}` : ''}">
+    <div class="row" style="gap:5px">${color ? `<button class="st-color" data-col title="${tr('Colour')}"></button>` : ''}${ln ? `<input class="st-name" value="${esc(name)}" spellcheck="false">` : `<b class="st-fixed">${esc(name)}</b>`}
       <span class="spacer"></span>
-      ${isMusic ? '' : `<button class="st-btn fx ${x.echo > 0.01 || x.reverb > 0.01 ? 'on' : ''}" data-fx title="${tr('Echo and reverb')}">FX</button>`}
+      ${fixed && !isSinger ? '' : `<button class="st-btn fx ${x.echo > 0.01 || x.reverb > 0.01 ? 'on' : ''}" data-fx title="${tr('Echo and reverb')}">FX</button>`}
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
-      ${isMusic ? '' : `<button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button><button class="icon-btn" data-del title="Remove this layer (the take stays)" style="width:26px;height:26px">${icon('close', 14)}</button>`}</div>
+      ${ln ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button><button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
     <div class="row st-knobs"><span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
-      ${isMusic ? '' : `<span class="faint" title="Left / right">L</span><input type="range" data-p min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
+      ${fixed && !isSinger ? '' : `<span class="faint" title="Left / right">L</span><input type="range" data-p min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
   </div>`;
 }
 function melRange() {
@@ -428,7 +526,7 @@ const noteH = () => ST.melEdit ? (melRange().hi - melRange().lo + 1) * ROW_H + 8
 function notesHead() {
   const sc = ST.sel != null ? ST.scores[ST.sel] : null, H = noteH();
   const info = sc != null ? `<div class="st-score"><b>${sc}%</b> ${tr('of the notes hit')}</div><div class="faint" style="font-size:11px">${esc(laneOf(ST.sel)[0]?.name || '')}</div>`
-    : `<div class="faint" style="font-size:11px">${ST.melEdit ? tr('Drag notes to move or re-pitch them, their right edge to lengthen; double-click to add one, Delete removes it.') : tr('The melody to sing. Score a layer to see your voice over it.')}</div>`;
+    : `<div class="faint" style="font-size:11px">${ST.melEdit ? tr('Drag across the roll to pick notes (Shift adds). Drag picked notes to move or re-pitch them all, a right edge to lengthen them all; double-click adds one. Delete, arrows, Ctrl+A, Ctrl+D (copy).') : tr('The melody to sing. Score a layer to see your voice over it.')}</div>`;
   const tools = `<div class="row st-mel-tools">
       <button class="st-tog small ${ST.melEdit ? 'on' : ''}" id="st-mel-edit" title="${tr('Fix the melody: a piano roll, with a MIDI keyboard if one is plugged in')}">${icon('piano', 15)} ${tr('Edit')}</button>
       <button class="st-tog small" id="st-mel-tidy" title="${tr('Tidy the melody: on the grid, a note per syllable, in the key')}">${icon('sparkle', 14)} ${tr('Tidy')}</button>
@@ -450,7 +548,7 @@ function drawStudio() {
     <div class="st-lyr-h faint" style="height:${LYR_H}px">${tr('Lyrics')}</div>
     <div class="st-lyr-h faint" style="height:${WORD_H}px">${tr('Words')}</div>
     ${notesHead()}`
-    + trackHead(ST.proj.music, -1) + LN.map(ln => trackHead(ST.proj.layers[ln.clips[0]], ln.clips[0], ln)).join('');
+    + trackHead(ST.proj.music, -1) + (ST.d.singer_url ? trackHead(ST.proj.singer, -2) : '') + LN.map(ln => trackHead(ln.lane, ln.clips[0] ?? -3, ln)).join('');
   $('#st-canvas').style.width = W + 'px';
   $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${rulerHtml()}</div>
     ${gridHtml(W)}
@@ -459,9 +557,10 @@ function drawStudio() {
     <div class="st-words" style="height:${WORD_H}px">${wordsHtml(lines)}</div>
     <div class="st-noteslane ${ST.melEdit ? 'edit' : ''}" style="height:${noteH()}px">${notesSvg(W)}</div>
     <div class="st-lane" style="height:${LANE_H}px"><div class="st-clip music" style="left:0;width:${ST.dur * ST.pps}px"><canvas data-k="music"></canvas></div></div>
-    ${LN.map(ln => `<div class="st-lane" data-lane="${esc(ln.key)}" style="height:${LANE_H}px">${ln.clips.map(i => {
+    ${ST.d.singer_url ? `<div class="st-lane" style="height:${LANE_H}px"><div class="st-clip music singer ${ST.proj.singer.mute ? 'muted' : ''}" style="left:0;width:${(ST.bufs.singer?.duration || ST.dur) * ST.pps}px"><canvas data-k="singer"></canvas></div></div>` : ''}
+    ${LN.map(ln => `<div class="st-lane ${ST.arm === ln.key ? 'armed' : ''}" data-lane="${esc(ln.key)}" style="height:${LANE_H}px;--c:${ln.lane.color}">${ln.clips.length ? '' : `<span class="st-empty-lane faint">${ST.arm === ln.key ? tr('Recording goes here: press R') : tr('Empty track: record into it (●) or import a file (⋯)')}</span>`}${ln.clips.map(i => {
       const l = ST.proj.layers[i], b = ST.bufs[l.voice], full = b ? b.duration : 0, te = l.trim_end ?? full, len = Math.max(0.2, te - (l.trim_start || 0));
-      return `<div class="st-clip ${l.mute ? 'muted' : ''} ${ST.selClip === i ? 'sel' : ''}" data-i="${i}" style="left:${l.at * ST.pps}px;width:${len * ST.pps}px">
+      return `<div class="st-clip ${l.mute ? 'muted' : ''} ${ST.selClip === i ? 'sel' : ''}" data-i="${i}" style="left:${l.at * ST.pps}px;width:${len * ST.pps}px;--c:${l.color || 'var(--accent)'}">
         <span class="st-cname">${esc(l.name)}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
         <i class="fh in" title="${tr('Fade in')}" style="left:${Math.min(len, l.fade_in || 0) * ST.pps}px"></i><i class="fh out" title="${tr('Fade out')}" style="right:${Math.min(len, l.fade_out || 0) * ST.pps}px"></i></div>`;
     }).join('')}</div>`).join('')}
@@ -515,7 +614,7 @@ function notesSvg(W) {
   } else {
     y = m => 4 + (hi - m) / (hi - lo) * H; rh = Math.max(3, H / (hi - lo) * 0.8);
   }
-  out += n.map((x, i) => `<rect class="nt ${ST.selNote === i ? 'sel' : ''}" data-n="${i}" x="${(x[0] * ST.pps).toFixed(1)}" y="${(y(x[2]) - rh / 2).toFixed(1)}" width="${Math.max(3, (x[1] - x[0]) * ST.pps).toFixed(1)}" height="${rh.toFixed(1)}" rx="${Math.min(4, rh / 2).toFixed(1)}"><title>${noteName(x[2])}</title></rect>`).join('');
+  out += n.map((x, i) => `<rect class="nt ${ST.selNotes?.has(x) ? 'sel' : ''}" data-n="${i}" x="${(x[0] * ST.pps).toFixed(1)}" y="${(y(x[2]) - rh / 2).toFixed(1)}" width="${Math.max(3, (x[1] - x[0]) * ST.pps).toFixed(1)}" height="${rh.toFixed(1)}" rx="${Math.min(4, rh / 2).toFixed(1)}"><title>${noteName(x[2])}</title></rect>`).join('');
   if (ST.selPitch && !ST.melEdit) {  // your voice, moved to the octave of the melody where it is
     const pts = [];
     let seg = [];
@@ -567,8 +666,15 @@ function followHead(center) {
 function bindStudio() {
   // lane controls (they apply to every clip of the lane)
   $$('#st-heads .st-head').forEach(h => {
-    const i = +h.dataset.i, key = h.dataset.lane, x = i < 0 ? ST.proj.music : ST.proj.layers[i];
+    const i = +h.dataset.i, key = h.dataset.lane, x = key ? laneObj(key) : h.hasAttribute('data-singer') ? ST.proj.singer : ST.proj.music;
     const set = v => { if (key) setLane(key, v); else Object.assign(x, v); };
+    if ($('[data-col]', h)) $('[data-col]', h).onclick = e => { e.stopPropagation(); colorPick(e.currentTarget, key, x); };
+    if ($('[data-arm]', h)) $('[data-arm]', h).onclick = () => { ST.arm = ST.arm === key ? null : key; drawStudio(); };
+    if ($('[data-more]', h)) $('[data-more]', h).onclick = e => menu(e.currentTarget, [
+      { icon: 'record', label: ST.arm === key ? tr('Stop recording into this track') : tr('Record into this track'), run: () => { ST.arm = ST.arm === key ? null : key; drawStudio(); } },
+      { icon: 'download', label: tr('Import an audio file here…'), run: () => importAudio(key) },
+      { icon: 'edit', label: tr('Rename'), run: () => $('.st-name', h).select() },
+      { icon: 'trash', label: tr('Delete this track'), danger: true, run: () => { snapshot(); ST.proj.layers = ST.proj.layers.filter(l => l.lane !== key); ST.proj.lanes = ST.proj.lanes.filter(l => l.key !== key); if (ST.arm === key) ST.arm = null; delete ST.scores[key]; if (ST.sel === key) { ST.sel = null; ST.selPitch = null; } ST.selClip = null; drawStudio(); studioRefresh(); } }]);
     $('[data-m]', h).onclick = () => { snapshot(); set({ mute: !x.mute }); drawStudio(); studioRefresh(); };
     $('[data-s]', h).onclick = () => { snapshot(); set({ solo: !x.solo }); drawStudio(); studioRefresh(); };
     $$('input[type=range]', h).forEach(r => { fillRange(r); r.addEventListener('pointerdown', snapshot); });
@@ -576,7 +682,6 @@ function bindStudio() {
     $('[data-v]', h).onchange = () => studioRefresh();
     if ($('[data-p]', h)) { $('[data-p]', h).oninput = e => { set({ pan: +e.target.value / 100 }); fillRange(e.target); saveProject(); }; $('[data-p]', h).onchange = () => studioRefresh(); }
     if ($('.st-name', h)) $('.st-name', h).onchange = e => { snapshot(); set({ name: e.target.value.trim() || x.name }); drawStudio(); saveProject(); };
-    if ($('[data-del]', h)) $('[data-del]', h).onclick = () => { snapshot(); ST.proj.layers = ST.proj.layers.filter(l => l.lane !== key); delete ST.scores[key]; if (ST.sel === key) { ST.sel = null; ST.selPitch = null; } ST.selClip = null; drawStudio(); studioRefresh(); };
     if ($('[data-sc]', h)) $('[data-sc]', h).onclick = () => scoreLane(key);
     if ($('[data-fx]', h)) $('[data-fx]', h).onclick = e => fxPop(e.currentTarget, key);
   });
@@ -619,6 +724,10 @@ function bindStudio() {
       };
     };
   });
+}
+function colorPick(anchor, key, x) {
+  const pick = c => { snapshot(); if (key) setLane(key, { color: c }); else x.color = c; drawStudio(); saveProject(); };
+  menu(anchor, LANE_COLORS.map((c, k) => ({ label: `<span class="st-swatch" style="background:${c}"></span>${[tr('Pink'), tr('Orange'), tr('Yellow'), tr('Green'), tr('Teal'), tr('Blue'), tr('Purple'), tr('Magenta')][k]}`, html: true, run: () => pick(c) })));
 }
 function clipMenu(i, e) {
   const l = ST.proj.layers[i]; ST.selClip = i;
@@ -676,11 +785,14 @@ function liveGain() {  // a volume heard at once, without starting over
   if (!ST.playing || ST.rec) return;
   clearTimeout(ST.gT); ST.gT = setTimeout(() => studioPlay(studioNow()), 120);
 }
-async function addLayer(take, name, place) {
-  const l = await api('studio_layer', { id: ST.id, take, name: name || tr('Layer') + ' ' + (lanes().length + 1) });
-  l.lane = 'L' + Date.now().toString(36);
+async function addLayer(take, name, place, laneKey) {
+  const l = await api('studio_layer', { id: ST.id, take, name: name || tr('Layer') + ' ' + (ST.proj.lanes.length + 1) });
+  if (ST.d.takes.find(t => t.name === take)?.kind === 'import') l.stereo = true;
   if (place) Object.assign(l, place(l));
   snapshot();
+  const ln = (laneKey && laneObj(laneKey)) || newLane(name || l.name);
+  l.lane = ln.key;
+  for (const k of LANE_KEYS) l[k] = ln[k];
   ST.proj.layers.push(l);
   drawStudio(); saveProject();
   await loadBuffers();
@@ -734,7 +846,7 @@ async function studioRecStop() {
   const dur = (performance.now() - r.t0) / 1000;
   // the take starts at recFrom; what's before `from` (the count-in) is trimmed off
   const place = l => { const skip = Math.max(0, r.from - r.recFrom); return { at: r.from, trim_start: (l.trim_start || 0) + skip }; };
-  const name = tr('Layer') + ' ' + (lanes().length + 1);
+  const name = tr('Layer') + ' ' + (ST.proj.lanes.length + 1), into = ST.arm && laneObj(ST.arm) ? ST.arm : null;
   if (r.native) {
     if (dur < 1.5) { api('mic_record_stop', { save: false }).catch(() => { }); return toast('Too short to keep.'); }
     toast('Saving the take…');
@@ -742,7 +854,7 @@ async function studioRecStop() {
       const t = await api('mic_record_stop'); if (!t) return toast('Too short to keep.');
       if (t.bleed > 0.25) bleedWarn();
       ST.d.takes.unshift(t);
-      await addLayer(t.name, name, place);
+      await addLayer(t.name, name, place, into);
       toast('New layer added.');
     } catch (e) { toast(e.message, 'bad'); }
     return;
@@ -756,13 +868,14 @@ async function studioRecStop() {
     const t = await api('save_take', { id: ST.id, token, start: r.recFrom, offset: r.offset, duration: dur });
     if (t.bleed > 0.25) bleedWarn();
     ST.d.takes.unshift(t);
-    await addLayer(t.name, name, place);
+    await addLayer(t.name, name, place, into);
     toast('New layer added.');
   } catch (e) { toast(e.message, 'bad'); }
 }
 document.addEventListener('keydown', e => {
   if (S.page !== 'studio' || e.target.closest('input,textarea,select') || $('.scrim')) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (notesKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (e.code === 'Space') { e.preventDefault(); $('#st-pp').click(); }
   else if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? stRedo() : stUndo(); }
   else if (mod && k === 'y') { e.preventDefault(); stRedo(); }
@@ -770,10 +883,10 @@ document.addEventListener('keydown', e => {
   else if (k === 'r') $('#s-rec').click();
   else if (k === 'm') $('#s-mic').click();
   else if (k === 'k') $('#st-click').click();
+  else if (k === 'f') $('#st-fs').click();
   else if (k === 's') splitAt(ST.t);
   else if (e.key === 'Delete' || e.key === 'Backspace') {
-    if (ST.melEdit && ST.selNote != null) { snapshot(); ST.notes.splice(ST.selNote, 1); ST.selNote = null; saveNotes(); drawStudio(); }
-    else if (ST.selClip != null) deleteClip(ST.selClip);
+    if (ST.selClip != null) deleteClip(ST.selClip);
     else return;
   }
   else if (e.key === 'Home') studioSeek(0);
@@ -1102,7 +1215,7 @@ function tidyPop(anchor) {
 let notesT;
 function saveNotes() { clearTimeout(notesT); notesT = setTimeout(async () => { try { const r = await api('notes_save', { id: ST.id, notes: ST.notes }); ST.notesEdited = r.edited; } catch (e) { toast(e.message, 'bad'); } }, 400); }
 function bindNotes() {
-  $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNote = null; if (ST.melEdit) midiOn(); drawStudio(); });
+  $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNotes = new Set(); if (ST.melEdit) midiOn(); drawStudio(); });
   $('#st-mel-tidy') && ($('#st-mel-tidy').onclick = e => { e.stopPropagation(); tidyPop(e.currentTarget); });
   $('#st-mel-hear') && ($('#st-mel-hear').onclick = () => { ST.hearMel = !ST.hearMel; stPref('hearMel', ST.hearMel); drawStudio(); if (ST.playing && !ST.rec) studioPlay(studioNow()); });
   $('#st-mel-reset') && ($('#st-mel-reset').onclick = async () => {
@@ -1114,36 +1227,87 @@ function bindNotes() {
   const lane = $('.st-noteslane.edit'); if (!lane) return;
   const { hi } = melRange();
   const svg = $('svg', lane);
-  const pos = e => { const r = svg.getBoundingClientRect(); return { t: (e.clientX - r.left) / ST.pps, m: Math.round(hi - (e.clientY - r.top - 4 - ROW_H / 2) / ROW_H) }; };
+  ST.selNotes ||= new Set();
+  const pos = e => { const r = svg.getBoundingClientRect(); return { t: (e.clientX - r.left) / ST.pps, m: Math.round(hi - (e.clientY - r.top - 4 - ROW_H / 2) / ROW_H), x: e.clientX - r.left, y: e.clientY - r.top }; };
   svg.ondblclick = e => {
     if (e.target.classList.contains('nt')) return;
     const p = pos(e), st = gridStep(p.t), len = st ? Math.max(st, 0.12) : 0.3, s = snap(p.t, 4, e.altKey);
-    snapshot(); ST.notes.push([s, s + len, p.m]); ST.notes.sort((a, c) => a[0] - c[0]);
-    ST.selNote = ST.notes.findIndex(n => n[0] === s && n[2] === p.m); synthNote(p.m, null, 0.3);
+    snapshot(); const n = [s, s + len, p.m]; ST.notes.push(n); ST.notes.sort((a, c) => a[0] - c[0]);
+    ST.selNotes = new Set([n]); synthNote(p.m, null, 0.3);
     saveNotes(); drawStudio();
   };
-  $$('rect.nt', svg).forEach(r => r.onpointerdown = e => {
+  svg.onpointerdown = e => {
     if (e.button !== 0) return;
-    e.stopPropagation();
-    const i = +r.dataset.n, n = ST.notes[i], p0 = pos(e), box = r.getBoundingClientRect();
-    const mode = e.clientX > box.right - 6 ? 'len' : 'move', o = [...n];
-    let moved = false, lastM = n[2];
-    ST.selNote = i; $$('rect.nt.sel', svg).forEach(x => x.classList.remove('sel')); r.classList.add('sel');
+    const r = e.target.closest('rect.nt'), p0 = pos(e);
+    svg.setPointerCapture(e.pointerId);
+    if (!r) {  // a box drawn on the empty roll selects the notes it touches (Shift: add to them)
+      const box = document.createElement('div'); box.className = 'st-marquee'; lane.appendChild(box);
+      const was = e.shiftKey ? new Set(ST.selNotes) : new Set();
+      let moved = false;
+      svg.onpointermove = ev => {
+        const p = pos(ev); if (!moved && Math.hypot(p.x - p0.x, p.y - p0.y) > 4) moved = true; if (!moved) return;
+        const x0 = Math.min(p0.x, p.x), x1 = Math.max(p0.x, p.x), y0 = Math.min(p0.y, p.y), y1 = Math.max(p0.y, p.y);
+        Object.assign(box.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+        const t0 = x0 / ST.pps, t1 = x1 / ST.pps, mTop = hi - (y0 - 4) / ROW_H, mBot = hi - (y1 - 4) / ROW_H;
+        ST.selNotes = new Set(was);
+        for (const n of ST.notes) if (n[1] > t0 && n[0] < t1 && n[2] + 0.5 > mBot && n[2] - 0.5 < mTop) ST.selNotes.add(n);
+        $$('rect.nt', svg).forEach(el => el.classList.toggle('sel', ST.selNotes.has(ST.notes[+el.dataset.n])));
+      };
+      svg.onpointerup = () => { svg.onpointermove = svg.onpointerup = null; box.remove(); if (!moved && !e.shiftKey) { ST.selNotes = new Set(); $$('rect.nt.sel', svg).forEach(el => el.classList.remove('sel')); } };
+      return;
+    }
+    // a note: picks it (Shift: adds or removes it); dragging moves every picked note, its right edge lengthens them all
+    const n = ST.notes[+r.dataset.n];
+    if (e.shiftKey) { if (ST.selNotes.has(n)) ST.selNotes.delete(n); else ST.selNotes.add(n); }
+    else if (!ST.selNotes.has(n)) ST.selNotes = new Set([n]);
+    $$('rect.nt', svg).forEach(el => el.classList.toggle('sel', ST.selNotes.has(ST.notes[+el.dataset.n])));
+    if (!ST.selNotes.has(n)) { svg.onpointerup = () => { svg.onpointerup = null; }; return; }
+    const bx = r.getBoundingClientRect(), mode = e.clientX > bx.right - 6 ? 'len' : 'move';
+    const orig = new Map([...ST.selNotes].map(x => [x, [...x]])), o = orig.get(n);
+    const rectOf = new Map($$('rect.nt', svg).map(el => [ST.notes[+el.dataset.n], el]));
+    let moved = false, lastDm = 0;
     synthNote(n[2], null, 0.25);
-    r.setPointerCapture(e.pointerId);
-    r.onpointermove = ev => {
+    svg.onpointermove = ev => {
       const p = pos(ev);
-      if (!moved && (Math.abs(p.t - p0.t) * ST.pps > 2 || p.m !== p0.m)) { moved = true; snapshot(); }
+      if (!moved && (Math.abs(p.x - p0.x) > 2 || p.m !== p0.m)) { moved = true; snapshot(); }
       if (!moved) return;
-      if (mode === 'len') n[1] = Math.max(n[0] + 0.05, snap(o[1] + (p.t - p0.t), 4, ev.altKey));
-      else { const s = snap(o[0] + (p.t - p0.t), 4, ev.altKey); n[0] = s; n[1] = s + (o[1] - o[0]); n[2] = Math.max(21, Math.min(108, o[2] + (p.m - p0.m))); }
-      if (n[2] !== lastM) { lastM = n[2]; synthNote(n[2], null, 0.2); }
       const { lo: L, hi: Hh } = melRange();
-      r.setAttribute('x', (n[0] * ST.pps).toFixed(1)); r.setAttribute('width', Math.max(3, (n[1] - n[0]) * ST.pps).toFixed(1));
-      r.setAttribute('y', (4 + (Hh - Math.max(L, Math.min(Hh, n[2]))) * ROW_H + 1).toFixed(1));
+      if (mode === 'len') {
+        const dl = Math.max(0.05 - (o[1] - o[0]), snap(o[1] + (p.t - p0.t), 4, ev.altKey) - o[1]);
+        for (const [x, ox] of orig) x[1] = Math.max(ox[0] + 0.05, ox[1] + dl);
+      } else {
+        const dt = snap(o[0] + (p.t - p0.t), 4, ev.altKey) - o[0], dm = p.m - p0.m;
+        for (const [x, ox] of orig) { x[0] = Math.max(0, ox[0] + dt); x[1] = x[0] + (ox[1] - ox[0]); x[2] = Math.max(21, Math.min(108, ox[2] + dm)); }
+        if (dm !== lastDm) { lastDm = dm; synthNote(n[2], null, 0.2); }
+      }
+      for (const x of orig.keys()) {
+        const el = rectOf.get(x); if (!el) continue;
+        el.setAttribute('x', (x[0] * ST.pps).toFixed(1)); el.setAttribute('width', Math.max(3, (x[1] - x[0]) * ST.pps).toFixed(1));
+        el.setAttribute('y', (4 + (Hh - Math.max(L, Math.min(Hh, x[2]))) * ROW_H + 1).toFixed(1));
+      }
     };
-    r.onpointerup = () => { r.onpointermove = r.onpointerup = null; if (moved) { ST.notes.sort((a, c) => a[0] - c[0]); ST.selNote = ST.notes.indexOf(n); saveNotes(); drawStudio(); } };
-  });
+    svg.onpointerup = () => { svg.onpointermove = svg.onpointerup = null; if (moved) { ST.notes.sort((a, c) => a[0] - c[0]); saveNotes(); drawStudio(); } };
+  };
+}
+// the picked notes, from the keyboard: Delete, arrows (up/down a semitone, Shift an octave; left/right a grid step),
+// Ctrl+A picks them all, Ctrl+D copies them right after themselves
+function notesKey(e) {
+  if (!ST.melEdit) return false;
+  const k = e.key, mod = e.ctrlKey || e.metaKey, sel = ST.selNotes || new Set();
+  if (mod && k.toLowerCase() === 'a') { ST.selNotes = new Set(ST.notes); drawStudio(); return true; }
+  if (!sel.size) return false;
+  if (k === 'Delete' || k === 'Backspace') { snapshot(); ST.notes = ST.notes.filter(n => !sel.has(n)); ST.selNotes = new Set(); saveNotes(); drawStudio(); return true; }
+  if (k === 'ArrowUp' || k === 'ArrowDown') { snapshot(); const d = (k === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 12 : 1); sel.forEach(n => { n[2] = Math.max(21, Math.min(108, n[2] + d)); }); synthNote([...sel][0][2], null, 0.2); saveNotes(); drawStudio(); return true; }
+  if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    snapshot(); const d = (k === 'ArrowRight' ? 1 : -1) * (gridStep() || 0.125);
+    sel.forEach(n => { const l = n[1] - n[0]; n[0] = Math.max(0, n[0] + d); n[1] = n[0] + l; }); ST.notes.sort((a, c) => a[0] - c[0]); saveNotes(); drawStudio(); return true;
+  }
+  if (mod && k.toLowerCase() === 'd') {
+    snapshot(); const a = Math.min(...[...sel].map(n => n[0])), b = Math.max(...[...sel].map(n => n[1]));
+    const copies = [...sel].map(n => [n[0] + (b - a), n[1] + (b - a), n[2]]); ST.notes.push(...copies); ST.notes.sort((x, y) => x[0] - y[0]);
+    ST.selNotes = new Set(copies); saveNotes(); drawStudio(); return true;
+  }
+  return false;
 }
 // a MIDI keyboard: its keys play the piano; with "MIDI notes" on while the song plays, they're added to the melody
 async function midiOn() {

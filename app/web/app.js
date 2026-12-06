@@ -125,7 +125,7 @@ function menu(anchor, items) {
     if (it === '-') { m.appendChild(document.createElement('hr')); continue; }
     const b = document.createElement('button');
     if (it.danger) b.className = 'danger';
-    b.innerHTML = (it.icon ? icon(it.icon, 20) : '') + `<span>${esc(it.label)}</span>`;
+    b.innerHTML = (it.icon ? icon(it.icon, 20) : '') + `<span>${it.html ? it.label : esc(it.label)}</span>`;
     b.onclick = () => { m.remove(); it.run(); };
     m.appendChild(b);
   }
@@ -197,6 +197,7 @@ function go(page, params = {}) {
   showSection(sec); if (page !== 'settings') (S.lastPage ||= {})[sec] = { page, params };
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || (page === 'song' && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' && !params.practice) && n.dataset.page === 'karaoke') || ((page === 'studio' || page === 'ktakes') && n.dataset.page === 'kstudio') || (page === 'sing' && params.practice && n.dataset.page === 'kpractice') || (page === 'kplaylist' && n.dataset.page === 'kplaylists')));
   $('#main').scrollTop = 0;
+  window.dispatchEvent(new Event('lyricards:page'));
   render();
 }
 function render() {

@@ -908,3 +908,26 @@ h2, h3 { font-weight: 800; }
 .prac-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .prac-how .card { margin: 0 !important; display: grid; gap: 6px; align-content: start; }
 .prac-how b { display: flex; align-items: center; gap: 8px; color: var(--accent-ink, var(--accent)); }
+/* Studio: full screen, track colours, master */
+body.studio-full #rail { display: none; }
+body.studio-full #main .page.studio { max-width: none !important; padding: 0 18px 18px; }
+body.studio-full .studio .song-head { padding-top: 12px !important; padding-bottom: 8px !important; }
+body.studio-full .st-body { max-height: calc(100vh - 270px); overflow-y: auto; align-items: flex-start; }
+.st-clip[data-i] { color: color-mix(in srgb, var(--c, var(--accent)) 80%, #000); background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent); border-color: color-mix(in srgb, var(--c, var(--accent)) 55%, transparent); }
+.st-clip.singer { color: color-mix(in srgb, #9a7bd1 70%, #000); background: color-mix(in srgb, #9a7bd1 14%, transparent); }
+.st-head { border-left: 4px solid var(--c, transparent); }
+.st-head.armed, .st-lane.armed { background: color-mix(in srgb, #e5484d 7%, transparent); }
+.st-color { width: 14px; height: 14px; border-radius: 50%; border: 0; padding: 0; background: var(--c); cursor: pointer; flex: none; }
+.st-fixed { font-size: 14px; }
+.st-btn.arm { color: #e5484d; }
+.st-btn.arm.on { background: #e5484d; color: #fff; border-color: transparent; }
+.st-lane .st-empty-lane { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 12.5px; pointer-events: none; }
+.st-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 10px; }
+.st-master { display: flex; align-items: center; gap: 8px; }
+.st-master b { font-size: 13px; }
+#st-meter { width: 90px; height: 22px; border-radius: 4px; }
+.st-noteslane { position: relative; }
+.st-marquee { position: absolute; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: none; z-index: 4; border-radius: 3px; }
+body.studio-full .st-heads { width: 380px; }
+.st-head .st-name { min-width: 70px; }
+.st-noteslane.edit .st-notes rect.nt.sel { fill: color-mix(in srgb, var(--accent) 100%, #000 15%) !important; stroke: var(--text); stroke-width: 1.6; }

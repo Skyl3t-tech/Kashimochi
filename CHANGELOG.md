@@ -54,6 +54,13 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Practice**: its own tab. Pick a song (the ones you practised lately come first, with the part and your best score) and it opens ready to practise.
 - **Studio**: its own tab, with your projects, the songs ready for a new one, and **My takes** (moved here from the side bar).
 
+**Studio, round three**
+- **Full screen**: the Studio takes the whole window (the side bar hides while you're in it); the expand button (or F) goes full screen.
+- **The singer's voice** as a track of its own (muted at first): bring it in under your takes, with its volume, pan and effects.
+- **Tracks**: add empty tracks to record into (● on a track: recordings go there), or **import an audio file** (an instrument, a backing vocal…) at the playhead, kept in stereo. Rename tracks, give them a **colour**, delete them.
+- **Master**: one volume for the whole mix, a **limiter**, and a level meter; the exported mix uses the same.
+- **Melody editor**: drag across the roll to pick several notes (Shift adds), then move, re-pitch or lengthen them all at once; Delete, arrow keys (a semitone, Shift an octave; a grid step left or right), Ctrl+A and Ctrl+D (copy) work on them too.
+
 ## 1.5.0
 
 **Lyricards is now Kashimochi** かしもち — *Lyrics that stick. Learn the words, sing the song.*
