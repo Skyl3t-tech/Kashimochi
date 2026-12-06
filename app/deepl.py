@@ -4,7 +4,8 @@ import json
 import urllib.error
 import urllib.request
 
-TARGETS = {"EN-US": "English", "EN-GB": "English (UK)", "FR": "French"}
+TARGETS = {"EN-US": "English", "EN-GB": "English (UK)", "FR": "French", "ES": "Spanish", "JA": "Japanese", "KO": "Korean",
+           "ZH-HANS": "Chinese (Simplified)", "ZH-HANT": "Chinese (Traditional)"}
 SOURCE = {"ko": "KO", "ja": "JA", "zh": "ZH", "en": "EN"}
 
 

@@ -8,6 +8,11 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Once a song has its karaoke version, a forced-alignment model (Meta's MMS aligner, about 355 MB, downloaded the first time) places each syllable of the lyrics where it's sung in the singer's voice, using their pronunciation (rōmaji, Korean romanization, pinyin, English letters). It runs in the background; songs that already have a karaoke version get it the next time they're opened to sing.
 - Lines it isn't sure about keep the timing worked out from the transcription; a line moved by hand in the Studio takes its timing with it. Re-analyze song › Lyric timing aligns again. It can be turned off in Settings › Transcription.
 
+**Learn from any language**
+- Settings › Your languages (and the first-run setup): pick the language you learn from (English, French, Spanish, Japanese, Korean, Chinese Simplified or Traditional) apart from the app's language, and the languages you're learning.
+- Translations of the lyrics go into the language you learn from, with DeepL, Microsoft or the local AI (English stays one click away on each song).
+- Home, the Library ("My languages") and new songs start with the languages you're learning; Review can show one language at a time.
+
 **A natural guide voice in any key**
 - Changing the key in Karaoke no longer leaves the guide vocal sounding sped up or slowed down: a singing voice model (OpenVPI's PC-NSF-HiFiGAN, about 53 MB, downloaded the first time) sings it again in the new key, in the singer's own voice. The key still changes at once; the natural voice replaces the quick one a little later, without stopping the song. Settings › Karaoke and microphone › Natural guide voice in other keys.
 

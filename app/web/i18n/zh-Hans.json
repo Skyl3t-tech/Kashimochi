@@ -1362,5 +1362,16 @@
  "Text": "文字",
  "Natural guide voice in other keys": "其他调中的自然引导人声",
  "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "更换调时，歌声模型会重新演唱引导人声，听起来像歌手本人，而不是加速或放慢的磁带。调会立即改变；自然的人声稍后替换（约 53 MB 的模型，首次使用时下载）。",
- "The singing voice model is ready.": "歌声模型已就绪。"
+ "The singing voice model is ready.": "歌声模型已就绪。",
+ "Your languages": "你的语言",
+ "Learning from": "学习所用语言",
+ "Meanings, translations and new cards are written in this language. It starts as the app language; changing it here leaves the app language as it is.": "释义、翻译和新卡片都用这种语言。默认与应用语言相同；在这里更改不会改变应用语言。",
+ "I'm learning": "我在学",
+ "Home, the Library and new songs start with these languages; the others stay one click away.": "首页、资料库和新歌曲默认使用这些语言；其他语言一键即可查看。",
+ "Keep at least one language.": "请至少保留一种语言。",
+ "The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.": "即你的学习所用语言（设置 › 你的语言）。每首歌也可以用“翻译”按钮切换为英语。",
+ "From now on, meanings, translations and new cards are in {x}.": "从现在起，释义、翻译和新卡片都使用{x}。",
+ "Pick the languages you're learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.": "选择你在学的语言和各自的水平：重点词会按这个水平挑选。随时可以在设置中更改。",
+ "Meanings, translations and cards are written in this language.": "释义、翻译和卡片都用这种语言。",
+ "My languages": "我的语言"
 }

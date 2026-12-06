@@ -1362,5 +1362,16 @@
  "Text": "文字",
  "Natural guide voice in other keys": "別のキーでも自然なガイドボーカル",
  "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "キーを変えると、歌声モデルがガイドボーカルを歌い直し、早回しやスロー再生のテープではなく歌手本人のように聞こえます。キーはすぐに変わり、自然な声は少し後で置き換わります（約53 MBのモデル、初回にダウンロード）。",
- "The singing voice model is ready.": "歌声モデルの準備ができました。"
+ "The singing voice model is ready.": "歌声モデルの準備ができました。",
+ "Your languages": "あなたの言語",
+ "Learning from": "学ぶときの言語",
+ "Meanings, translations and new cards are written in this language. It starts as the app language; changing it here leaves the app language as it is.": "意味・翻訳・新しいカードはこの言語で書かれます。最初はアプリの言語と同じで、ここで変えてもアプリの言語は変わりません。",
+ "I'm learning": "学んでいる言語",
+ "Home, the Library and new songs start with these languages; the others stay one click away.": "ホーム・ライブラリ・新しい曲はこれらの言語から始まります。ほかの言語もワンクリックで表示できます。",
+ "Keep at least one language.": "少なくとも1つの言語を選んでください。",
+ "The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.": "学ぶときの言語です（設定 › あなたの言語）。各曲の「翻訳」ボタンで英語にも切り替えられます。",
+ "From now on, meanings, translations and new cards are in {x}.": "これから意味・翻訳・新しいカードは{x}になります。",
+ "Pick the languages you're learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.": "学んでいる言語と、それぞれのレベルを選んでください。注目の単語はそのレベルに合わせて選ばれます。設定でいつでも変更できます。",
+ "Meanings, translations and cards are written in this language.": "意味・翻訳・カードはこの言語で書かれます。",
+ "My languages": "自分の言語"
 }

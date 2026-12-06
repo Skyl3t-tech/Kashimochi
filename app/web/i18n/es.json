@@ -1362,5 +1362,16 @@
  "Text": "Texto",
  "Natural guide voice in other keys": "Voz guía natural en otros tonos",
  "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "Al cambiar el tono, un modelo de voz cantada vuelve a cantar la voz guía, para que suene como el cantante y no como una cinta acelerada o ralentizada. El tono cambia al instante; la voz natural la reemplaza un poco después (un modelo de unos 53 MB, descargado la primera vez).",
- "The singing voice model is ready.": "El modelo de voz cantada está listo."
+ "The singing voice model is ready.": "El modelo de voz cantada está listo.",
+ "Your languages": "Tus idiomas",
+ "Learning from": "Aprender desde",
+ "Meanings, translations and new cards are written in this language. It starts as the app language; changing it here leaves the app language as it is.": "Los significados, las traducciones y las tarjetas nuevas se escriben en este idioma. Empieza siendo el idioma de la app; cambiarlo aquí no cambia el idioma de la app.",
+ "I'm learning": "Estoy aprendiendo",
+ "Home, the Library and new songs start with these languages; the others stay one click away.": "El inicio, la biblioteca y las canciones nuevas empiezan con estos idiomas; los demás siguen a un clic.",
+ "Keep at least one language.": "Deja al menos un idioma.",
+ "The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.": "El idioma desde el que aprendes (Ajustes › Tus idiomas). Cada canción también puede pasar al inglés con su botón Traducción.",
+ "From now on, meanings, translations and new cards are in {x}.": "A partir de ahora, los significados, las traducciones y las tarjetas nuevas están en {x}.",
+ "Pick the languages you're learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.": "Elige los idiomas que estás aprendiendo y tu nivel en cada uno: las palabras destacadas se eligen para ese nivel. Puedes cambiarlo todo cuando quieras en Ajustes.",
+ "Meanings, translations and cards are written in this language.": "Los significados, las traducciones y las tarjetas se escriben en este idioma.",
+ "My languages": "Mis idiomas"
 }

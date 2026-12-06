@@ -231,8 +231,15 @@ document.addEventListener('input', e => { if (e.target.type === 'range') fillRan
 const fmtTime = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
 function greeting() { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
+// the languages being learnt (Settings › Your languages; none picked = all of them) and the one learnt from
+const allLangs = () => S.boot.languages.map(l => l.code);
+const learnLangs = () => { const l = (S.boot.settings.learn_langs || []).filter(c => allLangs().includes(c)); return l.length ? l : allLangs(); };
+const learnsSome = () => learnLangs().length < allLangs().length;
+const baseLang = () => { const b = S.boot.settings.base_lang || S.boot.settings.ui_lang || 'en'; return UI_LANGS.some(([c]) => c === b) ? b : 'en'; };
+// a new song's language: the one being learnt when there's only one, otherwise found by listening
+const newSongLang = () => learnLangs().length === 1 ? learnLangs()[0] : 'auto';
 function langChips(selected, withAuto = true, cls = '') {
-  const codes = (withAuto ? ['auto'] : []).concat(S.boot.languages.map(l => l.code));
+  const codes = (withAuto ? ['auto'] : []).concat(learnLangs(), allLangs().filter(c => !learnLangs().includes(c)));
   return `<div class="chips ${cls}">${codes.map(c => `<button class="chip ${c === selected ? 'on' : ''}" data-lang="${c}">${LANG_LABEL[c] || c}</button>`).join('')}</div>`;
 }
 function bindChips(root, sel, cb) {
@@ -346,7 +353,8 @@ function onSongEvent(m) {
 async function pageHome() {
   const navAt = S.nav;
   const [sum, songs] = await Promise.all([api('summary'), loadSongs()]);
-  const recent = songs.filter(s => s.status === 'ready').slice(0, 4);
+  const ready = songs.filter(s => s.status === 'ready'), mine = ready.filter(s => learnLangs().includes(s.lang));
+  const recent = (mine.length ? mine : ready).slice(0, 4);
   const working = songs.filter(s => ['working', 'queued'].includes(s.status));
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page">
@@ -453,7 +461,8 @@ async function pageLibrary() {
   const navAt = S.nav;
   const [, tags] = await Promise.all([loadSongs(), api('tags')]);
   S.tags = tags;
-  S.libFilter = Object.assign({ lang: 'all', q: '', kind: 'all', tag: '', sort: 'recent', status: 'all' }, S.libFilter || {});
+  S.libFilter = Object.assign({ lang: learnsSome() ? 'mine' : 'all', q: '', kind: 'all', tag: '', sort: 'recent', status: 'all' }, S.libFilter || {});
+  if (S.libFilter.lang === 'mine' && !learnsSome()) S.libFilter.lang = 'all';
   if (S.libFilter.tag && !tags.some(t => t.name === S.libFilter.tag)) S.libFilter.tag = '';
   if (navAt !== S.nav) return;
   const f = S.libFilter;
@@ -463,7 +472,7 @@ async function pageLibrary() {
       <div class="end"><button class="btn tonal" id="lib-clip">${icon('film', 18)} Make video clips</button><button class="btn tonal" id="lib-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="lib-add">${icon('plus', 18)} ${addLabel()}</button></div></div>
     <div class="row wrap" style="margin:0 6px 14px">
       <div class="seg" id="lib-kind">${[['all', 'Everything'], ['song', 'Songs'], ['video', 'Videos']].map(([k, l]) => `<button data-k="${k}" class="${f.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="chips" id="lib-langs">${['all', ...S.boot.languages.map(l => l.code)].map(c => `<button class="chip ${f.lang === c ? 'on' : ''}" data-lang="${c}">${c === 'all' ? 'All' : LANG_LABEL[c]}</button>`).join('')}</div>
+      <div class="chips" id="lib-langs">${[...(learnsSome() ? ['mine'] : []), 'all', ...learnLangs(), ...allLangs().filter(c => !learnLangs().includes(c) && S.songs.some(x => x.lang === c))].map(c => `<button class="chip ${f.lang === c ? 'on' : ''} ${c !== 'mine' && c !== 'all' && !learnLangs().includes(c) ? 'faint' : ''}" data-lang="${c}">${c === 'all' ? tr('All') : c === 'mine' ? tr('My languages') : LANG_LABEL[c]}</button>`).join('')}</div>
       <div class="spacer"></div>
       <select class="input" id="lib-sort" style="width:auto">${[['recent', 'Recently opened'], ['added', 'Recently added'], ['title', 'Title'], ['artist', 'Artist'], ['known', 'Most words known'], ['unknown', 'Fewest words known']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <div style="width:280px;position:relative"><input class="input" id="lib-q" placeholder="Search titles, artists, tags" value="${esc(f.q)}" style="padding-left:46px">
@@ -505,7 +514,7 @@ function drawSongGrid() {
   if (!g) return;
   const f = S.libFilter || { lang: 'all', q: '' };
   const q = (f.q || '').toLowerCase();
-  let list = S.songs.filter(s => (f.lang === 'all' || s.lang === f.lang) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
+  let list = S.songs.filter(s => (f.lang === 'all' || s.lang === f.lang || (f.lang === 'mine' && learnLangs().includes(s.lang))) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
     && (!f.tag || (s.tags || []).includes(f.tag)) && (f.status !== 'attention' || ['failed', 'stopped'].includes(s.status))
     && (!q || [nmAll(s), s.source_title, ...(s.tags || [])].join(' ').toLowerCase().includes(q)));
   const by = { title: (a, b) => nm(a).localeCompare(nm(b)), artist: (a, b) => nm(a, 'artist').localeCompare(nm(b, 'artist')) || nm(a).localeCompare(nm(b)),
@@ -521,12 +530,12 @@ function addFormHtml() {
   return `<div class="stack af" style="margin-top:16px"><input class="input af-url" placeholder="https://…" autocomplete="off">
     <div class="field"><label>What is it?</label><div class="seg af-kind">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
       <div class="faint af-d" style="font-size:13px;margin-top:6px"></div></div>
-    <div class="field af-lang"><label>Language</label>${langChips('auto', true, 'sl')}</div>
+    <div class="field af-lang"><label>Language</label>${langChips(newSongLang(), true, 'sl')}</div>
     <div class="af-ask"></div></div>`;
 }
 // root: the element holding addFormHtml(); goBtn: the Add button; leave(): called before going elsewhere; added(r): after a song is added
 function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = {} } = {}) {
-  let lang = 'auto', kind = 'detect';
+  let lang = newSongLang(), kind = 'detect';
   const q = sel => $(sel, root), url_ = q('.af-url');
   const desc = { detect: 'Checks the link first. If it looks like a regular video, you can choose what to do with it', song: 'Downloads it and writes down the lyrics', video: 'Opens Make video clips: you mark the parts you want, and each becomes a clip to study' };
   const setKind = k => { kind = k; $$('.af-kind button', root).forEach(x => x.classList.toggle('on', x.dataset.k === k)); q('.af-d').textContent = desc[k]; q('.af-lang').style.display = k === 'video' ? 'none' : ''; q('.af-ask').innerHTML = ''; };
@@ -1436,11 +1445,13 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
 async function pageReview(params = {}) {
   const navAt = S.nav;
   const decks = await api('decks');
-  S.review = { deck: params.deck ?? S.review?.deck ?? null, group: S.review?.group || null, shown: false, history: [], start: 0 };
+  S.review = { deck: params.deck ?? S.review?.deck ?? null, group: S.review?.group || null, lang: S.review?.lang || null, shown: false, history: [], start: 0 };
+  const rlangs = allLangs().filter(c => decks.some(d => d.lang === c));
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Review</h1><div class="sub" id="rv-counts"></div></div>
     <div class="end"><button class="icon-btn" id="rv-undo" title="Undo (Ctrl+Z)" disabled>${icon('undo')}</button></div></div>
     <div class="review-wrap">
+      ${rlangs.length > 1 ? `<div class="chips" style="margin-bottom:12px" id="rv-langs"><button class="chip ${!S.review.lang ? 'on' : ''}" data-l="">${tr('All languages')}</button>${rlangs.map(c => `<button class="chip ${S.review.lang === c ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div>` : ''}
       <div class="chips" style="margin-bottom:18px" id="rv-decks"><button class="chip ${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
         ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}">${esc(d.name)} <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
       <div class="chips" style="margin:-8px 0 18px" id="rv-groups">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.review.group || '') === k ? 'on' : ''}" data-g="${k}">${l} <span class="faint" data-gc="${k}"></span></button>`).join('')}</div>
@@ -1448,13 +1459,21 @@ async function pageReview(params = {}) {
       <div id="rv-card"></div></div></div>`;
   bindChips($('#main'), '#rv-decks .chip', b => { S.review.deck = b.dataset.d ? +b.dataset.d : null; nextCard(); });
   bindChips($('#main'), '#rv-groups .chip', b => { S.review.group = b.dataset.g || null; nextCard(); });
+  const deckShow = () => $$('#rv-decks .chip[data-d]').forEach(b => { const d = decks.find(x => x.id === +b.dataset.d); b.hidden = !!(d && S.review.lang && d.lang !== S.review.lang); });
+  bindChips($('#main'), '#rv-langs .chip', b => {
+    S.review.lang = b.dataset.l || null;
+    const d = decks.find(x => x.id === S.review.deck);
+    if (d && S.review.lang && d.lang !== S.review.lang) { S.review.deck = null; $$('#rv-decks .chip').forEach(x => x.classList.toggle('on', !x.dataset.d)); }
+    deckShow(); nextCard();
+  });
+  deckShow();
   formatBanner($('#fmt-banner'));
   $('#rv-undo').onclick = undo;
   nextCard();
 }
 async function nextCard() {
-  const r = await api('review_next', { deck_id: S.review.deck, group: S.review.group });
-  api('review_groups', { deck_id: S.review.deck }).then(g => Object.entries(g).forEach(([k, n]) => { const el = $(`[data-gc="${k}"]`); if (el) el.textContent = n || ''; }));
+  const r = await api('review_next', { deck_id: S.review.deck, group: S.review.group, lang: S.review.lang });
+  api('review_groups', { deck_id: S.review.deck, lang: S.review.lang }).then(g => Object.entries(g).forEach(([k, n]) => { const el = $(`[data-gc="${k}"]`); if (el) el.textContent = n || ''; }));
   S.review.cur = r; S.review.shown = false; S.review.pick = null; S.review.start = Date.now();
   $('#rv-counts').innerHTML = `<span class="tag accent">${r.counts.new} new</span> <span class="tag good">${r.counts.due} to review</span>`;
   $('#rv-undo').disabled = !S.review.history.length;
@@ -1849,6 +1868,13 @@ async function pageSettings() {
         <div class="c"><select class="input" id="song-names" style="width:260px">${[['both', 'Both (native script first)'], ['latin_first', 'Both (alphabet first)'], ['native', 'Only the native script'], ['latin', 'Only the alphabet']].map(([k, l]) => `<option value="${k}" ${(st.song_names || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Text size</div><div class="d">Lyrics and cards</div></div><div class="c" style="width:260px"><input type="range" min="80" max="140" step="5" value="${st.font_size}" id="fs"><span class="mono" id="fsv" style="width:46px">${st.font_size}%</span></div></div>
     </div>
+    <div class="section-title" data-sec="languages">${tr('Your languages')}</div>
+    <div class="card">
+      <div class="setting"><div><div class="t">${tr('Learning from')}</div><div class="d">${tr('Meanings, translations and new cards are written in this language. It starts as the app language; changing it here leaves the app language as it is.')}</div></div>
+        <div class="c"><select class="input notr" id="base-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${baseLang() === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+      <div class="setting"><div><div class="t">${tr("I'm learning")}</div><div class="d">${tr('Home, the Library and new songs start with these languages; the others stay one click away.')}</div></div>
+        <div class="c"><div class="chips" id="learn-langs">${allLangs().map(c => `<button class="chip ${learnLangs().includes(c) ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div></div></div>
+    </div>
     <div class="section-title" data-sec="lyrics">Lyrics</div>
     <div class="card">
       ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} ${(LANG_NAME[l.code] || l.name) !== LANG_LABEL[l.code] ? `<span class="faint">${LANG_NAME[l.code] || l.name}</span>` : ''}</div><div class="d">${tr('The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.')}</div></div>
@@ -1886,7 +1912,7 @@ async function pageSettings() {
     <div class="card">
       <div class="muted" style="font-size:13.5px;margin-bottom:6px">${TR_NOTE}</div>
       <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Translate into</div></div><div class="c"><div class="seg" id="dl-target">${[['EN-US', 'English'], ['EN-GB', 'English (UK)'], ['FR', 'French']].map(([k, l]) => `<button data-v="${k}" class="${st.deepl_target === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">${tr('Translate into')}</div><div class="d">${tr('The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.')}</div></div><div class="c">${baseLang() === 'en' ? `<div class="seg" id="dl-target">${[['EN-US', 'English (US)'], ['EN-GB', 'English (UK)']].map(([k, l]) => `<button data-v="${k}" class="${(st.deepl_target === 'EN-GB' ? 'EN-GB' : 'EN-US') === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : `<span class="notr">${UI_LANGS.find(([c]) => c === baseLang())[1]}</span>`}</div></div>
       <div class="setting"><div><div class="t">Translate new songs and clips automatically</div><div class="d">Off: translate a song when you pick a service on its Translation button</div></div><div class="c">${sw('deepl_auto', st.deepl_auto)}</div></div>
     </div>
     <div class="card">
@@ -1960,6 +1986,14 @@ async function pageSettings() {
       <div class="faint" style="font-size:13px;margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
   </div>`;
   const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
+  $('#base-lang').onchange = async e => { await save({ base_lang: e.target.value === S.boot.settings.ui_lang ? '' : e.target.value }); baseChanged(); };
+  $$('#learn-langs .chip').forEach(b => b.onclick = async () => {
+    const on = learnLangs().includes(b.dataset.l), next = on ? learnLangs().filter(c => c !== b.dataset.l) : [...learnLangs(), b.dataset.l];
+    if (!next.length) return toast(tr('Keep at least one language.'));
+    await save({ learn_langs: next.length === allLangs().length ? [] : allLangs().filter(c => next.includes(c)) });
+    $$('#learn-langs .chip').forEach(x => x.classList.toggle('on', learnLangs().includes(x.dataset.l)));
+    S.libFilter = null;
+  });
   $$('#theme button').forEach(b => b.onclick = () => { $$('#theme button').forEach(x => x.classList.toggle('on', x === b)); save({ theme: b.dataset.v }); });
   $$('#palette .pal').forEach(b => b.onclick = async () => { await save({ palette: b.dataset.v, accent_custom: '' }); pageSettings(); });
   $('#acc-custom').onchange = async e => { await save({ accent_custom: e.target.value }); pageSettings(); };
@@ -2163,9 +2197,14 @@ S.listeners.reanalyze = [m => {
 
 // the settings as a side menu: one part at a time
 // Settings: a few groups in the side menu, each opening into the sections it holds
+// the language learnt from changed: new meanings, translations and cards follow it
+function baseChanged() {
+  const name = UI_LANGS.find(([c]) => c === baseLang())[1];
+  toast(tr('From now on, meanings, translations and new cards are in {x}.').replace('{x}', name));
+}
 const SET_GROUPS = [
   ['appearance', 'Appearance', 'palette', ['look', 'lyricslook']],
-  ['lyrics', 'Lyrics & languages', 'translate', ['lyrics', 'sites', 'translations', 'standout', 'dicts']],
+  ['lyrics', 'Lyrics & languages', 'translate', ['languages', 'lyrics', 'sites', 'translations', 'standout', 'dicts']],
   ['media', 'Audio and video', 'mic', ['karaoke', 'video', 'transcription']],
   ['study', 'Study', 'decks', ['review', 'anki']],
   ['app', 'App', 'settings', ['storage', 'backup', 'about']],
@@ -2302,9 +2341,21 @@ async function setupWizard() {
       <div class="tagline">${tr('Lyrics that stick. Learn the words, sing the song.')}</div>
       <p class="muted">Learn Korean, Japanese and Chinese from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
       <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>${nav()}`;
-    if (k === 'levels') box.innerHTML = `<h2>Your level</h2><p class="muted">Stand-out words are picked for your level, so each song suggests words worth learning. You can change it any time.</p>
-      <div class="stack" style="margin-top:14px">${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code]}</span></div></div>
+    if (k === 'levels') {
+      box.innerHTML = `<h2>${tr('Your languages')}</h2><p class="muted">${tr('Pick the languages you\'re learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.')}</p>
+      <div class="setting" style="margin-top:14px"><div><div class="t">${tr('Learning from')}</div><div class="d">${tr('Meanings, translations and cards are written in this language.')}</div></div>
+        <div class="c"><select class="input notr" id="wbase" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${baseLang() === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+      <div class="stack" style="margin-top:6px">${S.boot.languages.map(l => `<div class="setting"><div class="row" style="gap:10px"><input type="checkbox" data-wl="${l.code}" ${learnsSome() && !learnLangs().includes(l.code) ? '' : 'checked'}><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code]}</span></div></div>
         <div class="c"><div class="seg" data-lv="${l.code}">${S.boot.levels.map(([v, label]) => `<button data-v="${v}" class="${(st.level?.[l.code] || 'beginner') === v ? 'on' : ''}">${label.split(' — ')[0]}</button>`).join('')}</div></div></div>`).join('')}</div>${nav()}`;
+      const learnSync = () => {
+        const on = $$('[data-wl]', box).filter(c => c.checked).map(c => c.dataset.wl);
+        $$('[data-wl]', box).forEach(c => { c.closest('.setting').querySelector('.seg').style.visibility = c.checked ? '' : 'hidden'; });
+        if (on.length) save({ learn_langs: on.length === allLangs().length ? [] : on });
+      };
+      $$('[data-wl]', box).forEach(c => c.onchange = () => { if (!$$('[data-wl]', box).some(x => x.checked)) c.checked = true; learnSync(); });
+      $('#wbase', box).onchange = e => save({ base_lang: e.target.value === st.ui_lang ? '' : e.target.value });
+      learnSync();
+    }
     if (k === 'model') {
       const ms = await api('model_status');
       box.innerHTML = `<h2>Speech model</h2><p class="muted">It writes down the lyrics of each song, on your computer. It downloads once; until then the first song takes longer.</p>

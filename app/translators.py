@@ -6,7 +6,8 @@ import time
 import urllib.error
 import urllib.request
 
-LANG_NAMES = {"ko": "Korean", "ja": "Japanese", "zh": "Chinese", "en": "English", "fr": "French"}
+LANG_NAMES = {"ko": "Korean", "ja": "Japanese", "zh": "Chinese", "en": "English", "fr": "French", "es": "Spanish",
+              "zh-Hans": "Simplified Chinese", "zh-Hant": "Traditional Chinese"}
 MS_SOURCE = {"ko": "ko", "ja": "ja", "zh": "zh-Hans", "en": "en"}
 
 

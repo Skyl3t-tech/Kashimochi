@@ -1362,5 +1362,16 @@
  "Text": "글자",
  "Natural guide voice in other keys": "다른 키에서도 자연스러운 가이드 보컬",
  "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "키를 바꾸면 노래 음성 모델이 가이드 보컬을 다시 불러, 빨리 감거나 느리게 튼 테이프가 아니라 가수처럼 들립니다. 키는 바로 바뀌고, 자연스러운 목소리는 조금 뒤에 바뀝니다(약 53MB 모델, 처음 한 번 다운로드).",
- "The singing voice model is ready.": "노래 음성 모델이 준비되었습니다."
+ "The singing voice model is ready.": "노래 음성 모델이 준비되었습니다.",
+ "Your languages": "내 언어",
+ "Learning from": "배우는 기준 언어",
+ "Meanings, translations and new cards are written in this language. It starts as the app language; changing it here leaves the app language as it is.": "뜻, 번역, 새 카드가 이 언어로 쓰입니다. 처음에는 앱 언어와 같고, 여기서 바꿔도 앱 언어는 그대로입니다.",
+ "I'm learning": "배우는 언어",
+ "Home, the Library and new songs start with these languages; the others stay one click away.": "홈, 라이브러리, 새 노래는 이 언어들로 시작하고, 다른 언어도 한 번 클릭으로 볼 수 있습니다.",
+ "Keep at least one language.": "언어를 하나 이상 남겨 두세요.",
+ "The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.": "배우는 기준 언어입니다(설정 › 내 언어). 각 노래의 번역 버튼으로 영어로도 바꿀 수 있습니다.",
+ "From now on, meanings, translations and new cards are in {x}.": "이제부터 뜻, 번역, 새 카드는 {x}로 표시됩니다.",
+ "Pick the languages you're learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.": "배우는 언어와 각 언어의 수준을 고르세요. 눈에 띄는 단어는 그 수준에 맞춰 골라집니다. 설정에서 언제든 바꿀 수 있습니다.",
+ "Meanings, translations and cards are written in this language.": "뜻, 번역, 카드가 이 언어로 쓰입니다.",
+ "My languages": "내 언어"
 }

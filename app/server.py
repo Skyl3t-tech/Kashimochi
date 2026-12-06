@@ -32,6 +32,7 @@ import ollama_engine as oe
 import lyrics as lyr
 import media
 import scoring
+import bases
 import srs
 import video as vid
 from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
@@ -3449,8 +3450,11 @@ class Api:
         self.events.emit("decks")
         return True
 
-    def _review_where(self, deck_id=None, group=None):
+    def _review_where(self, deck_id=None, group=None, lang=None):
         where, args = ("AND n.deck_id = ?", [deck_id]) if deck_id else ("", [])
+        if lang:
+            where += " AND n.lang = ?"
+            args.append(lang)
         if group == "sentences":
             where += " AND n.kind = 'sentence'"
         elif group in WORD_GROUPS:
@@ -3463,17 +3467,17 @@ class Api:
             args += known
         return where, args
 
-    def review_groups(self, deck_id=None):
+    def review_groups(self, deck_id=None, lang=None):
         """How many cards are waiting today in each kind of word (for the Review filters)."""
         out = {}
         for g in [*WORD_GROUPS, "other", "sentences"]:
-            c = self.queue_counts(deck_id, g)
+            c = self.queue_counts(deck_id, g, lang)
             out[g] = c["due"] + c["new"]
         return out
 
-    def queue_counts(self, deck_id=None, group=None):
+    def queue_counts(self, deck_id=None, group=None, lang=None):
         now = srs.iso(srs.now())
-        where, args = self._review_where(deck_id, group)
+        where, args = self._review_where(deck_id, group, lang)
         args = tuple(args)
         due = self.store.one(f"SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') "
                              f"AND c.reps > 0 AND c.due <= ? {where}", (now, *args))["n"]
@@ -3482,16 +3486,16 @@ class Api:
                              f"AND c.reps = 0 {where}", args)["n"]
         return {"due": due, "new": min(new, new_left), "new_total": new}
 
-    def review_next(self, deck_id=None, skip=None, group=None):
+    def review_next(self, deck_id=None, skip=None, group=None, lang=None):
         now = srs.iso(srs.now())
-        where, args = self._review_where(deck_id, group)
+        where, args = self._review_where(deck_id, group, lang)
         skip_sql = f"AND c.id NOT IN ({','.join('?' * len(skip))})" if skip else ""
         skip_args = list(skip or [])
         cands = self.store.q(f"SELECT c.*, n.lang || ':' || n.lemma wkey FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps > 0 "
                              f"AND c.due <= ? {where} {skip_sql} ORDER BY c.due LIMIT 8", (now, *args, *skip_args))
         last = getattr(self, "_last_lemma", None)
         card = next((x for x in cands if x["wkey"] != last), cands[0] if cands else None)
-        counts = self.queue_counts(deck_id, group)
+        counts = self.queue_counts(deck_id, group, lang)
         if not card and counts["new"] > 0:
             # new cards: one word at a time, in the order they were added (recognition before cloze)
             order = "CASE c.kind WHEN 'recognition' THEN 0 WHEN 'listening' THEN 1 WHEN 'cloze' THEN 2 ELSE 3 END"
@@ -4242,13 +4246,20 @@ class Api:
         if self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (s["id"],)):
             lab = self.store.one("SELECT label FROM translations WHERE song_id = ?", (s["id"],))["label"]
             opts.append({"id": "subs", "label": lab})
-        st = self.settings
-        for code, name in DEEPL_TARGETS.items():
-            opts.append({"id": f"deepl:{code}", "label": f"DeepL → {name}", "needs_key": not st.get("deepl_key")})
-        for code, name in (("en", "English"), ("fr", "French")):
-            opts.append({"id": f"ms:{code}", "label": f"Microsoft → {name}", "needs_key": not st.get("ms_key")})
-        for code, name in (("en", "English"), ("fr", "French")):
-            opts.append({"id": f"llm:{code}", "label": f"Local AI ({st.get('llm_model') or 'qwen3:8b'}) → {name}"})
+        st, base = self.settings, bases.base_of(self.settings)
+        # into the language learnt from, and English; plus the one picked for this song if it's another
+        targets = ([base] if bases.SAME.get(base) != s.get("lang") else []) + (["en"] if base != "en" else [])
+        cur = bases.target_code(s.get("tr_choice"))
+        if cur and cur not in targets:
+            targets.append(cur)
+        for t in targets:
+            codes = [bases.DEEPL[t]] + (["EN-GB"] if t == "en" else [])
+            for code in codes:
+                opts.append({"id": f"deepl:{code}", "label": f"DeepL → {DEEPL_TARGETS[code]}", "needs_key": not st.get("deepl_key")})
+        for t in targets:
+            opts.append({"id": f"ms:{t}", "label": f"Microsoft → {bases.BASES[t]}", "needs_key": not st.get("ms_key")})
+        for t in targets:
+            opts.append({"id": f"llm:{t}", "label": f"Local AI ({st.get('llm_model') or 'qwen3:8b'}) → {bases.BASES[t]}"})
         opts.append({"id": "off", "label": "No translation"})
         return opts
 
@@ -4264,17 +4275,17 @@ class Api:
         if choice.startswith("deepl:"):
             return f"DeepL → {DEEPL_TARGETS.get(choice[6:], choice[6:])}"
         p, _, t = choice.partition(":")
-        name = {"en": "English", "fr": "French"}.get(t, t)
+        name = bases.BASES.get(t, t)
         if p == "llm":
             return f"Local AI → {name}"
         return f"{self.PROVIDERS.get(p, p)} → {name}"
 
     def _default_target(self):
-        prov = self.settings.get("tr_default") or "deepl"
-        t = self.settings.get("deepl_target") or "EN-US"
+        prov, base = self.settings.get("tr_default") or "deepl", bases.base_of(self.settings)
         if prov == "deepl":
-            return f"deepl:{t}"
-        return f"{prov}:{'fr' if t == 'FR' else 'en'}"
+            uk = base == "en" and self.settings.get("deepl_target") == "EN-GB"
+            return f"deepl:{'EN-GB' if uk else bases.DEEPL[base]}"
+        return f"{prov}:{base}"
 
     def _default_choice(self, s):
         if self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (s["id"],)):
@@ -4442,6 +4453,8 @@ class Api:
             return
         s = self.store.song(sid)
         if not s or self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (sid,)):
+            return
+        if bases.SAME.get(bases.base_of(st)) == s.get("lang"):  # already in the language learnt from
             return
         choice = self._default_target()
         try:
