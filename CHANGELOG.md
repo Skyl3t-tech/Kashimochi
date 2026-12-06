@@ -2,7 +2,7 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
-## Next version (not released yet)
+## 1.6.0
 
 **A mochi look**
 - The whole app is softer, rounder and brighter, with a rounded font (M PLUS Rounded 1c) and squishy buttons; a little mochi keeps you company on empty pages.
