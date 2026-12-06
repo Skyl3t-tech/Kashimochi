@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-vs, seed, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+vs, seed, out = (Path(a).resolve() for a in sys.argv[1:4])
 out.mkdir(parents=True, exist_ok=True)
 
 
