@@ -983,3 +983,7 @@ body.studio-full .st-heads { width: 380px; }
 #vsub.kara .vsub-line { position: relative; }
 .kdot { position: absolute; width: .3em; height: .3em; margin: -.42em 0 0 -.15em; border-radius: 50%; pointer-events: none;
   background: var(--k-fill, #ffd84d); box-shadow: 0 0 0 calc(.05em * var(--k-ol, 1)) var(--k-edge, #1b2a6b); transform: translateY(calc(var(--hop, 0) * -.45em)); transition: opacity .2s; }
+
+.vlook-pop .lk-profs { display: flex; flex-wrap: wrap; gap: 6px; }
+.vlook-pop .lk-profs .chip { padding: 4px 10px; font-size: 12.5px; }
+#vv, #vbox .sing-bg { transition: filter .25s; }

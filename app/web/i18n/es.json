@@ -1290,5 +1290,15 @@
  "Shadow": "Sombra",
  "Sizes": "Tamaños",
  "How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu": "Cómo se iluminan las palabras al cantarse: se llena su contorno (como en los karaokes), se llenan las palabras, se ilumina cada palabra entera o un punto rebota sobre ellas. También en el menú de letra de la pantalla de canto",
- "Lyrics: what's shown, style, sizes, position and sync": "Letra: qué se muestra, estilo, tamaños, posición y sincronización"
+ "Lyrics: what's shown, style, sizes, position and sync": "Letra: qué se muestra, estilo, tamaños, posición y sincronización",
+ "Looks": "Estilos",
+ "Right-click to delete": "Clic derecho para borrar",
+ "Save this look": "Guardar este estilo",
+ "Sing-along": "Cantar",
+ "Look: {n}": "Estilo: {n}",
+ "What's shown, the karaoke style, sizes, position, background and colours, under a name. The same name replaces it.": "Lo que se muestra, el estilo karaoke, los tamaños, la posición, el fondo y los colores, con un nombre. El mismo nombre lo reemplaza.",
+ "Name, e.g. Practice": "Nombre, p. ej. Práctica",
+ "Delete “{n}”": "Borrar «{n}»",
+ "Dim the video": "Oscurecer el vídeo",
+ "The speed its songs and clips start at": "La velocidad a la que empiezan sus canciones y clips"
 }

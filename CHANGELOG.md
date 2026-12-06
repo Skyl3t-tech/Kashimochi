@@ -9,6 +9,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Karaoke styles**: outline fills, words fill, and two new ones: **whole word** (each word lights up as it starts) and **bouncing dot** (a dot hops over the syllables, waiting on the next one in pauses).
 - **Outline** and **shadow** strength.
 - **Sizes** of their own for the lyrics, the furigana or pinyin, the romanization and the translation.
+- **Dim the video**, so the lyrics stand out.
+- **Looks**: save the whole look of the lyrics under a name and switch in one click. "Study" (everything shown, the video dimmed) and "Sing-along" (lyrics and furigana, outlined words) are there to start with; change them, add your own, right-click to delete.
+
+**Speed per language** (Settings › Lyrics): songs and clips in a language start at the speed you set for it (95 % to 70 %, keeping the key).
 
 ## 1.6.0
 

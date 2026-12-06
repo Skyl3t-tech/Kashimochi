@@ -1290,5 +1290,15 @@
  "Shadow": "阴影",
  "Sizes": "大小",
  "How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu": "演唱时歌词的亮起方式：描边填色（像KTV一样）、文字填色、整词亮起，或有一个点在上面跳动。也可在演唱画面的歌词菜单中设置",
- "Lyrics: what's shown, style, sizes, position and sync": "歌词：显示内容、样式、大小、位置和同步"
+ "Lyrics: what's shown, style, sizes, position and sync": "歌词：显示内容、样式、大小、位置和同步",
+ "Looks": "样式",
+ "Right-click to delete": "右键删除",
+ "Save this look": "保存此样式",
+ "Sing-along": "跟唱",
+ "Look: {n}": "样式：{n}",
+ "What's shown, the karaoke style, sizes, position, background and colours, under a name. The same name replaces it.": "以一个名称保存显示内容、卡拉OK样式、大小、位置、背景和颜色。同名会被替换。",
+ "Name, e.g. Practice": "名称，例如：练习",
+ "Delete “{n}”": "删除“{n}”",
+ "Dim the video": "调暗视频",
+ "The speed its songs and clips start at": "该语言歌曲和片段的起始速度"
 }

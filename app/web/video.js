@@ -408,7 +408,7 @@ function setupVideo(d) {
   // a song's clock is its sound (#player), its video follows; a clip plays from its own video
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
   const scroll = () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
-  if (isClip(d)) { player().pause(); resumeAt(vv, d, scroll); }
+  if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
   else if (!loadSong(d, scroll)) { vv.currentTime = player().currentTime || 0; setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
   vv.onclick = () => pp.click();
@@ -433,6 +433,7 @@ function setupVideo(d) {
   };
   seek.oninput = () => { v.currentTime = seek.value / 1000 * (v.duration || d.song.duration); S.vid.stopAt = null; };
   const speeds = [1, 0.85, 0.7];
+  $('#v-speed').textContent = v.playbackRate + '×';
   $('#v-speed').onclick = () => { const i = (speeds.indexOf(v.playbackRate) + 1) % speeds.length; v.playbackRate = speeds[i]; $('#v-speed').textContent = speeds[i] + '×'; };
   const step = dir => {
     const { idx } = lineAt(v.currentTime);
@@ -606,6 +607,45 @@ function applySubLook() {
   [['--rt-scale', 'sub_rt'], ['--ro-scale', 'sub_ro'], ['--tr-scale', 'sub_tr'], ['--k-ol', 'kara_outline'], ['--k-sh', 'kara_shadow']]
     .forEach(([v, k]) => box.style.setProperty(v, st[k] ?? 1));
   box.classList.toggle('no-ruby', !rdg(S.song?.song?.lang, 'ruby'));
+  const dim = +st.video_dim || 0;
+  $$('#vv, #vbox .sing-bg').forEach(v => v.style.filter = dim ? `brightness(${(1 - dim).toFixed(2)})` : '');
+}
+// look profiles: the whole look of the lyrics saved under a name ("Study", "Sing-along"…), applied in one click
+const LOOK_KEYS = ['readings', 'sing_lyrics', 'sing_tr', 'show_translation', 'kara_style', 'kara_outline', 'kara_shadow', 'sub_scale', 'sub_rt',
+  'sub_ro', 'sub_tr', 'sub_pos', 'sub_xy', 'sub_bg', 'video_dim', 'kara_fill', 'kara_rest', 'kara_edge', 'kara_font'];
+function lookNow() { const st = S.boot.settings, o = {}; LOOK_KEYS.forEach(k => { if (st[k] !== undefined) o[k] = st[k]; }); return JSON.parse(JSON.stringify(o)); }
+function lookProfiles() {
+  const saved = S.boot.settings.look_profiles;
+  if (Array.isArray(saved)) return saved;
+  const all = (ruby, ro) => Object.fromEntries(S.boot.languages.map(l => [l.code, { ruby, ro }]));
+  return [  // the two to start with, made from the current look; they can be changed or deleted
+    { name: tr('Study'), v: { ...lookNow(), readings: all(true, true), sing_lyrics: true, sing_tr: true, show_translation: true, kara_style: 'fill', sub_bg: 0.62, video_dim: 0.35 } },
+    { name: tr('Sing-along'), v: { ...lookNow(), readings: all(true, false), sing_lyrics: true, sing_tr: false, kara_style: 'outline', sub_bg: 0, video_dim: 0 } },
+  ];
+}
+const sameLook = (a, b) => LOOK_KEYS.every(k => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
+function useLook(p) {
+  saveSubLook(JSON.parse(JSON.stringify(p.v)));
+  applyTheme(); S.vid.ka = undefined; highlightVideoLine(true); lookPop(true);
+  toast(tr('Look: {n}').replace('{n}', p.name));
+}
+function saveLookAs() {
+  const list = lookProfiles();
+  const sh = sheet(`<h2>${tr('Save this look')}</h2><p class="muted">${tr("What's shown, the karaoke style, sizes, position, background and colours, under a name. The same name replaces it.")}</p>
+    <div class="field" style="margin-top:12px"><input class="input" id="lk-name" maxlength="30" placeholder="${tr('Name, e.g. Practice')}"></div>
+    <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="lk-ok">${tr('Save')}</button></div>`);
+  const inp = $('#lk-name', sh.el); inp.focus();
+  const ok = async () => {
+    const name = inp.value.trim(); if (!name) return;
+    const next = list.filter(p => p.name.toLowerCase() !== name.toLowerCase()).concat({ name, v: lookNow() });
+    S.boot.settings = await api('settings_update', { values: { look_profiles: next } });
+    sh.close(); toast(tr('Saved.')); lookPop(true);
+  };
+  $('#lk-ok', sh.el).onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+}
+async function dropLook(name) {
+  S.boot.settings = await api('settings_update', { values: { look_profiles: lookProfiles().filter(p => p.name !== name) } });
+  lookPop(true);
 }
 let subLookT;
 function saveSubLook(v) {
@@ -655,7 +695,10 @@ function lookPop(refresh) {
   const sl = (k, label, v, min, max) => `<div class="lk-sl"><span>${tr(label)}</span><span class="mono faint" data-slv="${k}">${pct(v)}%</span></div><input type="range" data-sl="${k}" min="${min}" max="${max}" step="5" value="${pct(v)}">`;
   const pop = document.createElement('div');
   pop.className = 'vlook-pop look';
-  pop.innerHTML = `${sing ? `<div class="t">${tr("What's shown")}</div>
+  const profs = lookProfiles(), cur = lookNow();
+  pop.innerHTML = `<div class="t">${tr('Looks')}</div>
+    <div class="lk-profs">${profs.map((p, i) => `<button class="chip ${sameLook(cur, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" id="lk-save">+ ${tr('Save this look')}</button></div>
+    ${sing ? `<div class="t lk-h">${tr("What's shown")}</div>
     ${tgl('lyrics', 'Lyrics', st.sing_lyrics !== false)}
     ${hasRuby(lang) ? tgl('ruby', lang === 'zh' ? 'Pinyin' : 'Furigana', rdg(lang, 'ruby')) : ''}
     ${tgl('ro', 'Romanization', rdg(lang, 'ro'))}
@@ -674,6 +717,7 @@ function lookPop(refresh) {
     <div class="t lk-h">${tr('Background')} <span class="mono faint" id="sl-bgv">${bg}%</span></div>
     <input type="range" id="sl-bg" min="0" max="100" step="5" value="${bg}">
     <div class="faint" style="margin-top:4px">${tr('At 0 the words get an outline instead of a box')}</div>
+    ${sl('video_dim', 'Dim the video', st.video_dim ?? 0, 0, 80)}
     ${sing ? `<div class="t lk-h">${tr('Karaoke sync')}</div><div class="row look-sync">${syncCtl(true)}</div>
     <div class="faint" style="margin-top:4px">${tr('Earlier or later, for this song')}</div>` : ''}`;
   $('#v-look').parentElement.appendChild(pop);
@@ -700,6 +744,12 @@ function lookPop(refresh) {
     saveSubLook({ [k]: v });
   });
   $$('#sl-pos button[data-v]', pop).forEach(b => b.onclick = () => { saveSubLook({ sub_pos: b.dataset.v }); lookPop(true); });
+  $$('[data-prof]', pop).forEach(b => {
+    const p = profs[+b.dataset.prof];
+    b.onclick = () => useLook(p);
+    b.oncontextmenu = e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ icon: 'trash', label: tr('Delete “{n}”').replace('{n}', p.name), danger: true, run: () => dropLook(p.name) }]); };
+  });
+  $('#lk-save', pop).onclick = () => saveLookAs();
   $('#sl-bg', pop).oninput = e => { $('#sl-bgv').textContent = e.target.value + '%'; fillRange(e.target); saveSubLook({ sub_bg: +e.target.value / 100 }); };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }

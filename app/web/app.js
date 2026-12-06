@@ -23,6 +23,9 @@ const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese' };
 function rdg(lang, k) { const st = S.boot.settings, r = st.readings?.[lang]; return r && r[k] != null ? !!r[k] : !!(k === 'ruby' ? st.show_readings : st.show_romanization); }
 async function setRdg(lang, k, v) { const all = { ...(S.boot.settings.readings || {}) }; all[lang] = { ...(all[lang] || {}), [k]: v }; S.boot.settings = await api('settings_update', { values: { readings: all } }); }
 const hasRuby = lang => lang === 'ja' || lang === 'zh';
+// the speed songs and clips of a language start at (Settings › Lyrics), to follow them more easily
+const langSpeed = lang => +(S.boot?.settings.lang_speed?.[lang]) || 1;
+const SPEEDS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
 const rubyGlyph = lang => lang === 'zh' ? '<span style="font-weight:700;font-size:12px">pīn</span>' : '<span style="font-weight:700;font-size:13px" lang="ja">あ</span>';
 function segsHtml(l, lang) {
   const kt = (S.boot.settings.karaoke || S.song?.karaoke_view) && l.kt;
@@ -632,7 +635,7 @@ function loadSong(d, scrollFn) {
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   p._want = t == null ? null : { t, playing };
   if (voice) vo.src = media(voice); else { vo.pause(); vo.removeAttribute('src'); vo.load(); }
-  if (t == null) { p.playbackRate = 1; resumeAt(p, d, scrollFn); }
+  if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
     p._want = null; p.currentTime = t; if (playing) p.play().catch(() => { });
@@ -1752,7 +1755,8 @@ async function pageSettings() {
     <div class="card">
       ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code] || l.name}</span></div><div class="d">${hasRuby(l.code) ? (l.code === 'zh' ? 'Pinyin' : 'Furigana') + ' above the words, and ' : ''}${{ ko: 'Revised Romanization', ja: 'rōmaji', zh: 'pinyin' }[l.code] || 'romanization'} under each line. The buttons by the player change them too.</div></div>
         <div class="c">${hasRuby(l.code) ? `<label class="row faint" style="gap:8px">${l.code === 'zh' ? 'Pinyin' : 'Furigana'} <label class="switch"><input type="checkbox" data-rdg="${l.code}:ruby" ${rdg(l.code, 'ruby') ? 'checked' : ''}><span></span></label></label>` : ''}
-        <label class="row faint" style="gap:8px;margin-left:14px">Romanization <label class="switch"><input type="checkbox" data-rdg="${l.code}:ro" ${rdg(l.code, 'ro') ? 'checked' : ''}><span></span></label></label></div></div>`).join('')}
+        <label class="row faint" style="gap:8px;margin-left:14px">Romanization <label class="switch"><input type="checkbox" data-rdg="${l.code}:ro" ${rdg(l.code, 'ro') ? 'checked' : ''}><span></span></label></label>
+        <label class="row faint" style="gap:8px;margin-left:14px" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
       <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
       <div class="setting"><div><div class="t">Look for synced lyrics on LRCLIB</div><div class="d">After a transcription, tell me when LRCLIB has the song's lyrics</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
     </div>
@@ -1899,6 +1903,7 @@ async function pageSettings() {
   $('#site-add').onclick = () => siteSheet();
   $('#site-reset').onclick = async () => { S.boot.settings = await api('settings_update', { values: { lyric_sites: null } }); drawSites(); };
   $$('[data-rdg]').forEach(i => i.onchange = () => { const [l, k] = i.dataset.rdg.split(':'); setRdg(l, k, i.checked); });
+  $$('[data-lspeed]').forEach(i => i.onchange = async () => { S.boot.settings = await api('settings_update', { values: { lang_speed: { ...(S.boot.settings.lang_speed || {}), [i.dataset.lspeed]: +i.value } } }); });
   const slider = (id, out, key, f = x => +x, label = x => x) => { $(id).oninput = e => $(out).textContent = label(e.target.value); $(id).onchange = e => save({ [key]: f(e.target.value) }); };
   slider('#fs', '#fsv', 'font_size', x => +x, x => x + '%');
   slider('#picks', '#pv', 'picks');

@@ -1290,5 +1290,15 @@
  "Shadow": "影",
  "Sizes": "サイズ",
  "How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu": "歌われるときの単語の光り方：縁取りが塗られる（カラオケ店のように）、文字が塗られる、単語ごとに光る、または点が上を跳ねる。歌唱画面の歌詞メニューにもあります",
- "Lyrics: what's shown, style, sizes, position and sync": "歌詞：表示項目、スタイル、サイズ、位置、同期"
+ "Lyrics: what's shown, style, sizes, position and sync": "歌詞：表示項目、スタイル、サイズ、位置、同期",
+ "Looks": "スタイル",
+ "Right-click to delete": "右クリックで削除",
+ "Save this look": "このスタイルを保存",
+ "Sing-along": "歌う",
+ "Look: {n}": "スタイル：{n}",
+ "What's shown, the karaoke style, sizes, position, background and colours, under a name. The same name replaces it.": "表示項目、カラオケのスタイル、サイズ、位置、背景、色を名前を付けて保存します。同じ名前なら置き換えます。",
+ "Name, e.g. Practice": "名前（例：練習）",
+ "Delete “{n}”": "「{n}」を削除",
+ "Dim the video": "動画を暗くする",
+ "The speed its songs and clips start at": "この言語の曲とクリップの再生速度"
 }
