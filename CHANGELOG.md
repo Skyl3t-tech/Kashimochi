@@ -17,6 +17,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Notes and scoring**: the melody shows as notes; score a take to see your voice over it and how many notes you hit.
 
 **Singing screen**
+- At the start of a song the lyrics no longer flash up and fade away: they come in shortly before the first line is sung.
 - Everything about recording is in one menu next to the microphone: record a take, pitch lane, hear yourself, takes and Studio. It turns red while recording.
 - **Speed** (in the Mix menu): slow a song down to practise without changing its key. Takes are recorded at normal speed.
 

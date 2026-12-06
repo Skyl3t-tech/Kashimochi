@@ -186,7 +186,7 @@ async function pageSing({ id, practice }) {
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
         ${d.video ? `<video id="vv" src="${media(d.video)}" preload="auto" muted></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
-        <div class="vsub kara ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}"></div>
+        <div class="vsub kara away ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}"></div>
         <div class="sing-title" id="s-title" hidden><div class="t">${nmH(s)}</div><div class="a">${nmH(s, 'artist')}</div>${titleNext()}</div>
         <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
         <div class="sing-break" id="s-break" hidden><span class="faint">${icon('music', 16)}</span><div class="bar"><i></i></div><span class="mono" id="s-break-t"></span></div>
@@ -281,7 +281,8 @@ function singGaps() {
   const timed = S.song.lines.filter(l => l.start != null).sort((x, y) => x.start - y.start);
   const gaps = [];
   let prev = 0;
-  timed.forEach((l, i) => { if (l.start - prev >= SING_GAP) gaps.push({ from: prev, to: l.start, intro: i === 0 }); prev = Math.max(prev, l.end ?? l.start); });
+  // before the first line there's always a gap (however short): the lyrics only come in as the singing nears
+  timed.forEach((l, i) => { if (i === 0 ? l.start > 0.2 : l.start - prev >= SING_GAP) gaps.push({ from: i === 0 ? -1 : prev, to: l.start, intro: i === 0 }); prev = Math.max(prev, l.end ?? l.start); });
   const outro = S.song.song.outro;  // set in the Studio: the song's end starts there
   return { gaps, first: timed[0]?.start ?? 0, last: outro != null ? Math.max(0, outro - 1) : Math.max(0, ...timed.map(l => l.end ?? l.start)) };
 }
@@ -289,7 +290,7 @@ function singLoop() {
   requestAnimationFrame(singLoop);
   if (S.page !== 'sing' || !S.song?.lines || !$('#s-count')) return;
   const sg = S.sing ||= {};
-  if (sg.song !== S.song.song.id) Object.assign(sg, { song: S.song.song.id, noNext: false, endedAt: 0 }, singGaps());
+  if (sg.song !== S.song.song.id) Object.assign(sg, { song: S.song.song.id, noNext: false, endedAt: 0, ready: false }, singGaps());
   const p = player(), t = p.currentTime - (S.song.song.sync || 0);
   const gap = sg.gaps.find(g => t >= g.from - 0.05 && t < g.to);
   // title card: the first seconds, gone before the singing starts
@@ -300,7 +301,9 @@ function singLoop() {
   // the lyrics come in 5 seconds before the singing (at the start, and after a long break)
   // …and go away after the last line, in the outro
   const outro = sg.last > 0 && t > sg.last + 1.5;
-  $('#vsub')?.classList.toggle('away', !!(gap && left > 5) || outro);
+  const lead = gap?.intro ? Math.min(3, Math.max(0, gap.to - 0.5)) : 5;  // the first line shows 3 s before it's sung
+  $('#vsub')?.classList.toggle('away', !!(gap && left > lead) || outro || !sg.ready);
+  sg.ready = true;
   const count = $('#s-count');
   count.hidden = !(gap && left <= 3 && left > 0);
   if (!count.hidden) {
