@@ -157,6 +157,7 @@ async function pageStudio({ id }) {
   $('#st-sec-add').onclick = e => menu(e.currentTarget, SECTION_NAMES.map(n => ({ label: tr(n), run: () => { snapshot(); addSection(tr(n)); } }))
     .concat(['-', { label: tr('Other name…'), icon: 'edit', run: async () => { const n = await askText(tr('Section name'), ''); if (n) { snapshot(); addSection(n); } } }]));
   $('#st-outro').onclick = () => { snapshot(); ST.meta.outro = snapBeat(ST.t); saveMeta({ outro: ST.meta.outro }); drawStudio(); toast(tr('The outro starts here.')); };
+  $('#st-scroll').addEventListener('scroll', () => { if (ST.waveT) return; ST.waveT = requestAnimationFrame(() => { ST.waveT = null; refreshWaves(); }); });
   $('#st-scroll').addEventListener('wheel', e => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
@@ -716,20 +717,28 @@ function notesSvg(W) {
 // The wave is drawn in tiles of at most 4000 pixels: one canvas as wide as a long clip zoomed in would be past what
 // a browser can draw (it would come out blank)
 const PEAK = 0.005, TILE = 4000;
-function drawWave(cv) {
+// Only the tiles near what's on screen are drawn (more are added as the timeline scrolls, far ones dropped): a long
+// song zoomed in would otherwise make dozens of large images for every track, every time something changes.
+function drawWave(cv, keep) {
   const k = cv.dataset.k, pk = ST.peaks[k]; if (!pk) return;
   const i = cv.dataset.i != null ? +cv.dataset.i : null, l = i != null ? ST.proj.layers[i] : null;
   const ts = l ? (l.trim_start || 0) : 0, te = l ? (l.trim_end ?? ST.bufs[k].duration) : ST.bufs[k].duration;
   const lk = k === 'music' || k === 'singer' ? k : l?.lane;
   const w = Math.max(1, Math.round((te - ts) * ST.pps)), h = Math.max(10, laneH(lk) - 12), dpr = window.devicePixelRatio || 1;
-  const box = cv.parentElement;
+  const box = cv.parentElement, sc = $('#st-scroll');
   cv.width = 1; cv.height = 1; cv.style.display = 'none';
-  $$('canvas.wt', box).forEach(x => x.remove());
+  const sig = [w, h, ts, ST.pps, l?.fade_in, l?.fade_out, dpr].join('|');
+  if (!keep || box.dataset.sig !== sig) { $$('canvas.wt', box).forEach(x => x.remove()); box.dataset.sig = sig; }
+  const left = box.offsetLeft, view0 = (sc ? sc.scrollLeft : 0) - left, view1 = view0 + (sc ? sc.clientWidth : 1600);
+  const near0 = view0 - TILE, near1 = view1 + TILE;
+  $$('canvas.wt', box).forEach(x => { const x0 = +x.dataset.x0; if (x0 + TILE < near0 - 2 * TILE || x0 > near1 + 2 * TILE) x.remove(); });
+  const have = new Set($$('canvas.wt', box).map(x => +x.dataset.x0));
   const color = getComputedStyle(box).color, len = te - ts;
   const fi = l ? Math.min(len, l.fade_in || 0) : 0, fo = l ? Math.min(len, l.fade_out || 0) : 0;
-  for (let x0 = 0; x0 < w; x0 += TILE) {
+  for (let x0 = Math.max(0, Math.floor(near0 / TILE) * TILE); x0 < Math.min(w, near1); x0 += TILE) {
+    if (have.has(x0)) continue;
     const tw = Math.min(TILE, w - x0), t = document.createElement('canvas');
-    t.className = 'wt'; t.width = tw * dpr; t.height = h * dpr;
+    t.className = 'wt'; t.dataset.x0 = x0; t.width = tw * dpr; t.height = h * dpr;
     Object.assign(t.style, { left: x0 + 'px', width: tw + 'px', height: h + 'px' });
     box.insertBefore(t, cv);
     const c = t.getContext('2d'); c.scale(dpr, dpr); c.fillStyle = color;
@@ -747,6 +756,15 @@ function drawWave(cv) {
       c.stroke();
     }
   }
+}
+function refreshWaves() { $$('#st-canvas canvas[data-k]').forEach(cv => drawWave(cv, true)); }
+// only the melody's row, after a change to the notes (not the whole timeline)
+function drawMelody() {
+  const lane = $('#st-canvas .st-noteslane'), head = $('#st-heads .st-notes-h');
+  if (!lane || !head || Math.round(parseFloat(lane.style.height)) !== Math.round(noteH())) return drawStudio();
+  lane.innerHTML = notesSvg(Math.ceil(ST.dur * ST.pps) + 200);
+  head.outerHTML = notesHead();
+  bindNotes(); bindRowResize();
 }
 function drawHead() {
   const h = $('#st-head'); if (!h) return;
@@ -1320,12 +1338,12 @@ function tidyPop(anchor) {
   const r = anchor.getBoundingClientRect();
   Object.assign(pop.style, { position: 'fixed', left: Math.min(innerWidth - 330, r.left) + 'px', top: (r.bottom + 6) + 'px', bottom: 'auto', transform: 'none', width: '310px', zIndex: 60 });
   $$('input[type=range]', pop).forEach(fillRange);
-  const save = () => { saveMeta({ tidy: ST.meta.tidy }); retidy(); drawStudio(); };
+  const save = () => { saveMeta({ tidy: ST.meta.tidy }); retidy(); drawMelody(); };
   $('#td-s', pop).oninput = e => { fillRange(e.target); $('#td-sv', pop).textContent = e.target.value + '%'; o.strength = +e.target.value / 100; clearTimeout(ST.tdT); ST.tdT = setTimeout(save, 120); };
   $('#td-w', pop).onchange = e => { o.words = e.target.checked; save(); };
   $('#td-k', pop).onchange = e => { o.key = e.target.checked; save(); };
   $('#td-f', pop).onchange = e => { o.flow = e.target.checked; save(); };
-  if ($('#td-apply', pop)) $('#td-apply', pop).onclick = () => { snapshot(); ST.notes = tidyNotes(ST.notes); saveNotes(); drawStudio(); pop.remove(); };
+  if ($('#td-apply', pop)) $('#td-apply', pop).onclick = () => { snapshot(); ST.notes = tidyNotes(ST.notes); saveNotes(); drawMelody(); pop.remove(); };
   pop.onclick = e => e.stopPropagation();
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
@@ -1351,7 +1369,7 @@ function bindNotes() {
   });
   $('#st-mel-reset') && ($('#st-mel-reset').onclick = async () => {
     if (!(await confirmSheet(tr('Go back to the detected melody?'), tr('Your changes to the notes are removed.'), tr('Go back'), true))) return;
-    snapshot(); const r = await api('notes_save', { id: ST.id, notes: null }); ST.rawNotes = r.detected || r.notes; ST.notesEdited = false; retidy(); drawStudio();
+    snapshot(); const r = await api('notes_save', { id: ST.id, notes: null }); ST.rawNotes = r.detected || r.notes; ST.notesEdited = false; retidy(); drawMelody();
   });
   $('#st-midi-rec') && ($('#st-midi-rec').onclick = () => { ST.midiRec = ST.midiRec ? null : {}; drawStudio(); if (ST.midiRec && !ST.midi) toast(tr('No MIDI keyboard found. Plug one in, then turn Edit off and on.')); });
   $$('.st-piano .pk').forEach(k => k.onpointerdown = e => { e.preventDefault(); const v = synthNote(+k.dataset.k); k.classList.add('down'); const up = () => { v.stop(); k.classList.remove('down'); removeEventListener('pointerup', up); }; addEventListener('pointerup', up); });
@@ -1365,7 +1383,7 @@ function bindNotes() {
     const p = pos(e), st = gridStep(p.t), len = st ? Math.max(st, 0.12) : 0.3, s = snap(p.t, 4, e.altKey);
     snapshot(); const n = [s, s + len, p.m]; ST.notes.push(n); ST.notes.sort((a, c) => a[0] - c[0]);
     ST.selNotes = new Set([n]); synthNote(p.m, null, 0.3);
-    saveNotes(); drawStudio();
+    saveNotes(); drawMelody();
   };
   // the pointer shows what a press would do: lengthen (a note's right edge), move (a note), pick or add (the empty roll)
   const cursorAt = e => {
@@ -1429,7 +1447,7 @@ function bindNotes() {
         el.setAttribute('y', (4 + (Hh - Math.max(L, Math.min(Hh, x[2]))) * hRow('row') + 1).toFixed(1));
       }
     };
-    svg.onpointerup = () => { svg.onpointermove = svg.onpointerup = null; if (moved) { ST.notes.sort((a, c) => a[0] - c[0]); saveNotes(); drawStudio(); } };
+    svg.onpointerup = () => { svg.onpointermove = svg.onpointerup = null; if (moved) { ST.notes.sort((a, c) => a[0] - c[0]); saveNotes(); drawMelody(); } };
   };
 }
 // the picked notes, from the keyboard: Delete, arrows (up/down a semitone, Shift an octave; left/right a grid step),
@@ -1437,18 +1455,18 @@ function bindNotes() {
 function notesKey(e) {
   if (!ST.melEdit) return false;
   const k = e.key, mod = e.ctrlKey || e.metaKey, sel = ST.selNotes || new Set();
-  if (mod && k.toLowerCase() === 'a') { ST.selNotes = new Set(ST.notes); drawStudio(); return true; }
+  if (mod && k.toLowerCase() === 'a') { ST.selNotes = new Set(ST.notes); drawMelody(); return true; }
   if (!sel.size) return false;
-  if (k === 'Delete' || k === 'Backspace') { snapshot(); ST.notes = ST.notes.filter(n => !sel.has(n)); ST.selNotes = new Set(); saveNotes(); drawStudio(); return true; }
-  if (k === 'ArrowUp' || k === 'ArrowDown') { snapshot(); const d = (k === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 12 : 1); sel.forEach(n => { n[2] = Math.max(21, Math.min(108, n[2] + d)); }); synthNote([...sel][0][2], null, 0.2); saveNotes(); drawStudio(); return true; }
+  if (k === 'Delete' || k === 'Backspace') { snapshot(); ST.notes = ST.notes.filter(n => !sel.has(n)); ST.selNotes = new Set(); saveNotes(); drawMelody(); return true; }
+  if (k === 'ArrowUp' || k === 'ArrowDown') { snapshot(); const d = (k === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 12 : 1); sel.forEach(n => { n[2] = Math.max(21, Math.min(108, n[2] + d)); }); synthNote([...sel][0][2], null, 0.2); saveNotes(); drawMelody(); return true; }
   if (k === 'ArrowLeft' || k === 'ArrowRight') {
     snapshot(); const d = (k === 'ArrowRight' ? 1 : -1) * (gridStep() || 0.125);
-    sel.forEach(n => { const l = n[1] - n[0]; n[0] = Math.max(0, n[0] + d); n[1] = n[0] + l; }); ST.notes.sort((a, c) => a[0] - c[0]); saveNotes(); drawStudio(); return true;
+    sel.forEach(n => { const l = n[1] - n[0]; n[0] = Math.max(0, n[0] + d); n[1] = n[0] + l; }); ST.notes.sort((a, c) => a[0] - c[0]); saveNotes(); drawMelody(); return true;
   }
   if (mod && k.toLowerCase() === 'd') {
     snapshot(); const a = Math.min(...[...sel].map(n => n[0])), b = Math.max(...[...sel].map(n => n[1]));
     const copies = [...sel].map(n => [n[0] + (b - a), n[1] + (b - a), n[2]]); ST.notes.push(...copies); ST.notes.sort((x, y) => x[0] - y[0]);
-    ST.selNotes = new Set(copies); saveNotes(); drawStudio(); return true;
+    ST.selNotes = new Set(copies); saveNotes(); drawMelody(); return true;
   }
   return false;
 }
@@ -1474,7 +1492,7 @@ async function midiOn() {
             if (!ST.midiRec.snapped) { snapshot(); ST.midiRec.snapped = true; }
             const a = snap(h.t, 4), b = Math.max(a + 0.05, studioNow());
             ST.notes.push([a, b, note]); ST.notes.sort((x, y) => x[0] - y[0]); saveNotes();
-            clearTimeout(ST.midiDraw); ST.midiDraw = setTimeout(drawStudio, 150);
+            clearTimeout(ST.midiDraw); ST.midiDraw = setTimeout(drawMelody, 150);
           }
         }
       });
