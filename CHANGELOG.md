@@ -16,6 +16,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 - **Fix the lyrics' timing**: drag a line or its edges on the grid; double-click to change its words.
 - **Notes and scoring**: the melody shows as notes; score a take to see your voice over it and how many notes you hit.
 
+**Better timing from the start**
+- Each sung syllable now starts on a note of the singer's own melody (heard in the separated voice): on a test, the karaoke fill moved from about 60 ms off to about 15 ms.
+- As soon as a song's karaoke version is made, its tempo, beats, tempo changes and key are worked out too, so the Studio's grid and tidy melody are ready when you open it.
+
 **Singing screen**
 - At the start of a song the lyrics no longer flash up and fade away: they come in shortly before the first line is sung.
 - Everything about recording is in one menu next to the microphone: record a take, pitch lane, hear yourself, takes and Studio. It turns red while recording.
