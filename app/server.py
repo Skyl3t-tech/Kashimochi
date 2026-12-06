@@ -519,6 +519,8 @@ class Api:
 
     def settings_update(self, values):
         out = self.settings.update(values)
+        if "natural_voice" in values and not values["natural_voice"]:
+            threading.Thread(target=self._natural_undo, daemon=True).start()
         if {"base_lang", "learn_langs", "ui_lang"} & set(values):
             self.meanings_get()  # the meaning dictionaries for the language learnt from, in the background
         if "parallel" in values:
@@ -1978,8 +1980,16 @@ class Api:
         m, v = self._natural_mark(sid, semi), KARAOKE_DIR / f"{sid}{self._key_tag(semi)}.voice.m4a"
         return m.exists() and v.exists() and m.stat().st_mtime >= v.stat().st_mtime - 1
 
+    def _natural_undo(self):
+        """With the natural guide voice off, the keys it sang go back to the usual pitch shift (made again when sung)."""
+        if self.settings.get("natural_voice") or not KARAOKE_DIR.exists():
+            return
+        for m in KARAOKE_DIR.glob("*.voice.natural"):
+            m.with_suffix(".m4a").unlink(missing_ok=True)  # <id>.k+N.voice.m4a
+            m.unlink(missing_ok=True)
+
     def _queue_natural(self, sid, semi):
-        if not semi or not self.settings.get("natural_key") or self._natural_ready(sid, semi):
+        if not semi or not self.settings.get("natural_voice") or self._natural_ready(sid, semi):
             return
         with self.key_lock:
             if (sid, semi) in self.nat_q:
@@ -5292,6 +5302,7 @@ def start(port=0, hooks=None, token=None):
     server = LocalServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=api._natural_undo, daemon=True).start()
     t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from
     t.daemon = True
     t.start()

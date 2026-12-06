@@ -15,8 +15,8 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Word meanings in the language you learn from: dictionaries from JMdict and Wiktionary (French, Spanish, Japanese, Korean, Chinese; a few MB, downloaded when you pick the language), and where a word isn't in them, its English meanings translated by your translation service and kept (marked as translated). New cards use them.
 - Changing the language you learn from offers copies of your decks with the meanings in the new language; your decks stay as they are.
 
-**A natural guide voice in any key**
-- Changing the key in Karaoke no longer leaves the guide vocal sounding sped up or slowed down: a singing voice model (OpenVPI's PC-NSF-HiFiGAN, about 53 MB, downloaded the first time) sings it again in the new key, in the singer's own voice. The key still changes at once; the natural voice replaces the quick one a little later, without stopping the song. Settings › Karaoke and microphone › Natural guide voice in other keys.
+**A natural guide voice in any key (experimental, off by default)**
+- Settings › Karaoke and microphone › Natural guide voice in other keys: a singing voice model (OpenVPI's PC-NSF-HiFiGAN, about 53 MB) sings the guide vocal again in the new key instead of the usual pitch shift. It can still sound robotic or jump octaves on some songs, so it's off unless you turn it on.
 
 **The local AI, built in**
 - Translations with the local AI no longer need Ollama installed separately: one button (in the setup, or Settings › Translations) downloads the AI engine (Ollama, about 1.7 GB on Windows) and the translation model into Kashimochi's own folder, in the background while you use the app. It starts when translations need it and stops when Kashimochi closes.

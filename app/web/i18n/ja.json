@@ -1385,5 +1385,6 @@
  "Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.": "今の単語帳はそのまま残ります。コピーは意味が{x}の新しい単語帳になり、復習は最初からになります。",
  "Make copies": "コピーを作る",
  "Copying the decks… You can keep using the app meanwhile.": "単語帳をコピーしています…その間もアプリを使えます。",
- "The copies of your decks are ready.": "単語帳のコピーができました。"
+ "The copies of your decks are ready.": "単語帳のコピーができました。",
+ "Experimental": "試験的"
 }
