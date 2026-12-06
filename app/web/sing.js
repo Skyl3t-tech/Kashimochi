@@ -188,7 +188,7 @@ async function pageSing({ id, practice }) {
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
         ${d.video ? `<video id="vv" src="${media(d.video)}" preload="auto" muted></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
-        <div class="vsub kara away ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}"></div>
+        <div class="vsub kara away ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}"></div>
         <div class="sing-title" id="s-title" hidden><div class="t">${nmH(s)}</div><div class="a">${nmH(s, 'artist')}</div>${titleNext()}</div>
         <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
         <div class="sing-break" id="s-break" hidden><span class="faint">${icon('music', 16)}</span><div class="bar"><i></i></div><span class="mono" id="s-break-t"></span></div>
@@ -208,7 +208,7 @@ async function pageSing({ id, practice }) {
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
           <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
-        <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
+        <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: what's shown, style, sizes, position and sync">${icon('subtitles')}</button></span>
         <span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('loop')}</button></span>
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>

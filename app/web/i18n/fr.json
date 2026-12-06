@@ -1303,5 +1303,12 @@
  "The speed its songs and clips start at": "La vitesse de départ de ses chansons et extraits",
  "Deleting…": "Suppression…",
  "Deleting the deck… You can keep using the app meanwhile.": "Suppression du paquet… Vous pouvez continuer à utiliser l'app en attendant.",
- "“{n}” is deleted.": "« {n} » est supprimé."
+ "“{n}” is deleted.": "« {n} » est supprimé.",
+ "Lyrics look": "Apparence des paroles",
+ "Font": "Police",
+ "Colours": "Couleurs",
+ "The singing screen": "L'écran de chant",
+ "Song pages and clips": "Pages des chansons et extraits",
+ "A sample line, playing as it would in the player.": "Une ligne d'exemple, comme dans le lecteur.",
+ "The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.": "La vitesse de départ de ses chansons et extraits, sans changer la tonalité. Les lectures et la romanisation sont dans l'apparence des paroles, plus bas."
 }

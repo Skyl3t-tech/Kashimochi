@@ -4,13 +4,15 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 ## Next version (not released yet)
 
-**Your lyrics, your way** (singing screen › lyrics button)
+**Your lyrics, your way** (Settings › Lyrics look, or the lyrics button by the player)
+- **Two looks**: one for Study (song pages and clips), one for Karaoke (the singing screen), each set on its own. Settings › Lyrics look shows a sample line playing as it would in the player while you change it, in Korean, Japanese or Chinese; the karaoke font and colours moved there too.
+- In the player's menu, a size shows only for what's on (lyrics, furigana or pinyin, romanization, translation), and all sizes use the same scale.
 - **What's shown**, in one menu: the lyrics, furigana or pinyin, romanization, and now the **translation** under each karaoke line (or only the translation, with the lyrics off).
 - **Karaoke styles**: outline fills, words fill, and two new ones: **whole word** (each word lights up as it starts) and **bouncing dot** (a dot hops over the syllables, waiting on the next one in pauses).
 - **Outline** and **shadow** strength.
 - **Sizes** of their own for the lyrics, the furigana or pinyin, the romanization and the translation.
 - **Dim the video**, so the lyrics stand out.
-- **Looks**: save the whole look of the lyrics under a name and switch in one click. "Study" (everything shown, the video dimmed) and "Sing-along" (lyrics and furigana, outlined words) are there to start with; change them, add your own, right-click to delete.
+- **Saved looks**: save a whole look under a name and switch in one click. "Study" (everything shown, the video dimmed) and "Sing-along" (lyrics and furigana, outlined words) are there to start with; change them, add your own, right-click to delete.
 
 **Speed per language** (Settings › Lyrics): songs and clips in a language start at the speed you set for it (95 % to 70 %, keeping the key).
 

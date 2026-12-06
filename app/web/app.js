@@ -20,8 +20,23 @@ const nmAll = s => [s.title, s.title_native, s.artist, s.artist_native].filter(B
 const LANG_LABEL = { ko: '한국어', ja: '日本語', zh: '中文', auto: 'Auto' };
 const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese' };
 // readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
-function rdg(lang, k) { const st = S.boot.settings, r = st.readings?.[lang]; return r && r[k] != null ? !!r[k] : !!(k === 'ruby' ? st.show_readings : st.show_romanization); }
-async function setRdg(lang, k, v) { const all = { ...(S.boot.settings.readings || {}) }; all[lang] = { ...(all[lang] || {}), [k]: v }; S.boot.settings = await api('settings_update', { values: { readings: all } }); }
+// The lyrics' look, kept apart for Study and Karaoke (Settings › Lyrics look, or the lyrics button by the player):
+// what's shown, karaoke style, sizes, position, background, colours. A look not set yet falls back on the shared settings.
+const LOOK_KEYS = ['readings', 'sing_lyrics', 'sing_tr', 'show_translation', 'kara_style', 'kara_outline', 'kara_shadow', 'sub_scale', 'sub_rt',
+  'sub_ro', 'sub_tr', 'sub_pos', 'sub_xy', 'sub_bg', 'video_dim', 'kara_fill', 'kara_rest', 'kara_edge', 'kara_font'];
+const lookMode = () => S.page === 'sing' ? 'karaoke' : 'study';
+function lk(k, mode = lookMode()) { const st = S.boot.settings, o = st['look_' + mode]; return o && o[k] !== undefined ? o[k] : st[k]; }
+function lookOf(mode = lookMode()) { const o = {}; LOOK_KEYS.forEach(k => { const v = lk(k, mode); if (v !== undefined) o[k] = v; }); return JSON.parse(JSON.stringify(o)); }
+// settings_update values for a change: look keys go into that mode's look, the rest stays shared
+function lookValues(v, mode = lookMode()) {
+  const out = {}, part = {};
+  for (const [k, x] of Object.entries(v)) (LOOK_KEYS.includes(k) ? part : out)[k] = x;
+  if (Object.keys(part).length) out['look_' + mode] = { ...lookOf(mode), ...part };
+  return out;
+}
+// readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
+function rdg(lang, k, mode = lookMode()) { const st = S.boot.settings, r = lk('readings', mode)?.[lang]; return r && r[k] != null ? !!r[k] : !!(k === 'ruby' ? st.show_readings : st.show_romanization); }
+async function setRdg(lang, k, v, mode = lookMode()) { const all = JSON.parse(JSON.stringify(lk('readings', mode) || {})); all[lang] = { ...(all[lang] || {}), [k]: v }; S.boot.settings = await api('settings_update', { values: lookValues({ readings: all }, mode) }); }
 const hasRuby = lang => lang === 'ja' || lang === 'zh';
 // the speed songs and clips of a language start at (Settings › Lyrics), to follow them more easily
 const langSpeed = lang => +(S.boot?.settings.lang_speed?.[lang]) || 1;
@@ -55,11 +70,11 @@ function karaokeLoop() {
     if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
     if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
   }
-  if (document.documentElement.dataset.kstyle === 'dot') kdot(t);
+  if (document.querySelector('[data-kstyle="dot"] #vsub.kara')) kdot(t);
 }
 // Bouncing dot: hops from syllable to syllable over the line being sung, waits on the next one in pauses
 function kdot(t) {
-  const line = document.querySelector('#vsub.kara .kara-row.cur .vsub-line');
+  const line = document.querySelector('[data-kstyle="dot"] #vsub.kara .kara-row.cur .vsub-line');
   if (!line) return;
   let dot = line.querySelector('.kdot');
   if (!dot) { dot = document.createElement('i'); dot.className = 'kdot'; line.appendChild(dot); }
@@ -202,11 +217,11 @@ function applyTheme() {
   document.documentElement.style.setProperty('--round', st.roundness ?? 1.2);
   document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
   document.documentElement.dataset.lfont = st.lyrics_font || 'default';
-  document.documentElement.style.setProperty('--k-fill', st.kara_fill || '#ffd84d');
-  document.documentElement.style.setProperty('--k-rest', st.kara_rest || '#ffffff');
-  document.documentElement.style.setProperty('--k-edge', st.kara_edge || '#1b2a6b');
-  document.documentElement.dataset.kfont = st.kara_font || 'karaoke';
-  document.documentElement.dataset.kstyle = st.kara_style || 'outline';
+  // the karaoke look's colours for everything outside the lyrics box (count-in dots, Studio preview); the lyrics box
+  // itself carries its own look (style, font, colours), so Study and Karaoke can differ
+  document.documentElement.style.setProperty('--k-fill', lk('kara_fill', 'karaoke') || '#ffd84d');
+  document.documentElement.style.setProperty('--k-rest', lk('kara_rest', 'karaoke') || '#ffffff');
+  document.documentElement.style.setProperty('--k-edge', lk('kara_edge', 'karaoke') || '#1b2a6b');
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.boot && applyTheme());
 
@@ -1040,7 +1055,7 @@ function bindTrChip(data) {
       if (o.id.startsWith('llm:')) toast('The local AI is translating. This can take a minute…', '', null, 9000);
       else if (o.id !== 'off' && o.id !== 'subs') toast('Translating…');
       await call('set_translation', { id: data.song.id, choice: o.id });
-      if (o.id !== 'off' && !S.boot.settings.show_translation) S.boot.settings = await api('settings_update', { values: { show_translation: true } });
+      if (o.id !== 'off' && !lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
       pageSong({ id: data.song.id });
     },
   })));
@@ -1756,13 +1771,13 @@ async function pageSettings() {
     </div>
     <div class="section-title">Lyrics</div>
     <div class="card">
-      ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code] || l.name}</span></div><div class="d">${hasRuby(l.code) ? (l.code === 'zh' ? 'Pinyin' : 'Furigana') + ' above the words, and ' : ''}${{ ko: 'Revised Romanization', ja: 'rōmaji', zh: 'pinyin' }[l.code] || 'romanization'} under each line. The buttons by the player change them too.</div></div>
-        <div class="c">${hasRuby(l.code) ? `<label class="row faint" style="gap:8px">${l.code === 'zh' ? 'Pinyin' : 'Furigana'} <label class="switch"><input type="checkbox" data-rdg="${l.code}:ruby" ${rdg(l.code, 'ruby') ? 'checked' : ''}><span></span></label></label>` : ''}
-        <label class="row faint" style="gap:8px;margin-left:14px">Romanization <label class="switch"><input type="checkbox" data-rdg="${l.code}:ro" ${rdg(l.code, 'ro') ? 'checked' : ''}><span></span></label></label>
-        <label class="row faint" style="gap:8px;margin-left:14px" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
+      ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} <span class="faint">${LANG_NAME[l.code] || l.name}</span></div><div class="d">${tr('The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.')}</div></div>
+        <div class="c"><label class="row faint" style="gap:8px;margin-left:14px" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
       <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
       <div class="setting"><div><div class="t">Look for synced lyrics on LRCLIB</div><div class="d">After a transcription, tell me when LRCLIB has the song's lyrics</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
     </div>
+    <div class="section-title">${tr('Lyrics look')}</div>
+    <div class="card" id="look-set"></div>
     <div class="section-title">Lyrics sites</div>
     <div class="card"><div class="muted" style="margin:4px 4px 10px">Searched from a song's Lyrics → Lyrics sites. Sites change their pages and some turn away automatic visits, so switch off the ones that don't work for you, and add the ones you use.</div>
       <div id="sites"></div><div class="row" style="margin-top:12px"><button class="btn tonal" id="site-add">${icon('plus', 18)} Add a site</button><button class="btn" id="site-reset">Restore the suggestions</button></div></div>
@@ -1780,19 +1795,9 @@ async function pageSettings() {
     <div class="card">
       <div class="setting"><div><div class="t">Download songs with their video</div><div class="d">Off: songs are downloaded as sound only (smaller)</div></div><div class="c">${sw('song_video', st.song_video)}</div></div>
       <div class="setting"><div><div class="t">Lyrics font</div><div class="d">${isMac() ? 'For the lyrics on the song page and the video.' : "For the lyrics on the song page and the video. If two styles look the same, add Windows' extra fonts for that language (Windows Settings › Optional features › Japanese, Korean or Chinese Supplemental Fonts)"}</div></div><div class="c"><div class="seg" id="lfont">${LYR_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.lyrics_font || 'default') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Karaoke lyrics font</div><div class="d">For the karaoke lyrics (Karaoke view and the singing screen), apart from the lyrics font above</div></div><div class="c"><div class="seg" id="kfont">${KARA_FONTS.map(([k, l]) => `<button data-v="${k}" class="${(st.kara_font || 'karaoke') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Karaoke lyrics style</div><div class="d">How the words light up as they're sung: their outline fills (as in karaoke boxes), the words fill, each whole word lights up, or a dot bounces over them. Also in the singing screen's lyrics menu</div></div><div class="c"><div class="seg" id="kstyle">${KSTYLES.map(([k, l]) => `<button data-v="${k}" class="${(st.kara_style || 'outline') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Karaoke colours</div><div class="d">The colour that fills as the words are sung, the words' colour before, and their outline</div></div><div class="c kcols">
-        ${KARA_PRESETS.map(c => `<button class="kswatch ${(st.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
-        <label class="kpick" title="Fill colour">Fill <input type="color" id="k-fill" value="${st.kara_fill || '#ffd84d'}"></label>
-        <label class="kpick" title="Colour before it fills">Before <input type="color" id="k-rest" value="${st.kara_rest || '#ffffff'}"></label>
-        <label class="kpick" title="Outline">Outline <input type="color" id="k-edge" value="${st.kara_edge || '#1b2a6b'}"></label>
-        <span class="kprev notr" lang="ja"><span class="ks" style="--p:55%">カラオケ</span></span>
-        <button class="btn small" id="k-reset">Reset</button></div></div>
       <div class="setting"><div><div class="t">Open songs in</div><div class="d">Each song can switch with its Video / Audio button</div></div><div class="c"><div class="seg" id="song-view">${[['video', 'Video'], ['audio', 'Audio']].map(([k, l]) => `<button data-v="${k}" class="${(st.song_view || 'video') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Video quality</div><div class="d">For songs and clips. Higher looks better and takes more space</div></div><div class="c"><div class="seg" id="vq">${[480, 720, 1080].map(q => `<button data-v="${q}" class="${+st.video_quality === q ? 'on' : ''}">${q}p</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Use people-made subtitles when a video has them</div><div class="d">More accurate than writing them down from the sound, and already timed</div></div><div class="c">${sw('prefer_subs', st.prefer_subs)}</div></div>
-      <div class="setting"><div><div class="t">Show English line by line</div><div class="d">When the video comes with English subtitles. Also with T while watching.</div></div><div class="c">${sw('show_translation', st.show_translation)}</div></div>
       <div class="setting"><div><div class="t">Pause after each line</div><div class="d">Also with P while watching</div></div><div class="c">${sw('auto_pause', st.auto_pause)}</div></div>
       <div class="setting"><div><div class="t">Jellyfin</div><div class="d">Your server's address and an API key (Jellyfin Dashboard → API Keys)</div></div>
         <div class="c"><input class="input" id="jf-url" value="${esc(st.jellyfin_url)}" placeholder="http://192.168.1.10:8096" style="width:230px"><input class="input" id="jf-key" value="${esc(st.jellyfin_key)}" placeholder="API key" style="width:200px" type="password"><button class="btn" id="jf-test">Test</button></div></div>
@@ -1886,14 +1891,6 @@ async function pageSettings() {
   $$('[data-s]').forEach(i => i.onchange = () => save({ [i.dataset.s]: i.checked }));
   $('#ui-lang').onchange = async e => { await save({ ui_lang: e.target.value }); location.reload(); };
   $$('#lfont button').forEach(b => b.onclick = async () => { $$('#lfont button').forEach(x => x.classList.toggle('on', x === b)); await save({ lyrics_font: b.dataset.v }); });
-  const kset = async v => { await save(v); const f = S.boot.settings.kara_fill; $$('.kswatch').forEach(x => x.classList.toggle('on', x.dataset.kc === f.toLowerCase())); $('#k-fill').value = f; $('#k-rest').value = S.boot.settings.kara_rest; };
-  $$('.kswatch').forEach(b => b.onclick = () => kset({ kara_fill: b.dataset.kc }));
-  $('#k-fill').onchange = e => kset({ kara_fill: e.target.value });
-  $('#k-rest').onchange = e => kset({ kara_rest: e.target.value });
-  $('#k-edge').onchange = e => kset({ kara_edge: e.target.value });
-  $$('#kfont button').forEach(b => b.onclick = async () => { $$('#kfont button').forEach(x => x.classList.toggle('on', x === b)); await save({ kara_font: b.dataset.v }); });
-  $$('#kstyle button').forEach(b => b.onclick = async () => { $$('#kstyle button').forEach(x => x.classList.toggle('on', x === b)); document.documentElement.dataset.kstyle = b.dataset.v; await save({ kara_style: b.dataset.v }); });
-  $('#k-reset').onclick = () => { kset({ kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b' }); $('#k-edge').value = '#1b2a6b'; };
   drawSites();
   api('ytdlp_version').then(r => { if (r.version && $('#ytv')) $('#ytv').textContent = `Version ${r.version}. Sites change often; if songs stop downloading, update it.`; });
   $('#ytu').onclick = async () => { const b = $('#ytu'); b.disabled = true; b.textContent = 'Updating…'; const r = await call('update_ytdlp'); b.disabled = false; b.innerHTML = `${icon('download', 16)} Update`; if (r) { $('#ytv').textContent = `Version ${r.version}. ${r.message}`; toast(r.message); } };
@@ -1905,7 +1902,7 @@ async function pageSettings() {
   $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };
   $('#site-add').onclick = () => siteSheet();
   $('#site-reset').onclick = async () => { S.boot.settings = await api('settings_update', { values: { lyric_sites: null } }); drawSites(); };
-  $$('[data-rdg]').forEach(i => i.onchange = () => { const [l, k] = i.dataset.rdg.split(':'); setRdg(l, k, i.checked); });
+  lookSettings($('#look-set'));
   $$('[data-lspeed]').forEach(i => i.onchange = async () => { S.boot.settings = await api('settings_update', { values: { lang_speed: { ...(S.boot.settings.lang_speed || {}), [i.dataset.lspeed]: +i.value } } }); });
   const slider = (id, out, key, f = x => +x, label = x => x) => { $(id).oninput = e => $(out).textContent = label(e.target.value); $(id).onchange = e => save({ [key]: f(e.target.value) }); };
   slider('#fs', '#fsv', 'font_size', x => +x, x => x + '%');

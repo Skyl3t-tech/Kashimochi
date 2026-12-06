@@ -1303,5 +1303,12 @@
  "The speed its songs and clips start at": "この言語の曲とクリップの再生速度",
  "Deleting…": "削除中…",
  "Deleting the deck… You can keep using the app meanwhile.": "デッキを削除しています…その間もアプリを使えます。",
- "“{n}” is deleted.": "「{n}」を削除しました。"
+ "“{n}” is deleted.": "「{n}」を削除しました。",
+ "Lyrics look": "歌詞の見た目",
+ "Font": "フォント",
+ "Colours": "色",
+ "The singing screen": "歌唱画面",
+ "Song pages and clips": "曲のページとクリップ",
+ "A sample line, playing as it would in the player.": "プレーヤーでの表示と同じように流れるサンプルの行です。",
+ "The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.": "この言語の曲とクリップの再生速度（キーはそのまま）。読み仮名とローマ字は下の「歌詞の見た目」にあります。"
 }

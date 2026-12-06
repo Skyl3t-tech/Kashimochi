@@ -958,8 +958,8 @@ body.studio-full .st-heads { width: 380px; }
 .vlook-pop .lk-tg { padding: 5px 2px; }
 .vlook-pop .lk-tg.off { opacity: .5; }
 .vlook-pop .lk-note { margin: 0 2px 4px; font-size: 12px; }
-.vlook-pop .lk-sl { display: flex; justify-content: space-between; font-size: 13px; margin-top: 6px; }
-.vlook-pop .lk-ks { flex-wrap: wrap; }
+.lk-sl { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-top: 6px; }
+.lk-ks { flex-wrap: wrap; }
 #vsub rt { font-size: calc(50% * var(--rt-scale, 1)); }
 #vsub .vsub-ro, #vsub.kara .vsub-ro { font-size: calc(15px * var(--ro-scale, 1)); }
 #vsub .vsub-tr { font-size: calc(16px * var(--scale, 1) * var(--tr-scale, 1)); }
@@ -988,3 +988,20 @@ body.studio-full .st-heads { width: 380px; }
 .vlook-pop .lk-profs .chip { padding: 4px 10px; font-size: 12.5px; }
 #vv, #vbox .sing-bg { transition: filter .25s; }
 .deck-del { opacity: .7; cursor: progress; }
+/* Settings › Lyrics look */
+#look-set .lk-top { gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+#look-set .lk-body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 22px; align-items: start; }
+#look-set .lk-prev-col { position: sticky; top: 12px; }
+.lk-frame { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: var(--radius); }
+.look-prev { position: absolute; left: 0; top: 0; width: 800px; height: 450px; transform-origin: 0 0; border-radius: 0; }
+.look-prev .sing-bg { background: linear-gradient(135deg, #6b3fa0, #d94f8a 45%, #f39c5a 75%, #3a7bd5); }
+.look-prev .vsub { pointer-events: none; }
+#look-set .lk-ctl { max-height: 560px; overflow-y: auto; padding-right: 6px; }
+#look-set .lk-ctl .t { font-weight: 600; margin-bottom: 6px; }
+#look-set .lk-ctl input[type=range] { width: 100%; }
+.lk-group + .lk-group { border-top: 1px solid var(--line, rgba(0,0,0,.06)); margin-top: 12px; padding-top: 4px; }
+.lk-cols { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.lk-font { flex-wrap: wrap; }
+@media (max-width: 900px) { #look-set .lk-body { grid-template-columns: 1fr; } #look-set .lk-prev-col { position: static; } }
+.look-prev .vsub.kara .vsub-line, .look-prev.sing .vsub.kara .vsub-line { font-size: calc(34px * var(--sub-scale, 1)); }
+.look-prev .vsub:not(.kara) .vsub-line { font-size: 30px; }

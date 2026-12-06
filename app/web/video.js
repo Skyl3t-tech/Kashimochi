@@ -248,7 +248,7 @@ function pageVideo(data) {
       <div id="vstage">
         <div class="vbox" id="vbox">
           <video id="vv" src="${media(data.video)}" preload="auto" ${isSong ? 'muted' : ''}></video>
-          <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${st.sub_scale || 1}" title="Drag to move the lyrics"></div>
+          <div class="vsub ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}" title="Drag to move the lyrics"></div>
         </div>
         <div class="vcontrols">
           <button class="icon-btn filled" id="v-pp">${icon('play', 26)}</button>
@@ -259,11 +259,11 @@ function pageVideo(data) {
           <input type="range" id="v-seek" min="0" max="1000" value="0">
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
-          <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((st.sub_scale || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
+          <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
           <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('subtitles')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
-          <button class="icon-btn ${st.show_translation ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
+          <button class="icon-btn ${lk('show_translation') ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
           <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="Romanization"><span style="font-weight:700;font-size:13px">Aa</span></button>
           <button class="icon-btn" id="v-shadow" title="Shadowing: say the line after it (R)">${icon('mic')}</button>
@@ -311,7 +311,7 @@ function drawVideoPane() {
     drawWords();
     return;
   }
-  const showTr = S.boot.settings.show_translation;
+  const showTr = lk('show_translation');
   pane.innerHTML = `<div class="vlines ${rdg(d.song.lang, 'ruby') ? '' : 'no-ruby'}" id="vlines" lang="${d.song.lang}">${d.lines.map(l => `<div class="vline" data-idx="${l.idx}" data-start="${l.start ?? ''}" data-end="${l.end ?? ''}">
       <span class="vt mono">${fmtTime(l.start)}</span>
       <div style="flex:1;min-width:0"><div class="vtext">${segsHtml(l, d.song.lang)}</div>${rdg(d.song.lang, 'ro') ? `<div class="vro">${esc(roLine(l, d.song.lang))}</div>` : ''}${showTr && l.tr ? `<div class="vtr">${esc(l.tr)}</div>` : ''}</div>
@@ -342,7 +342,7 @@ function drawVideoSub(idx) {
   if (!l) { box.innerHTML = ''; return; }
   const hidden = S.vid.hide && !S.vid.revealed?.has(idx);
   box.innerHTML = hidden ? `<span class="vsub-hidden">${icon('eyeoff', 18)} Press H or click to show</span>` :
-    `<div class="vsub-line">${segsHtml(l, S.song.song.lang)}</div>${rdg(S.song.song.lang, 'ro') ? `<div class="vsub-ro">${esc(roLine(l, S.song.song.lang))}</div>` : ''}${S.boot.settings.show_translation && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
+    `<div class="vsub-line">${segsHtml(l, S.song.song.lang)}</div>${rdg(S.song.song.lang, 'ro') ? `<div class="vsub-ro">${esc(roLine(l, S.song.song.lang))}</div>` : ''}${lk('show_translation') && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
   box.onclick = e => {
     if (hidden) { (S.vid.revealed ||= new Set()).add(idx); drawVideoSub(idx); return; }
     const w = e.target.closest('.seg-w');
@@ -366,7 +366,7 @@ function drawKaraokeSub(a, timed) {
   if (hidden) { box.innerHTML = `<span class="vsub-hidden">${icon('eyeoff', 18)} Press H or click to show</span>`; }
   else {
     const st = S.boot.settings, sing = S.page === 'sing';
-    const words = !sing || st.sing_lyrics !== false, showTr = sing ? st.sing_tr : st.show_translation;
+    const words = !sing || lk('sing_lyrics') !== false, showTr = sing ? lk('sing_tr') : lk('show_translation');
     const slot = p => {
       const l = timed[p]; if (!l) return '';
       return `${words ? `<div class="vsub-line" data-idx="${l.idx}">${segsHtml(l, lang)}</div>` : ''}${rdg(lang, 'ro') ? `<div class="vsub-ro">${esc(roLine(l, lang))}</div>` : ''}${showTr && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
@@ -446,7 +446,7 @@ function setupVideo(d) {
   $('#v-rep').onclick = () => { const { idx } = lineAt(v.currentTime); playLine(idx >= 0 ? idx : d.lines[0]?.idx); };
   $('#v-auto').onclick = async () => { S.vid.autoPause = !S.vid.autoPause; $('#v-auto').classList.toggle('on', S.vid.autoPause); S.vid.stopAt = null; S.vid.pausedAt = -1; S.boot.settings = await api('settings_update', { values: { auto_pause: S.vid.autoPause } }); };
   $('#v-hide').onclick = () => { S.vid.hide = !S.vid.hide; S.vid.revealed = new Set(); $('#v-hide').classList.toggle('on', S.vid.hide); highlightVideoLine(true); };
-  $('#v-tr').onclick = async () => { S.boot.settings = await api('settings_update', { values: { show_translation: !S.boot.settings.show_translation } }); $('#v-tr').classList.toggle('on', S.boot.settings.show_translation); drawVideoPane(); highlightVideoLine(true); };
+  $('#v-tr').onclick = async () => { S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: !lk('show_translation') }) }); $('#v-tr').classList.toggle('on', !!lk('show_translation')); drawVideoPane(); highlightVideoLine(true); };
   const lang = d.song.lang;
   if ($('#v-ruby')) $('#v-ruby').onclick = async () => { await setRdg(lang, 'ruby', !rdg(lang, 'ruby')); const on = rdg(lang, 'ruby'); $('#v-ruby').classList.toggle('on', on); $('#vsub').classList.toggle('no-ruby', !on); $('#vlines')?.classList.toggle('no-ruby', !on); };
   bindSync();
@@ -584,52 +584,69 @@ function videoFull(on = !S.vid?.full) {
 // size of the lyrics over the video, in steps of 10 %, remembered for every video
 let subSizeT;
 function subSize(dir) {
-  const st = S.boot.settings;
-  const v = Math.round(Math.max(0.6, Math.min(2, (st.sub_scale || 1) + dir * 0.1)) * 10) / 10;
-  st.sub_scale = v;
-  $('#vsub')?.style.setProperty('--sub-scale', v);
-  if ($('#subsz-v')) $('#subsz-v').textContent = Math.round(v * 100) + '%';
-  clearTimeout(subSizeT);
-  subSizeT = setTimeout(() => api('settings_update', { values: { sub_scale: v } }).then(x => S.boot.settings = x), 400);
+  const val = Math.round(Math.max(0.5, Math.min(2, (lk('sub_scale') || 1) + dir * 0.1)) * 10) / 10;
+  $('#subsz-v') && ($('#subsz-v').textContent = Math.round(val * 100) + '%');
+  saveSubLook({ sub_scale: val });
+  if ($('.vlook-pop.look')) lookPop(true);
 }
 
 // ---------------------------------------------------------------- lyrics look on the video
 // position (bottom, top, or dragged anywhere) and how dark the box behind the lyrics is
-function applySubLook() {
-  const st = S.boot.settings, box = $('#vsub'); if (!box) return;
-  const pos = st.sub_pos || 'bottom';
+// a look painted on a lyrics box: position, background, sizes, outline, shadow, dimming; the style, font and colours
+// go on the box around it (the player's #vbox, or the preview in Settings)
+function paintLook(box, L, lang) {
+  const holder = box.closest('#vbox, .look-prev') || box.parentElement;
+  const pos = L.sub_pos || 'bottom';
   box.classList.toggle('pos-top', pos === 'top');
   box.classList.toggle('pos-custom', pos === 'custom');
-  const [x, y] = st.sub_xy || [50, 82];
+  const [x, y] = L.sub_xy || [50, 82];
   box.style.left = pos === 'custom' ? x + '%' : '';
   box.style.top = pos === 'custom' ? y + '%' : '';
-  box.style.setProperty('--sub-bg', st.sub_bg ?? 0.62);
+  box.style.setProperty('--sub-bg', L.sub_bg ?? 0.62);
+  box.style.setProperty('--sub-scale', L.sub_scale || 1);
   [['--rt-scale', 'sub_rt'], ['--ro-scale', 'sub_ro'], ['--tr-scale', 'sub_tr'], ['--k-ol', 'kara_outline'], ['--k-sh', 'kara_shadow']]
-    .forEach(([v, k]) => box.style.setProperty(v, st[k] ?? 1));
-  box.classList.toggle('no-ruby', !rdg(S.song?.song?.lang, 'ruby'));
-  const dim = +st.video_dim || 0;
-  $$('#vv, #vbox .sing-bg').forEach(v => v.style.filter = dim ? `brightness(${(1 - dim).toFixed(2)})` : '');
+    .forEach(([v, k]) => box.style.setProperty(v, L[k] ?? 1));
+  const r = L.readings?.[lang];
+  box.classList.toggle('no-ruby', !(r && r.ruby != null ? r.ruby : S.boot.settings.show_readings));
+  holder.dataset.kstyle = L.kara_style || 'outline';
+  holder.dataset.kfont = L.kara_font || 'karaoke';
+  holder.style.setProperty('--k-fill', L.kara_fill || '#ffd84d');
+  holder.style.setProperty('--k-rest', L.kara_rest || '#ffffff');
+  holder.style.setProperty('--k-edge', L.kara_edge || '#1b2a6b');
+  const dim = +L.video_dim || 0;
+  $$('video, .sing-bg', holder).forEach(e => e.style.filter = e.classList.contains('sing-bg') ? `blur(28px) brightness(${(0.45 * (1 - dim)).toFixed(3)})` : dim ? `brightness(${(1 - dim).toFixed(2)})` : '');
 }
-// look profiles: the whole look of the lyrics saved under a name ("Study", "Sing-along"…), applied in one click
-const LOOK_KEYS = ['readings', 'sing_lyrics', 'sing_tr', 'show_translation', 'kara_style', 'kara_outline', 'kara_shadow', 'sub_scale', 'sub_rt',
-  'sub_ro', 'sub_tr', 'sub_pos', 'sub_xy', 'sub_bg', 'video_dim', 'kara_fill', 'kara_rest', 'kara_edge', 'kara_font'];
-function lookNow() { const st = S.boot.settings, o = {}; LOOK_KEYS.forEach(k => { if (st[k] !== undefined) o[k] = st[k]; }); return JSON.parse(JSON.stringify(o)); }
+function applySubLook() {
+  const box = $('#vsub'); if (!box || box.closest('.look-prev')) return;
+  paintLook(box, lookOf(), S.song?.song?.lang);
+}
+// changes to the look: shown at once, saved a moment later (all of them, for the mode they belong to)
+const lookPending = {};
+let subLookT;
+function saveSubLook(v, mode = lookMode()) {
+  const st = S.boot.settings;
+  for (const [k, x] of Object.entries(v)) {
+    if (LOOK_KEYS.includes(k)) st['look_' + mode] = { ...lookOf(mode), [k]: x };
+    else st[k] = x;
+  }
+  Object.assign(lookPending, lookValues({}, mode), Object.fromEntries(Object.entries(v).filter(([k]) => !LOOK_KEYS.includes(k))));
+  if (Object.keys(v).some(k => LOOK_KEYS.includes(k))) lookPending['look_' + mode] = st['look_' + mode];
+  applySubLook(); applyTheme();
+  clearTimeout(subLookT);
+  subLookT = setTimeout(() => { const send = { ...lookPending }; Object.keys(lookPending).forEach(k => delete lookPending[k]); api('settings_update', { values: send }).then(x => S.boot.settings = x); }, 400);
+}
+// looks: the whole look saved under a name ("Study", "Sing-along"…), applied to the Study or Karaoke look in one click
 function lookProfiles() {
   const saved = S.boot.settings.look_profiles;
   if (Array.isArray(saved)) return saved;
   const all = (ruby, ro) => Object.fromEntries(S.boot.languages.map(l => [l.code, { ruby, ro }]));
-  return [  // the two to start with, made from the current look; they can be changed or deleted
-    { name: tr('Study'), v: { ...lookNow(), readings: all(true, true), sing_lyrics: true, sing_tr: true, show_translation: true, kara_style: 'fill', sub_bg: 0.62, video_dim: 0.35 } },
-    { name: tr('Sing-along'), v: { ...lookNow(), readings: all(true, false), sing_lyrics: true, sing_tr: false, kara_style: 'outline', sub_bg: 0, video_dim: 0 } },
+  return [  // the two to start with; they can be changed or deleted
+    { name: tr('Study'), v: { ...lookOf('study'), readings: all(true, true), sing_lyrics: true, sing_tr: true, show_translation: true, kara_style: 'fill', sub_bg: 0.62, video_dim: 0.35 } },
+    { name: tr('Sing-along'), v: { ...lookOf('karaoke'), readings: all(true, false), sing_lyrics: true, sing_tr: false, kara_style: 'outline', sub_bg: 0, video_dim: 0 } },
   ];
 }
 const sameLook = (a, b) => LOOK_KEYS.every(k => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
-function useLook(p) {
-  saveSubLook(JSON.parse(JSON.stringify(p.v)));
-  applyTheme(); S.vid.ka = undefined; highlightVideoLine(true); lookPop(true);
-  toast(tr('Look: {n}').replace('{n}', p.name));
-}
-function saveLookAs() {
+function saveLookAs(mode, after) {
   const list = lookProfiles();
   const sh = sheet(`<h2>${tr('Save this look')}</h2><p class="muted">${tr("What's shown, the karaoke style, sizes, position, background and colours, under a name. The same name replaces it.")}</p>
     <div class="field" style="margin-top:12px"><input class="input" id="lk-name" maxlength="30" placeholder="${tr('Name, e.g. Practice')}"></div>
@@ -637,21 +654,92 @@ function saveLookAs() {
   const inp = $('#lk-name', sh.el); inp.focus();
   const ok = async () => {
     const name = inp.value.trim(); if (!name) return;
-    const next = list.filter(p => p.name.toLowerCase() !== name.toLowerCase()).concat({ name, v: lookNow() });
+    const next = list.filter(p => p.name.toLowerCase() !== name.toLowerCase()).concat({ name, v: lookOf(mode) });
     S.boot.settings = await api('settings_update', { values: { look_profiles: next } });
-    sh.close(); toast(tr('Saved.')); lookPop(true);
+    sh.close(); toast(tr('Saved.')); after && after();
   };
   $('#lk-ok', sh.el).onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
 }
-async function dropLook(name) {
+async function dropLook(name, after) {
   S.boot.settings = await api('settings_update', { values: { look_profiles: lookProfiles().filter(p => p.name !== name) } });
-  lookPop(true);
+  after && after();
 }
-let subLookT;
-function saveSubLook(v) {
-  Object.assign(S.boot.settings, v); applySubLook();
-  clearTimeout(subLookT);
-  subLookT = setTimeout(() => api('settings_update', { values: v }).then(x => S.boot.settings = x), 400);
+// The look's controls, in the player's lyrics menu and in Settings › Lyrics look. o: { mode, lang, player (in the
+// player: sync, no colours), hasTr (the song has a translation), changed() after each change }
+const KSTYLES = [['outline', 'Outline fills'], ['fill', 'Words fill'], ['word', 'Whole word'], ['dot', 'Bouncing dot']];
+function lookControls(host, o) {
+  const draw = () => {
+    const L = lookOf(o.mode), kara = o.mode === 'karaoke', lang = o.lang, scroll = host.scrollTop;
+    const pct = v => Math.round((v ?? 1) * 100);
+    const trKey = kara ? 'sing_tr' : 'show_translation';
+    const on = { lyrics: !kara || L.sing_lyrics !== false, ruby: hasRuby(lang) && rdg(lang, 'ruby', o.mode), ro: rdg(lang, 'ro', o.mode), tr: !!L[trKey] };
+    const tgl = (k, label, val, off) => `<label class="row rp-row lk-tg ${off ? 'off' : ''}"><span style="flex:1">${tr(label)}</span><label class="switch"><input type="checkbox" data-show="${k}" ${val ? 'checked' : ''} ${off ? 'disabled' : ''}><span></span></label></label>`;
+    const sl = (k, label, v, min, max) => `<div class="lk-sl"><span>${tr(label)}</span><span class="mono faint" data-slv="${k}">${pct(v)}%</span></div><input type="range" data-sl="${k}" min="${min}" max="${max}" step="5" value="${pct(v)}">`;
+    const rubyName = lang === 'zh' ? 'Pinyin' : 'Furigana';
+    const profs = lookProfiles();
+    const pos = L.sub_pos || 'bottom', bg = Math.round((L.sub_bg ?? 0.62) * 100);
+    host.innerHTML = `<div class="lk-group"><div class="t">${tr('Looks')}</div>
+      <div class="lk-profs">${profs.map((p, i) => `<button class="chip ${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" data-lksave>+ ${tr('Save this look')}</button></div></div>
+      <div class="lk-group"><div class="t lk-h">${tr("What's shown")}</div>
+      ${kara ? tgl('lyrics', 'Lyrics', on.lyrics) : ''}
+      ${hasRuby(lang) ? tgl('ruby', rubyName, on.ruby) : ''}
+      ${tgl('ro', 'Romanization', on.ro)}
+      ${tgl('tr', 'Translation', on.tr, o.player && !o.hasTr)}
+      ${o.player && !o.hasTr ? `<div class="faint lk-note">${tr('No translation for this song yet (Study › Translation).')}</div>` : ''}</div>
+      <div class="lk-group"><div class="t lk-h">${tr('Sizes')}</div>
+      ${on.lyrics ? sl('sub_scale', 'Lyrics', L.sub_scale, 50, 200) : ''}
+      ${on.ruby ? sl('sub_rt', rubyName, L.sub_rt, 50, 200) : ''}
+      ${on.ro ? sl('sub_ro', 'Romanization', L.sub_ro, 50, 200) : ''}
+      ${on.tr ? sl('sub_tr', 'Translation', L.sub_tr, 50, 200) : ''}</div>
+      <div class="lk-group"><div class="t lk-h">${tr('Karaoke style')}</div>
+      <div class="seg lk-ks">${KSTYLES.map(([k, l]) => `<button data-ks="${k}" class="${(L.kara_style || 'outline') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
+      ${sl('kara_outline', 'Outline', L.kara_outline, 0, 200)}${sl('kara_shadow', 'Shadow', L.kara_shadow, 0, 200)}
+      ${o.player ? '' : `<div class="lk-sl"><span>${tr('Font')}</span></div><div class="seg lk-font">${KARA_FONTS.map(([k, l]) => `<button data-kf="${k}" class="${(L.kara_font || 'karaoke') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
+      <div class="lk-sl"><span>${tr('Colours')}</span></div><div class="kcols lk-cols">${KARA_PRESETS.map(c => `<button class="kswatch ${(L.kara_fill || '#ffd84d').toLowerCase() === c ? 'on' : ''}" data-kc="${c}" style="background:${c}" title="${c}"></button>`).join('')}
+        <label class="kpick" title="${tr('Fill colour')}">${tr('Fill')} <input type="color" data-kcol="kara_fill" value="${L.kara_fill || '#ffd84d'}"></label>
+        <label class="kpick" title="${tr('Colour before it fills')}">${tr('Before')} <input type="color" data-kcol="kara_rest" value="${L.kara_rest || '#ffffff'}"></label>
+        <label class="kpick" title="${tr('Outline')}">${tr('Outline')} <input type="color" data-kcol="kara_edge" value="${L.kara_edge || '#1b2a6b'}"></label>
+        <button class="btn small" data-kreset>${tr('Reset')}</button></div>`}</div>
+      <div class="lk-group"><div class="t lk-h">${tr('Position')}</div>
+      <div class="seg lk-pos">${[['bottom', 'Bottom'], ['top', 'Top']].map(([k, l]) => `<button data-pos="${k}" class="${pos === k ? 'on' : ''}">${tr(l)}</button>`).join('')}${pos === 'custom' ? `<button class="on" disabled>${tr('Moved')}</button>` : ''}</div>
+      <div class="faint" style="margin-top:6px">${tr('Or drag the lyrics anywhere on the video')}</div>
+      <div class="lk-sl"><span>${tr('Background')}</span><span class="mono faint" data-slv="sub_bg">${bg}%</span></div><input type="range" data-sl="sub_bg" min="0" max="100" step="5" value="${bg}">
+      <div class="faint" style="margin-top:4px">${tr('At 0 the words get an outline instead of a box')}</div>
+      ${sl('video_dim', 'Dim the video', L.video_dim ?? 0, 0, 80)}</div>
+      ${o.player && kara ? `<div class="lk-group"><div class="t lk-h">${tr('Karaoke sync')}</div><div class="row look-sync">${syncCtl(true)}</div>
+      <div class="faint" style="margin-top:4px">${tr('Earlier or later, for this song')}</div></div>` : ''}`;
+    host.scrollTop = scroll;
+    $$('input[type=range]', host).forEach(fillRange);
+    if (o.player && kara) bindSync();
+    const save = v => { saveSubLook(v, o.mode); o.changed && o.changed(); };
+    $$('[data-show]', host).forEach(c => c.onchange = async () => {
+      const k = c.dataset.show;
+      if (k === 'lyrics') save({ sing_lyrics: c.checked });
+      else if (k === 'tr') save({ [trKey]: c.checked });
+      else { await setRdg(lang, k, c.checked, o.mode); applySubLook(); o.changed && o.changed(); }
+      draw();
+    });
+    $$('[data-ks]', host).forEach(b => b.onclick = () => { save({ kara_style: b.dataset.ks }); draw(); });
+    $$('[data-kf]', host).forEach(b => b.onclick = () => { save({ kara_font: b.dataset.kf }); draw(); });
+    $$('[data-kc]', host).forEach(b => b.onclick = () => { save({ kara_fill: b.dataset.kc }); draw(); });
+    $$('[data-kcol]', host).forEach(i => i.oninput = () => save({ [i.dataset.kcol]: i.value }));
+    $$('[data-kreset]', host).forEach(b => b.onclick = () => { save({ kara_fill: '#ffd84d', kara_rest: '#ffffff', kara_edge: '#1b2a6b' }); draw(); });
+    $$('[data-pos]', host).forEach(b => b.onclick = () => { save({ sub_pos: b.dataset.pos }); draw(); });
+    $$('[data-sl]', host).forEach(r => r.oninput = () => {
+      const k = r.dataset.sl, v = +r.value / 100;
+      $(`[data-slv="${k}"]`, host).textContent = r.value + '%'; fillRange(r);
+      if (k === 'sub_scale' && o.player) $('#subsz-v') && ($('#subsz-v').textContent = r.value + '%');
+      save({ [k]: v });
+    });
+    $$('[data-prof]', host).forEach(b => {
+      const p = profs[+b.dataset.prof];
+      b.onclick = () => { save(JSON.parse(JSON.stringify(p.v))); toast(tr('Look: {n}').replace('{n}', p.name)); draw(); };
+      b.oncontextmenu = e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ icon: 'trash', label: tr('Delete “{n}”').replace('{n}', p.name), danger: true, run: () => dropLook(p.name, draw) }]); };
+    });
+    $('[data-lksave]', host).onclick = () => saveLookAs(o.mode, draw);
+  };
+  draw();
+  return draw;
 }
 function bindSubDrag() {
   const box = $('#vsub'), vb = $('#vbox'); if (!box || !vb) return;
@@ -667,13 +755,13 @@ function bindSubDrag() {
     if (!start.moved) { start.moved = true; box.classList.add('dragging'); }
     const R = vb.getBoundingClientRect(), cl = v => Math.max(5, Math.min(95, v));
     const x = cl((start.cx + e.clientX - start.x - R.left) / R.width * 100), y = cl((start.cy + e.clientY - start.y - R.top) / R.height * 100);
-    Object.assign(S.boot.settings, { sub_pos: 'custom', sub_xy: [Math.round(x * 10) / 10, Math.round(y * 10) / 10] }); applySubLook();
+    const m = lookMode(); S.boot.settings['look_' + m] = { ...lookOf(m), sub_pos: 'custom', sub_xy: [Math.round(x * 10) / 10, Math.round(y * 10) / 10] }; applySubLook();
   });
   window.addEventListener('pointerup', () => {
     if (!start) return;
     if (start.moved) {
       S.vid.dragged = Date.now(); box.classList.remove('dragging');
-      saveSubLook({ sub_pos: 'custom', sub_xy: S.boot.settings.sub_xy });
+      saveSubLook({ sub_pos: 'custom', sub_xy: lk('sub_xy') });
       $('.vlook-pop') && lookPop(true);
     }
     start = null;
@@ -681,75 +769,99 @@ function bindSubDrag() {
   // a drag isn't a click on a word
   box.addEventListener('click', e => { if (Date.now() - (S.vid.dragged || 0) < 300) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
-// the Lyrics menu: what's shown (singing screen), karaoke style, sizes, position, background, sync
-const KSTYLES = [['outline', 'Outline fills'], ['fill', 'Words fill'], ['word', 'Whole word'], ['dot', 'Bouncing dot']];
+// the lyrics button by the player: the look of this mode (Karaoke on the singing screen, Study elsewhere)
 function lookPop(refresh) {
   const old = $('.vlook-pop.look');
   if (old && !refresh) { old.remove(); return; }
   const scroll = old ? old.scrollTop : 0;
   old?.remove(); $$('.vlook-pop').forEach(x => x.remove());
-  const st = S.boot.settings, pos = st.sub_pos || 'bottom', bg = Math.round((st.sub_bg ?? 0.62) * 100);
-  const sing = S.page === 'sing', lang = S.song?.song?.lang, kara = sing || S.song?.karaoke_view;
-  const pct = v => Math.round((v ?? 1) * 100);
-  const tgl = (k, label, on, off) => `<label class="row rp-row lk-tg ${off ? 'off' : ''}"><span style="flex:1">${tr(label)}</span><label class="switch"><input type="checkbox" data-show="${k}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span></span></label></label>`;
-  const sl = (k, label, v, min, max) => `<div class="lk-sl"><span>${tr(label)}</span><span class="mono faint" data-slv="${k}">${pct(v)}%</span></div><input type="range" data-sl="${k}" min="${min}" max="${max}" step="5" value="${pct(v)}">`;
   const pop = document.createElement('div');
   pop.className = 'vlook-pop look';
-  const profs = lookProfiles(), cur = lookNow();
-  pop.innerHTML = `<div class="t">${tr('Looks')}</div>
-    <div class="lk-profs">${profs.map((p, i) => `<button class="chip ${sameLook(cur, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" id="lk-save">+ ${tr('Save this look')}</button></div>
-    ${sing ? `<div class="t lk-h">${tr("What's shown")}</div>
-    ${tgl('lyrics', 'Lyrics', st.sing_lyrics !== false)}
-    ${hasRuby(lang) ? tgl('ruby', lang === 'zh' ? 'Pinyin' : 'Furigana', rdg(lang, 'ruby')) : ''}
-    ${tgl('ro', 'Romanization', rdg(lang, 'ro'))}
-    ${tgl('tr', 'Translation', !!st.sing_tr, !S.song?.translation)}
-    ${S.song?.translation ? '' : `<div class="faint lk-note">${tr('No translation for this song yet (Study › Translation).')}</div>`}` : ''}
-    ${kara ? `<div class="t lk-h">${tr('Karaoke style')}</div>
-    <div class="seg lk-ks" id="sl-ks">${KSTYLES.map(([k, l]) => `<button data-v="${k}" class="${(st.kara_style || 'outline') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
-    ${sl('kara_outline', 'Outline', st.kara_outline, 0, 200)}${sl('kara_shadow', 'Shadow', st.kara_shadow, 0, 200)}` : ''}
-    <div class="t lk-h">${tr('Sizes')}</div>
-    ${sl('sub_scale', 'Lyrics', st.sub_scale, 60, 200)}
-    ${hasRuby(lang) ? sl('sub_rt', lang === 'zh' ? 'Pinyin' : 'Furigana', st.sub_rt, 50, 200) : ''}
-    ${sl('sub_ro', 'Romanization', st.sub_ro, 50, 200)}${sl('sub_tr', 'Translation', st.sub_tr, 50, 200)}
-    <div class="t lk-h">${tr('Position')}</div>
-    <div class="seg" id="sl-pos">${[['bottom', 'Bottom'], ['top', 'Top']].map(([k, l]) => `<button data-v="${k}" class="${pos === k ? 'on' : ''}">${tr(l)}</button>`).join('')}${pos === 'custom' ? `<button class="on" disabled>${tr('Moved')}</button>` : ''}</div>
-    <div class="faint" style="margin-top:6px">${tr('Or drag the lyrics anywhere on the video')}</div>
-    <div class="t lk-h">${tr('Background')} <span class="mono faint" id="sl-bgv">${bg}%</span></div>
-    <input type="range" id="sl-bg" min="0" max="100" step="5" value="${bg}">
-    <div class="faint" style="margin-top:4px">${tr('At 0 the words get an outline instead of a box')}</div>
-    ${sl('video_dim', 'Dim the video', st.video_dim ?? 0, 0, 80)}
-    ${sing ? `<div class="t lk-h">${tr('Karaoke sync')}</div><div class="row look-sync">${syncCtl(true)}</div>
-    <div class="faint" style="margin-top:4px">${tr('Earlier or later, for this song')}</div>` : ''}`;
   $('#v-look').parentElement.appendChild(pop);
+  lookControls(pop, { mode: lookMode(), lang: S.song?.song?.lang, player: true, hasTr: !!S.song?.translation,
+    changed: () => { S.vid.ka = undefined; highlightVideoLine(true); } });
   pop.scrollTop = scroll;
-  $$('input[type=range]', pop).forEach(fillRange);
-  if (sing) bindSync();
   pop.onclick = e => e.stopPropagation();
-  const redraw = () => { S.vid.ka = undefined; highlightVideoLine(true); };
-  $$('[data-show]', pop).forEach(c => c.onchange = async () => {
-    const k = c.dataset.show, on = c.checked;
-    if (k === 'lyrics') saveSubLook({ sing_lyrics: on });
-    else if (k === 'tr') saveSubLook({ sing_tr: on });
-    else { await setRdg(lang, k, on); applySubLook(); }
-    redraw();
-  });
-  $$('#sl-ks button', pop).forEach(b => b.onclick = () => {
-    $$('#sl-ks button', pop).forEach(x => x.classList.toggle('on', x === b));
-    document.documentElement.dataset.kstyle = b.dataset.v; saveSubLook({ kara_style: b.dataset.v }); redraw();
-  });
-  $$('[data-sl]', pop).forEach(r => r.oninput = () => {
-    const k = r.dataset.sl, v = +r.value / 100;
-    $(`[data-slv="${k}"]`, pop).textContent = r.value + '%'; fillRange(r);
-    if (k === 'sub_scale') { $('#vsub')?.style.setProperty('--sub-scale', v); $('#subsz-v') && ($('#subsz-v').textContent = Math.round(v * 100) + '%'); }
-    saveSubLook({ [k]: v });
-  });
-  $$('#sl-pos button[data-v]', pop).forEach(b => b.onclick = () => { saveSubLook({ sub_pos: b.dataset.v }); lookPop(true); });
-  $$('[data-prof]', pop).forEach(b => {
-    const p = profs[+b.dataset.prof];
-    b.onclick = () => useLook(p);
-    b.oncontextmenu = e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ icon: 'trash', label: tr('Delete “{n}”').replace('{n}', p.name), danger: true, run: () => dropLook(p.name) }]); };
-  });
-  $('#lk-save', pop).onclick = () => saveLookAs();
-  $('#sl-bg', pop).oninput = e => { $('#sl-bgv').textContent = e.target.value + '%'; fillRange(e.target); saveSubLook({ sub_bg: +e.target.value / 100 }); };
-  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target) && !e.target.closest('.menu, .scrim')) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
+// Settings › Lyrics look: Study or Karaoke, a sample line in the chosen language playing in a little player, the controls
+const LOOK_SAMPLES = {
+  ja: [[['春', 'はる', 'haru'], ['の', '', 'no'], ['駅', 'えき', 'eki'], ['で', '', 'de'], ['君', 'きみ', 'kimi'], ['を', '', 'o'], ['待', 'ま', 'ma'], ['っていた', '', 'tteita']], 'I was waiting for you at the spring station',
+    [['桜', 'さくら', 'sakura'], ['が', '', 'ga'], ['静', 'しず', 'shizu'], ['かに', '', 'kani'], ['散', 'ち', 'chi'], ['っていく', '', 'tteiku']], 'The cherry blossoms quietly fall'],
+  ko: [[['하늘에', '', 'haneure'], [' ', '', ''], ['노래를', '', 'noraereul'], [' ', '', ''], ['불러요', '', 'bulleoyo']], 'I sing a song to the sky',
+    [['너를', '', 'neoreul'], [' ', '', ''], ['기다릴게', '', 'gidarilge']], "I'll wait for you"],
+  zh: [[['我', 'wǒ', 'wǒ'], ['们', 'men', 'men'], ['一', 'yì', 'yì'], ['起', 'qǐ', 'qǐ'], ['唱', 'chàng', 'chàng'], ['歌', 'gē', 'gē']], "Let's sing together",
+    [['春', 'chūn', 'chūn'], ['天', 'tiān', 'tiān'], ['的', 'de', 'de'], ['风', 'fēng', 'fēng']], 'The spring wind'],
+};
+function lookSampleLine(lang, n, t0) {
+  const [segs, trText] = [LOOK_SAMPLES[lang][n * 2], LOOK_SAMPLES[lang][n * 2 + 1]];
+  let t = t0;
+  const html = segs.map(([text, r, ro]) => {
+    const chars = [...text].length, ks = [];
+    for (let i = 0; i < chars; i++) { ks.push(`${t.toFixed(2)}-${(t + 0.28).toFixed(2)}`); t += 0.3; }
+    const body = r ? `<ruby>${esc(text)}<rt>${esc(r)}</rt></ruby>` : esc(text);
+    return text.trim() ? `<span class="ks" data-k="${ks.join(',')}">${body}</span>` : ' ';
+  }).join('');
+  const roText = segs.map(s => s[2]).filter(Boolean).join(lang === 'ko' ? ' ' : ' ');
+  return { html, ro: roText, tr: trText, end: t };
+}
+function lookSettings(card) {
+  if (!card) return;
+  let mode = S.lookSetMode || 'study', lang = S.lookSetLang || (S.boot.languages.some(l => l.code === 'ja') ? 'ja' : S.boot.languages[0]?.code || 'ja');
+  card.innerHTML = `<div class="row lk-top"><div class="seg" id="lk-mode"><button data-m="study">${tr('Study')}</button><button data-m="karaoke">${tr('Karaoke')}</button></div>
+      <span class="faint lk-desc" id="lk-desc"></span><span class="spacer"></span>
+      <div class="seg" id="lk-lang">${S.boot.languages.map(l => `<button data-l="${l.code}">${LANG_LABEL[l.code] || l.code}</button>`).join('')}</div></div>
+    <div class="lk-body"><div class="lk-prev-col"><div class="lk-frame"><div class="vbox look-prev" id="lk-prev"><div class="sing-bg"></div><div class="vsub" id="vsub"></div></div></div>
+      <div class="faint" style="margin-top:8px">${tr('A sample line, playing as it would in the player.')}</div></div>
+      <div class="lk-ctl" id="lk-ctl"></div></div>`;
+  const prev = $('#lk-prev', card), box = $('#vsub', prev);
+  // the preview is a player-sized stage (800 × 450) shrunk to fit, so sizes look as they will in the player
+  const frame = $('.lk-frame', card), fit = () => { prev.style.transform = `scale(${(frame.clientWidth || 480) / 800})`; };
+  new ResizeObserver(fit).observe(frame); fit();
+  let lines = [];
+  const render = () => {
+    const L = lookOf(mode), kara = mode === 'karaoke';
+    prev.classList.toggle('sing', kara);
+    box.className = 'vsub' + (kara ? ' kara' : ''); box.setAttribute('lang', lang);
+    const a = lookSampleLine(lang, 0, 0.4), b = lookSampleLine(lang, 1, a.end + 0.6);
+    lines = [a, b];
+    const showTr = kara ? L.sing_tr : L.show_translation, ro = rdg(lang, 'ro', mode), words = !kara || L.sing_lyrics !== false;
+    const one = l => `${words ? `<div class="vsub-line">${l.html}</div>` : ''}${ro ? `<div class="vsub-ro">${esc(l.ro)}</div>` : ''}${showTr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
+    box.innerHTML = kara ? `<div class="kara-row top cur">${one(a)}</div><div class="kara-row bottom">${one(b)}</div>` : one(a);
+    paintLook(box, L, lang);
+  };
+  const tick = () => {
+    if (!prev.isConnected) return;
+    requestAnimationFrame(tick);
+    const total = (lines[1]?.end || 6) + 1.2, t = (performance.now() / 1000) % total;
+    const kara = mode === 'karaoke';
+    if (kara) { const second = t > lines[0].end + 0.3; $$('.kara-row', box).forEach((r, i) => r.classList.toggle('cur', i === (second ? 1 : 0))); }
+    for (const k of box.querySelectorAll('.ks')) {
+      if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
+      let p = 0; for (const [s, e] of k._k) p += Math.max(0, Math.min(1, (t - s) / (e - s)));
+      k.style.setProperty('--p', (p / k._k.length * 100).toFixed(1) + '%');
+      if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
+    }
+    if (prev.dataset.kstyle === 'dot' && kara) {
+      const line = box.querySelector('.kara-row.cur .vsub-line');
+      if (line) {  // the same hop as in the player
+        let dot = line.querySelector('.kdot'); if (!dot) { dot = document.createElement('i'); dot.className = 'kdot'; line.appendChild(dot); }
+        const lr = line.getBoundingClientRect(), z = line.offsetWidth / (lr.width || 1); let x = null, hop = 0, kEl = null;
+        for (const k of line.querySelectorAll('.ks')) { const n = k._k.length; for (let i = 0; i < n; i++) { const [s, e] = k._k[i]; if (t < s) { x = i / n; kEl = k; break; } if (t < e) { const f = (t - s) / (e - s); x = (i + f) / n; hop = Math.sin(Math.PI * f); kEl = k; break; } } if (kEl) break; }
+        if (kEl) { const r = kEl.getBoundingClientRect(); dot.style.opacity = 1; dot.style.left = ((r.left - lr.left + r.width * x) * z) + 'px'; dot.style.top = ((r.top - lr.top) * z) + 'px'; dot.style.setProperty('--hop', hop.toFixed(3)); } else dot.style.opacity = 0;
+      }
+    }
+  };
+  const setMode = m => {
+    mode = S.lookSetMode = m;
+    $$('#lk-mode button', card).forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    $('#lk-desc', card).textContent = tr(m === 'karaoke' ? 'The singing screen' : 'Song pages and clips');
+    lookControls($('#lk-ctl', card), { mode, lang, player: false, changed: render });
+    render();
+  };
+  $$('#lk-mode button', card).forEach(b => b.onclick = () => setMode(b.dataset.m));
+  $$('#lk-lang button', card).forEach(b => b.onclick = () => { lang = S.lookSetLang = b.dataset.l; $$('#lk-lang button', card).forEach(x => x.classList.toggle('on', x === b)); setMode(mode); });
+  $$('#lk-lang button', card).forEach(b => b.classList.toggle('on', b.dataset.l === lang));
+  setMode(mode);
+  requestAnimationFrame(tick);
 }
