@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 LANG_NAMES = {"ko": "Korean", "ja": "Japanese", "zh": "Chinese", "en": "English", "fr": "French"}
-MS_SOURCE = {"ko": "ko", "ja": "ja", "zh": "zh-Hans"}
+MS_SOURCE = {"ko": "ko", "ja": "ja", "zh": "zh-Hans", "en": "en"}
 
 
 class TranslateError(Exception):

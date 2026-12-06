@@ -1314,5 +1314,11 @@
  "Appearance": "Apparence",
  "Lyrics & languages": "Paroles et langues",
  "Audio and video": "Audio et vidéo",
- "App": "Application"
+ "App": "Application",
+ "Rōmaji": "Rōmaji",
+ "Romanization goes above the words.": "La romanisation se place au-dessus des mots.",
+ "Above the words; with both on, rōmaji goes under the line.": "Au-dessus des mots ; avec les deux, le rōmaji passe sous la ligne.",
+ "Above the words.": "Au-dessus des mots.",
+ "English (alphabet)": "Anglais (alphabet)",
+ "Romanization above the words": "Romanisation au-dessus des mots"
 }

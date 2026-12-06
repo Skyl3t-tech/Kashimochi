@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 
 TARGETS = {"EN-US": "English", "EN-GB": "English (UK)", "FR": "French"}
-SOURCE = {"ko": "KO", "ja": "JA", "zh": "ZH"}
+SOURCE = {"ko": "KO", "ja": "JA", "zh": "ZH", "en": "EN"}
 
 
 class DeepLError(Exception):

@@ -1314,5 +1314,11 @@
  "Appearance": "모양",
  "Lyrics & languages": "가사와 언어",
  "Audio and video": "오디오와 영상",
- "App": "앱"
+ "App": "앱",
+ "Rōmaji": "로마자",
+ "Romanization goes above the words.": "로마자는 단어 위에 표시됩니다.",
+ "Above the words; with both on, rōmaji goes under the line.": "단어 위에 표시되며, 둘 다 켜면 로마자는 줄 아래로 갑니다.",
+ "Above the words.": "단어 위에 표시됩니다.",
+ "English (alphabet)": "영어 (알파벳)",
+ "Romanization above the words": "단어 위 로마자"
 }

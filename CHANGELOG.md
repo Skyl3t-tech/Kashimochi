@@ -4,6 +4,17 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 ## Next version (not released yet)
 
+**English songs** (and the alphabet)
+- English is now a study language, like Korean, Japanese and Chinese: songs in English are recognised, their lyrics are split into words you can click, look up and turn into cards, with stand-out words, the karaoke fill, translations and its own look and speed.
+- Words are taken back to their dictionary form (dreams → dream, ran → run, lovin' → love), and sung contractions are explained on the card (gonna = going to, don't = do + not, she's = she + is).
+- The dictionary is Open English WordNet, with definitions in English, plus the small words of every line.
+- The karaoke fill and the Studio's notes follow English syllables (dream·ing, beau·ti·ful), not letters.
+
+**Readings, where they belong**
+- Korean: romanization now sits above the words, like furigana.
+- Japanese: furigana or rōmaji above the words; with both on, furigana above and rōmaji under the line (as before).
+- Chinese: pinyin only (no separate romanization line).
+
 **Your lyrics, your way** (Settings › Lyrics look, or the lyrics button by the player)
 - **Two looks**: one for Study (song pages and clips), one for Karaoke (the singing screen), each set on its own. Settings › Lyrics look shows a sample line playing as it would in the player while you change it, in Korean, Japanese or Chinese; the karaoke font and colours moved there too.
 - In the player's menu, a size shows only for what's on (lyrics, furigana or pinyin, romanization, translation), and all sizes use the same scale.

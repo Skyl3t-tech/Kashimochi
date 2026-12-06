@@ -1161,7 +1161,10 @@ function scaleOf(key) {
 }
 function syllableStarts() {
   const out = [];
-  for (const l of ST.song.lines) for (const seg of l.kt || []) for (const c of seg || []) if (c && c[0] != null) out.push(c[0]);
+  // a syllable per character (Korean, Japanese, Chinese); in the alphabet, where each syllable starts (l.syl)
+  for (const l of ST.song.lines) (l.kt || []).forEach((seg, si) => (seg || []).forEach((c, ci) => {
+    if (c && c[0] != null && (!l.syl || (l.syl[si] || []).includes(ci))) out.push(c[0]);
+  }));
   return out.sort((a, b) => a - b);
 }
 // the tidied melody of any song (the singing screen's pitch lane and score use it), with that song's grid

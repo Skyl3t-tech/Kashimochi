@@ -29,6 +29,7 @@ Expand-Archive -Force "$dl\deno.zip" "$stage\tools"
 
 # 3. Dictionaries (built with build\build_dicts.py and build\build_freq.py; see README)
 Expand-Archive -Force "$dl\lyricards-dicts.zip" "$stage\dicts"
+if (Test-Path "$dl\kashimochi-dict-en.zip") { Expand-Archive -Force "$dl\kashimochi-dict-en.zip" "$stage\dicts" }  # English (en.db)
 
 # 4. The app, its icon, the launcher, the licences
 Copy-Item -Recurse "$root\app" "$stage\app"

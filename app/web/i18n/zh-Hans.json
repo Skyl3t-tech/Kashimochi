@@ -1314,5 +1314,11 @@
  "Appearance": "外观",
  "Lyrics & languages": "歌词和语言",
  "Audio and video": "音频和视频",
- "App": "应用"
+ "App": "应用",
+ "Rōmaji": "罗马字",
+ "Romanization goes above the words.": "罗马字显示在词语上方。",
+ "Above the words; with both on, rōmaji goes under the line.": "显示在词语上方；两者都开启时，罗马字移到行下方。",
+ "Above the words.": "显示在词语上方。",
+ "English (alphabet)": "英语（字母）",
+ "Romanization above the words": "词语上方的罗马字"
 }

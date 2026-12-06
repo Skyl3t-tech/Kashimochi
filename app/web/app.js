@@ -17,8 +17,8 @@ function nameParts(s, k) {
 const nm = (s, k = 'title') => nameParts(s, k)[0];
 const nmH = (s, k = 'title') => { const [a, b] = nameParts(s, k); return esc(a) + (b ? ` <span class="nm-alt">${esc(b)}</span>` : ''); };
 const nmAll = s => [s.title, s.title_native, s.artist, s.artist_native].filter(Boolean).join(' ');
-const LANG_LABEL = { ko: '한국어', ja: '日本語', zh: '中文', auto: 'Auto' };
-const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese' };
+const LANG_LABEL = { ko: '한국어', ja: '日本語', zh: '中文', en: 'English', auto: 'Auto' };
+const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese', en: 'English (alphabet)' };
 // readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
 // The lyrics' look, kept apart for Study and Karaoke (Settings › Lyrics look, or the lyrics button by the player):
 // what's shown, karaoke style, sizes, position, background, colours. A look not set yet falls back on the shared settings.
@@ -35,9 +35,19 @@ function lookValues(v, mode = lookMode()) {
   return out;
 }
 // readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
-function rdg(lang, k, mode = lookMode()) { const st = S.boot.settings, r = lk('readings', mode)?.[lang]; return r && r[k] != null ? !!r[k] : !!(k === 'ruby' ? st.show_readings : st.show_romanization); }
+function rdg(lang, k, mode = lookMode()) {
+  if (k === 'ro' && !hasRo(lang)) return false;  // Chinese has pinyin; the alphabet needs none
+  if (k === 'ruby' && !hasRuby(lang)) return false;
+  const st = S.boot.settings, r = lk('readings', mode)?.[lang]; return r && r[k] != null ? !!r[k] : !!(k === 'ruby' ? st.show_readings : st.show_romanization); }
 async function setRdg(lang, k, v, mode = lookMode()) { const all = JSON.parse(JSON.stringify(lk('readings', mode) || {})); all[lang] = { ...(all[lang] || {}), [k]: v }; S.boot.settings = await api('settings_update', { values: lookValues({ readings: all }, mode) }); }
 const hasRuby = lang => lang === 'ja' || lang === 'zh';
+const hasRo = lang => lang === 'ja' || lang === 'ko';
+// where the readings go: Korean romanization above the words (like furigana); Japanese furigana above, or rōmaji
+// above when it's on its own, and with both, rōmaji under the line; Chinese pinyin above
+const roOnTop = (lang, mode) => lang === 'ko' ? rdg(lang, 'ro', mode) : lang === 'ja' && rdg(lang, 'ro', mode) && !rdg(lang, 'ruby', mode);
+const roLineOn = (lang, mode) => lang === 'ja' && rdg(lang, 'ro', mode) && rdg(lang, 'ruby', mode);
+const topOn = (lang, mode) => rdg(lang, 'ruby', mode) || roOnTop(lang, mode);
+const topName = (lang, mode) => lang === 'zh' ? 'Pinyin' : lang === 'ja' ? (rdg(lang, 'ruby', mode) ? 'Furigana' : 'Rōmaji') : 'Romanization';
 // the speed songs and clips of a language start at (Settings › Lyrics), to follow them more easily
 const langSpeed = lang => +(S.boot?.settings.lang_speed?.[lang]) || 1;
 const SPEEDS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
@@ -806,7 +816,7 @@ async function pageSong({ id, preload }) {
       <button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
     ${data.lines.length ? `<div class="song-body">
       <div>
-        <div class="card lyrics ${rdg(s.lang, 'ruby') ? '' : 'no-ruby'}" id="lyrics" lang="${s.lang}"></div>
+        <div class="card lyrics ${topOn(s.lang) ? '' : 'no-ruby'}" id="lyrics" lang="${s.lang}"></div>
         ${data.audio ? `<div class="player-wrap"><div class="kara-ctl-row" ${data.karaoke_view ? '' : 'hidden'}>${guideCtl(data)}${keyCtl(data)}</div><div class="player">
           <button class="icon-btn filled" id="pp">${icon('play', 26)}</button>
           <span class="time" id="ptime">0:00 / ${fmtTime(s.duration)}</span>
@@ -815,7 +825,7 @@ async function pageSong({ id, preload }) {
           <button class="icon-btn" id="loop" title="Repeat the current line">${icon('loop')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'} above the words">${rubyGlyph(s.lang)}</button>` : ''}
           ${syncCtl()}
-          <button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="roman" title="Romanization under each line"><span style="font-weight:700;font-size:13px">Aa</span></button>
+          ${hasRo(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="roman" title="${s.lang === 'ko' ? 'Romanization above the words' : 'Rōmaji'}"><span style="font-weight:700;font-size:13px">Aa</span></button>` : ''}
         </div></div>` : ''}
       </div>
       <div class="side"><div class="card" id="words-card"></div></div>
@@ -856,7 +866,7 @@ function wordClass(k) {
   return w.status === 'deck' ? 'deck' : w.picked ? 'pick' : w.status === 'new' ? 'new' : '';
 }
 function segHtml(sg, lang) {
-  const text = sg.rb ? `<ruby>${sg.rb.map(([t, r]) => r ? `${esc(t)}<rt>${esc(r)}</rt>` : `${esc(t)}<rt></rt>`).join('')}</ruby>` : esc(sg.t);
+  const text = roOnTop(lang) && sg.ro && sg.t.trim() ? `<ruby>${esc(sg.t)}<rt>${esc(sg.ro)}</rt></ruby>` : sg.rb ? `<ruby>${sg.rb.map(([t, r]) => r ? `${esc(t)}<rt>${esc(r)}</rt>` : `${esc(t)}<rt></rt>`).join('')}</ruby>` : esc(sg.t);
   if (!sg.w || !sg.w.length) return text;
   const k = sg.w[0].k;
   return `<span class="seg-w ${sg.w.map(w => wordClass(w.k)).join(' ')}" data-k="${esc(k)}" data-ks="${esc(JSON.stringify(sg.w.map(w => w.k)))}" data-rs="${esc(JSON.stringify(sg.w.map(w => w.r || '')))}">${text}</span>`;
@@ -867,7 +877,7 @@ function drawLyrics() {
   if (!el) return;
   el.innerHTML = d.lines.map(l => `<div class="line" data-idx="${l.idx}" data-start="${l.start ?? ''}" data-end="${l.end ?? ''}">${segsHtml(l, d.song.lang)}
     ${l.tr ? `<span class="ltr">${esc(l.tr)}</span>` : ''}
-    ${rdg(d.song.lang, 'ro') ? `<span class="ro">${esc(roLine(l, d.song.lang))}</span>` : ''}</div>`).join('');
+    ${roLineOn(d.song.lang) ? `<span class="ro">${esc(roLine(l, d.song.lang))}</span>` : ''}</div>`).join('');
   $$('.line', el).forEach(line => {
     line.onclick = e => {
       const w = e.target.closest('.seg-w');
@@ -997,10 +1007,10 @@ function setupPlayer(d) {
     if (p.paused) { p.currentTime = S.loopLine.start; p.play(); }
   };
   const lang = d.song.lang;
-  const toggle = async (k, btn) => { await setRdg(lang, k, !rdg(lang, k)); btn.classList.toggle('on', rdg(lang, k)); $('#lyrics').classList.toggle('no-ruby', !rdg(lang, 'ruby')); if (k === 'ro') { drawLyrics(); highlightNow(true); } };
+  const toggle = async (k, btn) => { await setRdg(lang, k, !rdg(lang, k)); btn.classList.toggle('on', rdg(lang, k)); $('#lyrics').classList.toggle('no-ruby', !topOn(lang)); drawLyrics(); highlightNow(true); };
   if ($('#ruby')) $('#ruby').onclick = e => toggle('ruby', e.currentTarget);
   bindSync(); bindGuide(); bindKey();
-  $('#roman').onclick = e => toggle('ro', e.currentTarget);
+  if ($('#roman')) $('#roman').onclick = e => toggle('ro', e.currentTarget);
   setIcon();
 }
 function highlightNow(force) {
@@ -1406,7 +1416,7 @@ function drawCard() {
   const { card, note } = S.review.cur, shown = S.review.shown, lang = note.lang;
   const kind = card.kind;
   const kindLabel = S.boot.kinds[kind];
-  const ruby = rdg(lang, 'ruby') ? '' : 'no-ruby';
+  const ruby = topOn(lang) ? '' : 'no-ruby';
   let front = '';
   const nf = newFmt(note);
   if (kind === 'recognition') front = nf ? `<div class="big-word" lang="${lang}">${esc(note.form)}</div>${typeChips(note.pos, note.form_how)}${contrLine(note.form_parts, lang)}` : `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;

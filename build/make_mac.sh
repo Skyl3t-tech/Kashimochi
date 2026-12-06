@@ -81,6 +81,7 @@ chmod +x "$C/Resources/tools/"*
 
 # 4. Dictionaries, the app, icon, licences
 unzip -o -q "$DL/lyricards-dicts.zip" -d "$C/Resources/dicts"
+[ -f "$DL/kashimochi-dict-en.zip" ] && unzip -o -q "$DL/kashimochi-dict-en.zip" -d "$C/Resources/dicts"  # English (en.db)
 cp -R app "$C/Resources/app"
 find "$C/Resources/app" -name "__pycache__" -type d -prune -exec rm -rf {} +
 cp LICENSE THIRD_PARTY_NOTICES.md "$C/Resources/"

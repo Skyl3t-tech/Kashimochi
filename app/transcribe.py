@@ -16,7 +16,7 @@ from paths import GPU_LIBS, MODELS, NO_WINDOW, env, tool  # noqa: E402
 REPOS = {"turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "small": "Systran/faster-whisper-small",
          "medium": "Systran/faster-whisper-medium", "large-v3": "Systran/faster-whisper-large-v3"}
 SIZES = {"turbo": "1.6 GB", "small": "480 MB", "medium": "1.5 GB", "large-v3": "3 GB"}
-PROMPTS = {"ko": "노래 가사입니다.", "ja": "歌の歌詞です。", "zh": "这是歌词。"}
+PROMPTS = {"ko": "노래 가사입니다.", "ja": "歌の歌詞です。", "zh": "这是歌词。", "en": "Song lyrics."}
 
 
 def say(frac, text, eta=-1):

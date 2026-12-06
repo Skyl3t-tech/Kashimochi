@@ -209,7 +209,7 @@ class Settings:
     DEFAULTS = {
         "theme": "auto", "accent": "blue", "show_readings": True, "show_romanization": False, "readings": {}, "karaoke": False, "lyric_sites": None,
         "model": "turbo", "gpu": "auto", "new_per_day": 20, "retention": 0.9, "bury_siblings": True,
-        "level": {"ko": "beginner", "ja": "beginner", "zh": "beginner"}, "picks": 12, "include_names": False,
+        "level": {"ko": "beginner", "ja": "beginner", "zh": "beginner", "en": "beginner"}, "picks": 12, "include_names": False,
         "kinds": ["recognition", "cloze"], "anki_url": "http://127.0.0.1:8765", "anki_known_days": 21,
         "export_folder": "", "check_lrclib": True, "font_size": 100, "parallel": 1,
         "video_quality": 720, "prefer_subs": True, "show_translation": True, "auto_pause": False,

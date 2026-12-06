@@ -1,7 +1,8 @@
 # Builds the Windows installer and the Mac apps (Apple Silicon macOS 14+, Apple Silicon macOS 12-13, Intel macOS 12+). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
 # both to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact; with "release",
 # it's attached to that release too; with "only", just those builds are made, e.g. "legacy intel").
-# The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip), uploaded once.
+# The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip), uploaded once; the English one is built
+# here from Open English WordNet and wordfreq.
 name: Build installer
 on:
   release:
@@ -36,6 +37,14 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force build\downloads | Out-Null
           gh release download dicts --pattern lyricards-dicts.zip --dir build\downloads
+      - name: Build the English dictionary
+        shell: pwsh
+        run: |
+          python -m pip install --quiet wordfreq
+          Invoke-WebRequest https://github.com/globalwordnet/english-wordnet/releases/download/2024-edition/english-wordnet-2024.xml.gz -OutFile build\downloads\oewn.xml.gz
+          python build\build_dicts.py --en build\downloads\en build\downloads\oewn.xml.gz
+          python build\build_freq.py --en build\downloads\en
+          Compress-Archive -Force build\downloads\en\en.db build\downloads\kashimochi-dict-en.zip
       - name: Build
         shell: pwsh
         run: |
@@ -79,6 +88,14 @@ jobs:
         run: |
           mkdir -p build/downloads
           gh release download dicts --pattern lyricards-dicts.zip --dir build/downloads
+      - name: Build the English dictionary
+        if: env.RUN == 'true'
+        run: |
+          python3 -m venv /tmp/dictenv && /tmp/dictenv/bin/pip install --quiet wordfreq
+          curl -fsSL -o build/downloads/oewn.xml.gz https://github.com/globalwordnet/english-wordnet/releases/download/2024-edition/english-wordnet-2024.xml.gz
+          /tmp/dictenv/bin/python build/build_dicts.py --en build/downloads/en build/downloads/oewn.xml.gz
+          /tmp/dictenv/bin/python build/build_freq.py --en build/downloads/en
+          (cd build/downloads/en && zip -q ../kashimochi-dict-en.zip en.db)
       - name: Build
         if: env.RUN == 'true'
         env:

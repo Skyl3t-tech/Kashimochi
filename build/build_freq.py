@@ -1,5 +1,6 @@
 """Adds a word-frequency table (from the wordfreq project) to each dictionary, keyed the way the
-app looks words up: Japanese by dictionary form, Korean by stem, Chinese by simplified word.
+app looks words up: Japanese by dictionary form, Korean by stem, Chinese by simplified word, English by
+the lowercase word.
 
 usage: python build_freq.py DICT_DIR
 """
@@ -47,7 +48,11 @@ def main(d):
     print("ko", write(d / "ko.db", wordfreq.get_frequency_dict("ko")))
     print("zh", write(d / "zh.db", wordfreq.get_frequency_dict("zh")))
     print("ja", write(d / "ja.db", ja()))
+    if (d / "en.db").exists():
+        print("en", write(d / "en.db", wordfreq.get_frequency_dict("en")))
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1] == "--en":
+    print("en", write(Path(sys.argv[2]) / "en.db", wordfreq.get_frequency_dict("en")))
+elif __name__ == "__main__":
     main(sys.argv[1])

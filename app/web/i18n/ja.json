@@ -1314,5 +1314,11 @@
  "Appearance": "外観",
  "Lyrics & languages": "歌詞と言語",
  "Audio and video": "音声と動画",
- "App": "アプリ"
+ "App": "アプリ",
+ "Rōmaji": "ローマ字",
+ "Romanization goes above the words.": "ローマ字は単語の上に表示されます。",
+ "Above the words; with both on, rōmaji goes under the line.": "単語の上に表示。両方オンのときはローマ字が行の下に移ります。",
+ "Above the words.": "単語の上に表示されます。",
+ "English (alphabet)": "英語（アルファベット）",
+ "Romanization above the words": "単語の上のローマ字"
 }

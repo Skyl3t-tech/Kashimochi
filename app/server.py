@@ -301,6 +301,50 @@ def melody_times(lines, notes, reach=0.18):
             l["kt_mel"] = moved
 
 
+def syllable_starts(text):
+    """Where each sung syllable of an alphabet word starts, as indexes among its letters: "dreaming" -> [0, 4]
+    (drea-ming), "baby" -> [0, 2]. A final silent e isn't one (love)."""
+    s = "".join(c.lower() for c in text if KEEP.match(c))
+    groups = [m.start() for m in re.finditer(r"[aeiouy]+", s)]
+    if len(groups) > 1 and s.endswith("e") and groups[-1] == len(s) - 1 and not s.endswith(("le", "ee", "ye")):
+        groups.pop()
+    starts = [0]
+    for g in groups[1:]:
+        b = g - 1 if g - 1 > starts[-1] and s[g - 1] not in "aeiouy" else g  # a consonant goes with the vowel after it
+        starts.append(max(starts[-1] + 1, b))
+    return [x for x in starts if x < max(1, len(s))]
+
+
+def melody_times_syllables(lines, notes, reach=0.18):
+    """melody_times for the alphabet: syllables (not letters) start on notes; a syllable's letters share its time.
+    Each line also gets "syl": per seg, the letters where a syllable starts (the Studio's notes follow them)."""
+    work = []
+    for l in lines:
+        kt, segs = l.get("kt"), l.get("segs") or []
+        if not kt:
+            continue
+        bounds_all, gkt, syl = [], [], []
+        for si, seg in enumerate(kt):
+            st = syllable_starts(segs[si].get("t", "")) if seg and si < len(segs) else []
+            st = [a for a in st if a < len(seg)]
+            bounds = [(a, st[k + 1] if k + 1 < len(st) else len(seg)) for k, a in enumerate(st)]
+            bounds_all.append(bounds)
+            syl.append(st)
+            gkt.append([[seg[a][0], seg[b - 1][1]] for a, b in bounds])
+        l["syl"] = syl
+        work.append((l, bounds_all, {"kt": gkt, "start": l.get("start")}))
+    melody_times([w[2] for w in work], notes, reach)
+    for l, bounds_all, g in work:
+        if not g.get("kt_mel"):
+            continue
+        for si, bounds in enumerate(bounds_all):
+            for (a, b), (s, e) in zip(bounds, g["kt"][si]):
+                n = b - a
+                for k in range(n):
+                    l["kt"][si][a + k] = [round(s + (e - s) * k / n, 3), round(s + (e - s) * (k + 1) / n, 3)]
+        l["kt_mel"] = g["kt_mel"]
+
+
 def apply_word_times(lines, by_idx):
     """Words timed by hand (the Studio) replace the worked-out fill: each word's time spread over its characters."""
     for l in lines:
@@ -888,7 +932,7 @@ class Api:
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
-            melody_times(out["lines"], self._melody_notes(id))
+            (melody_times_syllables if s.get("lang") == "en" else melody_times)(out["lines"], self._melody_notes(id))
             apply_word_times(out["lines"], self.store.word_times(id))
             if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
                 self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
@@ -2877,7 +2921,7 @@ class Api:
         d = self.store.one("SELECT id FROM decks WHERE lang = ? ORDER BY id LIMIT 1", (lang,))
         if d:
             return d["id"]
-        name = {"ko": "Korean", "ja": "Japanese", "zh": "Chinese"}.get(lang, lang) + " lyrics"
+        name = {"ko": "Korean", "ja": "Japanese", "zh": "Chinese", "en": "English"}.get(lang, lang) + " lyrics"
         return self.create_deck(name, lang)["id"]
 
     def _sync_cards(self, note, kinds):
