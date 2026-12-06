@@ -45,7 +45,7 @@ The text under each version is what goes in the GitHub release notes, and what t
   - Slower speed without changing the key, and the guide vocal turned up while practising.
 
 **Older Macs**
-- Two more Mac downloads: **Kashimochi-mac-legacy.dmg** for Apple Silicon Macs on macOS 11 to 13, and **Kashimochi-mac-intel.dmg** for Intel Macs (macOS 11 or later). Each one updates itself from its own download.
+- Two more Mac downloads: **Kashimochi-mac-legacy.dmg** for Apple Silicon Macs on macOS 12 or 13, and **Kashimochi-mac-intel.dmg** for Intel Macs (macOS 12 or later). Each one updates itself from its own download.
 - **Kashimochi-mac.dmg** now says what it really needs: macOS 14 or later.
 
 **Studio, round two**

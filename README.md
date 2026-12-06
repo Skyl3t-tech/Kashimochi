@@ -47,14 +47,14 @@ The Mac version is new and still being tested. Please [report problems](../../is
 
 1. Download the disk image for your Mac from the [latest release](../../releases/latest), open it and drag **Kashimochi** into **Applications**:
    - **Kashimochi-mac.dmg**: Apple Silicon (M1 or later), macOS 14 Sonoma or later.
-   - **Kashimochi-mac-legacy.dmg**: Apple Silicon on macOS 11 Big Sur to 13 Ventura.
-   - **Kashimochi-mac-intel.dmg**: Macs with an Intel processor, macOS 11 Big Sur or later.
+   - **Kashimochi-mac-legacy.dmg**: Apple Silicon on macOS 12 Monterey or 13 Ventura.
+   - **Kashimochi-mac-intel.dmg**: Macs with an Intel processor, macOS 12 Monterey or later.
 2. Open Kashimochi. The app isn't signed with a paid Apple developer account, so the first time macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the message about Kashimochi. You only do this once.
 3. The welcome tour sets things up, including the speech model download.
 
 Your songs, decks and settings are kept in `~/Library/Application Support/Lyricards` (the app's former name, kept so nothing moves).
 
-**Requirements:** macOS 11 Big Sur or later (Apple Silicon or Intel). Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card.
+**Requirements:** macOS 12 Monterey or later (Apple Silicon or Intel). Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card.
 
 ## Using your own data responsibly
 

@@ -67,4 +67,4 @@ DeepL, Microsoft Translator, LRCLIB, Jellyfin and AnkiConnect are used only when
 
 Reading lyrics shown in a video uses PaddleOCR's PP-OCRv6 and PP-OCRv5 (Korean) text models (PaddlePaddle authors, Apache License 2.0), in the ONNX form published by RapidOCR (RapidAI, Apache License 2.0). They are downloaded the first time this is used, not shipped with the app.
 
-Reading and writing Anki deck packages uses Anki's own engine, the `anki` Python package (Ankitects Pty Ltd and contributors, GNU Affero General Public License v3.0 or later; source: https://github.com/ankitects/anki). It isn't included in the builds for macOS 11.
+Reading and writing Anki deck packages uses Anki's own engine, the `anki` Python package (Ankitects Pty Ltd and contributors, GNU Affero General Public License v3.0 or later; source: https://github.com/ankitects/anki).

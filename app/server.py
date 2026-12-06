@@ -75,7 +75,7 @@ class UserError(Exception):
 
 
 UPDATE_FILES = {"win32": ("Kashimochi-Setup.exe",), "darwin": ("Kashimochi-mac.dmg",)}
-# Macs that can't run the main Mac build (Intel, or macOS 11-13) get their own disk image; build.txt in the app
+# Macs that can't run the main Mac build (Intel, or macOS 12-13) get their own disk image; build.txt in the app
 # says which one this copy is, so it updates from the same kind
 try:
     _FLAVOUR = (ROOT / "build.txt").read_text(encoding="utf-8").strip()

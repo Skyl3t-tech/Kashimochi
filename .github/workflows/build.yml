@@ -1,4 +1,4 @@
-# Builds the Windows installer and the Mac apps (Apple Silicon macOS 14+, Apple Silicon macOS 11-13, Intel). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
+# Builds the Windows installer and the Mac apps (Apple Silicon macOS 14+, Apple Silicon macOS 12-13, Intel macOS 12+). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
 # both to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact).
 # The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip), uploaded once.
 name: Build installer
@@ -51,10 +51,10 @@ jobs:
           - flavour: main     # Apple Silicon, macOS 14+
             runner: macos-latest
             dmg: Kashimochi-mac.dmg
-          - flavour: legacy   # Apple Silicon, macOS 11-13
+          - flavour: legacy   # Apple Silicon, macOS 12-13
             runner: macos-15
             dmg: Kashimochi-mac-legacy.dmg
-          - flavour: intel    # Intel Macs, macOS 11+
+          - flavour: intel    # Intel Macs, macOS 12+
             runner: macos-15-intel
             dmg: Kashimochi-mac-intel.dmg
     runs-on: ${{ matrix.runner }}

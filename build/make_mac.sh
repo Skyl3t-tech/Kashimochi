@@ -2,10 +2,10 @@
 # Builds build/Kashimochi.app and a disk image. Used by .github/workflows/build.yml; can also be run by hand from
 # the repository root: bash build/make_mac.sh [main|legacy|intel]
 #   main    Apple Silicon, macOS 14 and newer (the current onnxruntime and PyAV need 14)  → Kashimochi-mac.dmg
-#   legacy  Apple Silicon, macOS 11 and newer                                            → Kashimochi-mac-legacy.dmg
-#   intel   Intel Macs, macOS 11 and newer (run it on an Intel Mac)                     → Kashimochi-mac-intel.dmg
-#   legacy and intel use older onnxruntime (1.19.2) and PyAV (14.0.1), the last with wheels for macOS 11;
-#   macOS 11 is as far back as it goes: ctranslate2 (Whisper) has nothing older.
+#   legacy  Apple Silicon, macOS 12 and newer                                            → Kashimochi-mac-legacy.dmg
+#   intel   Intel Macs, macOS 12 and newer (run it on an Intel Mac)                     → Kashimochi-mac-intel.dmg
+#   legacy and intel use older onnxruntime (1.19.2) and PyAV (14.0.1), with wheels for older macOS versions;
+#   macOS 12 is the floor: ffmpeg, deno and protobuf need it (ctranslate2 alone would go to 11).
 # Needs: curl, unzip, clang (Xcode command line tools), the GitHub CLI (gh) to find the Python build,
 #        and the dictionaries: build/downloads/lyricards-dicts.zip (ja.db, ko.db, zh.db).
 set -euo pipefail
@@ -18,8 +18,8 @@ VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' app/server.py)
 FLAVOUR="${1:-main}"
 case "$FLAVOUR" in
   main)   ARCH=arm64;  MIN=14.0; DMG="Kashimochi-mac.dmg" ;;
-  legacy) ARCH=arm64;  MIN=11.0; DMG="Kashimochi-mac-legacy.dmg" ;;
-  intel)  ARCH=x86_64; MIN=11.0; DMG="Kashimochi-mac-intel.dmg" ;;
+  legacy) ARCH=arm64;  MIN=12.0; DMG="Kashimochi-mac-legacy.dmg" ;;
+  intel)  ARCH=x86_64; MIN=12.0; DMG="Kashimochi-mac-intel.dmg" ;;
   *) echo "unknown build: $FLAVOUR"; exit 1 ;;
 esac
 if [ "$ARCH" = arm64 ]; then PBS=aarch64; FFA=arm64; DENO=aarch64; else PBS=x86_64; FFA=amd64; DENO=x86_64; fi
@@ -43,10 +43,9 @@ PIP=("$DL/python/bin/python3" -m pip --disable-pip-version-check)
 if [ "$FLAVOUR" = main ]; then
   "${PIP[@]}" install --no-warn-script-location -r requirements.txt
 else
-  # the same packages, but with the last onnxruntime/PyAV that have wheels for macOS 11, and every compiled
-  # package taken as the wheel made for macOS 11 (pip on a newer Mac would pick wheels that need the newer macOS)
+  # the same packages, but with older onnxruntime/PyAV, and every compiled
+  # package taken as the wheel made for macOS 12 (pip on a newer Mac would pick wheels that need the newer macOS)
   "${PIP[@]}" install --no-warn-script-location -r requirements.txt "onnxruntime==1.19.2" "av==14.0.1"
-  "${PIP[@]}" uninstall -y -q anki  # Anki's engine needs macOS 12: these builds read .apkg files by hand
   SP="$DL/python/lib/python3.12/site-packages"
   "${PIP[@]}" freeze --all | grep -v -E '^(pip|setuptools|wheel)==' > "$DL/frozen.txt"
   while IFS= read -r req; do
@@ -54,7 +53,7 @@ else
       --python-version 3.12 --implementation cp --target "$DL/old-wheels" "$req" 2>/dev/null \
       || echo "  $req: no macOS ${MIN} wheel (kept as installed)"
   done < "$DL/frozen.txt"
-  # swap in what was found: remove the installed copy of each of those packages, then copy the macOS 11 one
+  # swap in what was found: remove the installed copy of each of those packages, then copy the macOS 12 one
   for di in "$DL/old-wheels"/*.dist-info; do
     name=$(sed -n 's/^Name: //p' "$di/METADATA" | head -1)
     "${PIP[@]}" uninstall -y -q "$name" > /dev/null 2>&1 || true
@@ -102,7 +101,7 @@ done < <(find "$C" -type f \( -perm -u+x -o -name "*.so" -o -name "*.dylib" \) -
 if [ "$TOO_NEW" = 1 ]; then echo "Some parts need a newer macOS than $MIN (listed above)"; [ "$FLAVOUR" = main ] || exit 1; fi
 
 # 5. Check it starts: the packages load with the bundled Python
-"$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy; print('packages ok')"
+"$C/MacOS/python3" -s -c "import faster_whisper, ctranslate2, kiwipiepy, fugashi, jieba, pypinyin, fsrs, genanki, webview, onnxruntime, numpy, anki.collection; print("packages ok")"
 "$C/Resources/tools/ffmpeg" -version | head -1
 "$C/Resources/tools/yt-dlp" --version
 # the three languages: word splitting and dictionary lookups
