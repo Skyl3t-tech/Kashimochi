@@ -76,3 +76,5 @@ Lyrics fonts picked in Settings › Lyrics look are downloaded from the Google F
 The built-in local AI downloads Ollama (https://github.com/ollama/ollama, MIT License) from its GitHub releases when you set it up; translation models are downloaded through it from the Ollama library under their own licenses (Qwen3: Apache 2.0).
 
 Precise lyric timing downloads Meta's MMS forced-alignment model (torchaudio's MMS_FA, from "Scaling Speech Technology to 1,000+ Languages", Pratap et al., 2023), licensed CC BY-NC 4.0, converted to ONNX by this project's "Lyric timing model" workflow.
+
+The natural guide voice in other keys downloads OpenVPI's PC-NSF-HiFiGAN singing vocoder (pc_nsf_hifigan_44.1k_hop512_128bin_2025.02, https://github.com/openvpi/vocoders), provided by the OpenVPI Team under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-nc-sa/4.0/). It is used unchanged; its NOTICE files, with the full acknowledgement list, are saved next to it.

@@ -1359,5 +1359,8 @@
  "Precise lyric timing": "正確な歌詞タイミング",
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "曲のカラオケ版ができると、歌詞の各音節を歌声の中で実際に歌われている位置に合わせます（強制アライメントモデル、約355 MB、初回にダウンロード）。確信のない行は通常のタイミングのままです。",
  "The lyric timing model is ready.": "歌詞タイミングのモデルの準備ができました。",
- "Text": "文字"
+ "Text": "文字",
+ "Natural guide voice in other keys": "別のキーでも自然なガイドボーカル",
+ "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "キーを変えると、歌声モデルがガイドボーカルを歌い直し、早回しやスロー再生のテープではなく歌手本人のように聞こえます。キーはすぐに変わり、自然な声は少し後で置き換わります（約53 MBのモデル、初回にダウンロード）。",
+ "The singing voice model is ready.": "歌声モデルの準備ができました。"
 }

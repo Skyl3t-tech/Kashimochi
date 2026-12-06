@@ -4,6 +4,8 @@
 set -e
 cd "$(dirname "$0")/../.."
 python -m pyflakes app/*.py app/lang/*.py build/*.py
+# the app's Settings.get takes the key only (the defaults are in store.py)
+! grep -n 'settings\.get("[a-z_]*", ' app/*.py
 mkdir -p /tmp/kcheck && cat app/web/icons.js app/web/i18n.js app/web/app.js app/web/video.js app/web/sing.js app/web/studio.js > /tmp/kcheck/all.js
 cp build/checks/.eslintrc.json /tmp/kcheck/
 (cd /tmp/kcheck && npx --yes eslint@8 --no-eslintrc -c .eslintrc.json all.js)

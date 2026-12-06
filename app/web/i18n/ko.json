@@ -1359,5 +1359,8 @@
  "Precise lyric timing": "정밀한 가사 타이밍",
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "곡의 노래방 버전이 만들어지면 가사의 각 음절을 가수 목소리에서 실제로 불리는 위치에 맞춥니다(강제 정렬 모델, 약 355MB, 처음에 내려받음). 확실하지 않은 줄은 평소 타이밍을 유지합니다.",
  "The lyric timing model is ready.": "가사 타이밍 모델이 준비되었습니다.",
- "Text": "글자"
+ "Text": "글자",
+ "Natural guide voice in other keys": "다른 키에서도 자연스러운 가이드 보컬",
+ "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "키를 바꾸면 노래 음성 모델이 가이드 보컬을 다시 불러, 빨리 감거나 느리게 튼 테이프가 아니라 가수처럼 들립니다. 키는 바로 바뀌고, 자연스러운 목소리는 조금 뒤에 바뀝니다(약 53MB 모델, 처음 한 번 다운로드).",
+ "The singing voice model is ready.": "노래 음성 모델이 준비되었습니다."
 }

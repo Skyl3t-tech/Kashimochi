@@ -1359,5 +1359,8 @@
  "Precise lyric timing": "Sincronización precisa de la letra",
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "Cuando una canción tiene su versión karaoke, cada sílaba de la letra se coloca donde se canta en la voz del cantante (un modelo de alineación forzada, unos 355 MB, descargado la primera vez). Las líneas de las que no está seguro conservan su sincronización habitual.",
  "The lyric timing model is ready.": "El modelo de sincronización está listo.",
- "Text": "Texto"
+ "Text": "Texto",
+ "Natural guide voice in other keys": "Voz guía natural en otros tonos",
+ "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "Al cambiar el tono, un modelo de voz cantada vuelve a cantar la voz guía, para que suene como el cantante y no como una cinta acelerada o ralentizada. El tono cambia al instante; la voz natural la reemplaza un poco después (un modelo de unos 53 MB, descargado la primera vez).",
+ "The singing voice model is ready.": "El modelo de voz cantada está listo."
 }

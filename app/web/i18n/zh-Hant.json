@@ -1359,5 +1359,8 @@
  "Precise lyric timing": "精確歌詞時間",
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "歌曲有了伴奏版後，歌詞的每個音節都會放在歌手聲音中實際唱出的位置（強制對齊模型，約 355 MB，首次下載）。不確定的行保持原來的時間。",
  "The lyric timing model is ready.": "歌詞時間模型已就緒。",
- "Text": "文字"
+ "Text": "文字",
+ "Natural guide voice in other keys": "其他調中的自然導唱人聲",
+ "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "更換調時，歌聲模型會重新演唱導唱人聲，聽起來像歌手本人，而不是加速或放慢的錄音帶。調會立即改變；自然的人聲稍後替換（約 53 MB 的模型，首次使用時下載）。",
+ "The singing voice model is ready.": "歌聲模型已就緒。"
 }

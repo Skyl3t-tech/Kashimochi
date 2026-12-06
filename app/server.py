@@ -158,6 +158,10 @@ VOCALS_DIR = DATA / "vocals"
 FONTS_DIR = DATA / "fonts"  # lyrics fonts, downloaded the first time they're picked
 TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice alone, and a .json about it
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
+VOCODER_DIR = MODELS / "vocoder"  # the singing vocoder that sings the guide vocal in other keys, downloaded once
+VOCODER_URL = ("https://github.com/openvpi/vocoders/releases/download/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/"
+               "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.oudep")
+VOCODER_MODEL = "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.onnx"
 ALIGN_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/"
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
 KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
@@ -438,6 +442,7 @@ class Api:
         self.vdl = {}  # songs whose video is being downloaded: progress, time left
         self.kara = {}  # songs whose karaoke version is being made: progress, time left
         self.key_q, self.key_worker, self.key_want, self.key_lock = {}, {}, {}, threading.Lock()  # karaoke keys being made
+        self.nat_q, self.nat_busy = [], False  # guide vocals waiting to be sung again in their key by the vocoder
         self.closing = False
         self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
@@ -921,8 +926,8 @@ class Api:
                 pass
         if what == "keys" and KARAOKE_DIR.exists():
             keep = {r["id"]: int(r["kara_key"] or 0) for r in self.store.q("SELECT id, kara_key FROM songs")}
-            for f in KARAOKE_DIR.glob("*.k*.m4a"):
-                m = re.match(r"^(.*)\.k([+-]\d+)(\.voice)?\.m4a$", f.name)
+            for f in [*KARAOKE_DIR.glob("*.k*.m4a"), *KARAOKE_DIR.glob("*.k*.voice.natural")]:
+                m = re.match(r"^(.*)\.k([+-]\d+)(\.voice)?\.(m4a|natural)$", f.name)
                 if m and keep.get(m.group(1)) != int(m.group(2)):
                     rm(f)
         elif what == "vocals" and VOCALS_DIR.exists():
@@ -964,7 +969,10 @@ class Api:
             key = int(s.get("kara_key") or 0)
             if key and self._key_ready(id, key):
                 tag = self._key_tag(key)
-                out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a", "voice": f"/media/karaoke/{id}{tag}.voice.m4a"}
+                vf = KARAOKE_DIR / f"{id}{tag}.voice.m4a"
+                out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a",
+                                    "voice": f"/media/karaoke/{id}{tag}.voice.m4a?v={int(vf.stat().st_mtime)}"}
+                out["karaoke"]["natural"] = self._natural_ready(id, key)
         out["karaoke"]["key"] = int(s.get("kara_key") or 0) if kara else 0
         out["karaoke_view"] = bool(kara) and s.get("view") == "karaoke"
         if out["karaoke_view"] and id not in self.kara:
@@ -972,6 +980,8 @@ class Api:
             if k and not self._key_ready(id, k):  # its key isn't made (yet, or anymore): make it first, it loads when ready
                 self.key_want[id] = k
                 self._queue_keys(id, [k], first=True)
+            elif k:
+                self._queue_natural(id, k)
             self._queue_keys(id, [k + 1, k - 1] + ([1, -1, 2, -2] if k == 0 else []))
         out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
@@ -1581,7 +1591,7 @@ class Api:
     # ---------- precise lyric timing (forced alignment on the clean voice)
     def _queue_align(self, sid, force=False):
         """Precise timing for a song, in the background (one song at a time); the model downloads first if needed."""
-        if not self.settings.get("precise_timing", True):
+        if not self.settings.get("precise_timing"):
             return
         if not hasattr(self, "_align_q"):
             import queue
@@ -1902,7 +1912,9 @@ class Api:
             except Exception as e:
                 tmp.unlink(missing_ok=True)
                 errs.append(e)
-        ts = [threading.Thread(target=one, args=(x,), daemon=True) for x in ("", ".voice")]
+        base = KARAOKE_DIR / f"{sid}.m4a"
+        todo = [x for x in ("", ".voice") if not ((f := KARAOKE_DIR / f"{sid}{tag}{x}.m4a").exists() and f.stat().st_mtime >= base.stat().st_mtime)]
+        ts = [threading.Thread(target=one, args=(x,), daemon=True) for x in todo]
         [t.start() for t in ts]
         [t.join() for t in ts]
         if errs:
@@ -1947,8 +1959,113 @@ class Api:
                 else:
                     self.store.save_song(sid, kara_key=semi)
                     self.events.emit("key", id=sid, key=semi, done=True)
+                    self._queue_natural(sid, semi)
             elif err:
                 print(err)
+
+    # the guide vocal in another key, sung again by a singing vocoder: the key is made at once with the usual pitch
+    # shift (quick, a bit metallic), then the vocoder's version replaces the voice in the background, for the key the
+    # singer picked (the ones around it, made ahead, stay as they are until picked)
+    def _natural_mark(self, sid, semi):
+        return KARAOKE_DIR / f"{sid}{self._key_tag(semi)}.voice.natural"
+
+    def _natural_ready(self, sid, semi):
+        m, v = self._natural_mark(sid, semi), KARAOKE_DIR / f"{sid}{self._key_tag(semi)}.voice.m4a"
+        return m.exists() and v.exists() and m.stat().st_mtime >= v.stat().st_mtime - 1
+
+    def _queue_natural(self, sid, semi):
+        if not semi or not self.settings.get("natural_key") or self._natural_ready(sid, semi):
+            return
+        with self.key_lock:
+            if (sid, semi) in self.nat_q:
+                return
+            self.nat_q.append((sid, semi))
+            if self.nat_busy:
+                return
+            self.nat_busy = True
+        threading.Thread(target=self._natural_work, daemon=True).start()
+
+    def _natural_work(self):
+        while True:
+            with self.key_lock:
+                if not self.nat_q:
+                    self.nat_busy = False
+                    return
+                sid, semi = self.nat_q.pop(0)
+            try:
+                if self._key_ready(sid, semi) and not self._natural_ready(sid, semi):
+                    self._make_natural(sid, semi)
+            except Exception as e:
+                print("natural guide vocal:", e)
+
+    def _vocoder_model(self):
+        """The singing vocoder (OpenVPI's PC-NSF-HiFiGAN, about 53 MB), downloaded once from OpenVPI's release."""
+        onnx = VOCODER_DIR / VOCODER_MODEL
+        if onnx.exists():
+            if getattr(self, "_vocoder", None) is None:
+                import vocoder
+                self._vocoder = vocoder.Vocoder(onnx)
+            return self._vocoder
+        VOCODER_DIR.mkdir(parents=True, exist_ok=True)
+        part = VOCODER_DIR / "vocoder.oudep.part"
+        try:
+            req = urllib.request.Request(VOCODER_URL, headers={"User-Agent": "Kashimochi"})
+            with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
+                total, done, last = int(r.headers.get("Content-Length") or 0), 0, 0.0
+                while True:
+                    chunk = r.read(1 << 20)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    done += len(chunk)
+                    if total and time.time() - last > 1:
+                        last = time.time()
+                        self.events.emit("natural", progress=done / total, step=f"Getting the singing voice model: {done / 1e6:.0f} of {total / 1e6:.0f} MB")
+            import zipfile
+            with zipfile.ZipFile(part) as z:  # the model and its licence notices (CC BY-NC-SA 4.0)
+                for n in z.namelist():
+                    if n == VOCODER_MODEL or n.startswith("NOTICE"):
+                        (VOCODER_DIR / Path(n).name).write_bytes(z.read(n))
+        except Exception as e:
+            print("singing voice model:", e)
+            (VOCODER_DIR / VOCODER_MODEL).unlink(missing_ok=True)
+            return None
+        finally:
+            part.unlink(missing_ok=True)
+        self.events.emit("natural", done=True, step="The singing voice model is ready.")
+        return self._vocoder_model()
+
+    def _make_natural(self, sid, semi):
+        voc = self._vocoder_model()
+        if voc is None:
+            return
+        import numpy as np
+        import vocoder
+        tag = self._key_tag(semi)
+        src, dest = KARAOKE_DIR / f"{sid}.voice.m4a", KARAOKE_DIR / f"{sid}{tag}.voice.m4a"
+        t0 = time.time()
+        self.events.emit("natural", id=sid, key=semi, busy=True)
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(src), "-ac", "1", "-ar", str(vocoder.SR),
+                            "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        y = np.frombuffer(p.stdout, np.float32)
+        if not len(y):
+            raise RuntimeError("couldn't read the voice")
+        out = voc.shift(y, semi)
+        tmp = KARAOKE_DIR / f"{sid}{tag}.voice.natural.part.m4a"
+        q = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(vocoder.SR), "-ac", "1",
+                            "-i", "-", "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(tmp)], input=out.astype(np.float32).tobytes(),
+                           capture_output=True, timeout=600, creationflags=NO_WINDOW)
+        if q.returncode != 0 or not tmp.exists():
+            tmp.unlink(missing_ok=True)
+            raise RuntimeError(q.stderr.decode(errors="replace")[-200:])
+        if not self._key_ready(sid, semi):  # the karaoke version was made again meanwhile
+            tmp.unlink(missing_ok=True)
+            return
+        os.replace(tmp, dest)
+        self._natural_mark(sid, semi).write_text("")
+        print(f"natural guide vocal {sid}{tag}: {time.time() - t0:.0f} s")
+        self.events.emit("natural", id=sid, key=semi, done=True)
+        self.events.emit("key", id=sid, key=semi, done=True)  # the player picks up the new voice
 
     def set_key(self, id, semi):
         """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept."""
@@ -1961,6 +2078,8 @@ class Api:
             self.key_want.pop(id, None)
             self.store.save_song(id, kara_key=semi)
             self._queue_keys(id, near)  # ready for the next click
+            if semi:
+                self._queue_natural(id, semi)
             return {"ready": True, "key": semi}
         self.key_want[id] = semi
         self._queue_keys(id, [semi] + near, first=True)

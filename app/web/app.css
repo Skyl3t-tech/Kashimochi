@@ -764,7 +764,7 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 [data-kstyle="outline"] #vsub.kara .vsub-line .ks {
   background: linear-gradient(90deg, var(--k-fill, #ffd84d) var(--p, 0%), var(--k-edge, #1b2a6b) var(--p, 0%)); -webkit-background-clip: text; background-clip: text;
   -webkit-text-stroke: .17em transparent; paint-order: stroke fill; color: var(--k-rest, #fff) !important; }
-[data-kstyle="outline"] #vsub.kara .vsub-line .ks * * { color: var(--k-rest, #fff) !important; }
+[data-kstyle="outline"] #vsub.kara .vsub-line .ks * { color: var(--k-rest, #fff) !important; }
 [data-kstyle="outline"] #vsub.kara .vsub-line .ks rt { -webkit-text-stroke-width: .2em; }
 [data-kstyle="outline"] #vsub.kara .vsub-line { text-shadow: none; }
 [data-kstyle="fill"] #vsub.kara .vsub-line .ks { -webkit-text-stroke: .06em var(--k-edge, #1b2a6b); paint-order: stroke fill; }

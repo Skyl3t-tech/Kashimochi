@@ -702,12 +702,15 @@ function loadSong(d, scrollFn) {
   const st = (d.karaoke_view && d.stems_key) || d.stems;
   const music = st ? st.music : d.audio, voice = st ? st.voice : '';
   const key = `${d.song.id}|${music}`;
-  if (p.dataset.key === key) { applyMix(); return false; }
+  if (p.dataset.key === key) {  // same music: only the voice may have changed (the natural one in another key)
+    if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
+    applyMix(); return false;
+  }
   const same = p.dataset.song === d.song.id, w = same && p._want;  // _want: a reload still on its way
   const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   p._want = t == null ? null : { t, playing };
-  if (voice) vo.src = media(voice); else { vo.pause(); vo.removeAttribute('src'); vo.load(); }
+  if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
   if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
@@ -2141,6 +2144,10 @@ S.listeners.deck_delete = [m => {
   const c = $(`[data-del="${m.id}"]`); if (!c) return;
   $('[data-delbar]', c).style.width = (m.progress * 100) + '%';
   $('[data-delv]', c).textContent = Math.round(m.progress * 100) + '%';
+}];
+S.listeners.natural = [m => {
+  const el = $('#nk-step');
+  if (el && m.step) el.textContent = m.done ? m.step : `${m.step} · ${Math.round((m.progress || 0) * 100)}%`;
 }];
 S.listeners.align = [m => {
   const el = $('#align-step');
