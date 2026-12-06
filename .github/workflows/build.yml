@@ -31,8 +31,6 @@ jobs:
         run: |
           $env:PATH = "C:\Program Files (x86)\NSIS;" + $env:PATH
           .\build\make_stage.ps1
-          # the same installer under the app's former name: copies from before 1.5.0 look for that file to update themselves
-          Copy-Item build\Kashimochi-Setup.exe build\Lyricards-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Kashimochi-Setup
@@ -42,9 +40,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name }}
-          files: |
-            build/Kashimochi-Setup.exe
-            build/Lyricards-Setup.exe
+          files: build/Kashimochi-Setup.exe
 
   mac:
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
@@ -75,7 +71,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash build/make_mac.sh ${{ matrix.flavour }}
-          if [ "${{ matrix.flavour }}" = main ]; then cp build/Kashimochi-mac.dmg build/Lyricards-mac.dmg; fi  # for copies from before 1.5.0 (they look for the former name)
       - uses: actions/upload-artifact@v4
         with:
           name: Kashimochi-mac-${{ matrix.flavour }}
@@ -91,6 +86,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name }}
-          files: |
-            build/${{ matrix.dmg }}
-            ${{ matrix.flavour == 'main' && 'build/Lyricards-mac.dmg' || '' }}
+          files: build/${{ matrix.dmg }}

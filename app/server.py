@@ -74,7 +74,7 @@ class UserError(Exception):
 
 
 
-UPDATE_FILES = {"win32": ("Kashimochi-Setup.exe", "Lyricards-Setup.exe"), "darwin": ("Kashimochi-mac.dmg", "Lyricards-mac.dmg")}  # new name first; the old one until every copy has the new updater
+UPDATE_FILES = {"win32": ("Kashimochi-Setup.exe",), "darwin": ("Kashimochi-mac.dmg",)}
 # Macs that can't run the main Mac build (Intel, or macOS 11-13) get their own disk image; build.txt in the app
 # says which one this copy is, so it updates from the same kind
 try:
