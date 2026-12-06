@@ -3351,6 +3351,56 @@ class Api:
         self.events.emit("decks")
         return {"id": did}
 
+    def copy_decks_to_base(self, ids):
+        """Copies of these decks with the meanings in the language learnt from (Settings › Your languages): new decks
+        named "<deck> (<language>)", new cards (the progress starts again), and the original decks left as they are.
+        Runs in the background; "deck_copy" events tell how far it is."""
+        base = bases.base_of(self.settings)
+        decks = [d for d in (self.store.one("SELECT * FROM decks WHERE id = ?", (i,)) for i in ids or []) if d]
+        if not decks:
+            raise UserError("Choose one.")
+        if getattr(self, "_copying", False):
+            raise UserError("Wait until it's done, then try again.")
+        self._copying = True
+        name = bases.NATIVE[base]
+
+        def work():
+            try:
+                cols = [r["name"] for r in self.store.q("PRAGMA table_info(notes)") if r["name"] not in ("id", "anki_id", "anki_mod")]
+                total = sum(self.store.one("SELECT COUNT(*) n FROM notes WHERE deck_id = ?", (d["id"],))["n"] for d in decks)
+                done = 0
+                for d in decks:
+                    new = f"{d['name']} ({name})"
+                    k = 2
+                    while self.store.one("SELECT id FROM decks WHERE name = ? COLLATE NOCASE", (new,)):
+                        new, k = f"{d['name']} ({name} {k})", k + 1
+                    did = self.store.x("INSERT INTO decks(name, lang, kinds, created) VALUES(?,?,?,?)",
+                                       (new, d["lang"], d["kinds"], time.time()))
+                    kinds = json.loads(d["kinds"] or "null") or self.settings.get("kinds")
+                    L = self.lang(d["lang"]) if d["lang"] in languages.LANGUAGES else None
+                    for n in self.store.q("SELECT * FROM notes WHERE deck_id = ? ORDER BY created, id", (d["id"],)):
+                        row = dict(n)
+                        if L is not None and (row.get("kind") or "word") == "word":
+                            entries = self._in_base(d["lang"], row["lemma"], L.lookup(row["lemma"], 3, row.get("reading") or None))
+                            if entries and entries[0].get("src") in ("dict", "mt"):
+                                row["meaning"] = "; ".join(entries[0]["glosses"][:3])
+                        row.update(deck_id=did, created=time.time(), modified=time.time())
+                        nid = self.store.x(f"INSERT INTO notes({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
+                                           tuple(row.get(c) for c in cols))
+                        self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
+                        done += 1
+                        if done % 20 == 0:
+                            self.events.emit("deck_copy", progress=done / max(1, total), step=f"{done} / {total}")
+                self.events.emit("deck_copy", done=True)
+                self.events.emit("decks")
+            except Exception as e:
+                traceback.print_exc()
+                self.events.emit("deck_copy", error=str(e))
+            finally:
+                self._copying = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
     def update_deck(self, id, name=None, kinds=None):
         if name is not None:
             self.store.x("UPDATE decks SET name = ? WHERE id = ?", (name.strip(), id))

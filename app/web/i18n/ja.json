@@ -1380,5 +1380,10 @@
  "In English: no dictionary or translation service for {x} yet": "英語のまま：{x}の辞書や翻訳サービスがまだありません",
  "downloading…": "ダウンロード中…",
  "translated from English": "英語から翻訳",
- "Word meanings in {x}": "{x}での単語の意味"
+ "Word meanings in {x}": "{x}での単語の意味",
+ "Copy your decks into {x}?": "単語帳を{x}でコピーしますか？",
+ "Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.": "今の単語帳はそのまま残ります。コピーは意味が{x}の新しい単語帳になり、復習は最初からになります。",
+ "Make copies": "コピーを作る",
+ "Copying the decks… You can keep using the app meanwhile.": "単語帳をコピーしています…その間もアプリを使えます。",
+ "The copies of your decks are ready.": "単語帳のコピーができました。"
 }

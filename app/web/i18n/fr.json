@@ -1380,5 +1380,10 @@
  "In English: no dictionary or translation service for {x} yet": "En anglais : pas encore de dictionnaire ni de service de traduction vers {x}",
  "downloading…": "téléchargement…",
  "translated from English": "traduit de l'anglais",
- "Word meanings in {x}": "Sens des mots en {x}"
+ "Word meanings in {x}": "Sens des mots en {x}",
+ "Copy your decks into {x}?": "Copier vos paquets en {x} ?",
+ "Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.": "Vos paquets restent tels quels. Chaque copie est un nouveau paquet avec les sens en {x}, et ses révisions repartent de zéro.",
+ "Make copies": "Faire les copies",
+ "Copying the decks… You can keep using the app meanwhile.": "Copie des paquets… Vous pouvez continuer à utiliser l'app en attendant.",
+ "The copies of your decks are ready.": "Les copies de vos paquets sont prêtes."
 }

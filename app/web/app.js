@@ -2208,9 +2208,30 @@ async function drawMeanings() {
   el.textContent = tr('Word meanings in {x}').replace('{x}', name) + ' — ' + parts.join(' · ');
 }
 S.listeners.meanings = [() => drawMeanings()];
+// copies of decks with the meanings in the language learnt from; the decks themselves stay as they are
+function copyDecksSheet(decks) {
+  const name = UI_LANGS.find(([c]) => c === baseLang())[1];
+  const sh = sheet(`<h2>${tr('Copy your decks into {x}?').replace('{x}', esc(name))}</h2>
+    <p class="muted">${tr('Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.').replace('{x}', esc(name))}</p>
+    <div class="stack" style="margin-top:12px">${decks.map(d => `<label class="setting" style="cursor:pointer"><div><div class="t notr">${esc(d.name)}</div></div><div class="c"><input type="checkbox" data-cd="${d.id}" checked></div></label>`).join('')}</div>
+    <div class="actions"><button class="btn" data-close>${tr('Not now')}</button><button class="btn primary" id="cd-go">${tr('Make copies')}</button></div>`);
+  $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
+  $('#cd-go', sh.el).onclick = async () => {
+    const ids = $$('[data-cd]', sh.el).filter(c => c.checked).map(c => +c.dataset.cd);
+    if (!ids.length) return sh.close();
+    try { await api('copy_decks_to_base', { ids }); toast(tr('Copying the decks… You can keep using the app meanwhile.')); sh.close(); } catch (e) { toast(e.message, 'bad'); }
+  };
+}
+S.listeners.deck_copy = [m => {
+  if (m.error) toast(m.error, 'bad');
+  else if (m.done) { toast(tr('The copies of your decks are ready.')); if (S.page === 'decks') go('decks'); }
+}];
 // the language learnt from changed: new meanings, translations and cards follow it
-function baseChanged() {
+async function baseChanged() {
   setTimeout(drawMeanings, 300);
+  if (baseLang() === 'en') return;
+  const decks = (await api('decks').catch(() => [])).filter(d => d.notes > 0);
+  if (decks.length) copyDecksSheet(decks);
   const name = UI_LANGS.find(([c]) => c === baseLang())[1];
   toast(tr('From now on, meanings, translations and new cards are in {x}.').replace('{x}', name));
 }

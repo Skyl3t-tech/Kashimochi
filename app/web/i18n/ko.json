@@ -1380,5 +1380,10 @@
  "In English: no dictionary or translation service for {x} yet": "영어로 표시: 아직 {x} 사전이나 번역 서비스가 없습니다",
  "downloading…": "다운로드 중…",
  "translated from English": "영어에서 번역",
- "Word meanings in {x}": "{x} 단어 뜻"
+ "Word meanings in {x}": "{x} 단어 뜻",
+ "Copy your decks into {x}?": "단어장을 {x}로 복사할까요?",
+ "Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.": "지금 단어장은 그대로 남습니다. 복사본은 뜻이 {x}로 된 새 단어장이며, 복습은 처음부터 시작합니다.",
+ "Make copies": "복사본 만들기",
+ "Copying the decks… You can keep using the app meanwhile.": "단어장을 복사하는 중… 그동안 앱을 계속 사용할 수 있습니다.",
+ "The copies of your decks are ready.": "단어장 복사본이 준비되었습니다."
 }

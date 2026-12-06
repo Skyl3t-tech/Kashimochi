@@ -1380,5 +1380,10 @@
  "In English: no dictionary or translation service for {x} yet": "显示英文：暂无{x}词典或翻译服务",
  "downloading…": "正在下载…",
  "translated from English": "由英文翻译",
- "Word meanings in {x}": "{x}释义"
+ "Word meanings in {x}": "{x}释义",
+ "Copy your decks into {x}?": "把单词本复制成{x}版本？",
+ "Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.": "原来的单词本保持不变。每个副本都是释义为{x}的新单词本，复习从头开始。",
+ "Make copies": "制作副本",
+ "Copying the decks… You can keep using the app meanwhile.": "正在复制单词本……期间可以继续使用应用。",
+ "The copies of your decks are ready.": "单词本副本已就绪。"
 }
