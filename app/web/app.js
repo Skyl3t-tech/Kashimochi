@@ -2372,7 +2372,7 @@ async function setupWizard() {
     clearInterval(olTimer);
     if (k === 'welcome') box.innerHTML = `<img class="wz-logo" src="logo.svg" alt=""><h2 style="text-align:center">Welcome to Kashimochi</h2>
       <div class="tagline">${tr('Lyrics that stick. Learn the words, sing the song.')}</div>
-      <p class="muted">Learn Korean, Japanese and Chinese from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
+      <p class="muted">Learn Korean, Japanese, Chinese and English from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
       <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>${nav()}`;
     if (k === 'levels') {
       box.innerHTML = `<h2>${tr('Your languages')}</h2><p class="muted">${tr('Pick the languages you\'re learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.')}</p>

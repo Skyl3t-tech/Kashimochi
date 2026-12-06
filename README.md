@@ -4,7 +4,7 @@
 
 *(formerly Lyricards)*
 
-Learn **Korean, Japanese and Chinese** from the songs and videos you love.
+Learn **Korean, Japanese, Chinese and English** from the songs and videos you love, in the language of your choice.
 
 Paste a link, and Kashimochi downloads the song, writes down its lyrics on your computer, underlines the words worth learning at your level, and turns anything you click into review cards, with the lyric line and its audio as the example.
 
@@ -18,13 +18,15 @@ Paste a link, and Kashimochi downloads the song, writes down its lyrics on your 
 - **Video or audio**: watch the music video with subtitles (full screen too), or focus on the lyrics.
 - **Karaoke**: a Karaoke section with the singer's voice taken out, karaoke lyrics that fill as they're sung, key change, guide vocal, a queue, playlists, your microphone with echo, takes, and a small Studio to layer them. Save the instrumental or a karaoke video.
 - **Study karaoke view**: word-by-word fill timed to the singing on the video, and a per-song sync nudge. An optional "clean vocals" step separates the voice from the music for better timing (fastest with an NVIDIA graphics card).
-- **Make it yours**: lyrics size, position (or drag them anywhere), background, karaoke colours and lyrics font.
-- **Readings**: furigana, pinyin and romanization, switched on or off per language.
-- **Stand-out words**: picked for your level from word-frequency data, with offline dictionaries (JMdict, CC-CEDICT, Kengdic, plus optional Wiktionary).
+- **Make it yours**: a Study look and a Karaoke look, each with what's shown, sizes, position (or drag the lyrics anywhere), background, outline and shadow, karaoke style (fill, whole word, bouncing dot), colours and a font for each language; save looks under a name. A live preview in Settings.
+- **Precise lyric timing**: once a song has its karaoke version, a forced-alignment model places each syllable where it's sung.
+- **Readings**: furigana or rōmaji above Japanese words, romanization above Korean, pinyin above Chinese, switched on or off per language.
+- **Stand-out words**: picked for your level from word-frequency data, with offline dictionaries (JMdict, CC-CEDICT, Kengdic, Open English WordNet, plus optional Wiktionary).
+- **Learn from any language**: meanings, translations and cards in English, French, Spanish, Japanese, Korean or Chinese (from JMdict and Wiktionary, or translated), apart from the app's language.
 - **Review**: spaced repetition with FSRS, with word, listening, fill-in-the-lyric, sentence and scene cards. Cards of the same word are spaced out.
 - **Anki**: export and import `.apkg` files, and sync through AnkiConnect.
 - **Video clips**: cut clips from links or local files, with shadowing practice. When you add a link, the app checks whether it's a song or a regular video.
-- **Translations**: a local AI through Ollama (free and private), DeepL or Microsoft Translator, switchable per song.
+- **Translations**: a local AI built in (Ollama, free and private, set up in one click), DeepL or Microsoft Translator, switchable per song.
 - **App languages**: English, Français, 日本語, 한국어, 简体中文, 繁體中文, Español.
 
 ## Install

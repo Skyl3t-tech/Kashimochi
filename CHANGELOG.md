@@ -2,11 +2,7 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
-## Next version (not released yet)
-
-**Precise lyric timing**
-- Once a song has its karaoke version, a forced-alignment model (Meta's MMS aligner, about 355 MB, downloaded the first time) places each syllable of the lyrics where it's sung in the singer's voice, using their pronunciation (rōmaji, Korean romanization, pinyin, English letters). It runs in the background; songs that already have a karaoke version get it the next time they're opened to sing.
-- Lines it isn't sure about keep the timing worked out from the transcription; a line moved by hand in the Studio takes its timing with it. Re-analyze song › Lyric timing aligns again. It can be turned off in Settings › Transcription.
+## 1.7.0
 
 **Learn from any language**
 - Settings › Your languages (and the first-run setup): pick the language you learn from (English, French, Spanish, Japanese, Korean, Chinese Simplified or Traditional) apart from the app's language, and the languages you're learning.
@@ -15,19 +11,20 @@ The text under each version is what goes in the GitHub release notes, and what t
 - Word meanings in the language you learn from: dictionaries from JMdict and Wiktionary (French, Spanish, Japanese, Korean, Chinese; a few MB, downloaded when you pick the language), and where a word isn't in them, its English meanings translated by your translation service and kept (marked as translated). New cards use them.
 - Changing the language you learn from offers copies of your decks with the meanings in the new language; your decks stay as they are.
 
-**A natural guide voice in any key (experimental, off by default)**
-- Settings › Karaoke and microphone › Natural guide voice in other keys: a singing voice model (OpenVPI's PC-NSF-HiFiGAN, about 53 MB) sings the guide vocal again in the new key instead of the usual pitch shift. It can still sound robotic or jump octaves on some songs, so it's off unless you turn it on.
-
-**The local AI, built in**
-- Translations with the local AI no longer need Ollama installed separately: one button (in the setup, or Settings › Translations) downloads the AI engine (Ollama, about 1.7 GB on Windows) and the translation model into Kashimochi's own folder, in the background while you use the app. It starts when translations need it and stops when Kashimochi closes.
-- An Ollama you installed yourself still works (it's used when there's no built-in one), and the built-in one uses its own port and models, so the two don't get in each other's way.
-- Settings › Translations shows which one is used, and can remove the built-in one.
-
 **English songs** (and the alphabet)
 - English is now a study language, like Korean, Japanese and Chinese: songs in English are recognised, their lyrics are split into words you can click, look up and turn into cards, with stand-out words, the karaoke fill, translations and its own look and speed.
 - Words are taken back to their dictionary form (dreams → dream, ran → run, lovin' → love), and sung contractions are explained on the card (gonna = going to, don't = do + not, she's = she + is).
 - The dictionary is Open English WordNet, with definitions in English, plus the small words of every line.
 - The karaoke fill and the Studio's notes follow English syllables (dream·ing, beau·ti·ful), not letters.
+
+**Precise lyric timing**
+- Once a song has its karaoke version, a forced-alignment model (Meta's MMS aligner, about 355 MB, downloaded the first time) places each syllable of the lyrics where it's sung in the singer's voice, using their pronunciation (rōmaji, Korean romanization, pinyin, English letters). It runs in the background; songs that already have a karaoke version get it the next time they're opened to sing.
+- Lines it isn't sure about keep the timing worked out from the transcription; a line moved by hand in the Studio takes its timing with it. Re-analyze song › Lyric timing aligns again. It can be turned off in Settings › Transcription.
+
+**The local AI, built in**
+- Translations with the local AI no longer need Ollama installed separately: one button (in the setup, or Settings › Translations) downloads the AI engine (Ollama, about 1.7 GB on Windows) and the translation model into Kashimochi's own folder, in the background while you use the app. It starts when translations need it and stops when Kashimochi closes.
+- An Ollama you installed yourself still works (it's used when there's no built-in one), and the built-in one uses its own port and models, so the two don't get in each other's way.
+- Settings › Translations shows which one is used, and can remove the built-in one.
 
 **Readings, where they belong**
 - Korean: romanization now sits above the words, like furigana.
@@ -55,7 +52,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **Speed per language** (Settings › Lyrics): songs and clips in a language start at the speed you set for it (95 % to 70 %, keeping the key).
 
+**The app in your language**: the Korean, Japanese and Chinese wording was reviewed line by line, for words that read naturally and the same word for the same thing everywhere. Decks are now word books (단어장, 単語帳, 单词本, 單字本), and the Japanese karaoke queue is the 予約 list.
+
 **Fixes**
+- On a Mac, if the window can't open, an alert now says why (and the log has the details), instead of the app closing without a word.
 - Deleting a large deck no longer slows the app down: it's deleted in the background, a few hundred words at a time, and its card on the Decks page shows the progress until it's gone.
 - Large decks are faster to open, count and review (the library now has lookups by deck, word and card).
 
