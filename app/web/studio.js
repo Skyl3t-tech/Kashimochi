@@ -311,7 +311,7 @@ async function loadBuffers() {
   const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`])];
   await Promise.all(jobs.map(async ([k, url]) => {
     if (ST.bufs[k]) return;
-    try { ST.bufs[k] = await decode(url); ST.peaks[k] = peaksOf(ST.bufs[k]); }
+    try { ST.bufs[k] = await decode(url); ST.peaks[k] = peaksOf(ST.bufs[k], PEAK); }
     catch (e) { console.log('decode', k, e); }
     if (k === 'music' && ST.bufs.music) { ST.dur = ST.bufs.music.duration; buildBeats(); }
     if (S.page === 'studio') drawStudio();
@@ -650,27 +650,38 @@ function notesSvg(W) {
   }
   return `<svg width="${W}" height="${noteH()}" class="st-notes">${out}</svg>`;
 }
+// The wave is drawn in tiles of at most 4000 pixels: one canvas as wide as a long clip zoomed in would be past what
+// a browser can draw (it would come out blank)
+const PEAK = 0.005, TILE = 4000;
 function drawWave(cv) {
   const k = cv.dataset.k, pk = ST.peaks[k]; if (!pk) return;
   const i = cv.dataset.i != null ? +cv.dataset.i : null, l = i != null ? ST.proj.layers[i] : null;
   const ts = l ? (l.trim_start || 0) : 0, te = l ? (l.trim_end ?? ST.bufs[k].duration) : ST.bufs[k].duration;
   const w = Math.max(1, Math.round((te - ts) * ST.pps)), h = LANE_H - 12, dpr = window.devicePixelRatio || 1;
-  cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
-  const c = cv.getContext('2d'); c.scale(dpr, dpr);
-  c.fillStyle = getComputedStyle(cv.parentElement).color;
-  const per = 0.02, len = te - ts, fi = l ? Math.min(len, l.fade_in || 0) : 0, fo = l ? Math.min(len, l.fade_out || 0) : 0;
-  for (let x = 0; x < w; x++) {
-    const a = Math.floor((ts + x / ST.pps) / per), b = Math.max(a + 1, Math.floor((ts + (x + 1) / ST.pps) / per));
-    let m = 0; for (let j = a; j < b && j < pk.length; j++) if (pk[j] > m) m = pk[j];
-    const s = x / ST.pps, f = Math.min(fi > 0.01 && s < fi ? s / fi : 1, fo > 0.01 && s > len - fo ? (len - s) / fo : 1);
-    const y = Math.max(1, Math.sqrt(m) * h * 0.95 * f);
-    c.fillRect(x, (h - y) / 2, 1, y);
-  }
-  if (fi > 0.01 || fo > 0.01) {  // the fade's line
-    c.strokeStyle = c.fillStyle; c.globalAlpha = 0.7; c.lineWidth = 1.2; c.beginPath();
-    if (fi > 0.01) { c.moveTo(0, h); c.lineTo(fi * ST.pps, 0); }
-    if (fo > 0.01) { c.moveTo(w - fo * ST.pps, 0); c.lineTo(w, h); }
-    c.stroke();
+  const box = cv.parentElement;
+  cv.width = 1; cv.height = 1; cv.style.display = 'none';
+  $$('canvas.wt', box).forEach(x => x.remove());
+  const color = getComputedStyle(box).color, len = te - ts;
+  const fi = l ? Math.min(len, l.fade_in || 0) : 0, fo = l ? Math.min(len, l.fade_out || 0) : 0;
+  for (let x0 = 0; x0 < w; x0 += TILE) {
+    const tw = Math.min(TILE, w - x0), t = document.createElement('canvas');
+    t.className = 'wt'; t.width = tw * dpr; t.height = h * dpr;
+    Object.assign(t.style, { left: x0 + 'px', width: tw + 'px', height: h + 'px' });
+    box.insertBefore(t, cv);
+    const c = t.getContext('2d'); c.scale(dpr, dpr); c.fillStyle = color;
+    for (let x = 0; x < tw; x++) {
+      const X = x0 + x, a = Math.floor((ts + X / ST.pps) / PEAK), b = Math.max(a + 1, Math.floor((ts + (X + 1) / ST.pps) / PEAK));
+      let m = 0; for (let j = a; j < b && j < pk.length; j++) if (pk[j] > m) m = pk[j];
+      const sec = X / ST.pps, f = Math.min(fi > 0.01 && sec < fi ? sec / fi : 1, fo > 0.01 && sec > len - fo ? (len - sec) / fo : 1);
+      const y = Math.max(1, Math.sqrt(m) * h * 0.95 * f);
+      c.fillRect(x, (h - y) / 2, 1, y);
+    }
+    if (fi > 0.01 || fo > 0.01) {  // the fade's line
+      c.strokeStyle = color; c.globalAlpha = 0.7; c.lineWidth = 1.2; c.beginPath();
+      if (fi > 0.01) { c.moveTo(-x0, h); c.lineTo(fi * ST.pps - x0, 0); }
+      if (fo > 0.01) { c.moveTo(w - fo * ST.pps - x0, 0); c.lineTo(w - x0, h); }
+      c.stroke();
+    }
   }
 }
 function drawHead() {
