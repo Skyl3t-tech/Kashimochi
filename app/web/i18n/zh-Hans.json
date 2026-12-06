@@ -1248,5 +1248,10 @@
  "Stop recording into this track": "不再录到这条音轨",
  "Teal": "青",
  "Track": "音轨",
- "Yellow": "黄"
+ "Yellow": "黄",
+ "Detect the melody again from the singer's voice": "从歌手的声音重新检测旋律",
+ "Detect the melody again?": "重新检测旋律？",
+ "Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.": "你对音符的修改会被声音中听到的内容替换。撤销可以恢复。",
+ "Detect again": "重新检测",
+ "Melody detected again: {n} notes.": "已重新检测旋律：{n} 个音符。"
 }

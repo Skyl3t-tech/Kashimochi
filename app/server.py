@@ -2086,6 +2086,22 @@ class Api:
         cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
         return out
 
+    def redetect_melody(self, id):
+        """The melody heard again in the separated voice (the cache dropped, the hand-made changes too), and the key
+        worked out again from it."""
+        (KARAOKE_DIR / f"{id}.pitch.json").unlink(missing_ok=True)
+        (KARAOKE_DIR / f"{id}.notes.json").unlink(missing_ok=True)
+        pt = self.pitch(id)
+        if not pt:
+            raise UserError("The melody shows once the song has a karaoke version.")
+        import analysis as A
+        key = A.key(pt["frames"])[0]
+        if key:
+            self.store.save_song(id, song_key=key)
+        out = self.notes_of(id)
+        out["key"] = key
+        return out
+
     # ------------------------------------------------------------------ studio: grid, sections, outro, lyric timing
     def analyze_song(self, id, force=False):
         """The song's tempo, first beat and key (worked out once; the person can change them in the Studio)."""

@@ -531,6 +531,7 @@ function notesHead() {
       <button class="st-tog small ${ST.melEdit ? 'on' : ''}" id="st-mel-edit" title="${tr('Fix the melody: a piano roll, with a MIDI keyboard if one is plugged in')}">${icon('piano', 15)} ${tr('Edit')}</button>
       <button class="st-tog small" id="st-mel-tidy" title="${tr('Tidy the melody: on the grid, a note per syllable, in the key')}">${icon('sparkle', 14)} ${tr('Tidy')}</button>
       <button class="st-tog small ${ST.hearMel ? 'on' : ''}" id="st-mel-hear" title="${tr('Hear the melody on a piano while it plays')}">${icon('speaker', 14)} ${tr('Hear')}</button>
+      <button class="st-tog small" id="st-mel-redo" title="${tr('Detect the melody again from the singer\'s voice')}">${icon('sync', 14)}</button>
       ${ST.notesEdited ? `<button class="st-tog small" id="st-mel-reset" title="${tr('Go back to the melody worked out from the singer')}">${icon('undo', 14)}</button>` : ''}</div>
     ${ST.melEdit ? `<div class="row st-mel-tools"><button class="st-tog small ${ST.midiRec ? 'rec' : ''}" id="st-midi-rec" title="${tr('Play notes on a MIDI keyboard while the song plays: they are added to the melody')}">${icon('record', 14)} ${tr('MIDI notes')}</button><span class="faint" id="st-midi-name" style="font-size:11px">${esc(ST.midiName || '')}</span></div>` : ''}`;
   let keys = '';
@@ -1218,6 +1219,18 @@ function bindNotes() {
   $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNotes = new Set(); if (ST.melEdit) midiOn(); drawStudio(); });
   $('#st-mel-tidy') && ($('#st-mel-tidy').onclick = e => { e.stopPropagation(); tidyPop(e.currentTarget); });
   $('#st-mel-hear') && ($('#st-mel-hear').onclick = () => { ST.hearMel = !ST.hearMel; stPref('hearMel', ST.hearMel); drawStudio(); if (ST.playing && !ST.rec) studioPlay(studioNow()); });
+  $('#st-mel-redo') && ($('#st-mel-redo').onclick = async () => {
+    if (ST.notesEdited && !(await confirmSheet(tr('Detect the melody again?'), tr('Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.'), tr('Detect again')))) return;
+    const b = $('#st-mel-redo'); b.disabled = true; b.innerHTML = '…';
+    try {
+      snapshot();
+      const r = await api('redetect_melody', { id: ST.id });
+      ST.rawNotes = r.detected || []; ST.notesEdited = false;
+      if (r.key) { ST.meta.key = r.key; const k = $('#st-keyname'); if (k) k.textContent = r.key; }
+      retidy(); drawStudio();
+      toast(tr('Melody detected again: {n} notes.').replace('{n}', ST.notes.length) + (r.key ? ' · ' + r.key : ''));
+    } catch (e) { toast(e.message, 'bad'); drawStudio(); }
+  });
   $('#st-mel-reset') && ($('#st-mel-reset').onclick = async () => {
     if (!(await confirmSheet(tr('Go back to the detected melody?'), tr('Your changes to the notes are removed.'), tr('Go back'), true))) return;
     snapshot(); const r = await api('notes_save', { id: ST.id, notes: null }); ST.rawNotes = r.detected || r.notes; ST.notesEdited = false; retidy(); drawStudio();

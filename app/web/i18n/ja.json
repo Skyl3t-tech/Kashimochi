@@ -1248,5 +1248,10 @@
  "Stop recording into this track": "このトラックへの録音をやめる",
  "Teal": "ティール",
  "Track": "トラック",
- "Yellow": "黄"
+ "Yellow": "黄",
+ "Detect the melody again from the singer's voice": "歌手の声からメロディーをもう一度検出",
+ "Detect the melody again?": "メロディーをもう一度検出しますか？",
+ "Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.": "音符の変更は声から聞き取った内容に置き換わります。元に戻すで戻せます。",
+ "Detect again": "もう一度検出",
+ "Melody detected again: {n} notes.": "メロディーを再検出しました：{n} 音"
 }

@@ -1248,5 +1248,10 @@
  "Stop recording into this track": "Ne plus enregistrer dans cette piste",
  "Teal": "Bleu-vert",
  "Track": "Piste",
- "Yellow": "Jaune"
+ "Yellow": "Jaune",
+ "Detect the melody again from the singer's voice": "Détecter à nouveau la mélodie dans la voix du chanteur",
+ "Detect the melody again?": "Détecter à nouveau la mélodie ?",
+ "Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.": "Vos modifications des notes sont remplacées par ce qui est entendu dans la voix. Annuler les rétablit.",
+ "Detect again": "Détecter à nouveau",
+ "Melody detected again: {n} notes.": "Mélodie détectée à nouveau : {n} notes."
 }
