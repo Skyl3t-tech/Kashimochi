@@ -254,6 +254,53 @@ def studio_fx(l, bpm, length):
     return out
 
 
+def melody_times(lines, notes, reach=0.18):
+    """The karaoke fill fitted to the melody: a sung syllable starts on a note (the singer's voice, taken out of the
+    song), so each character's start moves to the nearest note start within `reach` seconds (in order, never past
+    the next one), its end runs to the next character's start, and a line's last character ends with its note.
+    Lines whose words were timed by hand are left alone (those come after)."""
+    if not notes:
+        return
+    starts = sorted(n[0] for n in notes)
+    ends = sorted(n[1] for n in notes)
+    import bisect
+
+    def nearest(arr, t, lo, hi):
+        i = bisect.bisect_left(arr, t)
+        best = None
+        for j in (i - 1, i):
+            if 0 <= j < len(arr) and lo < arr[j] < hi and abs(arr[j] - t) <= reach and (best is None or abs(arr[j] - t) < abs(best - t)):
+                best = arr[j]
+        return best
+    for l in lines:
+        kt = l.get("kt")
+        if not kt or l.get("start") is None:
+            continue
+        flat = [c for seg in kt for c in seg if c]
+        if len(flat) < 2:
+            continue
+        prev, moved = l["start"] - reach, 0
+        orig = [list(c) for c in flat]
+        for k, c in enumerate(flat):
+            nxt = orig[k + 1][0] if k + 1 < len(orig) else c[1]
+            got = nearest(starts, c[0], prev + 0.04, max(prev + 0.05, nxt - 0.02 if k + 1 < len(orig) else c[1]))
+            if got is not None:
+                c[0] = round(got, 3)
+                moved += 1
+            prev = c[0]
+        for k in range(len(flat) - 1):  # each runs to the next (when they were joined), and never backwards
+            if orig[k][1] >= orig[k + 1][0] - 0.06 or flat[k][1] > flat[k + 1][0]:
+                flat[k][1] = flat[k + 1][0]
+            flat[k][1] = max(flat[k][1], flat[k][0] + 0.03)
+        last = flat[-1]
+        e = nearest(ends, last[1], last[0] + 0.05, last[1] + reach + 0.01)
+        if e is not None:
+            last[1] = round(e, 3)
+        last[1] = max(last[1], last[0] + 0.05)
+        if moved:
+            l["kt_mel"] = moved
+
+
 def apply_word_times(lines, by_idx):
     """Words timed by hand (the Studio) replace the worked-out fill: each word's time spread over its characters."""
     for l in lines:
@@ -772,6 +819,7 @@ class Api:
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
+            melody_times(out["lines"], self._melody_notes(id))
             apply_word_times(out["lines"], self.store.word_times(id))
             if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
                 self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
@@ -1471,7 +1519,8 @@ class Api:
                 self.store.save_song(id, view="karaoke", auto_kara=0)
                 self.events.emit("kara", id=id, done=True)
                 self._queue_keys(id, [1, -1, 2, -2])  # the keys most often used, ready before they're asked for
-                threading.Thread(target=lambda: (self.pitch(id), self._retime_after_karaoke(id)), daemon=True).start()  # the melody (score), finer timing
+                threading.Thread(target=lambda: (self.pitch(id), self._analyze_quietly(id), self._retime_after_karaoke(id),
+                                                 self.events.emit("timing", id=id)), daemon=True).start()  # melody, grid, finer timing
             except Exception as e:
                 stopped = self.kara.pop(id, {}).get("stopped")
                 self.store.save_song(id, auto_kara=0)
@@ -2086,6 +2135,24 @@ class Api:
         cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
         return out
 
+    def _melody_notes(self, id):
+        """The sung notes (from the cached pitch of the separated voice; none if it isn't worked out yet), kept in
+        memory while the pitch file stays the same."""
+        f = KARAOKE_DIR / f"{id}.pitch.json"
+        if not f.exists():
+            return []
+        cache = getattr(self, "_mel_cache", None) or {}
+        self._mel_cache = cache
+        m = f.stat().st_mtime
+        if cache.get(id, (None,))[0] != m:
+            try:
+                import analysis as A
+                pt = json.loads(f.read_text(encoding="utf-8"))
+                cache[id] = (m, A.notes(pt["frames"], pt["hop"]))
+            except (OSError, ValueError, KeyError):
+                return []
+        return cache[id][1]
+
     def redetect_melody(self, id):
         """The melody heard again in the separated voice (the cache dropped, the hand-made changes too), and the key
         worked out again from it."""
@@ -2127,6 +2194,13 @@ class Api:
             key = A.key(pt["frames"])[0]
         self.store.save_song(id, bpm=bpm or 0, beat0=beat0 or 0, song_key=key, tempos=json.dumps(tempos))
         return {"bpm": bpm or 0, "beat0": beat0 or 0, "key": key, "tempos": tempos}
+
+    def _analyze_quietly(self, id):
+        """Tempo, beats and key worked out as soon as the karaoke version exists, so the Studio's grid is ready."""
+        try:
+            self.analyze_song(id)
+        except Exception:
+            traceback.print_exc()
 
     def song_meta(self, id, values):
         """The Studio's notes on a song: tempo, first beat (bar 1), key, outro (seconds, or None), sections [{t, name}],
