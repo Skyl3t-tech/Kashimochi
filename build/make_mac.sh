@@ -126,6 +126,9 @@ kill $SP || true
 xattr -cr "$APP"
 #    every program and library inside first, then the app itself
 find "$C" -type f \( -perm -u+x -o -name "*.so" -o -name "*.dylib" \) -print0 | while IFS= read -r -d '' f; do
+  # the app's main program is signed with the app below: signed on its own, it's taken for the whole app and
+  # refused while anything inside is still unsigned (on Intel, nothing comes signed)
+  [ "$f" = "$C/MacOS/Kashimochi" ] && continue
   if file -b "$f" | grep -q "Mach-O"; then codesign --force --sign - "$f"; fi
 done
 codesign --force --sign - "$APP"
