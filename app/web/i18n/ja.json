@@ -1355,5 +1355,8 @@
  "The local AI is ready": "ローカルAIの準備ができました",
  "is ready. Translations work offline.": "の準備ができました。翻訳はオフラインで使えます。",
  "Download the model": "モデルをダウンロード",
- "It keeps downloading in the background: you can go on with the setup and use the app meanwhile.": "ダウンロードはバックグラウンドで続きます。その間に設定を進めたりアプリを使ったりできます。"
+ "It keeps downloading in the background: you can go on with the setup and use the app meanwhile.": "ダウンロードはバックグラウンドで続きます。その間に設定を進めたりアプリを使ったりできます。",
+ "Precise lyric timing": "正確な歌詞タイミング",
+ "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "曲のカラオケ版ができると、歌詞の各音節を歌声の中で実際に歌われている位置に合わせます（強制アライメントモデル、約355 MB、初回にダウンロード）。確信のない行は通常のタイミングのままです。",
+ "The lyric timing model is ready.": "歌詞タイミングのモデルの準備ができました。"
 }

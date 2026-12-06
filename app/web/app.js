@@ -1864,6 +1864,7 @@ async function pageSettings() {
         <div class="c"><div class="seg" id="parallel">${[1, 2, 3].map(n => `<button data-v="${n}" class="${(+st.parallel || 1) === n ? 'on' : ''}">${n === 1 ? 'One at a time' : n + ' at once'}</button>`).join('')}</div></div></div>
       ${isMac() ? '' : `<div class="setting"><div><div class="t">Graphics card</div><div class="d">${gpu.ready ? 'NVIDIA support is installed. Transcriptions use the graphics card when it can.' : gpu.nvidia ? 'An NVIDIA card was found. Setting it up (about 1.5 GB) makes transcriptions and clean vocals several times faster.' : 'Transcription runs on the processor. NVIDIA cards can be set up for speed.'}</div><div class="d" id="gpu-step"></div></div>
         <div class="c">${gpu.ready ? `<div class="seg" id="gpu">${['auto', 'off'].map(v => `<button data-v="${v}" class="${(st.gpu || 'auto') === v ? 'on' : ''}">${v === 'auto' ? 'Use it' : 'Don\'t use it'}</button>`).join('')}</div>` : `<button class="btn tonal" id="gpu-install" ${gpu.busy ? 'disabled' : ''}>${icon('chip', 18)} Set up graphics card</button>`}</div></div>`}
+      <div class="setting"><div><div class="t">${tr('Precise lyric timing')}</div><div class="d">${tr('Once a song has its karaoke version, each syllable of the lyrics is placed where it\'s sung in the singer\'s voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn\'t sure about keep their usual timing.')}</div><div class="d" id="align-step"></div></div><div class="c">${sw('precise_timing', st.precise_timing ?? true)}</div></div>
       <div class="setting"><div><div class="t">Clean vocals</div><div class="d">Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. ${isMac() ? 'On a Mac it runs on the processor: it works, but takes a while for each song.' : 'Needs a powerful graphics card to be fast (an NVIDIA card set up above); on the processor it works, but much more slowly.'}</div><div class="d" id="voc-step"></div></div>
         <div class="c" id="voc-c"></div></div>
     </div>
@@ -2139,6 +2140,11 @@ S.listeners.deck_delete = [m => {
   const c = $(`[data-del="${m.id}"]`); if (!c) return;
   $('[data-delbar]', c).style.width = (m.progress * 100) + '%';
   $('[data-delv]', c).textContent = Math.round(m.progress * 100) + '%';
+}];
+S.listeners.align = [m => {
+  const el = $('#align-step');
+  if (el) el.textContent = m.done ? m.step : `${m.step} · ${Math.round((m.progress || 0) * 100)}%`;
+  if (m.done) toast(tr('The lyric timing model is ready.'));
 }];
 S.listeners.reanalyze = [m => {
   if (m.error) return toast(m.error, 'bad');

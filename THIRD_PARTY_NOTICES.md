@@ -74,3 +74,5 @@ The English dictionary is built from Open English WordNet 2024 (english-wordnet 
 Lyrics fonts picked in Settings › Lyrics look are downloaded from the Google Fonts repository (https://github.com/google/fonts) the first time they're used: each is under the SIL Open Font License 1.1, except Permanent Marker (Apache License 2.0). M PLUS Rounded 1c ships with the app (OFL 1.1).
 
 The built-in local AI downloads Ollama (https://github.com/ollama/ollama, MIT License) from its GitHub releases when you set it up; translation models are downloaded through it from the Ollama library under their own licenses (Qwen3: Apache 2.0).
+
+Precise lyric timing downloads Meta's MMS forced-alignment model (torchaudio's MMS_FA, from "Scaling Speech Technology to 1,000+ Languages", Pratap et al., 2023), licensed CC BY-NC 4.0, converted to ONNX by this project's "Lyric timing model" workflow.

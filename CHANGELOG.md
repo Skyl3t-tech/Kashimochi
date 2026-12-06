@@ -4,6 +4,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 ## Next version (not released yet)
 
+**Precise lyric timing**
+- Once a song has its karaoke version, a forced-alignment model (Meta's MMS aligner, about 355 MB, downloaded the first time) places each syllable of the lyrics where it's sung in the singer's voice, using their pronunciation (rōmaji, Korean romanization, pinyin, English letters). It runs in the background; songs that already have a karaoke version get it the next time they're opened to sing.
+- Lines it isn't sure about keep the timing worked out from the transcription; a line moved by hand in the Studio takes its timing with it. Re-analyze song › Lyric timing aligns again. It can be turned off in Settings › Transcription.
+
 **The local AI, built in**
 - Translations with the local AI no longer need Ollama installed separately: one button (in the setup, or Settings › Translations) downloads the AI engine (Ollama, about 1.7 GB on Windows) and the translation model into Kashimochi's own folder, in the background while you use the app. It starts when translations need it and stops when Kashimochi closes.
 - An Ollama you installed yourself still works (it's used when there's no built-in one), and the built-in one uses its own port and models, so the two don't get in each other's way.
