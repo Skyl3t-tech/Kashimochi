@@ -101,7 +101,12 @@ class Engine:
             default = sd.default.device[0]
         except Exception:
             default = None
-        return {"available": bool(out), "devices": out, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ}
+        asio = [i for i, a in enumerate(apis) if "ASIO" in a["name"]]
+        found = sum(1 for d in out if d["api"] == "ASIO")
+        if "SD_ENABLE_ASIO" in os.environ and not found:
+            print("audio: ASIO is on but no ASIO input was found (host APIs:", ", ".join(a["name"] for a in apis) + ")")
+        return {"available": bool(out), "devices": out, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ,
+                "asio_api": bool(asio), "asio_inputs": found}
 
     # ---------- the real-time process ----------
     def _ask(self, **cmd):
@@ -262,6 +267,34 @@ class Engine:
         print(f"audio: measured round trip {ms} ms (clicks: {got})" if ms else f"audio: round trip not measured (clicks: {got})")
         return {"ms": ms, "clicks": got, "heard": len(heard), "target_ms": TARGET_MS,
                 **{k: v for k, v in self.latency_report().items() if k != "text"}}
+
+    # ---------- lining takes up with the music ----------
+    def sync_begin(self):
+        """The window is about to play clicks the way it plays the music for a take (the same call, then playback)."""
+        if not self.running:
+            raise RuntimeError("the microphone isn't on")
+        self._sync = int(self.hdr[0])
+        return True
+
+    def sync_end(self, times=(0.5, 1.0, 1.5)):
+        """Finds each click in what the microphone heard since sync_begin. Each one's lateness is exactly what a take
+        has to be moved earlier by: the window's sound going out, the microphone coming in, and the call between."""
+        start = getattr(self, "_sync", None)
+        if start is None:
+            raise RuntimeError("no measure started")
+        end = int(self.hdr[0])
+        x = np.abs(self._read(self.raw, start, min(end - start, RING)))
+        quiet = x[:max(1, int((times[0] - 0.15) * self.sr))]
+        thr = max(0.01, float(quiet.max()) * 3)
+        got = []
+        for t in times:
+            a = int(t * self.sr)
+            hit = np.flatnonzero(x[a:a + int(0.45 * self.sr)] > thr)
+            got.append(round(float(hit[0]) / self.sr * 1000, 1) if len(hit) else None)
+        heard = [m for m in got if m is not None]
+        ms = round(sum(heard) / len(heard), 1) if heard else None
+        print(f"audio: takes lined up {ms} ms earlier (window clicks: {got})" if ms is not None else f"audio: window clicks not heard ({got})")
+        return {"ms": ms, "clicks": got, "heard": len(heard)}
 
     # ---------- takes ----------
     def record_start(self, path):

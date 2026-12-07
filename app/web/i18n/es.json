@@ -1405,6 +1405,8 @@
  "Measure the delay": "Medir el retardo",
  "The click wasn't heard back. Measuring needs the microphone to hear the speakers.": "No se oyó el clic. Para medir, el micrófono tiene que oír los altavoces.",
  "Turn the app's microphone on first.": "Activa primero el micrófono de la app.",
- "Measured round trip: {n} ms (average of {k} clicks)": "Ida y vuelta medida: {n} ms (media de {k} clics)",
- "Takes are lined up with it.": "Las tomas se alinean con este valor."
+ "Hearing yourself: {n} ms": "Oírte: {n} ms",
+ "Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).": "Las tomas se adelantan {n} ms para cuadrar con la música (media de {k} clics).",
+ "The window's clicks weren't heard: takes keep the delay the sound card reports.": "No se oyeron los clics de la ventana: las tomas usan el retardo que indica la tarjeta de sonido.",
+ "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO está activado, pero no se encontró ningún controlador ASIO. Instala el controlador de tu interfaz (Focusrite: Focusrite Control 2 o el controlador Focusrite USB ASIO) y vuelve a abrir Kashimochi."
 }

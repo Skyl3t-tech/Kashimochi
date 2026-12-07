@@ -67,6 +67,22 @@ class SingApi:
             self.settings.update({"mic_roundtrip": {**(self.settings.get("mic_roundtrip") or {}), self._eng.info["device"]: r["ms"]}})
         return r
 
+    def mic_sync(self, step):
+        """Lining takes up: step "begin" just before the window plays its clicks, "end" once they've played. The
+        result is kept per microphone and used for every take (mic_record_start)."""
+        eng = getattr(self, "_eng", None)
+        if not eng or not eng.running:
+            raise UserError("Turn the app's microphone on first.")
+        try:
+            if step == "begin":
+                return eng.sync_begin()
+            r = eng.sync_end()
+        except RuntimeError as e:
+            raise UserError(str(e))
+        if r["ms"] is not None:
+            self.settings.update({"mic_take_offset": {**(self.settings.get("mic_take_offset") or {}), eng.info["device"]: r["ms"]}})
+        return r
+
     def mic_stop(self):
         if getattr(self, "_eng", None):
             self._eng.stop()
@@ -77,9 +93,9 @@ class SingApi:
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         path = TAKES_DIR / f"rec-{secrets.token_hex(4)}.wav"
         info = self._engine().record_start(path)
-        # how late your voice reaches the take after the music you hear: the measured round trip for this microphone
-        # (Measure the delay), otherwise what the sound card and the window report
-        measured = (self.settings.get("mic_roundtrip") or {}).get((self._engine().info or {}).get("device"))
+        # how late your voice reaches the take after the music you hear: measured for this microphone with the window's
+        # own clicks (Measure the delay), otherwise what the sound card and the window report
+        measured = (self.settings.get("mic_take_offset") or {}).get((self._engine().info or {}).get("device"))
         offset = measured / 1000 if measured else float(info["in"] or 0) + float(out_latency or 0)
         print(f"take: lined up {offset * 1000:.0f} ms earlier ({'measured' if measured else 'reported'} delay)")
         self._rec = {"id": id, "start": float(start), "offset": offset, "path": path}
