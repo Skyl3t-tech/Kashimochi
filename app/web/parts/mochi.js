@@ -200,7 +200,7 @@ function mochiCheer(force = false) {
   const show = async (m, first) => {
     const mood = first || mochiPickMood(), sign = mood === 'sign', text = tr(m);
     if (first) {  // he's already in place (see below): the sign goes up, or the balloon opens
-      await wait(650);
+      await wait(1100);
       (sign ? signTxt : sayTxt).textContent = text; mochiMood(fig, mood);
       el.classList.add(sign ? 'signing' : 'saying');
     } else if (sign && signing) await swapText(signTxt, text);
@@ -216,16 +216,17 @@ function mochiCheer(force = false) {
     }
     signing = sign;
   };
-  // he shows up first, already where his first message needs him, then starts talking a moment later
+  // he slides in from the left first, already where his first message needs him, then starts talking a moment later
   let i = 0, t = null, busy = true;
   const firstMood = mochiPickMood();
   el.classList.toggle('at-say', firstMood !== 'sign');
-  requestAnimationFrame(() => el.classList.add('in'));
+  el.getBoundingClientRect(); el.classList.add('in');  // (the layout first, so the slide runs)
   show(msgs[0], firstMood).then(() => { busy = false; t = setTimeout(next, 5000); });
   // one message, then the other; a click moves on to the next one; then he puts the sign down and hops off to his spot
   const bye = async () => {
     el.onclick = null;
     if (signing) { el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(400); }
+    else { el.classList.remove('saying'); mochiMood(fig, 'idle'); await wait(350); }
     el.classList.add('leave');
     setTimeout(() => { el.remove(); mochiSettle(); }, 700);
   };
