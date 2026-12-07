@@ -7,9 +7,11 @@ state (store, settings, events) through self, until each gets a service of its o
 from .anki.api import AnkiApi
 from .backup.api import BackupApi
 from .decks.api import DecksApi
+from .dictionaries.api import DictionariesApi
 from .karaoke.api import KaraokeApi
 from .library.api import LibraryApi
 from .lyrics.api import LyricsApi
+from .models.api import ModelsApi
 from .review.api import ReviewApi
 from .settings.api import SettingsApi
 from .sing.api import SingApi
@@ -20,4 +22,4 @@ from .support.api import SupportApi
 from .translation.api import TranslationApi
 from .video.api import VideoApi
 
-MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi, SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi)
+MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi, SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi)

@@ -26,11 +26,11 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 |---|---|---|
 | Start-up, window, crash/safe mode | `app/lyricards.pyw` | redirects output to `log.txt`; start-up failures are shown in an alert |
 | Paths, tools, environment | `app/paths.py` | all data folders are named here |
-| Version | `app/version.py` | read by the Mac build too |
+| Version, GitHub repo | `app/version.py` | read by the Mac build too |
 | Events, user errors | `app/infra/` | no knowledge of features |
-| Features moved out of the server | `app/features/<name>/` | `__init__.py` = manifest (`FEATURE`), `api.py` = API methods mixed into `server.Api`; so far: settings, backup, storage, support, library, decks, anki, review, study, karaoke, sing, studio, lyrics, video, translation |
+| Features moved out of the server | `app/features/<name>/` | `__init__.py` = manifest (`FEATURE`), `api.py` = API methods mixed into `server.Api`; so far: settings, backup, storage, support, library, decks, anki, review, study, karaoke, sing, studio, lyrics, video, translation, models, dictionaries |
 | Shared logic for several features | `app/core/` | `timing.py`: line, word and character timings; `cards.py`: card helpers; `fmt.py`: times for people |
-| Server, remaining API methods | `app/server.py` (1,484 lines) | being split by feature (phase C) |
+| Server, remaining API methods | `app/server.py` (1,132 lines) | being split by feature (phase C) |
 | Library data, settings | `app/store.py` | `Settings.DEFAULTS` is the one place for defaults |
 | Languages | `app/lang/{ko,ja,zh,en}.py`, `base.py`, `kana.py`, `pinyin.py` | one module per language |
 | Lyrics search, sites | `app/lyrics.py` | |
