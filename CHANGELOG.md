@@ -9,8 +9,10 @@ The text under each version is what goes in the GitHub release notes, and what t
 - The key lines and words are found from the song itself: its chorus, its title, its stand-out words. With the local AI set up, it also explains the song's meaning and why each line matters (in the language you learn from).
 - For videos and clips it's "Review the video", with their spoken lines.
 
-**Translations with the local AI**
-- The AI now works out where each sentence starts and ends before translating: a sentence sung over several lines, cut short or inverted reads as one natural sentence across its lines. The whole song is sent at once, in order. To redo a song's translation: ⋯ › Re-analyze song › Translation.
+**Translations**
+- A "Translate" button on each song: pick one or several languages at once (the language you learn from is ticked to start with); only the services you've set up are offered.
+- Show up to two translations at once, under each lyric line and on the video, from the chip next to it.
+- The local AI now works out where each sentence starts and ends before translating: a sentence sung over several lines, cut short or inverted reads as one natural sentence across its lines. The whole song is sent at once, in order. To redo a song's translation: ⋯ › Re-analyze song › Translation.
 
 **Library**
 - A "Processing" panel at the top of the Library shows the songs and clips being made, with their step and progress (and a button to stop each one), whatever the filters.

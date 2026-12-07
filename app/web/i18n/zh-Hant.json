@@ -1419,5 +1419,14 @@
  "No key lines found in this video.": "這部影片裡沒找到關鍵台詞。",
  "No key words found in this video.": "這部影片裡沒找到關鍵詞語。",
  "Repeated": "重複",
- "Processing": "處理中"
+ "Processing": "處理中",
+ "Translate": "翻譯",
+ "Translations shown under the lyrics (two at most)": "歌詞下顯示的翻譯（最多兩個）",
+ "Hidden": "已隱藏",
+ "Subtitles": "字幕",
+ "Hide the translations": "隱藏翻譯",
+ "Into the languages you pick: each line is translated once and kept.": "翻譯成你選的語言：每行只翻譯一次並保存。",
+ "With": "使用",
+ "Translated": "已翻譯",
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "還沒有設定翻譯服務：本機 AI、DeepL 或 Microsoft。"
 }

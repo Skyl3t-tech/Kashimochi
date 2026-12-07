@@ -1032,3 +1032,13 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .proc-row .progress { margin-top: 6px; }
 .proc-row .step { font-size: 13px; }
 .proc-cover { width: 46px; height: 46px; border-radius: 10px; flex: none; background: var(--surface-3) center/cover; display: grid; place-items: center; color: var(--text-3); }
+
+/* translations: the second one, and the languages to translate into */
+.ltr.tr2, .vtr.tr2 { opacity: .78; font-style: italic; }
+.vsub-tr.tr2 { opacity: .85; font-style: italic; }
+.tr-langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 16px; }
+.tr-lang { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1.5px solid transparent; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.tr-lang .check { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--text-3); display: grid; place-items: center; color: transparent; flex: none; }
+.tr-lang.on { border-color: var(--accent); background: var(--accent-2); }
+.tr-lang.on .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tr-lang .tag { margin-left: auto; }

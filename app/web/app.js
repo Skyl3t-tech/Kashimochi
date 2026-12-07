@@ -962,6 +962,7 @@ function drawLyrics() {
   if (!el) return;
   el.innerHTML = d.lines.map(l => `<div class="line" data-idx="${l.idx}" data-start="${l.start ?? ''}" data-end="${l.end ?? ''}">${segsHtml(l, d.song.lang)}
     ${l.tr ? `<span class="ltr">${esc(l.tr)}</span>` : ''}
+    ${l.tr2 ? `<span class="ltr tr2">${esc(l.tr2)}</span>` : ''}
     ${roLineOn(d.song.lang) ? `<span class="ro">${esc(roLine(l, d.song.lang))}</span>` : ''}</div>`).join('');
   $$('.line', el).forEach(line => {
     line.onclick = e => {
@@ -1157,22 +1158,57 @@ S.listeners.llm = [m => {
   el.textContent = m.step + left;
   if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); drawLlm(); }
 }];
+// Translations: "Translate" makes them (one or several languages at once, with a service set up here);
+// the chip next to it picks the ones shown under the lyrics, two at most
+const trLangName = (d, id) => { const a = (d.tr_available || []).find(x => x.id === id); return !a ? '' : a.id === 'subs' ? tr('Subtitles') : (UI_LANGS.find(([c]) => c === a.lang) || [, a.lang])[1]; };
 function trChip(data) {
-  return `<button class="chip ${data.tr_choice && data.tr_choice !== 'off' ? 'on' : ''}" id="tr-btn">${icon('translate', 15)} ${esc(data.translation || 'Translation')}</button>`;
+  const shown = (data.tr_shown || []).map(c => trLangName(data, c)).filter(Boolean);
+  return `<button class="chip" id="tr-btn">${icon('translate', 15)} ${tr('Translate')}</button>` +
+    ((data.tr_available || []).length ? `<button class="chip ${shown.length ? 'on' : ''}" id="tr-show" title="${tr('Translations shown under the lyrics (two at most)')}">${icon('eye', 15)} <span class="notr">${esc(shown.join(' · ') || tr('Hidden'))}</span></button>` : '');
 }
 function bindTrChip(data) {
   const b = $('#tr-btn'); if (!b) return;
-  b.onclick = e => menu(e.currentTarget, data.tr_options.map(o => ({
-    label: (o.id === data.tr_choice ? '✓ ' : '') + o.label + (o.needs_key ? ' (add a key in Settings)' : ''),
-    run: async () => {
-      if (o.needs_key) { toast('Add your DeepL API key in Settings first.', '', { label: 'Settings', run: () => go('settings') }); return; }
-      if (o.id.startsWith('llm:')) toast('The local AI is translating. This can take a minute…', '', null, 9000);
-      else if (o.id !== 'off' && o.id !== 'subs') toast('Translating…');
-      await call('set_translation', { id: data.song.id, choice: o.id });
-      if (o.id !== 'off' && !lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
-      pageSong({ id: data.song.id });
-    },
-  })));
+  b.onclick = () => translateSheet(data);
+  const sh = $('#tr-show');
+  if (sh) sh.onclick = e => {
+    const cur = data.tr_shown || [];
+    const set = async list => {
+      const fresh = await call('set_shown', { id: data.song.id, choices: list });
+      if (list.length && !lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
+      pageSong({ id: fresh.song.id });
+    };
+    menu(e.currentTarget, [
+      ...data.tr_available.map(a => ({ label: (cur.includes(a.id) ? '✓ ' : '') + `${trLangName(data, a.id)} (${a.id === 'subs' ? a.label : a.label.split(' → ')[0]})`,
+        run: () => set(cur.includes(a.id) ? cur.filter(x => x !== a.id) : [...cur, a.id].slice(-2)) })),
+      '-',
+      { label: tr('Hide the translations'), run: () => set([]) },
+    ]);
+  };
+}
+function translateSheet(data) {
+  const provs = data.tr_providers || [], have = new Set((data.tr_available || []).map(a => a.lang));
+  const langs = data.tr_langs || [];
+  const pick = new Set([langs.some(l => l.code === data.tr_base) ? data.tr_base : (langs[0] || {}).code].filter(Boolean));
+  let prov = provs[0]?.id;
+  const sh = sheet(`<h2>${tr('Translate')}</h2>
+    ${provs.length ? `<p class="muted">${tr('Into the languages you pick: each line is translated once and kept.')}</p>
+      ${provs.length > 1 ? `<div class="seg" id="tr-prov" style="margin-top:12px">${provs.map((p, i) => `<button data-p="${p.id}" class="${i ? '' : 'on'}">${tr(p.label)}</button>`).join('')}</div>` : `<div class="faint" style="margin-top:8px">${tr('With')} ${tr(provs[0].label)}</div>`}
+      <div class="tr-langs" id="tr-langs">${langs.map(l => `<button class="tr-lang ${pick.has(l.code) ? 'on' : ''}" data-l="${l.code}"><span class="check">${icon('check', 14)}</span><span class="notr">${esc(l.native)}</span>${have.has(l.code) ? `<span class="tag good">${tr('Translated')}</span>` : ''}</button>`).join('')}</div>
+      <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="tr-go">${icon('translate', 18)} ${tr('Translate')}</button></div>` :
+      `<p class="muted">${tr('No translation service is set up yet: the local AI, DeepL or Microsoft.')}</p>
+      <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="tr-set">${icon('settings', 18)} ${tr('Settings › Translations')}</button></div>`}`);
+  $$('[data-close]', sh.el).forEach(x => x.onclick = sh.close);
+  if (!provs.length) { $('#tr-set', sh.el).onclick = () => { sh.close(); go('settings'); }; return; }
+  $$('#tr-prov button', sh.el).forEach(x => x.onclick = () => { prov = x.dataset.p; $$('#tr-prov button', sh.el).forEach(y => y.classList.toggle('on', y === x)); });
+  $$('.tr-lang', sh.el).forEach(x => x.onclick = () => { const c = x.dataset.l; pick.has(c) ? pick.delete(c) : pick.add(c); x.classList.toggle('on', pick.has(c)); $('#tr-go', sh.el).disabled = !pick.size; });
+  $('#tr-go', sh.el).onclick = async () => {
+    const list = langs.map(l => l.code).filter(c => pick.has(c));
+    sh.close();
+    toast(prov === 'llm' ? tr('The local AI is translating. This can take a minute…') : tr('Translating…'), '', null, 9000);
+    const fresh = await call('translate_song', { id: data.song.id, langs: list, provider: prov });
+    if (!lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
+    pageSong({ id: fresh.song.id });
+  };
 }
 async function reanalyze(id) {
   toast('Analyzing the words again…');
@@ -2836,7 +2872,7 @@ function srLines() {
   box.innerHTML = d.key_lines.length ? d.key_lines.map(k => { const l = byIdx[k.idx]; if (!l) return ''; return `<div class="sr-line ${topOn(lang) ? '' : 'no-ruby'}" data-idx="${l.idx}">
       <button class="icon-btn sr-play" title="${tr('Play this line')}" ${l.start == null || !d.audio ? 'disabled' : ''}>${icon('play', 18)}</button>
       <div style="flex:1;min-width:0"><div class="vtext">${segsHtml(l, lang)}</div>${roLineOn(lang) ? `<div class="vro">${esc(roLine(l, lang))}</div>` : ''}
-        ${l.tr ? `<div class="vtr notr">${esc(l.tr)}</div>` : ''}${k.why ? `<div class="sr-why notr">${icon('sparkle', 14)} ${esc(k.why)}</div>` : ''}
+        ${l.tr ? `<div class="vtr notr">${esc(l.tr)}</div>` : ''}${l.tr2 ? `<div class="vtr notr tr2">${esc(l.tr2)}</div>` : ''}${k.why ? `<div class="sr-why notr">${icon('sparkle', 14)} ${esc(k.why)}</div>` : ''}
         <div class="chips sr-tags">${(k.reasons || []).map(r => `<span class="tag">${tr(srReason(r))}${r === 'repeated' && k.count > 1 ? ` ×${k.count}` : ''}</span>`).join('')}</div></div>
       <button class="icon-btn" data-add="${l.idx}" title="${tr('Make a sentence card')}">${icon('plus', 18)}</button></div>`; }).join('') :
     `<div class="empty" style="padding:24px 10px">${tr(S.song.song.kind === 'video' ? 'No key lines found in this video.' : 'No key lines found in this song.')}</div>`;

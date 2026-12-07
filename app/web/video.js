@@ -285,7 +285,7 @@ function drawVideoPane() {
   const showTr = lk('show_translation');
   pane.innerHTML = `<div class="vlines ${topOn(d.song.lang) ? '' : 'no-ruby'}" id="vlines" lang="${d.song.lang}">${d.lines.map(l => `<div class="vline" data-idx="${l.idx}" data-start="${l.start ?? ''}" data-end="${l.end ?? ''}">
       <span class="vt mono">${fmtTime(l.start)}</span>
-      <div style="flex:1;min-width:0"><div class="vtext">${segsHtml(l, d.song.lang)}</div>${roLineOn(d.song.lang) ? `<div class="vro">${esc(roLine(l, d.song.lang))}</div>` : ''}${showTr && l.tr ? `<div class="vtr">${esc(l.tr)}</div>` : ''}</div>
+      <div style="flex:1;min-width:0"><div class="vtext">${segsHtml(l, d.song.lang)}</div>${roLineOn(d.song.lang) ? `<div class="vro">${esc(roLine(l, d.song.lang))}</div>` : ''}${showTr && l.tr ? `<div class="vtr">${esc(l.tr)}</div>` : ''}${showTr && l.tr2 ? `<div class="vtr tr2">${esc(l.tr2)}</div>` : ''}</div>
       <button class="icon-btn vadd" data-add="${l.idx}" title="Make a sentence card">${icon('plus', 18)}</button></div>`).join('')}</div>
     <div class="faint" style="font-size:12.5px;padding-top:10px">Click a line to play it, a word to look it up, + to make a sentence card.</div>`;
   $$('.vline', pane).forEach(el => {
@@ -313,7 +313,7 @@ function drawVideoSub(idx) {
   if (!l) { box.innerHTML = ''; return; }
   const hidden = S.vid.hide && !S.vid.revealed?.has(idx);
   box.innerHTML = hidden ? `<span class="vsub-hidden">${icon('eyeoff', 18)} Press H or click to show</span>` :
-    `<div class="vsub-line">${segsHtml(l, S.song.song.lang)}</div>${roLineOn(S.song.song.lang) ? `<div class="vsub-ro">${esc(roLine(l, S.song.song.lang))}</div>` : ''}${lk('show_translation') && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
+    `<div class="vsub-line">${segsHtml(l, S.song.song.lang)}</div>${roLineOn(S.song.song.lang) ? `<div class="vsub-ro">${esc(roLine(l, S.song.song.lang))}</div>` : ''}${lk('show_translation') && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}${lk('show_translation') && l.tr2 ? `<div class="vsub-tr tr2">${esc(l.tr2)}</div>` : ''}`;
   box.onclick = e => {
     if (hidden) { (S.vid.revealed ||= new Set()).add(idx); drawVideoSub(idx); return; }
     const w = e.target.closest('.seg-w');
@@ -340,7 +340,7 @@ function drawKaraokeSub(a, timed) {
     const words = true, showTr = sing ? lk('sing_tr') : lk('show_translation');
     const slot = p => {
       const l = timed[p]; if (!l) return '';
-      return `${words ? `<div class="vsub-line" data-idx="${l.idx}">${segsHtml(l, lang)}</div>` : ''}${roLineOn(lang) ? `<div class="vsub-ro">${esc(roLine(l, lang))}</div>` : ''}${showTr && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}`;
+      return `${words ? `<div class="vsub-line" data-idx="${l.idx}">${segsHtml(l, lang)}</div>` : ''}${roLineOn(lang) ? `<div class="vsub-ro">${esc(roLine(l, lang))}</div>` : ''}${showTr && l.tr ? `<div class="vsub-tr">${esc(l.tr)}</div>` : ''}${showTr && l.tr2 ? `<div class="vsub-tr tr2">${esc(l.tr2)}</div>` : ''}`;
     };
     const top = a % 2 === 0 ? a : a + 1, bottom = a % 2 === 0 ? a + 1 : a; // even lines above, odd lines below
     box.innerHTML = `<div class="kara-row top ${top === a ? 'cur' : ''}">${slot(top)}</div><div class="kara-row bottom ${bottom === a ? 'cur' : ''}">${slot(bottom)}</div>`;

@@ -1419,5 +1419,14 @@
  "No key lines found in this video.": "이 영상에서 핵심 대사를 찾지 못했어요.",
  "No key words found in this video.": "이 영상에서 핵심 단어를 찾지 못했어요.",
  "Repeated": "반복",
- "Processing": "처리 중"
+ "Processing": "처리 중",
+ "Translate": "번역",
+ "Translations shown under the lyrics (two at most)": "가사 아래에 보이는 번역 (최대 2개)",
+ "Hidden": "숨김",
+ "Subtitles": "자막",
+ "Hide the translations": "번역 숨기기",
+ "Into the languages you pick: each line is translated once and kept.": "고른 언어로 번역해요. 각 줄은 한 번 번역되면 저장돼요.",
+ "With": "사용:",
+ "Translated": "번역됨",
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "아직 설정된 번역 서비스가 없어요: 로컬 AI, DeepL 또는 Microsoft."
 }

@@ -1419,5 +1419,14 @@
  "No key lines found in this video.": "Aucune phrase clé trouvée dans cette vidéo.",
  "No key words found in this video.": "Aucun mot clé trouvé dans cette vidéo.",
  "Repeated": "Répété",
- "Processing": "En cours"
+ "Processing": "En cours",
+ "Translate": "Traduire",
+ "Translations shown under the lyrics (two at most)": "Traductions affichées sous les paroles (deux au plus)",
+ "Hidden": "Masquées",
+ "Subtitles": "Sous-titres",
+ "Hide the translations": "Masquer les traductions",
+ "Into the languages you pick: each line is translated once and kept.": "Dans les langues choisies : chaque ligne est traduite une fois, puis gardée.",
+ "With": "Avec",
+ "Translated": "Traduit",
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "Aucun service de traduction n'est encore configuré : l'IA locale, DeepL ou Microsoft."
 }

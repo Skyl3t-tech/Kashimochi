@@ -1419,5 +1419,14 @@
  "No key lines found in this video.": "这个视频里没找到关键台词。",
  "No key words found in this video.": "这个视频里没找到关键词语。",
  "Repeated": "重复",
- "Processing": "处理中"
+ "Processing": "处理中",
+ "Translate": "翻译",
+ "Translations shown under the lyrics (two at most)": "歌词下显示的翻译（最多两个）",
+ "Hidden": "已隐藏",
+ "Subtitles": "字幕",
+ "Hide the translations": "隐藏翻译",
+ "Into the languages you pick: each line is translated once and kept.": "翻译成你选的语言：每行只翻译一次并保存。",
+ "With": "使用",
+ "Translated": "已翻译",
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "还没有设置翻译服务：本地 AI、DeepL 或 Microsoft。"
 }

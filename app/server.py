@@ -795,13 +795,16 @@ class Api:
             def translate():
                 try:
                     lines = [l["text"] for l in self.store.lines(id)]
-                    choice = s.get("tr_choice") if (s.get("tr_choice") or "subs") != "subs" else self._default_target()
-                    key = self._mt_key(choice)
-                    if lines:
-                        self.store.x(f"DELETE FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})", (key, *lines))
+                    # every translation shown (one or two) is made again; none shown: the default one
+                    choices = [c for c in self._shown(s) if c not in ("subs", "off")] or [self._default_target()]
+                    for choice in choices:
+                        key = self._mt_key(choice)
+                        if lines:
+                            self.store.x(f"DELETE FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})", (key, *lines))
                     self.store.x("DELETE FROM translations WHERE song_id = ? AND label NOT LIKE '%subtitles%'", (id,))
-                    self._fill(self.store.song(id), choice)
-                    self.store.save_song(id, tr_choice=choice)
+                    for choice in choices:
+                        self._fill(self.store.song(id), choice)
+                    self.store.save_song(id, tr_choice=choices[0], tr_shown=json.dumps(choices[:2]))
                     self.events.emit("song", id=id, status="translated")
                     self.events.emit("reanalyze", id=id, part="translation", done=True)
                 except UserError as e:
@@ -964,10 +967,22 @@ class Api:
                "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
                "video": f"/media/videos/{urllib.parse.quote(s['video'])}" if s.get("video") else "",
                "has_transcript": self.store.transcript(id) is not None, "translation": ""}
-        choice, label, trs = self._line_translations(s, out["lines"])
-        for l, t in zip(out["lines"], trs):
-            l["tr"] = t
-        out["translation"], out["tr_choice"] = label, choice
+        shown = self._shown(s)
+        labels = []
+        for i, c in enumerate(shown):
+            _, label, trs = self._line_translations({**s, "tr_choice": c}, out["lines"])
+            labels.append(label)
+            for l, t in zip(out["lines"], trs):
+                l["tr" if i == 0 else "tr2"] = t
+        if not shown:
+            for l in out["lines"]:
+                l["tr"] = ""
+        out["translation"], out["tr_choice"], out["tr_shown"] = " · ".join(labels), shown[0] if shown else "off", shown
+        out["tr_available"] = self._tr_available(s, out["lines"])
+        out["tr_providers"] = self._tr_providers()
+        out["tr_langs"] = [{"code": c, "name": n, "native": bases.NATIVE[c]} for c, n in bases.BASES.items()
+                           if bases.SAME.get(c) != s.get("lang")]
+        out["tr_base"] = bases.base_of(self.settings)
         kara = self._karaoke_ready(id, s)
         out["karaoke"] = {"ready": bool(kara), "busy": self.kara.get(id)}
         if kara:
@@ -991,7 +1006,6 @@ class Api:
             elif k:
                 self._queue_natural(id, k)
             self._queue_keys(id, [k + 1, k - 1] + ([1, -1, 2, -2] if k == 0 else []))
-        out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
             self._word_forms(s, out["lines"], out["words"])  # as written in its first line (the stand-out words list)
@@ -4555,28 +4569,6 @@ class Api:
     # choices: "subs" (the clip's own English subtitles), "deepl:EN-US|EN-GB|FR", "ms:en|fr", "llm:en|fr", "off"
     PROVIDERS = {"deepl": "DeepL", "ms": "Microsoft", "llm": "Local AI"}
 
-    def _tr_options(self, s):
-        opts = []
-        if self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (s["id"],)):
-            lab = self.store.one("SELECT label FROM translations WHERE song_id = ?", (s["id"],))["label"]
-            opts.append({"id": "subs", "label": lab})
-        st, base = self.settings, bases.base_of(self.settings)
-        # into the language learnt from, and English; plus the one picked for this song if it's another
-        targets = ([base] if bases.SAME.get(base) != s.get("lang") else []) + (["en"] if base != "en" else [])
-        cur = bases.target_code(s.get("tr_choice"))
-        if cur and cur not in targets:
-            targets.append(cur)
-        for t in targets:
-            codes = [bases.DEEPL[t]] + (["EN-GB"] if t == "en" else [])
-            for code in codes:
-                opts.append({"id": f"deepl:{code}", "label": f"DeepL → {DEEPL_TARGETS[code]}", "needs_key": not st.get("deepl_key")})
-        for t in targets:
-            opts.append({"id": f"ms:{t}", "label": f"Microsoft → {bases.BASES[t]}", "needs_key": not st.get("ms_key")})
-        for t in targets:
-            opts.append({"id": f"llm:{t}", "label": f"Local AI ({st.get('llm_model') or 'qwen3:8b'}) → {bases.BASES[t]}"})
-        opts.append({"id": "off", "label": "No translation"})
-        return opts
-
     def _mt_key(self, choice):
         """How a translation is filed in the saved translations (the local AI's model is part of it)."""
         if choice.startswith("deepl:"):
@@ -4612,6 +4604,93 @@ class Api:
                 return f"deepl:{t}" if t in DEEPL_TARGETS else (t.rsplit(":", 2)[0] if t.startswith("llm:") and t.count(":") >= 2 else t)
         return "off"
 
+    def _shown(self, s):
+        """The translations shown for a song (one or two choices), from tr_shown, or the older single tr_choice."""
+        try:
+            got = [c for c in json.loads(s.get("tr_shown") or "[]") if c and c != "off"][:2]
+        except ValueError:
+            got = []
+        if got:
+            return got
+        c = s.get("tr_choice") or self._default_choice(s)
+        return [] if c == "off" else [c]
+
+    def _tr_providers(self):
+        """The translation services set up here (the others aren't offered)."""
+        st, out = self.settings, []
+        if oe.installed() or st.get("llm_url") or self._ai_available():
+            out.append({"id": "llm", "label": "Local AI"})
+        if st.get("deepl_key"):
+            out.append({"id": "deepl", "label": "DeepL"})
+        if st.get("ms_key"):
+            out.append({"id": "ms", "label": "Microsoft"})
+        return out
+
+    def _choice_for(self, prov, lang):
+        if prov == "deepl":
+            uk = lang == "en" and self.settings.get("deepl_target") == "EN-GB"
+            return f"deepl:{'EN-GB' if uk else bases.DEEPL[lang]}"
+        return f"{prov}:{lang}"
+
+    def _tr_available(self, s, lines):
+        """The translations this song has in full: [{id, label, lang}] (its subtitles' too)."""
+        out = []
+        tr = self.store.one("SELECT label FROM translations WHERE song_id = ?", (s["id"],))
+        if tr:
+            out.append({"id": "subs", "label": tr["label"], "lang": ""})
+        texts = list(dict.fromkeys(l["text"] for l in lines if l["text"].strip()))
+        if not texts:
+            return out
+        rows = self.store.q(f"SELECT target, COUNT(DISTINCT src) AS n FROM mt WHERE src IN ({','.join('?' * len(texts))}) "
+                            "GROUP BY target", tuple(texts))
+        model = self.settings.get("llm_model") or "qwen3:8b"
+        for r in rows:
+            if r["n"] < len(texts) * 0.9:
+                continue
+            t = r["target"]
+            if t in DEEPL_TARGETS:
+                choice = f"deepl:{t}"
+            elif t.startswith("llm:"):
+                if not t.endswith(":" + model):
+                    continue
+                choice = ":".join(t.split(":")[:2])
+            else:
+                choice = t
+            out.append({"id": choice, "label": self._choice_label(choice), "lang": bases.target_code(choice)})
+        return out
+
+    def translate_song(self, id, langs, provider=None):
+        """Translates the song into each of these languages (the base ones) with one service, then shows the first
+        one or two of them."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        provs = [p["id"] for p in self._tr_providers()]
+        prov = provider if provider in provs else (provs[0] if provs else None)
+        if not prov:
+            raise UserError("Set up a translation service first (Settings › Translations).")
+        langs = [l for l in langs if l in bases.BASES]
+        if not langs:
+            raise UserError("Pick a language to translate into.")
+        done = []
+        for lang in langs:
+            choice = self._choice_for(prov, lang)
+            self._fill(s, choice)
+            done.append(choice)
+        shown = (done + [c for c in self._shown(s) if c not in done])[:2]
+        self.store.save_song(id, tr_shown=json.dumps(shown), tr_choice=shown[0])
+        return self.song(id)
+
+    def set_shown(self, id, choices):
+        """The translations shown under the lyrics: none, one or two of those the song has."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        have = {x["id"] for x in self._tr_available(s, self.store.lines(id))}
+        shown = [c for c in choices if c in have][:2]
+        self.store.save_song(id, tr_shown=json.dumps(shown), tr_choice=shown[0] if shown else "off")
+        return self.song(id)
+
     def _line_translations(self, s, lines):
         """(choice, label, one translation per line) for the song's chosen translation."""
         choice = s.get("tr_choice") or self._default_choice(s)
@@ -4633,7 +4712,7 @@ class Api:
         s = self.store.song(id)
         if choice not in ("subs", "off"):
             self._fill(s, choice)
-        self.store.save_song(id, tr_choice=choice)
+        self.store.save_song(id, tr_choice=choice, tr_shown=json.dumps([] if choice == "off" else [choice]))
         return self.song(id)
 
     def _fill(self, s, choice):
