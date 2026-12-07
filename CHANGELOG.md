@@ -6,6 +6,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+## 1.9.0
+
 **New**
 - Mochi, the app's companion: a guided tour of the app after the first setup (the window dims and Mochi explains one part at a time; Next, Back, Skip), and short "What's new" cards after an update. Both again any time from Settings › About.
 - Mochi says a few kind words in the bottom-left corner when Kashimochi opens, one message after the other (a click moves on), then goes away: one about studying and one about singing, or both about the side you used most last time (40 messages for now). Settings › About › Mochi's messages: every time, sometimes, or never.

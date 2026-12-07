@@ -1534,5 +1534,11 @@
  "Tagalog": "Tagalog",
  "Hindi": "Hindi",
  "Arabic": "Arabe",
- "Turkish": "Turc"
+ "Turkish": "Turc",
+ "Spotify playlists": "Playlists Spotify",
+ "Paste a Spotify playlist, album or song link: each song is found on YouTube and added, with its Spotify title and artist.": "Collez le lien d'une playlist, d'un album ou d'une chanson Spotify : chaque chanson est trouvée sur YouTube et ajoutée, avec son titre et son artiste Spotify.",
+ "The music video": "Le clip",
+ "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "Clic droit sur une chanson › Trouver le clip : sa vidéo passe sous la chanson, calée sur la musique.",
+ "More languages to sing": "Plus de langues à chanter",
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "Espagnol, portugais, français et plus : choisissez la langue d'une chanson dans ses détails. Paroles et karaoké pour l'instant."
 }

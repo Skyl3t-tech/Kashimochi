@@ -1534,5 +1534,11 @@
  "Tagalog": "他加禄语",
  "Hindi": "印地语",
  "Arabic": "阿拉伯语",
- "Turkish": "土耳其语"
+ "Turkish": "土耳其语",
+ "Spotify playlists": "Spotify 歌单",
+ "Paste a Spotify playlist, album or song link: each song is found on YouTube and added, with its Spotify title and artist.": "粘贴 Spotify 歌单、专辑或歌曲链接：每首歌都会在 YouTube 上找到并加入，使用 Spotify 的歌名和歌手。",
+ "The music video": "MV",
+ "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "右键点击歌曲 › 查找 MV：MV 会对准音乐，在歌曲下方播放。",
+ "More languages to sing": "可以唱更多语言",
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "西班牙语、葡萄牙语、法语等：在歌曲详情里设置语言。目前仅支持歌词和卡拉 OK。"
 }
