@@ -10,6 +10,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Mochi, the app's companion: a guided tour of the app after the first setup (the window dims and Mochi explains one part at a time; Next, Back, Skip), and short "What's new" cards after an update. Both again any time from Settings › About.
 - Mochi says a few kind words in the bottom-left corner when Kashimochi opens, one message after the other (a click moves on), then goes away: one about studying and one about singing, or both about the side you used most last time (40 messages for now). Settings › About › Mochi's messages: every time, sometimes, or never.
 - Mochi moves now: he bounces happily, looks surprised, claps, or holds his message up on a sign, then speaks in a manga speech balloon, then hops off and settles where the logo is at the top left, breathing and blinking (click him for a happy bounce). Only when his messages are on (with Sometimes, only on the days he shows up).
+- The name at the top left is written in hiragana now: かしもち.
 - The practice tools (Practise a part, the A–B loop on the singing screen) are now in the Practice tab only: a song opened from Sing is just for singing. The Practice tab lists every tool under "What can you do here?" (a + in its corner opens it, − closes it).
 - Practice: Line drill (each line a few times, 2, 3 or 5, then the next one).
 - Practice: Fade the singer out (the singer gets quieter each time round, until you sing alone).
