@@ -311,3 +311,11 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .busy-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes busy-dot { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-.25em); } }
 @media (prefers-reduced-motion: reduce) { .busy-dots i { animation: none; } }
+
+/* Batch links: the list of songs found, with a + in its corner to fill the window (DESIGN.md: expandable boxes) */
+.b-list-wrap { position: relative; }
+.b-list { max-height: 34vh; overflow: auto; padding: 6px 14px; }
+.b-grow { position: absolute; top: 6px; right: 6px; z-index: 1; width: 30px; height: 30px; background: var(--surface); box-shadow: var(--shadow); }
+.sheet.b-grown .b-form { display: none; }
+.sheet.b-grown .b-list { max-height: calc(100vh - 260px); }
+.b-list > :first-child { padding-right: 40px !important; }  /* room for the + */

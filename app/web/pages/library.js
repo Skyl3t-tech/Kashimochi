@@ -222,13 +222,13 @@ function notSongSheet(s) {
   };
 }
 function batchSheet(text = '', lang = 'auto') {
-  const s = sheet(`<h2>Batch links</h2><p class="muted">Paste song or playlist links — one per line, or any text that has links in it. They're checked before anything is added.</p>
+  const s = sheet(`<h2>Batch links</h2><div class="b-form"><p class="muted">Paste song or playlist links — one per line, or any text that has links in it. They're checked before anything is added.</p>
     <div class="stack" style="margin-top:16px"><textarea class="input" id="bt" style="min-height:180px" placeholder="https://youtu.be/…&#10;https://www.youtube.com/playlist?list=…&#10;https://open.spotify.com/playlist/…">${esc(text)}</textarea>
-    <div class="field"><label>Language</label>${langChips(lang, true, 'bl')}</div></div>
+    <div class="field"><label>Language</label>${langChips(lang, true, 'bl')}</div></div></div>
     <div id="bres"></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn tonal" id="bcheck">${icon('search', 18)} Check links</button><button class="btn primary" id="badd" disabled>Add</button></div>`, { wide: true });
   bindChips(s.el, '.bl .chip', b => lang = b.dataset.lang);
-  let res = null;
+  let res = null, grown = false;
   const picked = () => {
     const out = []; let col = null;
     (res?.items || []).forEach((it, i) => {
@@ -253,7 +253,8 @@ function batchSheet(text = '', lang = 'auto') {
     const songs = items.filter(x => x.kind === 'song').length, lists = items.filter(x => x.kind === 'playlist'), bad = items.filter(x => x.kind === 'error');
     $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px 6px">${[songs && plural(songs, 'song'), lists.length && plural(lists.length, 'playlist'), bad.length && `${bad.length} not working`].filter(Boolean).join(' · ')}</div>
       ${items.some(x => x.kind === 'song' && x.music === false && !x.in_library) ? `<div class="faint" style="font-size:13px;margin:0 4px 8px">Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.</div>` : ''}
-      <div class="card" style="max-height:34vh;overflow:auto;padding:6px 14px">${items.map((it, i) => it.kind === 'error' ?
+      <div class="b-list-wrap"><button class="icon-btn b-grow" title="${tr(grown ? 'Show less' : 'Show more')}">${icon(grown ? 'minus' : 'plus', 18)}</button>
+      <div class="card b-list">${items.map((it, i) => it.kind === 'error' ?
         `<div class="list-row"><span class="tag bad">Won't work</span><div style="flex:1;min-width:0"><div class="ellipsis">${esc(it.url)}</div><div class="faint">${esc(it.error)}</div></div></div>` :
         it.kind === 'song' ? row(`bi-${i}`, it) :
         `<div style="padding:12px 6px 4px"><div class="row">${icon('folder', 18)}<b class="ellipsis" style="flex:1">${esc(it.title)}</b><span class="faint">${plural(it.entries.length, 'song')}</span></div>
@@ -261,7 +262,12 @@ function batchSheet(text = '', lang = 'auto') {
           ${it.single ? `<div class="seg" id="bm-${i}" style="margin:10px 0"><button data-m="one">Just this video</button><button data-m="all" class="on">Whole playlist</button></div>` : ''}
           <div class="row" style="margin:8px 0"><label class="row faint" style="gap:8px"><input type="checkbox" id="bc-${i}" checked> Keep together as a collection named</label>
             <input class="input" id="bn-${i}" value="${esc(it.title)}" style="flex:1;padding:8px 14px"></div>
-          <div id="bl-${i}">${it.entries.map((e, k) => row(`be-${i}-${k}`, e)).join('')}</div></div>`).join('')}</div>`;
+          <div id="bl-${i}">${it.entries.map((e, k) => row(`be-${i}-${k}`, e)).join('')}</div></div>`).join('')}</div></div>`;
+    // the + in the list's corner makes it fill the window (the links and language are put away); − brings them back
+    $('.b-grow', s.el).onclick = () => {
+      grown = !grown; s.el.classList.toggle('b-grown', grown);
+      const b = $('.b-grow', s.el); b.innerHTML = icon(grown ? 'minus' : 'plus', 18); b.title = tr(grown ? 'Show less' : 'Show more');
+    };
     $$('[data-row]', s.el).forEach(r => { if (r.classList.contains('click')) r.onclick = () => { $('#' + r.dataset.row, s.el).classList.toggle('on'); count(); }; });
     $$('[id^="bm-"] button', s.el).forEach(b => b.onclick = () => {
       $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b));
