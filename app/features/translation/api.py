@@ -1,0 +1,307 @@
+"""Translations and the local AI: which services are set up, translating a song, the shown translations, and installing local AI models. The window's API methods (/api/<name>), mixed into server.Api."""
+import json
+import threading
+import traceback
+
+import bases
+import ollama_engine as oe
+import video as vid
+from deepl import DeepL, DeepLError, TARGETS as DEEPL_TARGETS
+from infra.errors import UserError
+from paths import BUILD_FLAVOUR
+from translators import LocalLLM, Microsoft, TranslateError
+
+
+class TranslationApi:
+    def _mt_key(self, choice):
+        """How a translation is filed in the saved translations (the local AI's model is part of it)."""
+        if choice.startswith("deepl:"):
+            return choice[6:]
+        if choice.startswith("llm:"):
+            return f"{choice}:{self.settings.get('llm_model') or 'qwen3:8b'}"
+        return choice
+
+    def _choice_label(self, choice):
+        if choice.startswith("deepl:"):
+            return f"DeepL → {DEEPL_TARGETS.get(choice[6:], choice[6:])}"
+        p, _, t = choice.partition(":")
+        name = bases.BASES.get(t, t)
+        if p == "llm":
+            return f"Local AI → {name}"
+        return f"{self.PROVIDERS.get(p, p)} → {name}"
+
+    def _default_target(self):
+        prov, base = self.settings.get("tr_default") or "deepl", bases.base_of(self.settings)
+        if prov == "deepl":
+            uk = base == "en" and self.settings.get("deepl_target") == "EN-GB"
+            return f"deepl:{'EN-GB' if uk else bases.DEEPL[base]}"
+        return f"{prov}:{base}"
+
+    def _default_choice(self, s):
+        if self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (s["id"],)):
+            return "subs"
+        texts = [l["text"] for l in self.store.lines(s["id"])]
+        if texts:
+            row = self.store.one("SELECT target FROM mt WHERE src = ? LIMIT 1", (texts[0],))
+            if row:  # translated earlier with some service: show that
+                t = row["target"]
+                return f"deepl:{t}" if t in DEEPL_TARGETS else (t.rsplit(":", 2)[0] if t.startswith("llm:") and t.count(":") >= 2 else t)
+        return "off"
+
+    def _shown(self, s):
+        """The translations shown for a song (one or two choices), from tr_shown, or the older single tr_choice."""
+        try:
+            got = [c for c in json.loads(s.get("tr_shown") or "[]") if c and c != "off"][:2]
+        except ValueError:
+            got = []
+        if got:
+            return got
+        c = s.get("tr_choice") or self._default_choice(s)
+        return [] if c == "off" else [c]
+
+    def _tr_providers(self):
+        """The translation services set up here (the others aren't offered)."""
+        st, out = self.settings, []
+        if oe.installed() or st.get("llm_url") or self._ai_available():
+            out.append({"id": "llm", "label": "Local AI"})
+        if st.get("deepl_key"):
+            out.append({"id": "deepl", "label": "DeepL"})
+        if st.get("ms_key"):
+            out.append({"id": "ms", "label": "Microsoft"})
+        return out
+
+    def _choice_for(self, prov, lang):
+        if prov == "deepl":
+            uk = lang == "en" and self.settings.get("deepl_target") == "EN-GB"
+            return f"deepl:{'EN-GB' if uk else bases.DEEPL[lang]}"
+        return f"{prov}:{lang}"
+
+    def _tr_available(self, s, lines):
+        """The translations this song has in full: [{id, label, lang}] (its subtitles' too)."""
+        out = []
+        tr = self.store.one("SELECT label FROM translations WHERE song_id = ?", (s["id"],))
+        if tr:
+            out.append({"id": "subs", "label": tr["label"], "lang": ""})
+        texts = list(dict.fromkeys(l["text"] for l in lines if l["text"].strip()))
+        if not texts:
+            return out
+        rows = self.store.q(f"SELECT target, COUNT(DISTINCT src) AS n FROM mt WHERE src IN ({','.join('?' * len(texts))}) "
+                            "GROUP BY target", tuple(texts))
+        model = self.settings.get("llm_model") or "qwen3:8b"
+        for r in rows:
+            if r["n"] < len(texts) * 0.9:
+                continue
+            t = r["target"]
+            if t in DEEPL_TARGETS:
+                choice = f"deepl:{t}"
+            elif t.startswith("llm:"):
+                if not t.endswith(":" + model):
+                    continue
+                choice = ":".join(t.split(":")[:2])
+            else:
+                choice = t
+            out.append({"id": choice, "label": self._choice_label(choice), "lang": bases.target_code(choice)})
+        return out
+
+    def translate_song(self, id, langs, provider=None):
+        """Translates the song into each of these languages (the base ones) with one service, then shows the first
+        one or two of them."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        provs = [p["id"] for p in self._tr_providers()]
+        prov = provider if provider in provs else (provs[0] if provs else None)
+        if not prov:
+            raise UserError("Set up a translation service first (Settings › Translations).")
+        langs = [l for l in langs if l in bases.BASES]
+        if not langs:
+            raise UserError("Pick a language to translate into.")
+        done = []
+        for lang in langs:
+            choice = self._choice_for(prov, lang)
+            self._fill(s, choice)
+            done.append(choice)
+        shown = (done + [c for c in self._shown(s) if c not in done])[:2]
+        self.store.save_song(id, tr_shown=json.dumps(shown), tr_choice=shown[0])
+        return self.song(id)
+
+    def set_shown(self, id, choices):
+        """The translations shown under the lyrics: none, one or two of those the song has."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        have = {x["id"] for x in self._tr_available(s, self.store.lines(id))}
+        shown = [c for c in choices if c in have][:2]
+        self.store.save_song(id, tr_shown=json.dumps(shown), tr_choice=shown[0] if shown else "off")
+        return self.song(id)
+
+    def _line_translations(self, s, lines):
+        """(choice, label, one translation per line) for the song's chosen translation."""
+        choice = s.get("tr_choice") or self._default_choice(s)
+        if choice == "subs":
+            tr = self.store.one("SELECT cues, label FROM translations WHERE song_id = ?", (s["id"],))
+            if tr:
+                return choice, tr["label"], vid.translations_for(lines, json.loads(tr["cues"]))
+            choice = "off"
+        if choice != "off":
+            key = self._mt_key(choice)
+            got = {r["src"]: r["text"] for r in self.store.q(
+                f"SELECT src, text FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})",
+                (key, *[l["text"] for l in lines]))} if lines else {}
+            return choice, self._choice_label(choice), [got.get(l["text"], "") for l in lines]
+        return "off", "", ["" for _ in lines]
+
+    def set_translation(self, id, choice):
+        """Picks the song's translation; lines not translated yet are translated now."""
+        s = self.store.song(id)
+        if choice not in ("subs", "off"):
+            self._fill(s, choice)
+        self.store.save_song(id, tr_choice=choice, tr_shown=json.dumps([] if choice == "off" else [choice]))
+        return self.song(id)
+
+    def _fill(self, s, choice):
+        lines = [l["text"] for l in self.store.lines(s["id"])]
+        key = self._mt_key(choice)
+        have = {r["src"] for r in self.store.q(f"SELECT src FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})",
+                                               (key, *lines))} if lines else set()
+        todo = list(dict.fromkeys(t for t in lines if t not in have))
+        if not todo:
+            return 0
+        prov, _, target = choice.partition(":")
+        st = self.settings
+        try:
+            if prov == "deepl":
+                out = DeepL(st.get("deepl_key")).translate(todo, s.get("lang"), target, context="\n".join(lines))
+            elif prov == "ms":
+                out = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(todo, s.get("lang"), target)
+            elif prov == "llm":
+                self.events.emit("song", id=s["id"], status="translating", step="The local AI is translating...")
+                # every line in order (not only the new ones): sentences run over lines, and the AI needs them whole
+                full = self._llm().translate(
+                    lines, s.get("lang"), target, context="\n".join(lines), kind="video" if s.get("kind") == "video" else "song")
+                first = {}
+                for a, b in zip(lines, full):
+                    first.setdefault(a, b)
+                out = [first.get(t, "") for t in todo]
+            else:
+                raise UserError("Unknown translation service.")
+        except (DeepLError, TranslateError) as e:
+            raise UserError(str(e))
+        self.store.many("INSERT OR REPLACE INTO mt VALUES(?,?,?)", [(key, a, b) for a, b in zip(todo, out) if b])
+        return sum(len(t) for t in todo)
+
+    def deepl_usage(self):
+        try:
+            return {"ok": True, **DeepL(self.settings.get("deepl_key")).usage()}
+        except DeepLError as e:
+            return {"ok": False, "error": str(e)}
+
+    def ms_test(self):
+        try:
+            text = Microsoft(self.settings.get("ms_key"), self.settings.get("ms_region")).test()
+            return {"ok": True, "sample": text}
+        except TranslateError as e:
+            return {"ok": False, "error": str(e)}
+
+    def _llm(self, start=True):
+        """The local AI to translate with: the built-in one (started if needed) when it's installed, otherwise an
+        Ollama installed on this computer (or the address set in the settings)."""
+        url = self.settings.get("llm_url") or "http://127.0.0.1:11434"
+        if oe.installed() and url == "http://127.0.0.1:11434":
+            if start:
+                try:
+                    url = self.engine.start()
+                except oe.EngineError as e:
+                    raise TranslateError(str(e))
+            else:
+                url = oe.URL
+        return LocalLLM(url, self.settings.get("llm_model"))
+
+    def llm_status(self):
+        try:
+            st = self._llm().status()
+        except TranslateError as e:
+            st = {"running": False, "error": str(e), "models": []}
+        st["busy"] = getattr(self, "_llm_busy", False)
+        st["builtin"] = oe.installed()
+        st["can_builtin"] = self._builtin_ok()
+        return st
+
+    @staticmethod
+    def _builtin_ok():
+        """Windows, and the main Mac build (Ollama's Mac engine needs a recent macOS: older Macs install it themselves)."""
+        return oe.supported() and BUILD_FLAVOUR not in ("mac-intel", "mac-legacy")
+
+    def llm_install(self):
+        """Sets up the built-in local AI in the background: the engine (about 1.7 GB on Windows), then the model."""
+        if getattr(self, "_llm_busy", False):
+            return True
+        if not self._builtin_ok():
+            raise UserError("The built-in local AI isn't available on this computer: install Ollama from ollama.com instead.")
+        self._llm_busy = True
+
+        def work():
+            emit = lambda f, text, eta=-1: self.events.emit("llm", progress=f, step=text, eta=eta)  # noqa: E731
+            try:
+                if not oe.installed():
+                    self.engine.install(lambda f, text, eta: emit(0.5 * f, text, eta))
+                emit(0.5, "Starting the local AI…")
+                url = self.engine.start()
+                llm = LocalLLM(url, self.settings.get("llm_model"))
+                if not llm.status().get("has_model"):
+                    llm.pull(lambda f, text, eta: emit(0.5 + 0.5 * f, text, eta))
+                self.events.emit("llm", done=True, step="The local AI is ready: translations work offline now.")
+            except (oe.EngineError, TranslateError) as e:
+                self.events.emit("llm", error=True, step=str(e))
+            except Exception as e:
+                traceback.print_exc()
+                self.events.emit("llm", error=True, step=f"Couldn't set up the local AI: {e}")
+            finally:
+                self._llm_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def llm_remove(self):
+        """Removes the built-in local AI and its models (an Ollama installed separately stays)."""
+        if getattr(self, "_llm_busy", False):
+            raise UserError("Wait until the download is done.")
+        self.engine.remove()
+        return True
+
+    def llm_pull(self):
+        if getattr(self, "_llm_busy", False):
+            return True
+        self._llm_busy = True
+
+        def work():
+            try:
+                self._llm().pull(
+                    lambda f, text, eta: self.events.emit("llm", progress=f, step=text, eta=eta))
+                self.events.emit("llm", done=True, step="The model is ready.")
+            except TranslateError as e:
+                self.events.emit("llm", error=True, step=str(e))
+            except Exception as e:
+                self.events.emit("llm", error=True, step=f"Couldn't download the model: {e}")
+            finally:
+                self._llm_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def _auto_translate(self, sid):
+        """New songs and clips get translated right away when that's turned on."""
+        st = self.settings
+        prov = st.get("tr_default") or "deepl"
+        if not st.get("deepl_auto") or (prov == "deepl" and not st.get("deepl_key")) or (prov == "ms" and not st.get("ms_key")):
+            return
+        s = self.store.song(sid)
+        if not s or self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (sid,)):
+            return
+        if bases.SAME.get(bases.base_of(st)) == s.get("lang"):  # already in the language learnt from
+            return
+        choice = self._default_target()
+        try:
+            self._fill(s, choice)
+            self.store.save_song(sid, tr_choice=choice)
+            self.events.emit("song", id=sid, status="translated")
+        except UserError:
+            traceback.print_exc()

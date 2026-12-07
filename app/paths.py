@@ -28,6 +28,11 @@ KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their vid
 RESTORE = DATA / "restore-pending"
 EXE = ".exe" if os.name == "nt" else ""
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# which build this copy is (build.txt, written by the Mac builds: "mac-intel", "mac-legacy"; empty otherwise)
+try:
+    BUILD_FLAVOUR = (ROOT / "build.txt").read_text(encoding="utf-8").strip()
+except OSError:
+    BUILD_FLAVOUR = ""
 
 
 def tool(name):
