@@ -10,6 +10,9 @@ on:
       semis:
         description: keys to try, in semitones
         default: "0,3,-3"
+      fillgap:
+        description: "1: bridge short pitch dropouts (test for little cuts)"
+        default: "0"
   push:
     branches: [main]
     paths: [build/guidevoice/demo.py, .github/workflows/guidevoice.yml]
@@ -41,6 +44,7 @@ jobs:
         env:
           STEPS: ${{ inputs.steps || '10' }}
           SEMIS: ${{ inputs.semis || '0,3,-3' }}
+          FILLGAP: ${{ inputs.fillgap || '0' }}
         run: python build/guidevoice/demo.py vocalset seedvc out
       - name: Attach to the "guide-voice-demo" release
         if: always()

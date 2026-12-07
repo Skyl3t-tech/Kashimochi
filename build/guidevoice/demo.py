@@ -37,6 +37,33 @@ def mp3(wav, name):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-b:a", "160k", str(out / name)], check=True)
 
 
+FILL = os.environ.get("FILLGAP", "") not in ("", "0")
+if FILL:  # short pitch dropouts (up to 80 ms) bridged before conversion: a test for the little cuts V hears
+    inf = seed / "inference.py"
+    src = inf.read_text()
+    helper = """
+def _fill_f0(f, maxgap=8):
+    f = f.copy(); v = f > 1; i = 0; n = len(f)
+    while i < n:
+        if not v[i]:
+            j = i
+            while j < n and not v[j]:
+                j += 1
+            if i > 0 and j < n and j - i <= maxgap:
+                f[i:j] = np.exp(np.linspace(np.log(f[i - 1]), np.log(f[j]), j - i + 2)[1:-1])
+            i = j
+        else:
+            i += 1
+    return f
+"""
+    if "_fill_f0" not in src:
+        src = src.replace("def adjust_f0_semitones", helper + "\n\ndef adjust_f0_semitones", 1)
+        src = src.replace("F0_alt = f0_fn(converted_waves_16k[0], thred=0.03)",
+                          "F0_alt = _fill_f0(f0_fn(converted_waves_16k[0], thred=0.03))", 1)
+        src = src.replace("F0_ori = f0_fn(ori_waves_16k[0], thred=0.03)", "F0_ori = _fill_f0(f0_fn(ori_waves_16k[0], thred=0.03))", 1)
+        assert src.count("_fill_f0(") == 3
+        inf.write_text(src)
+
 singers = sorted({Path(p).name for p in glob.glob(str(vs / "**" / "*male*"), recursive=True) if Path(p).is_dir()})
 print("singers:", singers)
 male = sorted({s for s in singers if s.startswith("male")}, key=lambda s: int("".join(c for c in s if c.isdigit()) or 0))
@@ -68,7 +95,7 @@ for kind, who in srcs.items():
                        cwd=seed, check=True)
         times[f"{kind} {tag}"] = round(time.time() - t0, 1)
         wav = sorted(od.glob("*.wav"))[-1]
-        mp3(wav, f"3-{kind}-{tag}-guide-voice-{os.environ.get('STEPS', '10')}steps.mp3")
+        mp3(wav, f"3-{kind}-{tag}-guide-voice-{os.environ.get('STEPS', '10')}steps{'-fill' if FILL else ''}.mp3")
 info = {"seconds_of_audio": 15, "processor_seconds": times,
         "references": refs, "sources": srcs, "machine": os.cpu_count()}
 (out / "demo.json").write_text(json.dumps(info, indent=1))
