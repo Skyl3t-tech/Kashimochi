@@ -101,7 +101,12 @@ class Engine:
             default = sd.default.device[0]
         except Exception:
             default = None
-        return {"available": bool(out), "devices": out, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ}
+        asio = [i for i, a in enumerate(apis) if "ASIO" in a["name"]]
+        found = sum(1 for d in out if d["api"] == "ASIO")
+        if "SD_ENABLE_ASIO" in os.environ and not found:
+            print("audio: ASIO is on but no ASIO input was found (host APIs:", ", ".join(a["name"] for a in apis) + ")")
+        return {"available": bool(out), "devices": out, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ,
+                "asio_api": bool(asio), "asio_inputs": found}
 
     # ---------- the real-time process ----------
     def _ask(self, **cmd):
@@ -147,7 +152,7 @@ class Engine:
         return W.layout(self.shm.buf, RING)
 
     # ---------- running ----------
-    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
+    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False):
         if sd is None:
             raise RuntimeError(ERROR or "no audio library")
         self.stop()
@@ -156,19 +161,22 @@ class Engine:
         self.hdr, self.st, self.raw, self.wet = self._views()
         self.hdr[:] = 0
         self.st[:] = 0
-        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol,
+        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive,
                          shm=self.shm.name, ring=RING)
         self.info, self.sr, self.t0 = info, info["rate"], time.monotonic()
+        self.cfg_monitor = bool(monitor)
         ms = (info["in"] + info["out"]) * 1000
-        print(f"audio: {info['device']} at {self.sr} Hz in its own process (pid {info['pid']}), block "
+        print(f"audio: {info['device']}{' (exclusive)' if info.get('exclusive') else ''} at {self.sr} Hz in its own process (pid {info['pid']}), block "
               f"{info['block'] * 1000:.1f} ms; sound card delay in {info['in'] * 1000:.1f} ms + out {info['out'] * 1000:.1f} ms "
               f"= {ms:.1f} ms (target {TARGET_MS} ms){'' if ms <= TARGET_MS else ' - over the target'}")
         self.running = True
         self.watch = threading.Thread(target=self._report, daemon=True, name="mic-report")
         self.watch.start()
-        return {k: info[k] for k in ("rate", "in", "out", "device", "channels", "monitor")}
+        return {k: info.get(k) for k in ("rate", "in", "out", "device", "channels", "monitor", "exclusive")}
 
     def set(self, monitor=None, echo=None, vol=None):
+        if monitor is not None:
+            self.cfg_monitor = bool(monitor)
         self._ask(cmd="set", monitor=monitor, echo=echo, vol=vol)
         return True
 
@@ -240,21 +248,67 @@ class Engine:
                      f"lost blocks in {r['input_lost']} out {r['output_lost']}")
         return r
 
-    def measure(self):
-        """The real round trip: a click goes out, the microphone listens for it. Needs the microphone to hear the
-        speakers (or a cable from the output to the input); with headphones nothing comes back."""
+    def measure(self, clicks=3):
+        """The real round trip: half a second after asking, three clicks go out of the speakers one after the other, and
+        the microphone times each coming back; the answer is their average. Needs the microphone to hear the speakers
+        (or a cable from the output to the input); with headphones nothing comes back."""
         if not self.running:
             raise RuntimeError("the microphone isn't on")
-        self.hdr[5] = 0
-        self.hdr[4] = 1
-        t = time.monotonic()
-        while self.hdr[4] != 3 and time.monotonic() - t < 3:
-            time.sleep(0.02)
-        frames = int(self.hdr[5]) if self.hdr[4] == 3 else -1
-        self.hdr[4] = 0
-        ms = round(frames / self.sr * 1000, 1) if frames > 0 else None
-        print(f"audio: measured round trip {ms} ms" if ms else "audio: round trip not measured (the click wasn't heard)")
-        return {"ms": ms, "target_ms": TARGET_MS, **{k: v for k, v in self.latency_report().items() if k != "text"}}
+        got = []
+        self._ask(cmd="set", monitor=False)  # hearing yourself through the speakers would feed back into the clicks
+        try:
+            got = self._clicks(clicks)
+        finally:
+            self._ask(cmd="set", monitor=self.cfg_monitor)
+        heard = [m for m in got if m]
+        ms = round(sum(heard) / len(heard), 1) if heard else None
+        print(f"audio: measured round trip {ms} ms (clicks: {got})" if ms else f"audio: round trip not measured (clicks: {got})")
+        return {"ms": ms, "clicks": got, "heard": len(heard), "target_ms": TARGET_MS,
+                **{k: v for k, v in self.latency_report().items() if k != "text"}}
+
+    def _clicks(self, clicks):
+        got = []
+        for i in range(clicks):
+            self.hdr[5] = 0
+            self.hdr[6] = 500 if i == 0 else 300  # the first click half a second after the button, then every ~0.3 s
+            self.hdr[4] = 1
+            t = time.monotonic()
+            while self.hdr[4] != 3 and time.monotonic() - t < 3:
+                time.sleep(0.01)
+            frames = int(self.hdr[5]) if self.hdr[4] == 3 else -1
+            self.hdr[4] = 0
+            got.append(round(frames / self.sr * 1000, 1) if frames > 0 else None)
+        return got
+
+    # ---------- lining takes up with the music ----------
+    def sync_begin(self):
+        """The window is about to play clicks the way it plays the music for a take (the same call, then playback)."""
+        if not self.running:
+            raise RuntimeError("the microphone isn't on")
+        self._ask(cmd="set", monitor=False)  # no feedback from hearing yourself while the clicks play
+        self._sync = int(self.hdr[0])
+        return True
+
+    def sync_end(self, times=(0.5, 1.0, 1.5)):
+        """Finds each click in what the microphone heard since sync_begin. Each one's lateness is exactly what a take
+        has to be moved earlier by: the window's sound going out, the microphone coming in, and the call between."""
+        start = getattr(self, "_sync", None)
+        if start is None:
+            raise RuntimeError("no measure started")
+        end = int(self.hdr[0])
+        self._ask(cmd="set", monitor=self.cfg_monitor)
+        x = np.abs(self._read(self.raw, start, min(end - start, RING)))
+        quiet = x[:max(1, int((times[0] - 0.15) * self.sr))]
+        thr = max(0.01, float(quiet.max()) * 3)
+        got = []
+        for t in times:
+            a = int(t * self.sr)
+            hit = np.flatnonzero(x[a:a + int(0.45 * self.sr)] > thr)
+            got.append(round(float(hit[0]) / self.sr * 1000, 1) if len(hit) else None)
+        heard = [m for m in got if m is not None]
+        ms = round(sum(heard) / len(heard), 1) if heard else None
+        print(f"audio: takes lined up {ms} ms earlier (window clicks: {got})" if ms is not None else f"audio: window clicks not heard ({got})")
+        return {"ms": ms, "clicks": got, "heard": len(heard)}
 
     # ---------- takes ----------
     def record_start(self, path):

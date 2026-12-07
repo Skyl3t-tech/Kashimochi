@@ -1403,7 +1403,17 @@
  "Translated": "번역됨",
  "No translation service is set up yet: the local AI, DeepL or Microsoft.": "아직 설정된 번역 서비스가 없어요: 로컬 AI, DeepL 또는 Microsoft.",
  "Measure the delay": "지연 측정",
- "Measured round trip: {n} ms": "측정된 왕복 지연: {n} ms",
  "The click wasn't heard back. Measuring needs the microphone to hear the speakers.": "클릭 소리가 들리지 않았습니다. 측정하려면 마이크가 스피커 소리를 들을 수 있어야 합니다.",
- "Turn the app's microphone on first.": "먼저 앱 마이크를 켜세요."
+ "Turn the app's microphone on first.": "먼저 앱 마이크를 켜세요.",
+ "Hearing yourself: {n} ms": "내 목소리 모니터: {n} ms",
+ "Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).": "테이크를 음악에 맞추기 위해 {n} ms 앞으로 옮깁니다 (클릭 {k}회 평균).",
+ "The window's clicks weren't heard: takes keep the delay the sound card reports.": "창의 클릭 소리가 들리지 않았습니다. 테이크는 사운드 카드가 알려 주는 지연을 그대로 씁니다.",
+ "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO가 켜져 있지만 ASIO 드라이버를 찾지 못했습니다. 오디오 인터페이스 드라이버(Focusrite: Focusrite Control 2 또는 Focusrite USB ASIO 드라이버)를 설치한 뒤 Kashimochi를 다시 시작하세요.",
+ "Microphone for Kashimochi alone": "마이크를 Kashimochi 전용으로",
+ "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "ASIO가 없는 USB 마이크용: 내 목소리를 들을 때 지연이 크게 줄어듭니다. 여기서 마이크가 켜져 있는 동안 다른 앱은 마이크를 쓸 수 없습니다.",
+ "Open the project": "프로젝트 열기",
+ "Delete the project": "프로젝트 삭제",
+ "Delete this project?": "이 프로젝트를 삭제할까요?",
+ "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "레이어, 섹션, 믹스 설정이 삭제됩니다. 테이크와 저장한 믹스는 내 테이크에 남습니다.",
+ "Project deleted.": "프로젝트를 삭제했습니다."
 }

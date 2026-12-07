@@ -392,10 +392,11 @@ function clickAt(when, accent) {
   return o;
 }
 // plays from song time `from` (below 0: the count-in before the song); clicks over the countIn bar when asked
+const STUDIO_LEAD = 0.05;  // playback is scheduled this far ahead (takes recorded from a stop count it in their delay)
 function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks from `from` (a count-in)
   const ctx = studioCtx(); ctx.resume();
   studioStopSources();
-  const heard = heardTracks(), t0 = ctx.currentTime + 0.05;
+  const heard = heardTracks(), t0 = ctx.currentTime + STUDIO_LEAD;
   ST.srcs = [];
   const m = ST.proj.music;
   if (heard(m) && ST.bufs.music && from < ST.bufs.music.duration) {

@@ -149,7 +149,11 @@ async function pageStudioHome({ tab = 'projects', id } = {}) {
       <div class="section-title" style="margin-top:${mine.length ? 26 : 0}px">${tr('Start a project')}</div>
       ${ready.length ? `<div class="songs">${ready.map(s => studioTile(s)).join('')}</div>` : `<div class="card empty"><div class="big">🎚️</div>${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`}`;
     hydrate(body);
-    $$('.k-tile', body).forEach(t => t.onclick = () => go('studio', { id: t.dataset.id }));
+    $$('.k-tile', body).forEach(t => {
+      const s = S.songs.find(x => x.id === t.dataset.id), p = has.get(t.dataset.id);
+      t.onclick = e => { if (e.target.closest('[data-more]')) { e.stopPropagation(); return studioTileMenu(e.target.closest('[data-more]'), s, p); } go('studio', { id: s.id }); };
+      t.oncontextmenu = e => { e.preventDefault(); studioTileMenu({ x: e.clientX, y: e.clientY }, s, p); };
+    });
   };
   $('#sh-q').oninput = draw;
   draw();
@@ -158,8 +162,22 @@ function studioTile(s, p) {
   return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
     <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}
       <span class="k-play">${icon('sliders', 34)}</span></div>
-    <div class="meta"><div class="title notr">${nmH(s)}</div><div class="artist notr">${nmH(s, 'artist')}</div>
+    <div class="meta"><div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${nmH(s)}</div>
+      <div class="artist notr">${nmH(s, 'artist')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
       <div class="foot">${p ? `<span class="tag accent">${plural(p.layers, 'layer')}</span><span class="spacer"></span><span class="faint">${new Date(p.updated * 1000).toLocaleDateString()}</span>` : `<span class="faint">${tr('Open in the Studio')}</span>`}</div></div></div>`;
+}
+
+// a project's (or a song's) menu: the ⋯ button and a right click
+function studioTileMenu(anchor, s, p) {
+  menu(anchor, [
+    { icon: 'sliders', label: p ? 'Open the project' : 'Start a project', run: () => go('studio', { id: s.id }) },
+    { icon: 'mic', label: 'Sing', run: () => go('sing', { id: s.id }) },
+    { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
+    ...(p ? ['-', { icon: 'trash', label: 'Delete the project', danger: true, run: async () => {
+      if (!(await confirmSheet('Delete this project?', 'Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.', 'Delete', true))) return;
+      try { await api('studio_delete', { id: s.id }); toast(tr('Project deleted.')); pageStudioHome(); } catch (e) { toast(e.message, 'bad'); }
+    } }] : []),
+  ]);
 }
 
 // ---------------------------------------------------------------- the Practice tab

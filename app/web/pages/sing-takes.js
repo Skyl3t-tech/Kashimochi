@@ -152,7 +152,8 @@ async function drawMicSettings() {
     <div class="setting"><div><div class="t">Hear yourself</div><div class="d">With headphones. Through speakers the microphone hears them too.</div></div><div class="c">${sw('ms-mon', ms.monitor)}</div></div>
     <div class="setting"><div><div class="t">Echo</div></div><div class="c" style="width:260px"><input type="range" id="ms-echo" min="0" max="100" step="5" value="${Math.round(ms.echo * 100)}"><span class="mono" id="ms-ev" style="width:46px">${Math.round(ms.echo * 100)}%</span></div></div>
     <div class="setting"><div><div class="t">Microphone volume</div></div><div class="c" style="width:260px"><input type="range" id="ms-vol" min="20" max="300" step="10" value="${Math.round(ms.vol * 100)}"><span class="mono" id="ms-vv" style="width:46px">${Math.round(ms.vol * 100)}%</span></div></div>
-    ${native && !isMac() ? `<div class="setting"><div><div class="t">Use ASIO</div><div class="d">For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Kashimochi starts again.</div></div><div class="c">${sw('ms-asio', !!st.mic_asio)}</div></div>` : ''}`;
+    ${native && !isMac() ? `<div class="setting"><div><div class="t">Use ASIO</div><div class="d">For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when Kashimochi starts again.</div>${st.mic_asio && S.micApp?.asio && !S.micApp?.asio_inputs ? `<div class="d" style="color:var(--warn)">${tr("ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.")}</div>` : ''}</div><div class="c">${sw('ms-asio', !!st.mic_asio)}</div></div>` : ''}
+    ${native && !isMac() ? `<div class="setting"><div><div class="t">${tr('Microphone for Kashimochi alone')}</div><div class="d">${tr('For USB microphones without ASIO: much less delay when hearing yourself. Other apps can\'t use the microphone while it\'s on here.')}</div></div><div class="c">${sw('ms-excl', !!st.mic_exclusive)}</div></div>` : ''}`;
   hydrate(box);
   $$('input[type=range]', box).forEach(fillRange);
   const restart = () => { if (S.mic) micOn().then(() => drawMicSettings()); };
@@ -167,6 +168,7 @@ async function drawMicSettings() {
   $$('#ms-ch button').forEach(b => b.onclick = () => { saveMic({ mic_channel: b.dataset.c }); $$('#ms-ch button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
   $$('#ms-chn button').forEach(b => b.onclick = () => { saveMic({ mic_chans: JSON.parse(b.dataset.c) }); $$('#ms-chn button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
   if ($('#ms-clean')) $('#ms-clean').onchange = e => { saveMic({ mic_clean: e.target.checked }); restart(); };
+  if ($('#ms-excl')) $('#ms-excl').onchange = e => { saveMic({ mic_exclusive: e.target.checked }); restart(); };
   if ($('#ms-asio')) $('#ms-asio').onchange = e => { saveMic({ mic_asio: e.target.checked }); toast('Takes effect when Kashimochi starts again.'); };
   $('#ms-mon').onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
   $('#ms-echo').oninput = e => { $('#ms-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };

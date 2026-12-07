@@ -4,10 +4,10 @@ OutFile "..\stage\Kashimochi.exe"
 Icon "..\stage\icon.ico"
 SilentInstall silent
 RequestExecutionLevel user
-VIProductVersion "1.8.0.0"
+VIProductVersion "1.8.1.0"
 VIAddVersionKey "ProductName" "Kashimochi"
 VIAddVersionKey "FileDescription" "Kashimochi"
-VIAddVersionKey "FileVersion" "1.8.0"
+VIAddVersionKey "FileVersion" "1.8.1"
 VIAddVersionKey "LegalCopyright" "© 2026 Skyl3t-tech · GPL-3.0"
 Section
   SetOutPath "$EXEDIR\app"

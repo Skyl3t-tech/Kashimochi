@@ -46,7 +46,7 @@ class SingApi:
 
     def mic_start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
         try:
-            return self._engine().start(device, channels, monitor, echo, vol)
+            return self._engine().start(device, channels, monitor, echo, vol, exclusive=bool(self.settings.get("mic_exclusive")))
         except Exception as e:
             print("mic start:", e)
             raise UserError(f"Couldn't open the microphone: {e}")
@@ -60,21 +60,47 @@ class SingApi:
         if not getattr(self, "_eng", None) or not self._eng.running:
             raise UserError("Turn the app's microphone on first.")
         try:
-            return self._eng.measure() if measure else self._eng.latency_report()
+            r = self._eng.measure() if measure else self._eng.latency_report()
         except RuntimeError as e:
             raise UserError(str(e))
+        if measure and r.get("ms"):  # kept per microphone: takes are lined up with it (mic_record_start)
+            self.settings.update({"mic_roundtrip": {**(self.settings.get("mic_roundtrip") or {}), self._eng.info["device"]: r["ms"]}})
+        return r
+
+    def mic_sync(self, step, lead=0.0):
+        """Lining takes up: step "begin" just before the window plays its clicks, "end" once they've played. The
+        result is kept per microphone and used for every take (mic_record_start)."""
+        eng = getattr(self, "_eng", None)
+        if not eng or not eng.running:
+            raise UserError("Turn the app's microphone on first.")
+        try:
+            if step == "begin":
+                return eng.sync_begin()
+            r = eng.sync_end()
+        except RuntimeError as e:
+            raise UserError(str(e))
+        if r["ms"] is not None:  # kept without the clicks' own scheduling lead: each take adds its own
+            r["ms"] = round(r["ms"] - float(lead or 0) * 1000, 1)
+            self.settings.update({"mic_take_offset": {**(self.settings.get("mic_take_offset") or {}), eng.info["device"]: r["ms"]}})
+        return r
 
     def mic_stop(self):
         if getattr(self, "_eng", None):
             self._eng.stop()
         return True
 
-    def mic_record_start(self, id, start, out_latency=0.0):
-        """Starts writing your voice (song time: start). out_latency: how late the window plays the music."""
+    def mic_record_start(self, id, start, out_latency=0.0, lead=0.0):
+        """Starts writing your voice (song time: start). out_latency: how late the window plays the music; lead: how long
+        after this call the window starts playing (Studio schedules its playback a little ahead)."""
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         path = TAKES_DIR / f"rec-{secrets.token_hex(4)}.wav"
         info = self._engine().record_start(path)
-        self._rec = {"id": id, "start": float(start), "offset": float(info["in"] or 0) + float(out_latency or 0), "path": path}
+        # how late your voice reaches the take after the music you hear: measured for this microphone with the window's
+        # own clicks (Measure the delay), otherwise what the sound card and the window report
+        measured = (self.settings.get("mic_take_offset") or {}).get((self._engine().info or {}).get("device"))
+        offset = (measured / 1000 + float(lead or 0)) if measured else float(info["in"] or 0) + float(out_latency or 0)
+        print(f"take: lined up {offset * 1000:.0f} ms earlier ({'measured' if measured else 'reported'} delay)")
+        self._rec = {"id": id, "start": float(start), "offset": offset, "path": path}
         return True
 
     def mic_record_stop(self, save=True):

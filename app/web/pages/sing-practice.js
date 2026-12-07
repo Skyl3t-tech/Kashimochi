@@ -209,6 +209,21 @@ async function micOn() {
   $$('.mic-ctl').forEach(x => x.classList.add('on'));
   return true;
 }
+// three clicks played the way Studio plays the music (Web Audio, right after the call that starts a take), timed by the
+// microphone: what a take needs to move to sit on the music
+async function windowClicks() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  try {
+    await ctx.resume();
+    const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(sr * 2.2), sr), d = buf.getChannelData(0);
+    for (const t of [0.5, 1.0, 1.5]) for (let i = 0; i < sr * 0.012; i++) d[Math.round(t * sr) + i] = Math.sin(2 * Math.PI * 1000 * i / sr);
+    const lead = 0.05;  // like Studio's playback; taken out of the result, and each take adds its own (mic_record_start)
+    await api('mic_sync', { step: 'begin' });
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(ctx.currentTime + lead);
+    await new Promise(r => setTimeout(r, 2400));
+    return await api('mic_sync', { step: 'end', lead });
+  } finally { ctx.close(); }
+}
 // how late you hear yourself: the microphone coming in, plus the sound going out (in ms)
 function micDelay() {
   const m = S.mic; if (!m) return null;
@@ -274,14 +289,21 @@ async function micPop(refresh) {
   $$('input[type=range]', pop).forEach(fillRange);
   pop.onclick = e => e.stopPropagation();
   $('#mp-mon', pop).onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
-  // the real round trip: a click out of the speakers, heard back by the microphone (written to the log too)
+  // Measure the delay (written to the log too): first how late you hear yourself (clicks from the microphone's own
+  // process), then how much takes must move to sit on the grid: clicks played by the window, as it plays the music
   const meas = $('#mp-meas', pop);
   if (meas) meas.onclick = async () => {
-    meas.disabled = true; $('#mp-mres', pop).textContent = tr('Measuring…');
+    const out = $('#mp-mres', pop);
+    meas.disabled = true; out.textContent = tr('Measuring…');
     try {
       const r = await api('mic_latency', { measure: true });
-      $('#mp-mres', pop).textContent = r.ms ? tr('Measured round trip: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.");
-    } catch (e) { $('#mp-mres', pop).textContent = e.message; }
+      const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
+      if (r.ms) {
+        const t = await windowClicks();
+        lines.push(t.ms != null ? tr('Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).').replace('{n}', t.ms).replace('{k}', t.heard) : tr("The window's clicks weren't heard: takes keep the delay the sound card reports."));
+      }
+      out.textContent = lines.join(' · ');
+    } catch (e) { out.textContent = e.message; }
     meas.disabled = false;
   };
   $('#mp-echo', pop).oninput = e => { $('#mp-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
