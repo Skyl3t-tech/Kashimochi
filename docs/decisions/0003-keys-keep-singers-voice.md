@@ -15,4 +15,4 @@ Option 2. The guide voice is dropped.
 
 ## Consequences
 - Key changes stay instant and need no graphics card.
-- The guide-voice demo workflow (guidevoice.yml) and its plan are no longer needed.
+- The guide-voice plan is closed; only its "guide-voice-demo" release with the listening samples is left.
