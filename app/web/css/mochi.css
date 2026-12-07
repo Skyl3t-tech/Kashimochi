@@ -54,6 +54,7 @@
 .mochi-cheer.leave { transform: translateX(-260px); opacity: 0; transition: transform .7s cubic-bezier(.5, -0.3, .7, .4), opacity .7s ease; }
 .mochi-cheer .mochi-stage { position: relative; width: 62px; flex: none; }
 .mochi-cheer .mochi-fig { width: 62px; }
+.mochi-cheer:not(.signing) .mochi-stage { transform: translateX(58px); } /* under the balloon's tail */
 /* his words in a manga speech balloon: an oval with an ink outline and a pointed tail towards him */
 .mochi-cheer .m-say { position: relative; background: var(--surface); color: var(--text); border: 2.5px solid var(--mochi-ink); border-radius: 50%;
   padding: 14px 18px; margin-bottom: 68px; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: center; transition: opacity .3s ease; }
