@@ -12,6 +12,15 @@
   --ja: "M PLUS Rounded 1c", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --zh: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
   --scale: 1;
+  --scrim: rgba(10, 12, 20, .38);
+  --scrim-strong: rgba(10, 12, 20, .55);
+  --mochi-skin-1: #ffffff;
+  --mochi-skin-2: #fff6ee;
+  --mochi-skin-3: #f3dccd;
+  --mochi-edge: #e9cbbb;
+  --mochi-ink: #5a3a2e;
+  --mochi-blush: #ff9fb2;
+  --mochi-ground: #b07a68;
   --accent: #e2587a;
   --accent-2: #ffe3ea;
   --on-accent: #ffffff;

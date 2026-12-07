@@ -82,7 +82,7 @@ async function videoTextTab(body, sh, s, chosen) {
     $('#vt-use', body).onclick = put;
     put();
   };
-  body.innerHTML = `<div class="hint">${tr("Some videos show the lyrics on screen. Kashimochi can read them, in the song's own script, with the time each line appears.")}</div>
+  body.innerHTML = `<div class="hint">${tr("Some videos show the lyrics on screen. かしもち can read them, in the song's own script, with the time each line appears.")}</div>
     <div class="row" style="margin-top:10px;gap:10px;align-items:center"><button class="btn tonal" id="vt-go">${icon('subtitles', 18)} ${tr('Read the video')}</button><span class="faint" id="vt-note" style="font-size:13px"></span></div>
     <div id="vt-res" style="margin-top:10px"></div>`;
   const st = await api('video_text_status', { id }).catch(() => ({}));

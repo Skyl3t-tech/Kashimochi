@@ -7,11 +7,26 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 ## Unreleased
 
 **New**
+- Mochi, the app's companion: a guided tour of the app after the first setup (the window dims and Mochi explains one part at a time; Next, Back, Skip), and short "What's new" cards after an update. Both again any time from Settings › About.
+- Mochi says a few kind words in the bottom-left corner when Kashimochi opens, one message after the other (a click moves on), then goes away: one about studying and one about singing, or both about the side you used most last time (40 messages for now). Settings › About › Mochi's messages: every time, sometimes, or never.
+- Mochi moves now: he bounces happily, looks surprised, claps, or holds his message up on a sign, then speaks in a manga speech balloon, then hops off and settles where the logo is at the top left, breathing and blinking (click him for a happy bounce). Only when his messages are on (with Sometimes, only on the days he shows up).
+- The app's name is written in hiragana everywhere in the app now: かしもち (the window title, the top left, Settings and messages).
+- Spotify links: paste a public Spotify playlist, album or song (Add a song or Batch links). Each song is matched to its YouTube video (the official audio when there is one), shown under it so you can untick a wrong match, and keeps Spotify's title and artist. Spotify shares the first 100 songs of a playlist; no Spotify account or key needed.
+- The Processing box (songs being made) shows on the Sing page too, and folds with the − in its corner (+ to open it again); it stays the way you left it.
+- Find the music video (right-click a song, or its ⋯ menu): for a song whose video is only its cover art, a lyric video or nothing, pick its music video from YouTube. It plays under the song, lined up with the song's sound by Kashimochi; when the video adds scenes or pauses, the picture skips them to stay with the music. A video whose sound doesn't match the song isn't used.
+- Scroll bars stay inside their box everywhere (popups, lists, pages), clear of the rounded corners.
+- Song details has the song's language, to fix it when it wasn't recognised. Besides the studied languages, a song can be in Spanish, Portuguese, French, Italian, German, Russian, Thai, Vietnamese, Indonesian, Tagalog, Hindi, Arabic or Turkish: lyrics and karaoke only for now (no word cards), transcribed in that language.
+- A song's menu is the same from its card and from inside the song, in both modes: Find the music video, Review the song, Analyze the words again and the rest are in both places, and the singing screen has a ⋯ menu like its card on the Sing page.
 - The practice tools (Practise a part, the A–B loop on the singing screen) are now in the Practice tab only: a song opened from Sing is just for singing. The Practice tab lists every tool under "What can you do here?" (a + in its corner opens it, − closes it).
 - Practice: Line drill (each line a few times, 2, 3 or 5, then the next one).
 - Practice: Fade the singer out (the singer gets quieter each time round, until you sing alone).
 - A–B loop on the song page, the video page and (from the Practice tab) the singing screen: press for A, again for B, and the part plays again and again (shown as a band on the progress bar); press once more to stop.
 - Practice: Start slow, speed up (from 70 % speed, 10 % faster each time round, up to normal speed; the pitch stays).
+
+**Fixed**
+- An English song (or video clip) no longer gets its own English subtitles as a "translation" (English into English): English subtitles are only kept as the translation of a song in another language, and nothing is translated into a song's own language. English songs translated that way before no longer show it.
+- Lyrics of a song in a language the app doesn't study yet (a Spanish song) didn't show at all; they show now, and light up word by word in karaoke.
+- A small dark pill at the top middle of the singing screen (the practice indicator, empty and meant to be hidden) is gone.
 
 ## 1.8.1
 

@@ -66,7 +66,7 @@ class BackupApi:
             with zipfile.ZipFile(f) as z:
                 names = z.namelist()
                 if "library.db" not in names or "manifest.json" not in names:
-                    raise UserError("This isn't a Kashimochi backup.")
+                    raise UserError("This isn't a かしもち backup.")
                 man = json.loads(z.read("manifest.json"))
                 fs.delete(RESTORE)
                 RESTORE.mkdir(parents=True)
@@ -80,7 +80,7 @@ class BackupApi:
                     with z.open(n) as src, open(p, "wb") as dst:
                         shutil.copyfileobj(src, dst)
         except zipfile.BadZipFile:
-            raise UserError("This isn't a Kashimochi backup.")
+            raise UserError("This isn't a かしもち backup.")
         finally:
             fs.delete(f)
         return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version")}

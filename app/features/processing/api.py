@@ -271,11 +271,17 @@ class ProcessingApi:
                     self.events.emit("song", id=sid, status="duplicate", replaced_by=real)
                     return
                 self.store.delete_song(sid)
-                self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working",
+                self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working", hint=s.get("hint"),
                                      tags=json.dumps(tags, ensure_ascii=False), auto_kara=s.get("auto_kara") or 0)
                 self.events.emit("song", id=sid, status="renamed", replaced_by=real)
                 self.live[real] = self.live.pop(sid, {"started": time.time()})
                 sid = real
+            try:  # the song's own names, when it came from a Spotify list
+                hint = json.loads(s.get("hint") or "null") or {}
+            except ValueError:
+                hint = {}
+            if hint.get("title"):
+                info = {**info, "title": hint["title"], "artist": hint.get("artist") or info["artist"]}
             lang = s.get("lang") or "auto"
             if lang == "auto":
                 site_lang = info["language"][:2] if info["language"][:2] in languages.LANGUAGES else ""
@@ -331,7 +337,9 @@ class ProcessingApi:
             self.store.save_song(sid, lang=lang)
         src = {"id": sid, "kind": "link", "ref": info["url"], "extra": {"url": info["url"]}}
         try:
-            en = self._choose_sub(choices, lang, "auto", english=True)
+            # English subtitles are a translation only for a song in another language, known by now: for an English
+            # song (or one whose language isn't known yet) they're the same words, not a translation
+            en = self._choose_sub(choices, lang, "auto", english=True) if lang in languages.LANGUAGES and lang != "en" else None
             if en:
                 self.progress(sid, "Getting the English subtitles...", 0.2)
                 cues = self._sub_cues(src, en)
@@ -384,8 +392,9 @@ class ProcessingApi:
         words = result["words"]
         self.store.save_transcript(sid, words, model)
         lang = s.get("lang")
-        if lang not in languages.LANGUAGES and result.get("language") in languages.LANGUAGES:
-            self.store.save_song(sid, lang=result["language"])
+        heard = result.get("language")
+        if lang not in languages.LANGUAGES and lang not in languages.OTHER and (heard in languages.LANGUAGES or heard in languages.OTHER):
+            self.store.save_song(sid, lang=heard)  # a language not studied yet is kept too (Spanish...)
         lines = lyr.lines_from_transcript(words)
         if not lines:
             raise UserError("No singing was found in this song. You can paste the lyrics instead.")
@@ -510,8 +519,12 @@ class ProcessingApi:
         s = self.store.song(sid)
         if s.get("lang") not in languages.LANGUAGES:
             text = " ".join(l["text"] for l in self.store.lines(sid))
-            guess = languages.detect(text)
-            if not guess:
+            guess = "" if s.get("lang") in languages.OTHER else languages.detect(text)  # a language set by hand stays
+            if not guess:  # a language that isn't studied yet: the lyrics still show, word by word
+                lines = self.store.lines(sid)
+                for l in lines:
+                    l["segs"] = languages.plain(l["text"])
+                self.store.save_lines(sid, lines)
                 return
             self.store.save_song(sid, lang=guess)
             s["lang"] = guess

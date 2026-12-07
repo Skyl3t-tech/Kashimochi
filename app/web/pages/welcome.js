@@ -13,7 +13,7 @@ async function setupWizard() {
   const draw = async () => {
     const box = $('#wz', sh.el), k = steps[step];
     clearInterval(olTimer);
-    if (k === 'welcome') box.innerHTML = `<img class="wz-logo" src="logo.svg" alt=""><h2 style="text-align:center">Welcome to Kashimochi</h2>
+    if (k === 'welcome') box.innerHTML = `<img class="wz-logo" src="logo.svg" alt=""><h2 style="text-align:center">Welcome to かしもち</h2>
       <div class="tagline">${tr('Lyrics that stick. Learn the words, sing the song.')}</div>
       <p class="muted">Learn Korean, Japanese, Chinese and English from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
       <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>${nav()}`;
@@ -57,7 +57,7 @@ async function setupWizard() {
       olReady = !!(llm.running && llm.has_model);
       const own = llm.running && !llm.builtin;  // an Ollama installed separately: only the model to get
       const size = isMac() ? '' : tr(', about 1.7 GB');
-      box.innerHTML = `<h2>${tr('Set up the local AI')}</h2><p class="muted">${tr('Kashimochi translates lyrics with an AI that runs on your computer, privately and without an account. One button: it downloads the AI engine (Ollama{size}) and a translation model into its own folder, then keeps them up and running by itself.').replace('{size}', size)}</p>
+      box.innerHTML = `<h2>${tr('Set up the local AI')}</h2><p class="muted">${tr('かしもち translates lyrics with an AI that runs on your computer, privately and without an account. One button: it downloads the AI engine (Ollama{size}) and a translation model into its own folder, then keeps them up and running by itself.').replace('{size}', size)}</p>
         <div class="wz-steps"><div class="wz-step ${olReady ? 'done' : 'cur'}"><span class="num">${olReady ? icon('check', 16) : '1'}</span><div style="flex:1;min-width:0">
           <div class="t">${tr(olReady ? 'The local AI is ready' : 'Choose a translation model')}</div>
           ${olReady ? `<div class="d">${esc(model)} ${tr('is ready. Translations work offline.')}</div>` : `

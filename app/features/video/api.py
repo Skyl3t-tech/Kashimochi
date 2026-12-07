@@ -2,6 +2,7 @@
 import json
 import re
 import secrets
+import subprocess
 import threading
 import time
 import traceback
@@ -14,7 +15,7 @@ import video as vid
 from core.fmt import fmt_clock
 from infra import fs
 from infra.errors import UserError
-from paths import AUDIO, COVERS
+from paths import AUDIO, COVERS, NO_WINDOW
 
 
 class VideoApi:
@@ -74,6 +75,117 @@ class VideoApi:
                 self.events.emit("song", id=id, status="video-ready")
             else:
                 self.events.emit("song", id=id, status="video-failed")
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    # ------------------------------------------------------------ the music video for a song
+    # For a song whose video is only its cover art, a lyric video or nothing: its music video, found on YouTube, plays
+    # muted under the song. The song's own sound and timings stay; the video is lined up with the song by their sounds
+    # (song time + offset = video time, part by part when the video adds scenes or pauses).
+    MV_GOOD = ("mv", "m v", "music video", "official video", "뮤직비디오", "ミュージックビデオ", "官方mv", "官方 mv")
+    MV_NOT = ("lyric", "lyrics", "audio", "live", "dance practice", "cover", "reaction", "teaser", "karaoke", "instrumental",
+              "sped up", "slowed", "fancam", "behind", "making", "shorts", "8d", "1 hour", "loop")
+
+    def mv_search(self, id):
+        """Music videos for a song: YouTube results, the likeliest first."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library any more.")
+        title, artist = s.get("title") or "", s.get("artist") or ""
+        code, out, err = media.run([media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings", f"ytsearch10:{artist} {title} MV"], timeout=90)
+        if code != 0:
+            raise UserError(media.friendly(err))
+        try:
+            entries = [e for e in (json.loads(out).get("entries") or []) if e and e.get("id")]
+        except ValueError:
+            raise UserError("YouTube sent back something unexpected. Try again in a moment.")
+        cur = re.search(r"[?&]v=([\w-]{11})|youtu\.be/([\w-]{11})", s.get("url") or "")
+        cur = cur and (cur.group(1) or cur.group(2))
+
+        def norm(x):
+            return re.sub(r"[^\w]+", " ", (x or "").lower()).strip()
+
+        def score(e):
+            t, ch = f" {norm(e.get('title'))} ", norm(e.get("channel") or e.get("uploader"))
+            v = 0
+            v += 3 if any(f" {w} " in t for w in self.MV_GOOD) else 0
+            v += 2 if norm(title) and norm(title) in t else 0
+            v += 1 if norm(artist) and (norm(artist) in t or norm(artist) in ch) else 0
+            v -= 4 if ch.endswith(" topic") else 0
+            v -= sum(3 for w in self.MV_NOT if f" {w} " in t and f" {w} " not in f" {norm(title)} ")
+            d = e.get("duration") or 0
+            if d and s.get("duration"):
+                v -= 2 if d < s["duration"] - 15 else 0  # shorter than the song: a teaser or a cut
+            return v
+        ranked = sorted(entries, key=score, reverse=True)
+        return [{"id": e["id"], "url": f"https://www.youtube.com/watch?v={e['id']}", "title": e.get("title") or "",
+                 "channel": e.get("channel") or e.get("uploader") or "", "duration": e.get("duration") or 0,
+                 "thumb": f"https://i.ytimg.com/vi/{e['id']}/mqdefault.jpg", "current": e["id"] == cur,
+                 "likely": score(e) >= 4} for e in ranked]
+
+    def _mv_sound(self, path):
+        import numpy as np
+        import analysis as A
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(path), "-vn", "-ac", "1", "-ar", str(A.SR),
+                            "-f", "f32le", "-"], capture_output=True, timeout=900, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        return np.frombuffer(p.stdout, np.float32)
+
+    def mv_use(self, id, url):
+        """Downloads this music video for the song and lines it up with the song's sound (in the background; the
+        song page shows the download like Download the video)."""
+        s = self.store.song(id)
+        if not s or not s.get("audio"):
+            raise UserError("This song has no sound yet.")
+        if id in self.vdl:
+            return True
+        self.vdl[id] = {"progress": 0, "eta": None, "part": 0, "last": 0}
+
+        def report(f, eta):
+            st = self.vdl.get(id)
+            if st is None:
+                return
+            if f + 0.3 < st["last"]:
+                st["part"] = 1
+            st["last"] = f
+            st["progress"] = max(st["progress"], 0.8 * f if st["part"] == 0 else 0.8 + 0.1 * f)
+            st["eta"] = None if eta is None or eta < 0 else eta
+            self.events.emit("vdl", id=id, progress=st["progress"], eta=st["eta"])
+
+        def work():
+            import analysis as A
+            tmp = vid.VIDEOS / f"{id}-mv.mp4"
+            vid.VIDEOS.mkdir(parents=True, exist_ok=True)
+            self.events.emit("vdl", id=id, progress=0, eta=None)
+            note = ""
+            try:
+                vid.download_video(url, tmp, int(self.settings.get("video_quality") or 720), report,
+                                   lambda p: self.active.__setitem__(id, p))
+                if self.vdl.get(id, {}).get("stopped"):
+                    raise media.MediaError("stopped")
+                self.events.emit("vdl", id=id, progress=0.92, eta=None, step="Lining the video up with the song…")
+                m = A.align_offset(self._mv_sound(AUDIO / s["audio"]), self._mv_sound(tmp))
+                if not m or m["clear"] < 10:
+                    fs.delete(tmp)
+                    self.events.emit("song", id=id, status="video-failed",
+                                     message="This video's sound doesn't match the song, so it wasn't used. Try another one.")
+                    return
+                old, name = s.get("video"), f"{id}-mv{int(time.time())}.mp4"  # a new name: the window may still hold the old one
+                fs.move(tmp, vid.VIDEOS / name)
+                self.store.save_song(id, video=name, view="video", video_map=json.dumps(m["map"]))
+                if old:
+                    fs.delete_soon([vid.VIDEOS / old])
+                if len(m["map"]) > 1:
+                    note = "The video adds scenes the song doesn't have; the picture skips them to stay with the music."
+                self.events.emit("song", id=id, status="video-ready", message=note)
+            except media.MediaError:
+                traceback.print_exc()
+                fs.delete(tmp)
+                if not self.vdl.get(id, {}).get("stopped"):
+                    self.events.emit("song", id=id, status="video-failed")
+            finally:
+                self.active.pop(id, None)
+                if self.vdl.pop(id, {}).get("stopped"):
+                    self.events.emit("vdl", id=id, stopped=True)
         threading.Thread(target=work, daemon=True).start()
         return True
 
@@ -305,8 +417,11 @@ class VideoApi:
                 aud = next((x["lang"] for x in r.get("audio") or [] if x["lang"] in languages.LANGUAGES), "")
                 lang = aud or "auto"
             self.store.save_song(cid, lang=lang)
-        # English line by line (from subtitles), when there are some
-        en = self._choose_sub(r["subs"], lang, opts.get("english_sub"), english=True)
+        # English line by line (from subtitles), when there are some: picked by hand, or picked for a clip in another
+        # language (for English, or a language not known yet, they'd be the same words, not a translation)
+        pick = opts.get("english_sub")
+        en = self._choose_sub(r["subs"], lang, pick, english=True) \
+            if pick not in (None, "", "auto") or (lang in languages.LANGUAGES and lang != "en") else None
         if en:
             self.progress(cid, "Getting the English subtitles...", 0.2)
             cues = vid.window(self._sub_cues(r, en), a, b)

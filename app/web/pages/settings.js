@@ -1,6 +1,6 @@
 // Settings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SETTINGS
-async function reloadBoot() { S.boot = await api('boot'); applyTheme(); }
+async function reloadBoot() { S.boot = await api('boot'); applyTheme(); langLabels(); }
 async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
   const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;
@@ -65,7 +65,7 @@ async function pageSettings() {
     </div>
     <div class="card">
       <h2>Local AI (Ollama)</h2><div class="muted" style="font-size:13.5px">${TR_INFO.llm.what}</div>${trInfoHtml('llm')}
-      <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">Checking…</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
+      <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">${busy('Checking…')}</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
       <div class="setting"><div><div class="t">Model</div><div class="d">${LLM_CHOICES.map(([id, l, d]) => `<b>${l}</b> <span>${d}</span>`).join('<br>')}</div></div>
         <div class="c"><input class="input" id="llm-model" value="${esc(st.llm_model || 'qwen3:8b')}" list="llm-models" style="width:200px"><datalist id="llm-models"><option value="qwen3:8b"><option value="qwen3:14b"><option value="qwen3:4b"></datalist></div></div>
     </div>
@@ -118,17 +118,19 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
         <label class="row" style="gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
         <div class="c"><button class="btn tonal" id="bk-make">${icon('download', 18)} Make a backup</button></div></div>
-      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time Kashimochi starts. The library you have now is kept aside, in a folder next to it.</div></div>
+      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time かしもち starts. The library you have now is kept aside, in a folder next to it.</div></div>
         <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>
     </div>
     <div class="section-title" data-sec="about">About</div>
     <div class="card">
-      <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">Kashimochi ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
+      <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">かしもち ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
+      <div class="setting"><div class="row" style="gap:12px;align-items:center"><img src="mochi.svg" alt="" style="width:40px"><div><div class="t">Mochi</div><div class="d">${tr('A tour of the app, and what changed in the latest version.')}</div></div></div><div class="c"><button class="btn small" id="mochi-tour">${tr('Take the tour')}</button><button class="btn small" id="mochi-news">${tr("What's new")}</button></div></div>
+      <div class="setting"><div><div class="t">${tr("Mochi's messages")}</div><div class="d">${tr('A few kind words in a corner when かしもち opens.')}</div></div><div class="c"><div class="seg" id="mochi-cheer">${[['always', 'Every time'], ['random', 'Sometimes'], ['off', 'Never']].map(([k, l]) => `<button data-v="${k}" class="${(S.boot.settings.mochi_cheer || 'always') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">${tr('Updates')}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
       <div class="setting"><div><div class="t">Downloader (yt-dlp)</div><div class="d" id="ytv">Sites change often; if songs stop downloading, update it.</div></div><div class="c"><button class="btn small" id="ytu">${icon('download', 16)} Update</button></div></div>
       <div class="setting"><div><div class="t">Something not working?</div><div class="d">Copy a report (versions and the end of the log — no keys or personal paths) to paste into a bug report.</div></div><div class="c"><button class="btn small" id="rep">Copy a report</button><button class="btn small" id="logs">Open the log</button></div></div>
-      <div class="setting"><div><div class="t">Free and open source</div><div class="d">Kashimochi is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.</div></div><div class="c"><button class="btn small" id="gh">GitHub</button></div></div>
-      <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries Kashimochi is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
+      <div class="setting"><div><div class="t">Free and open source</div><div class="d">かしもち is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.</div></div><div class="c"><button class="btn small" id="gh">GitHub</button></div></div>
+      <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries かしもち is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
       <div class="setting"><div><div class="t">Welcome tour</div><div class="d">The first-run setup: languages, speech model, translations.</div></div><div class="c"><button class="btn small" id="tour">Run it again</button></div></div>
       <div class="faint" style="font-size:13px;margin-top:10px">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
       <div class="faint" style="font-size:13px;margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
@@ -166,6 +168,12 @@ async function pageSettings() {
   $('#rep').onclick = async () => { const r = await api('problem_report'); try { await navigator.clipboard.writeText(r.text); toast('Report copied. Paste it into your bug report.'); } catch { sheet(`<h2>Problem report</h2><textarea class="input" style="min-height:360px" readonly>${esc(r.text)}</textarea><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); } };
   $('#logs').onclick = () => api('open_logs');
   $('#tour').onclick = () => setupWizard();
+  $('#mochi-tour').onclick = () => mochiTour();
+  $('#mochi-news').onclick = () => mochiNews(true);
+  $$('#mochi-cheer button').forEach(b => b.onclick = () => {
+    $$('#mochi-cheer button').forEach(x => x.classList.toggle('on', x === b));
+    mochiSave({ mochi_cheer: b.dataset.v }); if (b.dataset.v !== 'off') mochiCheer(true); else mochiAway();
+  });
   $('#gh').onclick = () => api('open_url', { url: 'https://github.com/Skyl3t-tech/Kashimochi' });
   $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };
   $('#site-add').onclick = () => siteSheet();
@@ -221,10 +229,10 @@ async function pageSettings() {
     toast('Checking the backup…');
     try {
       const r = await api('restore_backup', { token: await upload(f) });
-      const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString())} ${tr('It replaces your library when Kashimochi starts again. The library you have now is kept aside.')}</p>
-        <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">Close Kashimochi now</button></div>`);
+      const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString())} ${tr('It replaces your library when かしもち starts again. The library you have now is kept aside.')}</p>
+        <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">Close かしもち now</button></div>`);
       $('#rs-cancel', sh.el).onclick = async () => { await api('cancel_restore'); sh.close(); toast('Restore cancelled.'); };
-      $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast('Close Kashimochi and open it again to finish.'); };
+      $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast('Close かしもち and open it again to finish.'); };
     } catch (err) { toast(err.message, 'bad'); }
     e.target.value = '';
   };

@@ -4,6 +4,7 @@ import threading
 import traceback
 
 import bases
+import lang as languages
 import ollama_engine as oe
 import video as vid
 from deepl import DeepL, DeepLError, TARGETS as DEEPL_TARGETS
@@ -48,16 +49,25 @@ class TranslationApi:
                 return f"deepl:{t}" if t in DEEPL_TARGETS else (t.rsplit(":", 2)[0] if t.startswith("llm:") and t.count(":") >= 2 else t)
         return "off"
 
+    def _into_own(self, s, choice):
+        """A translation into the song's own language (English subtitles of an English song, English → English):
+        never made, shown or offered (songs translated that way before this check are left alone in the database)."""
+        lang = s.get("lang")
+        if choice == "subs":
+            row = self.store.one("SELECT label FROM translations WHERE song_id = ?", (s["id"],))
+            return lang == "en" and bool(row) and (row["label"] or "").startswith("English subtitles")
+        return bool(lang) and bases.SAME.get(bases.target_code(choice)) == lang
+
     def _shown(self, s):
         """The translations shown for a song (one or two choices), from tr_shown, or the older single tr_choice."""
         try:
-            got = [c for c in json.loads(s.get("tr_shown") or "[]") if c and c != "off"][:2]
+            got = [c for c in json.loads(s.get("tr_shown") or "[]") if c and c != "off" and not self._into_own(s, c)][:2]
         except ValueError:
             got = []
         if got:
             return got
         c = s.get("tr_choice") or self._default_choice(s)
-        return [] if c == "off" else [c]
+        return [] if c == "off" or self._into_own(s, c) else [c]
 
     def _tr_providers(self):
         """The translation services set up here (the others aren't offered)."""
@@ -80,7 +90,7 @@ class TranslationApi:
         """The translations this song has in full: [{id, label, lang}] (its subtitles' too)."""
         out = []
         tr = self.store.one("SELECT label FROM translations WHERE song_id = ?", (s["id"],))
-        if tr:
+        if tr and not self._into_own(s, "subs"):
             out.append({"id": "subs", "label": tr["label"], "lang": ""})
         texts = list(dict.fromkeys(l["text"] for l in lines if l["text"].strip()))
         if not texts:
@@ -100,7 +110,8 @@ class TranslationApi:
                 choice = ":".join(t.split(":")[:2])
             else:
                 choice = t
-            out.append({"id": choice, "label": self._choice_label(choice), "lang": bases.target_code(choice)})
+            if not self._into_own(s, choice):
+                out.append({"id": choice, "label": self._choice_label(choice), "lang": bases.target_code(choice)})
         return out
 
     def translate_song(self, id, langs, provider=None):
@@ -113,9 +124,9 @@ class TranslationApi:
         prov = provider if provider in provs else (provs[0] if provs else None)
         if not prov:
             raise UserError("Set up a translation service first (Settings › Translations).")
-        langs = [l for l in langs if l in bases.BASES]
+        langs = [l for l in langs if l in bases.BASES and bases.SAME.get(l) != s.get("lang")]  # never into its own language
         if not langs:
-            raise UserError("Pick a language to translate into.")
+            raise UserError("Pick a language to translate into (other than the song's own).")
         done = []
         for lang in langs:
             choice = self._choice_for(prov, lang)
@@ -288,8 +299,8 @@ class TranslationApi:
         s = self.store.song(sid)
         if not s or self.store.one("SELECT 1 FROM translations WHERE song_id = ?", (sid,)):
             return
-        if bases.SAME.get(bases.base_of(st)) == s.get("lang"):  # already in the language learnt from
-            return
+        if s.get("lang") not in languages.LANGUAGES or bases.SAME.get(bases.base_of(st)) == s.get("lang"):
+            return  # its language isn't known, or it's already in the language learnt from
         choice = self._default_target()
         try:
             self._fill(s, choice)

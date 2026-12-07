@@ -100,6 +100,14 @@ function applyMix() {
   // the guide vocal follows the music's volume, so the Music slider is the song's overall level
   vo.volume = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
 }
+// a music video found for the song runs ahead of (or behind) the song's sound: video time = song time + offset, with
+// a new offset from each point where the video adds a scene or a pause (song.video_map: [[song time, offset], ...])
+function videoAt(t) {
+  const s = S.song?.song; if (!s?.video_map) return t;
+  let map = s._vmap; if (!map) try { map = s._vmap = JSON.parse(s.video_map) || []; } catch (e) { map = s._vmap = []; }
+  let off = 0; for (const [t0, o] of map) { if (t0 <= t) off = o; else break; }
+  return t + off;
+}
 // the voice and the video keep up with the music
 function followSound() {
   requestAnimationFrame(followSound);
@@ -116,8 +124,9 @@ function followSound() {
     if (vv.playbackRate !== p.playbackRate) vv.playbackRate = p.playbackRate;
     if (p.paused && !vv.paused) vv.pause();
     if (!p.paused && vv.paused && vv.readyState >= 2) vv.play().catch(() => { });
-    const dt = vv.currentTime - p.currentTime;
-    if (!vv.seeking && Math.abs(dt) > (p.paused ? 0.04 : 0.25)) vv.currentTime = p.currentTime;
+    const want = videoAt(p.currentTime), dt = vv.currentTime - want;
+    if (want < 0) { if (!vv.paused) vv.pause(); if (vv.currentTime > 0.01) vv.currentTime = 0; }  // the song starts before the video
+    else if (!vv.seeking && Math.abs(dt) > (p.paused ? 0.04 : 0.25)) vv.currentTime = want;
   }
 }
 requestAnimationFrame(followSound);
@@ -209,21 +218,7 @@ async function pageSong({ id, preload }) {
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
   $('#lyrics-btn').onclick = () => lyricsSheet();
   bindVdl(); bindKara();
-  $('#song-more').onclick = e => menu(e.currentTarget, [
-    { icon: 'edit', label: 'Edit title and artist', run: editSongInfo },
-    ...(LANG_NAME[s.lang] ? [{ icon: 'eye', label: 'Review the song: meaning, key lines and words', run: () => go('sreview', { id }) }] : []),
-    { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
-    { icon: 'mic', label: 'Transcribe again', run: () => retranscribeSheet(id) },
-    ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); const b = $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); } } }] : []),
-    ...(s.audio && s.status === 'ready' ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
-    { icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) },
-    ...(s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
-    { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
-    '-',
-    ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s) }] : []),
-    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
-    { icon: 'trash', label: 'Delete song', danger: true, run: async () => { if (await confirmSheet('Delete this song?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); go('library'); } } },
-  ]);
+  $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
   if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
@@ -423,7 +418,7 @@ async function drawLlm() {
   if (!r.running) {
     if (r.can_builtin) {
       $('#llm-state').textContent = r.builtin ? tr("The local AI is installed but didn't start.") + (r.error ? ' ' + r.error : '')
-        : tr('Not set up yet. One button: Kashimochi downloads the local AI (Ollama{size}) and the translation model into its own folder. Nothing else to install.').replace('{size}', size);
+        : tr('Not set up yet. One button: かしもち downloads the local AI (Ollama{size}) and the translation model into its own folder. Nothing else to install.').replace('{size}', size);
       box.innerHTML = `<button class="btn primary" id="llm-install">${icon('download', 18)} ${tr(r.builtin ? 'Try again' : 'Set up the local AI')}</button>`;
       $('#llm-install').onclick = async () => { await call('llm_install'); if ($('#llm-step')) $('#llm-step').textContent = tr('Starting…'); drawLlm(); };
     } else {
@@ -440,7 +435,7 @@ async function drawLlm() {
     (r.builtin ? `<button class="btn small" id="llm-rm" title="${tr('Removes the built-in local AI and its models')}">${icon('trash', 16)}</button>` : '');
   if ($('#llm-pull')) $('#llm-pull').onclick = async () => { await call(r.builtin ? 'llm_install' : 'llm_pull'); if ($('#llm-pull')) $('#llm-pull').disabled = true; if ($('#llm-step')) $('#llm-step').textContent = tr('Starting…'); };
   if ($('#llm-rm')) $('#llm-rm').onclick = async () => {
-    if (!(await confirmSheet(tr('Remove the local AI?'), tr('Its engine and models are deleted from Kashimochi\'s folder. Translations with the local AI stop until you set it up again.'), tr('Remove'), true))) return;
+    if (!(await confirmSheet(tr('Remove the local AI?'), tr('Its engine and models are deleted from かしもち\'s folder. Translations with the local AI stop until you set it up again.'), tr('Remove'), true))) return;
     await call('llm_remove'); toast(tr('The local AI is removed.')); drawLlm();
   };
 }
@@ -505,6 +500,9 @@ function translateSheet(data) {
 async function reanalyze(id) {
   toast('Analyzing the words again…');
   const fresh = await call('reanalyze', { id });
+  if (S.song?.song?.id !== id || !['song', 'video'].includes(S.page)) {  // from the song's card: nothing on screen to redraw
+    return toast(`Done: ${plural(fresh.words.filter(w => w.picked).length, 'word')} picked for ${levelName(fresh.song.lang)}.`);
+  }
   S.song.lines = fresh.lines; S.song.words = fresh.words; S.song.song = fresh.song;
   S.selectedSong = null;
   if (S.song.song.kind === 'video') { pageVideo(fresh); } else { drawLyrics(); drawWords(); highlightNow(true); }
@@ -524,6 +522,11 @@ function editSongInfo(song, after) {
     <div class="field"><label>Title</label><input class="input notr" id="tn" lang="${esc(s.lang)}" value="${esc(tn)}"></div>
     <div class="field"><label>Artist</label><div class="row" style="gap:8px"><input class="input notr" id="an" lang="${esc(s.lang)}" value="${esc(an)}" style="flex:1">
       <button class="btn tonal" id="nm-fill" title="${tr('Write the native names in the alphabet, in the fields above')}">${icon('sparkle', 16)} ${tr('Write in the alphabet')}</button></div></div>` : ''}
+    <div class="field"><label>${tr('Language')}</label><select class="input" id="lg">
+      <option value="auto" ${!s.lang || s.lang === 'auto' ? 'selected' : ''}>${tr('Not recognised')}</option>
+      <optgroup label="${tr('Studied: words, cards and lyrics')}">${(S.boot.languages || []).map(l => `<option value="${l.code}" ${s.lang === l.code ? 'selected' : ''}>${esc(l.native)} · ${tr(l.name)}</option>`).join('')}</optgroup>
+      <optgroup label="${tr('Lyrics and karaoke only (not studied yet)')}">${(S.boot.other_languages || []).map(l => `<option value="${l.code}" ${s.lang === l.code ? 'selected' : ''}>${esc(l.native)} · ${tr(l.name)}</option>`).join('')}</optgroup>
+    </select><div class="faint" style="font-size:13px;margin-top:4px">${tr('If the lyrics were written down in the wrong language, use Transcribe again after changing it.')}</div></div>
     <div class="field"><label>Tags</label><div class="chips" id="tg" style="margin:2px 0 8px"></div>
       <div class="row" style="gap:8px"><input class="input" id="tgn" placeholder="${tr('Add a tag: a genre, an album, a drama, a mood…')}" autocomplete="off" style="flex:1">
       <button class="btn tonal" id="g-find" title="${tr('Look up the genre and add it as a tag')}">${icon('search', 16)} ${tr('Genre')}</button></div></div></div>
@@ -562,6 +565,8 @@ function editSongInfo(song, after) {
     await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value,
       ...(native ? { title_native: $('#tn', sh.el).value, artist_native: $('#an', sh.el).value } : {}) });
     await call('set_tags', { id: s.id, tags });
+    const lg = $('#lg', sh.el).value;
+    if (lg !== (s.lang || 'auto')) { await call('set_language', { id: s.id, lang: lg }); s.lang = lg; await loadSongs(); }
     sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id });
   };
 }

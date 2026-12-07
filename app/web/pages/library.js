@@ -49,25 +49,7 @@ function bindTiles(root = document) {
   });
 }
 // the song's menu from the library: right-click a card, or its ⋯ button (the same choices as on the song's page)
-function tileMenu(anchor, s) {
-  const id = s.id, isSong = (s.kind || 'song') !== 'video', ready = s.status === 'ready', busy = ['working', 'queued'].includes(s.status);
-  const refresh = () => loadSongs().then(drawSongGrid);
-  menu(anchor, [
-    { icon: 'play', label: 'Open', run: () => go('song', { id }) },
-    ...(isSong && ready && s.audio ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
-    ...(!busy ? [{ icon: 'edit', label: isSong ? 'Edit title and artist' : 'Rename', run: () => editSongInfo(s, refresh) }] : []),
-    ...(ready ? [{ icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) }] : []),
-    ...(isSong && ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); toast('Downloading the video…', '', { label: 'Open', run: () => go('song', { id }) }); } }] : []),
-    ...(isSong && s.url ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
-    ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
-    ...(ready ? [{ icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } }] : []),
-    '-',
-    ...(isSong && (s.url || s.status === 'ready') && !busy ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, refresh) }] : []),
-    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
-    { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => {
-      if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); refresh(); } } },
-  ]);
-}
+function tileMenu(anchor, s) { studySongMenu(anchor, s, 'card'); }  // parts/song-menu.js
 async function pageLibrary() {
   const navAt = S.nav;
   const [, tags] = await Promise.all([loadSongs(), api('tags')]);
@@ -94,7 +76,7 @@ async function pageLibrary() {
       ${attention ? `<button class="chip ${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
       ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} ${esc(t.name)} <span class="faint">${t.count}</span></button>`).join('')}
 </div>` : ''}
-    <div id="lib-proc"></div><div id="song-grid"></div></div>`;
+    <div class="proc-slot"></div><div id="song-grid"></div></div>`;
   bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });
   $('#lib-q').oninput = e => { f.q = e.target.value; drawSongGrid(); };
   $('#lib-sort').onchange = e => { f.sort = e.target.value; drawSongGrid(); };
@@ -120,18 +102,20 @@ async function pageLibrary() {
   $$('#lib-kind button').forEach(b => b.onclick = () => { f.kind = b.dataset.k; $$('#lib-kind button').forEach(x => x.classList.toggle('on', x === b)); drawSongGrid(); });
   drawSongGrid();
 }
-// songs and clips being made, whatever the filters: one compact row each, with the step and its progress
+// songs and clips being made, whatever the filters (in the library and on the Sing page): one compact row each, with
+// the step and its progress, in an expandable banner (open until it's closed)
 function drawProcessing() {
-  const box = $('#lib-proc'); if (!box) return;
+  const box = $('.proc-slot'); if (!box) return;
   const work = S.songs.filter(s => ['working', 'queued'].includes(s.status));
-  box.innerHTML = work.length ? `<div class="card proc-card"><div class="row">${icon('sync', 18)}<b>${tr('Processing')}</b><span class="faint">${work.length}</span></div>
-    ${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
+  box.innerHTML = work.length ? xbanner('processing', `<span class="row" style="gap:8px">${icon('sync', 18)}${tr('Processing')}<span class="faint" style="font-weight:400">${work.length}</span></span>`,
+    `${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
       <div class="proc-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon(s.kind === 'video' ? 'film' : 'music', 18)}</div>
       <div style="flex:1;min-width:0"><div class="row" style="gap:8px"><b class="notr ellipsis">${nmH(s)}</b><span class="spacer"></span><span class="live-time faint" data-live="${esc(s.id)}"></span></div>
         <div class="faint step ellipsis">${esc(s.step || (s.status === 'queued' ? 'Waiting…' : ''))}</div>${progressBar(s)}</div>
-      <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}</div>` : '';
+      <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}`, true) : '';
+  $('.xbanner', box)?.classList.add('proc-card');
   $$('.proc-row', box).forEach(r => r.onclick = async e => {
-    if (e.target.closest('[data-stop]')) { e.stopPropagation(); await call('cancel', { id: r.dataset.id }); loadSongs().then(drawSongGrid); return; }
+    if (e.target.closest('[data-stop]')) { e.stopPropagation(); await call('cancel', { id: r.dataset.id }); loadSongs().then(() => S.page === 'karaoke' ? S.kdraw?.() : drawSongGrid()); return; }
     go('song', { id: r.dataset.id });
   });
   tickLive();
@@ -153,7 +137,7 @@ function drawSongGrid() {
   bindTiles(g);
 }
 // the "Add a song or video" form, shared by the Home card and the Library sheet
-const ADD_DESC = 'Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.';
+const ADD_DESC = 'Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.';
 function addFormHtml() {
   return `<div class="stack af" style="margin-top:16px"><input class="input af-url" placeholder="https://…" autocomplete="off">
     <div class="field"><label>What is it?</label><div class="seg af-kind">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
@@ -170,8 +154,8 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
   $$('.af-kind button', root).forEach(b => b.onclick = () => setKind(b.dataset.k));
   setKind(kind);
   bindChips(root, '.sl .chip', b => lang = b.dataset.lang);
-  const asSong = async url => {
-    const r = await call('add_song', { url, lang, ...extra }); if (!r) return;
+  const asSong = async (url, hint) => {  // hint: the song's own names, when it was matched from Spotify
+    const r = await call('add_song', { url, lang, ...extra, ...(hint || {}) }); if (!r) return;
     if (r.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
     else toast('Added. It will be ready in a few minutes.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
     url_.value = ''; q('.af-ask').innerHTML = '';
@@ -182,13 +166,13 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
     if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { url_.value = ''; leave(); return batchSheet(url, lang); }
     if (kind === 'video') { leave(); return openAsVideo(url); }
     if (kind === 'song') return asSong(url);
-    const label = goBtn.innerHTML; goBtn.disabled = true; goBtn.textContent = 'Checking…';
+    const label = goBtn.innerHTML; goBtn.disabled = true; goBtn.innerHTML = busy('Checking…');
     let it;
     try { it = (await api('check_links', { text: url })).items[0]; } catch (e) { it = { kind: 'error', error: e.message }; }
     goBtn.disabled = false; goBtn.innerHTML = label;
     if (it.kind === 'error') { q('.af-ask').innerHTML = `<div class="ask-box bad">${esc(it.error)}</div>`; return; }
     if (it.kind === 'playlist') { leave(); return batchSheet(url, lang); }
-    if (it.in_library || it.music !== false) return asSong(url);
+    if (it.in_library || it.music !== false) return asSong(it.url || url, it.hint);
     q('.af-ask').innerHTML = `<div class="ask-box"><b>This looks like a regular video, not a song</b>${it.category ? ` <span class="faint">(${esc(it.category)})</span>` : ''}
       <div class="muted" style="margin:6px 0 12px">Videos become study clips: you mark the parts you want to keep.</div>
       <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn af-song">It's a song</button><button class="btn primary af-video">${icon('film', 16)} Make clips</button></div></div>`;
@@ -222,21 +206,21 @@ function notSongSheet(s) {
   };
 }
 function batchSheet(text = '', lang = 'auto') {
-  const s = sheet(`<h2>Batch links</h2><p class="muted">Paste song or playlist links — one per line, or any text that has links in it. They're checked before anything is added.</p>
-    <div class="stack" style="margin-top:16px"><textarea class="input" id="bt" style="min-height:180px" placeholder="https://youtu.be/…&#10;https://www.youtube.com/playlist?list=…">${esc(text)}</textarea>
-    <div class="field"><label>Language</label>${langChips(lang, true, 'bl')}</div></div>
+  const s = sheet(`<h2>Batch links</h2><div class="b-form"><p class="muted">Paste song or playlist links — one per line, or any text that has links in it. They're checked before anything is added.</p>
+    <div class="stack" style="margin-top:16px"><textarea class="input" id="bt" style="min-height:180px" placeholder="https://youtu.be/…&#10;https://www.youtube.com/playlist?list=…&#10;https://open.spotify.com/playlist/…">${esc(text)}</textarea>
+    <div class="field"><label>Language</label>${langChips(lang, true, 'bl')}</div></div></div>
     <div id="bres"></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn tonal" id="bcheck">${icon('search', 18)} Check links</button><button class="btn primary" id="badd" disabled>Add</button></div>`, { wide: true });
   bindChips(s.el, '.bl .chip', b => lang = b.dataset.lang);
-  let res = null;
+  let res = null, grown = false;
   const picked = () => {
     const out = []; let col = null;
     (res?.items || []).forEach((it, i) => {
-      if (it.kind === 'song') { if ($(`#bi-${i}`, s.el)?.classList.contains('on')) out.push({ url: it.url }); }
+      if (it.kind === 'song') { if ($(`#bi-${i}`, s.el)?.classList.contains('on')) out.push({ url: it.url, hint: it.hint }); }
       else if (it.kind === 'playlist') {
         const mode = $(`#bm-${i} .on`, s.el)?.dataset.m || 'all';
         if (mode === 'one' && it.single) out.push({ url: it.single.url });
-        else it.entries.forEach((e, k) => { if ($(`#be-${i}-${k}`, s.el)?.classList.contains('on')) out.push({ url: e.url, col: i }); else if (e.in_library && !e.unavailable) out.push({ url: e.url, col: i, have: true }); });
+        else it.entries.forEach((e, k) => { if ($(`#be-${i}-${k}`, s.el)?.classList.contains('on')) out.push({ url: e.url, col: i, hint: e.hint }); else if (e.in_library && !e.unavailable) out.push({ url: e.url, col: i, have: true }); });
       }
     });
     return out;
@@ -244,23 +228,30 @@ function batchSheet(text = '', lang = 'auto') {
   const count = () => { const n = picked().filter(o => !o.have).length; const b = $('#badd', s.el); b.disabled = !n; b.textContent = n ? `Add ${plural(n, 'song')}` : 'Add'; };
   const row = (id, e, extra = '') => {
     const bad = e.unavailable || e.repeat, vid = e.music === false && !e.in_library;
-    const state = e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : vid ? `<span class="tag" title="Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips">${icon('film', 12)} Video</span>` : '';
+    const state = e.not_found ? `<span class="tag bad" title="${esc(tr('No YouTube video looked like this song'))}">${tr('Not found')}</span>` : e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : vid ? `<span class="tag" title="Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips">${icon('film', 12)} Video</span>` : '';
     return `<div class="list-row ${bad ? '' : 'click'}" data-row="${id}"><span class="check ${!bad && !e.in_library && !vid ? 'on' : ''}" id="${id}" ${bad ? 'style="opacity:.3"' : ''}>${icon('check', 14)}</span>
-      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${[esc(e.artist || ''), e.duration ? fmtTime(e.duration) : ''].filter(Boolean).join(' · ')}${extra}</div></div>${state}</div>`;
+      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${[esc(e.artist || ''), e.duration ? fmtTime(e.duration) : ''].filter(Boolean).join(' · ')}${extra}</div>${e.match ? `<div class="faint ellipsis" style="font-size:12px">${tr('YouTube:')} ${esc(e.match)}</div>` : ''}</div>${state}</div>`;
   };
   const draw = () => {
     const items = res.items;
     const songs = items.filter(x => x.kind === 'song').length, lists = items.filter(x => x.kind === 'playlist'), bad = items.filter(x => x.kind === 'error');
     $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px 6px">${[songs && plural(songs, 'song'), lists.length && plural(lists.length, 'playlist'), bad.length && `${bad.length} not working`].filter(Boolean).join(' · ')}</div>
       ${items.some(x => x.kind === 'song' && x.music === false && !x.in_library) ? `<div class="faint" style="font-size:13px;margin:0 4px 8px">Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.</div>` : ''}
-      <div class="card" style="max-height:34vh;overflow:auto;padding:6px 14px">${items.map((it, i) => it.kind === 'error' ?
+      <div class="b-list-wrap"><button class="icon-btn b-grow" title="${tr(grown ? 'Show less' : 'Show more')}">${icon(grown ? 'minus' : 'plus', 18)}</button>
+      <div class="card b-list">${items.map((it, i) => it.kind === 'error' ?
         `<div class="list-row"><span class="tag bad">Won't work</span><div style="flex:1;min-width:0"><div class="ellipsis">${esc(it.url)}</div><div class="faint">${esc(it.error)}</div></div></div>` :
         it.kind === 'song' ? row(`bi-${i}`, it) :
         `<div style="padding:12px 6px 4px"><div class="row">${icon('folder', 18)}<b class="ellipsis" style="flex:1">${esc(it.title)}</b><span class="faint">${plural(it.entries.length, 'song')}</span></div>
+          ${it.source === 'spotify' ? `<div class="faint" style="font-size:13px;margin-top:6px">${tr('From Spotify: each song is matched to a YouTube video, shown under it. Untick any that look wrong.')}${it.capped ? ' ' + tr('Spotify shares the first 100 songs of a playlist.') : ''}</div>` : ''}
           ${it.single ? `<div class="seg" id="bm-${i}" style="margin:10px 0"><button data-m="one">Just this video</button><button data-m="all" class="on">Whole playlist</button></div>` : ''}
           <div class="row" style="margin:8px 0"><label class="row faint" style="gap:8px"><input type="checkbox" id="bc-${i}" checked> Keep together as a collection named</label>
             <input class="input" id="bn-${i}" value="${esc(it.title)}" style="flex:1;padding:8px 14px"></div>
-          <div id="bl-${i}">${it.entries.map((e, k) => row(`be-${i}-${k}`, e)).join('')}</div></div>`).join('')}</div>`;
+          <div id="bl-${i}">${it.entries.map((e, k) => row(`be-${i}-${k}`, e)).join('')}</div></div>`).join('')}</div></div>`;
+    // the + in the list's corner makes it fill the window (the links and language are put away); − brings them back
+    $('.b-grow', s.el).onclick = () => {
+      grown = !grown; s.el.classList.toggle('b-grown', grown);
+      const b = $('.b-grow', s.el); b.innerHTML = icon(grown ? 'minus' : 'plus', 18); b.title = tr(grown ? 'Show less' : 'Show more');
+    };
     $$('[data-row]', s.el).forEach(r => { if (r.classList.contains('click')) r.onclick = () => { $('#' + r.dataset.row, s.el).classList.toggle('on'); count(); }; });
     $$('[id^="bm-"] button', s.el).forEach(b => b.onclick = () => {
       $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b));
@@ -270,8 +261,8 @@ function batchSheet(text = '', lang = 'auto') {
   };
   $('#bcheck', s.el).onclick = async () => {
     const t = $('#bt', s.el).value; if (!t.trim()) return;
-    const b = $('#bcheck', s.el); b.disabled = true; b.innerHTML = `${icon('search', 18)} Checking…`;
-    $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px">Looking up the links — playlists can take a little while.</div>`;
+    const b = $('#bcheck', s.el); b.disabled = true; b.innerHTML = `${icon('search', 18)} ${busy('Checking…')}`;
+    $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px">${/spotify\.com/.test(t) ? tr('Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.') : 'Looking up the links — playlists can take a little while.'}</div>`;
     try { res = await api('check_links', { text: t }); draw(); } catch (e) { $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px;color:var(--bad)">${esc(e.message)}</div>`; }
     b.disabled = false; b.innerHTML = `${icon('search', 18)} Check again`;
   };
@@ -279,7 +270,7 @@ function batchSheet(text = '', lang = 'auto') {
     const out = picked(); if (!out.some(o => !o.have)) return;
     let added = 0, existing = 0;
     const groups = {};
-    out.forEach(o => (groups[o.col ?? ''] = groups[o.col ?? ''] || []).push(o.url));
+    out.forEach(o => (groups[o.col ?? ''] = groups[o.col ?? ''] || []).push(o.hint ? { url: o.url, ...o.hint } : o.url));
     for (const [col, urls] of Object.entries(groups)) {
       const it = col !== '' ? res.items[+col] : null;
       const named = it && $(`#bc-${col}`, s.el)?.checked ? $(`#bn-${col}`, s.el).value.trim() : '';

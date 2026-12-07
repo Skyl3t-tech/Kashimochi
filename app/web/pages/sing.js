@@ -93,7 +93,7 @@ async function pageKaraoke() {
       <select class="input" id="k-sort">${[['added', 'Recently added'], ['sung', 'Recently sung'], ['most', 'Most sung'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${(S.boot.settings.kara_sort || 'added') === k ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select>
       <button class="btn small tonal" id="k-rand" title="Pick a song for me">${icon('sparkle', 15)} ${tr('Surprise me')}</button>
       <button class="btn small" id="k-genres" hidden>${icon('search', 15)} ${tr('Find missing genres')}</button></div>
-    <div class="songs" id="k-grid"></div>
+    <div class="proc-slot"></div><div class="songs" id="k-grid"></div>
   </div>`;
   let f = 'all';
   const KF = S.kf ||= { lang: '', tag: '', artist: '' };
@@ -111,7 +111,7 @@ async function pageKaraoke() {
   };
   const draw = () => {
     const q = $('#k-q').value.trim().toLowerCase();
-    filters();
+    filters(); drawProcessing();
     const list = S.songs.filter(singable).filter(s => f === 'all' || s.kara)
       .filter(s => (!KF.lang || s.lang === KF.lang) && (!KF.tag || (s.tags || []).includes(KF.tag)) && (!KF.artist || s.artist === KF.artist))
       .filter(s => !q || `${nmAll(s)} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q));
@@ -151,17 +151,7 @@ async function pageKaraoke() {
   };
   draw();
 }
-function karaTileMenu(anchor, s) {
-  menu(anchor, [
-    { icon: 'mic', label: 'Sing', run: () => go('sing', { id: s.id }) },
-    { icon: 'plus', label: 'Add to the queue', run: () => queueAdd(s.id) },
-    { icon: 'next', label: 'Play next', run: () => queueAdd(s.id, true) },
-    { icon: 'decks', label: 'Add to a playlist', run: () => playlistPick(anchor, s.id) },
-    { icon: 'edit', label: 'Edit the details', run: () => editSongInfo(s, () => S.kdraw ? loadSongs().then(S.kdraw) : null) },
-    ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, () => loadSongs().then(() => S.kdraw && S.kdraw())) }] : []),
-    { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
-  ]);
-}
+function karaTileMenu(anchor, s) { karaSongMenu(anchor, s, 'card'); }  // parts/song-menu.js
 
 // ---------------------------------------------------------------- singing a song
 // Only what's needed to sing: the karaoke lyrics, the guide vocal, the key. No word cards, no translation.
@@ -188,7 +178,7 @@ async function pageSing({ id, practice }) {
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div></div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
+        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
@@ -202,7 +192,7 @@ async function pageSing({ id, practice }) {
         <div class="prac-chip" id="s-pracind" hidden></div>
         <div class="sing-rec" id="s-recind" hidden><b>●</b> REC <span class="mono" id="s-rect">0:00</span></div>
         ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">
-          <h2>Make the karaoke version</h2><p class="muted">Kashimochi takes the singer's voice out and keeps the music. It's made once for this song.</p>
+          <h2>Make the karaoke version</h2><p class="muted">かしもち takes the singer's voice out and keeps the music. It's made once for this song.</p>
           <button class="btn primary" id="sing-make">${icon('mic', 18)} Make it</button></div></div>`}
       </div>
       <div class="vcontrols">
@@ -251,6 +241,7 @@ async function pageSing({ id, practice }) {
   if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();
   if (practice && !S.prac) setTimeout(() => { if (S.page === 'sing' && !$('.prac-pop')) pracPop(); }, 400);
   sqBadge(); if (S.sqOpen) sqPanel();
+  $('#s-more').onclick = e => karaSongMenu(e.currentTarget, S.songs.find(x => x.id === id) || s, 'page');  // the same menu as its card
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
     { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },

@@ -180,7 +180,7 @@ function askSection() {
   const sh = sheet(`<h2>What would you like to do first?</h2><p class="muted">You can switch any time with Study and Karaoke at the top of the side bar.</p>
     <div class="ask-sec"><button class="ask-card" data-s="karaoke"><span class="big">🎤</span><b>Sing</b><span class="faint">Karaoke: the singer's voice taken out, the lyrics lighting up, your takes and playlists</span></button>
       <button class="ask-card" data-s="study"><span class="big">📚</span><b>Study</b><span class="faint">Learn the language of your songs: the words, their meaning and review cards</span></button></div>`);
-  $$('.ask-card', sh.el).forEach(b => b.onclick = () => { sh.close(); go(b.dataset.s === 'karaoke' ? 'karaoke' : 'home'); api('settings_update', { values: { section: b.dataset.s } }).catch(() => { }); });
+  $$('.ask-card', sh.el).forEach(b => b.onclick = () => { sh.close(); mochiFirstRun(); go(b.dataset.s === 'karaoke' ? 'karaoke' : 'home'); api('settings_update', { values: { section: b.dataset.s } }).catch(() => { }); });
 }
 
 async function checkUpdate(manual) {
@@ -188,16 +188,16 @@ async function checkUpdate(manual) {
   try {
     const r = await api('check_update');
     if (r.newer && manual) updateSheet(r);
-    else if (r.newer) toast(`Kashimochi ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
+    else if (r.newer) toast(`かしもち ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
     else if (manual) { toast(r.url ? 'You have the latest version.' : 'Update checks start once the app is published.'); }
   } catch (e) { if (manual) toast(e.message, 'bad'); }
 }
 // a new version: what's in it, then download and install without leaving the app
 function updateSheet(r) {
   const mb = r.file ? Math.round(r.file.size / 1e6) : 0;
-  const how = isMac() ? 'Kashimochi closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
-    : 'Kashimochi closes, installs the new version and opens again. Your songs, decks and settings stay.';
-  const sh = sheet(`<h2>Kashimochi ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
+  const how = isMac() ? 'かしもち closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
+    : 'かしもち closes, installs the new version and opens again. Your songs, decks and settings stay.';
+  const sh = sheet(`<h2>かしもち ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
     ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
     <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:13px">${how}</div>` : `<div class="faint" style="font-size:13px">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
     <div class="actions"><button class="btn" data-close>Not now</button>${r.can_install

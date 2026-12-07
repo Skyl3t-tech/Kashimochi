@@ -187,7 +187,7 @@ class ModelsApi:
                             speed = got / max(0.1, last - t0)
                             frac = got / total if total else 0
                             self.events.emit("upd", progress=frac, eta=(total - got) / speed if total and speed else -1,
-                                             step=f"Downloading Kashimochi {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
+                                             step=f"Downloading かしもち {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
                 if total and got < total:
                     raise RuntimeError("the download stopped early")
                 part.replace(done_path)

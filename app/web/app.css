@@ -12,9 +12,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 body { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-::-webkit-scrollbar { width: 12px; height: 12px; }
-::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 10px; border: 3px solid var(--bg); }
-::-webkit-scrollbar-track { background: transparent; }
+/* hidden means hidden, whatever display a class gives the element (an empty practice chip showed as a small dark
+   pill above the singing screen) */
+[hidden] { display: none !important; }
+/* scroll bars stay inside their box: clear of its rounded corners (the track's margin) and off its edges (the thumb's
+   transparent border), on any background */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-thumb { background: var(--surface-3); background-clip: padding-box; border-radius: 10px; border: 4px solid transparent; min-height: 36px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--text-3); }
+::-webkit-scrollbar-track { background: transparent; margin: 18px; }
+::-webkit-scrollbar-corner { background: transparent; }
 .ic { flex: none; display: block; }
 [lang="ko"] { font-family: var(--ko); }
 [lang="ja"] { font-family: var(--ja); }
@@ -220,7 +227,7 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 .status-bar { background: var(--surface); border-radius: var(--radius); padding: 22px; margin-bottom: 18px; }
 
 /* ---------- sheets (dialogs) ---------- */
-.scrim { position: fixed; inset: 0; background: rgba(10, 12, 20, .38); display: grid; place-items: center; z-index: 50;
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 50;
   animation: fade .15s ease; padding: 30px; }
 @keyframes fade { from { opacity: 0; } }
 .sheet { background: var(--surface); border-radius: 30px; width: min(620px, 100%); max-height: calc(100vh - 60px);

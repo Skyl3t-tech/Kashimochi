@@ -40,6 +40,7 @@ Shared pieces (CSS classes in `app.css`, page styles in `css/`):
 | Feedback | `.tag` (`accent`, `good`, `warn`, `bad`), `.progress` (`indet`), `.spin`, `.busy-note` (floating), `.toast` (`bad`), `.empty`, `.status-bar`, `.proc-row` |
 | Overlays | `.scrim` + `.sheet` (`wide`), `.menu`, `.vlook-pop` (a panel opened from a button: echo, lyrics look, takes…) |
 
+- **Mochi's messages:** `MOCHI_CHEERS` in `app/web/parts/mochi.js`, two lists (study, sing), about 10 more every 2 or 3 releases spread over both (V, 2026-12-07), each translated in every interface language. Short, kind, never a nudge to do more. At start Mochi says two, one after the other: one of each, or (half the time) both about what the last opening was mostly about (75 % of its time in Study or in Karaoke).
 - **Rule: expandable banners** (V, 2026-12-07). A banner that can open shows only its title, with a small **+**
   button in its top-right corner; pressing it opens the banner and the same button becomes **−** to close it again.
   Use `xbanner(id, title, body)` (`app/web/parts/xbanner.js`): it draws the banner, handles the button and remembers
@@ -88,3 +89,9 @@ all: a page draws once its data has arrived (the previous page stays until then)
 
 To do as pages move into modules (phase C): give each page its four states explicitly, a route, and the shared
 components.
+
+- Mochi's look and moves live in parts/mochi-anim.js (mochiFigure(mood): idle, joy, surprised, cheer, sign) and css/mochi.css; his colours are the --mochi-* tokens. Keep him an original character.
+- Work in progress: a label like "Checking" ends with busy()'s animated dots on the baseline, never the … character (some fonts draw it mid-line).
+- Scroll bars stay inside their box, clear of rounded corners (app.css sets it once for every scroll bar; don't restyle them per box).
+- A song's menu is the same from its card and from inside the song, in each mode (Study: library card and the song's ⋯; Karaoke: Sing-page card and the singing screen's ⋯). Both come from parts/song-menu.js: add an option there, never to one of them.
+- The hidden attribute always hides (app.css [hidden] rule): no per-class [hidden] fixes needed.
