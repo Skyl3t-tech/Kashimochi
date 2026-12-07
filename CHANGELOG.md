@@ -2,6 +2,14 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
+Each change adds its line under **Unreleased** in the same commit, in the words a user would use. At release, the heading becomes the version number. Lines under **Internal** stay out of the release notes.
+
+## Unreleased
+
+**Internal**
+- Guard rails in the checks: the largest files can't grow, and no new direct file deletes or raw colours (build/checks/ratchet.py).
+- docs/ARCHITECTURE.md and the first decision records (docs/decisions/).
+
 ## 1.8.0
 
 **Review the song** (new)

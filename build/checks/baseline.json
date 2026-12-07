@@ -1,0 +1,15 @@
+{
+ "size": {
+  "app/server.py": 5443,
+  "app/web/app.css": 1044,
+  "app/web/app.js": 2933,
+  "app/web/sing.js": 1417,
+  "app/web/studio.js": 1533,
+  "app/web/video.js": 843
+ },
+ "patterns": {
+  "file-ops": 73,
+  "raw-colour": 256,
+  "js-colour": 61
+ }
+}

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Quick checks run on every push (and by hand): Python errors (pyflakes), the window's JavaScript (eslint, the
-# scripts joined in the order index.html loads them), the translation files, and the language modules on a line each.
+# scripts joined in the order index.html loads them), the translation files, and the guard rails that may only
+# tighten (file sizes, direct file deletes, raw colours: build/checks/ratchet.py).
 set -e
 cd "$(dirname "$0")/../.."
 python -m pyflakes app/*.py app/lang/*.py build/*.py
@@ -18,4 +19,5 @@ for f in glob.glob("app/web/i18n/*.json"):
     assert not bad, f"{f}: placeholders differ in {bad[:3]}"
 print("translations ok")
 PY
+python build/checks/ratchet.py
 echo "checks ok"
