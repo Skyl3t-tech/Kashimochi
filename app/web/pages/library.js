@@ -94,7 +94,7 @@ async function pageLibrary() {
       ${attention ? `<button class="chip ${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
       ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} ${esc(t.name)} <span class="faint">${t.count}</span></button>`).join('')}
 </div>` : ''}
-    <div id="lib-proc"></div><div id="song-grid"></div></div>`;
+    <div class="proc-slot"></div><div id="song-grid"></div></div>`;
   bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });
   $('#lib-q').oninput = e => { f.q = e.target.value; drawSongGrid(); };
   $('#lib-sort').onchange = e => { f.sort = e.target.value; drawSongGrid(); };
@@ -120,18 +120,20 @@ async function pageLibrary() {
   $$('#lib-kind button').forEach(b => b.onclick = () => { f.kind = b.dataset.k; $$('#lib-kind button').forEach(x => x.classList.toggle('on', x === b)); drawSongGrid(); });
   drawSongGrid();
 }
-// songs and clips being made, whatever the filters: one compact row each, with the step and its progress
+// songs and clips being made, whatever the filters (in the library and on the Sing page): one compact row each, with
+// the step and its progress, in an expandable banner (open until it's closed)
 function drawProcessing() {
-  const box = $('#lib-proc'); if (!box) return;
+  const box = $('.proc-slot'); if (!box) return;
   const work = S.songs.filter(s => ['working', 'queued'].includes(s.status));
-  box.innerHTML = work.length ? `<div class="card proc-card"><div class="row">${icon('sync', 18)}<b>${tr('Processing')}</b><span class="faint">${work.length}</span></div>
-    ${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
+  box.innerHTML = work.length ? xbanner('processing', `<span class="row" style="gap:8px">${icon('sync', 18)}${tr('Processing')}<span class="faint" style="font-weight:400">${work.length}</span></span>`,
+    `${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
       <div class="proc-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon(s.kind === 'video' ? 'film' : 'music', 18)}</div>
       <div style="flex:1;min-width:0"><div class="row" style="gap:8px"><b class="notr ellipsis">${nmH(s)}</b><span class="spacer"></span><span class="live-time faint" data-live="${esc(s.id)}"></span></div>
         <div class="faint step ellipsis">${esc(s.step || (s.status === 'queued' ? 'Waiting…' : ''))}</div>${progressBar(s)}</div>
-      <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}</div>` : '';
+      <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}`, true) : '';
+  $('.xbanner', box)?.classList.add('proc-card');
   $$('.proc-row', box).forEach(r => r.onclick = async e => {
-    if (e.target.closest('[data-stop]')) { e.stopPropagation(); await call('cancel', { id: r.dataset.id }); loadSongs().then(drawSongGrid); return; }
+    if (e.target.closest('[data-stop]')) { e.stopPropagation(); await call('cancel', { id: r.dataset.id }); loadSongs().then(() => S.page === 'karaoke' ? S.kdraw?.() : drawSongGrid()); return; }
     go('song', { id: r.dataset.id });
   });
   tickLive();

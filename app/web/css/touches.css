@@ -252,7 +252,7 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 
 /* library: what's being made */
 .proc-card { margin: 0 6px 20px; padding: 14px 18px; }
-.proc-card > .row { gap: 8px; margin-bottom: 4px; }
+.proc-card .xb-body { margin-top: 4px; }
 .proc-row { display: flex; gap: 12px; align-items: center; padding: 8px 6px; border-radius: 12px; cursor: pointer; }
 .proc-row:hover { background: var(--surface-2); }
 .proc-row .progress { margin-top: 6px; }

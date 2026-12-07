@@ -93,7 +93,7 @@ async function pageKaraoke() {
       <select class="input" id="k-sort">${[['added', 'Recently added'], ['sung', 'Recently sung'], ['most', 'Most sung'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${(S.boot.settings.kara_sort || 'added') === k ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select>
       <button class="btn small tonal" id="k-rand" title="Pick a song for me">${icon('sparkle', 15)} ${tr('Surprise me')}</button>
       <button class="btn small" id="k-genres" hidden>${icon('search', 15)} ${tr('Find missing genres')}</button></div>
-    <div class="songs" id="k-grid"></div>
+    <div class="proc-slot"></div><div class="songs" id="k-grid"></div>
   </div>`;
   let f = 'all';
   const KF = S.kf ||= { lang: '', tag: '', artist: '' };
@@ -111,7 +111,7 @@ async function pageKaraoke() {
   };
   const draw = () => {
     const q = $('#k-q').value.trim().toLowerCase();
-    filters();
+    filters(); drawProcessing();
     const list = S.songs.filter(singable).filter(s => f === 'all' || s.kara)
       .filter(s => (!KF.lang || s.lang === KF.lang) && (!KF.tag || (s.tags || []).includes(KF.tag)) && (!KF.artist || s.artist === KF.artist))
       .filter(s => !q || `${nmAll(s)} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q));

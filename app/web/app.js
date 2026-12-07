@@ -373,6 +373,7 @@ function onSongEvent(m) {
     if (step && m.step) step.textContent = m.step;
     if (bar && m.progress != null) { bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
     if (['ready', 'failed', 'stopped'].includes(m.status) && S.page === 'library') loadSongs().then(drawSongGrid);
+    if (['ready', 'failed', 'stopped'].includes(m.status) && S.page === 'karaoke') loadSongs().then(() => S.kdraw?.());
   }
   const tile = $(`.song-tile[data-id="${CSS.escape(m.id)}"]`);
   if (tile) {
