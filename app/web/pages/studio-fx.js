@@ -1,0 +1,83 @@
+// Studio: a track's effects. Part of the window's scripts (index.html loads them in order; they share one global scope).
+// Each track (and the singer) has a voice chain, heard in the window (Web Audio) and made the same way in the exported
+// mix (features/studio/fx.py, studio_tone): a low cut (rumble and breath pops away), three tone bands (warmth, body,
+// air), "Even out" (a compressor: quiet and loud parts closer together) — then echo and reverb.
+const TONE_KEYS = ['lowcut', 'low', 'mid', 'high', 'comp'];
+const TONE_BANDS = [['low', 'Warmth', 200], ['mid', 'Body', 1000], ['high', 'Air', 6000]];  // [key, name, Hz]
+const TONE_PRESETS = [
+  ['Natural', { lowcut: false, low: 0, mid: 0, high: 0, comp: 0 }],
+  ['Clear voice', { lowcut: true, low: -1, mid: 1, high: 3, comp: 0.35 }],
+  ['Warm', { lowcut: true, low: 3, mid: 0, high: -1, comp: 0.3 }],
+  ['Bright', { lowcut: true, low: -2, mid: 1, high: 5, comp: 0.3 }],
+  ['Radio', { lowcut: true, low: -6, mid: 5, high: 2, comp: 0.7 }],
+];
+const fxOn = x => x.echo > 0.01 || x.reverb > 0.01 || x.lowcut || TONE_BANDS.some(([k]) => Math.abs(x[k] || 0) > 0.05) || (x.comp || 0) > 0.01;
+// the compressor's settings for an "Even out" amount (0-1): the same numbers as the exported mix
+function compOf(a) {
+  const threshold = -10 - 24 * a, ratio = 1.5 + 4.5 * a;
+  return { threshold, ratio, makeup: -threshold * (1 - 1 / ratio) * 0.5 };  // dB; makeup brings the level back up
+}
+// the chain from `input`; returns its last node (pan and the echo/reverb taps go after it)
+function toneChain(ctx, input, x) {
+  let node = input;
+  const add = n => { node.connect(n); node = n; };
+  if (x.lowcut) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 90; f.Q.value = 0.707; add(f); }
+  const types = { low: 'lowshelf', mid: 'peaking', high: 'highshelf' };
+  for (const [k, , hz] of TONE_BANDS) {
+    const g = x[k] || 0; if (Math.abs(g) < 0.05) continue;
+    const f = ctx.createBiquadFilter(); f.type = types[k]; f.frequency.value = hz; f.gain.value = g; if (k === 'mid') f.Q.value = 0.9; add(f);
+  }
+  const a = x.comp || 0;
+  if (a > 0.01) {
+    const c = compOf(a), cp = ctx.createDynamicsCompressor();
+    cp.threshold.value = c.threshold; cp.ratio.value = c.ratio; cp.knee.value = 6; cp.attack.value = 0.005; cp.release.value = 0.15;
+    add(cp);
+    const mk = ctx.createGain(); mk.gain.value = Math.pow(10, c.makeup / 20); add(mk);
+  }
+  return node;
+}
+// the FX popup of a track (x: the track's settings; set(v): changes them on the track and its clips)
+function fxPop(anchor, x, set) {
+  $$('.vlook-pop').forEach(p => p.remove());
+  if (!anchor || !x) return;
+  const pct = v => Math.round((v || 0) * 100), db = v => (v > 0 ? '+' : '') + (Math.round((v || 0) * 2) / 2) + ' dB';
+  const pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
+  const draw = () => {
+    pop.innerHTML = `<div class="t">${tr('Sound')}</div>
+      <div class="chips st-fx-presets">${TONE_PRESETS.map(([n, v]) => `<button class="chip ${TONE_KEYS.every(k => (+(x[k] || 0)) === (+v[k] || 0)) ? 'on' : ''}" data-pre="${esc(n)}">${tr(n)}</button>`).join('')}</div>
+      <label class="st-fx-row"><input type="checkbox" id="fx-lc" ${x.lowcut ? 'checked' : ''}><span>${tr('Low cut')}<span class="faint st-fx-sub">${tr('Rumble and breath pops away')}</span></span></label>
+      ${TONE_BANDS.map(([k, n, hz]) => `<div class="t">${tr(n)} <span class="faint">${hz >= 1000 ? hz / 1000 + ' kHz' : hz + ' Hz'}</span> <span class="mono faint" data-lab="${k}">${db(x[k])}</span></div>
+        <input type="range" data-band="${k}" min="-12" max="12" step="0.5" value="${x[k] || 0}">`).join('')}
+      <div class="t">${tr('Even out')} <span class="mono faint" data-lab="comp">${pct(x.comp)}%</span></div><input type="range" data-pc="comp" min="0" max="100" step="5" value="${pct(x.comp)}">
+      <div class="faint" style="margin:2px 0 10px">${tr('Quiet and loud parts closer together, so the voice sits steadily over the music')}</div>
+      <div class="t">${tr('Echo')} <span class="mono faint" data-lab="echo">${pct(x.echo)}%</span></div><input type="range" data-pc="echo" min="0" max="100" step="5" value="${pct(x.echo)}">
+      <div class="faint" style="margin:2px 0 10px">${tr('Two repeats, a beat apart')}</div>
+      <div class="t">${tr('Reverb')} <span class="mono faint" data-lab="reverb">${pct(x.reverb)}%</span></div><input type="range" data-pc="reverb" min="0" max="100" step="5" value="${pct(x.reverb)}">
+      <div class="faint" style="margin-top:2px">${tr('A room around the voice. The exported mix has the same effects.')}</div>`;
+    $$('input[type=range]', pop).forEach(fillRange);
+    bind();
+  };
+  let snapped = false;
+  const snap = () => { if (!snapped) { snapshot(); snapped = true; } };
+  const changed = v => { snap(); set(v); saveProject(); };
+  const done = () => { studioRefresh(); $$(`#st-heads [data-fx]`).forEach(b => { const h = b.closest('.st-head'); const k = h?.dataset.lane, t = k ? laneObj(k) : h?.hasAttribute('data-singer') ? ST.proj.singer : null; if (t) b.classList.toggle('on', fxOn(t)); }); };
+  const bind = () => {
+    $$('[data-pre]', pop).forEach(b => b.onclick = () => { const v = TONE_PRESETS.find(([n]) => n === b.dataset.pre)[1]; changed({ ...v }); draw(); done(); });
+    $('#fx-lc', pop).onchange = e => { changed({ lowcut: e.target.checked }); draw(); done(); };
+    $$('[data-band]', pop).forEach(r => {
+      r.oninput = () => { const k = r.dataset.band; changed({ [k]: +r.value }); fillRange(r); $(`[data-lab="${k}"]`, pop).textContent = db(+r.value); };
+      r.onchange = () => { draw(); done(); };
+    });
+    $$('[data-pc]', pop).forEach(r => {
+      r.oninput = () => { const k = r.dataset.pc; changed({ [k]: +r.value / 100 }); fillRange(r); $(`[data-lab="${k}"]`, pop).textContent = r.value + '%'; };
+      r.onchange = () => { draw(); done(); };
+    });
+  };
+  draw();
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  Object.assign(pop.style, { position: 'fixed', left: Math.min(innerWidth - 320, r.left) + 'px', top: (r.bottom + 6) + 'px', bottom: 'auto', transform: 'none', width: '300px', zIndex: 60 });
+  fitPop(pop);
+  pop.onclick = e => e.stopPropagation();
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}

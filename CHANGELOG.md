@@ -6,6 +6,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+**New**
+- Studio: each track (and the singer) has a voice chain under FX: presets (Natural, Clear voice, Warm, Bright, Radio), a low cut, three tone bands (warmth, body, air) and Even out (a compressor), before the echo and reverb. Heard as you play and the same in the exported mix. The singer's FX button works again.
+
 ## 1.9.0
 
 **New**

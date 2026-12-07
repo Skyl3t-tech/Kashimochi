@@ -1540,5 +1540,21 @@
  "The music video": "뮤직비디오",
  "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "노래를 우클릭 › 뮤직비디오 찾기: 영상이 음악에 맞춰 노래 아래에서 재생돼요.",
  "More languages to sing": "부를 수 있는 언어가 늘었어요",
- "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "스페인어, 포르투갈어, 프랑스어 등: 노래 정보에서 언어를 정하세요. 지금은 가사와 노래방만 돼요."
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "스페인어, 포르투갈어, 프랑스어 등: 노래 정보에서 언어를 정하세요. 지금은 가사와 노래방만 돼요.",
+ "Effects: tone, evening out, echo and reverb": "효과: 음색, 고르게, 에코, 리버브",
+ "Effects…": "효과…",
+ "Sound": "소리",
+ "Natural": "자연스럽게",
+ "Clear voice": "맑은 목소리",
+ "Warm": "따뜻하게",
+ "Bright": "밝게",
+ "Radio": "라디오",
+ "Low cut": "저음 컷",
+ "Rumble and breath pops away": "웅웅거림과 숨소리 팝을 없애요",
+ "Warmth": "따뜻함",
+ "Body": "바디",
+ "Air": "공기감",
+ "Even out": "고르게",
+ "Quiet and loud parts closer together, so the voice sits steadily over the music": "작은 부분과 큰 부분의 차이를 줄여, 목소리가 음악 위에 고르게 놓여요",
+ "A room around the voice. The exported mix has the same effects.": "목소리 주위에 방 울림을. 내보낸 믹스에도 같은 효과가 들어가요."
 }

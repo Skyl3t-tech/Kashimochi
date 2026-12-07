@@ -409,8 +409,8 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
   if (sg && heard(sg) && ST.bufs.singer && from < ST.bufs.singer.duration) {
     const src = ctx.createBufferSource(); src.buffer = ST.bufs.singer;
     const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g);
-    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; g.connect(out); out.connect(masterIn());
-    fxTaps(ctx, g, out, sg);
+    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; const ch = toneChain(ctx, g, sg); ch.connect(out); out.connect(masterIn());
+    fxTaps(ctx, ch, out, sg);
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   for (const l of ST.proj.layers) {
@@ -430,8 +430,8 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     src.connect(g);
     const out = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
     if (out.pan) out.pan.value = l.pan || 0;
-    g.connect(out); out.connect(masterIn());
-    fxTaps(ctx, g, out, l);
+    const ch = toneChain(ctx, g, l); ch.connect(out); out.connect(masterIn());
+    fxTaps(ctx, ch, out, l);
     src.start(when, ts + late, len - late);
     ST.srcs.push({ src });
   }

@@ -1540,5 +1540,21 @@
  "The music video": "El videoclip",
  "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "Clic derecho en una canción › Buscar el videoclip: su video se reproduce bajo la canción, alineado con la música.",
  "More languages to sing": "Más idiomas para cantar",
- "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "Español, portugués, francés y más: elige el idioma de una canción en sus detalles. Por ahora, letra y karaoke."
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "Español, portugués, francés y más: elige el idioma de una canción en sus detalles. Por ahora, letra y karaoke.",
+ "Effects: tone, evening out, echo and reverb": "Efectos: tono, igualar volumen, eco y reverberación",
+ "Effects…": "Efectos…",
+ "Sound": "Sonido",
+ "Natural": "Natural",
+ "Clear voice": "Voz clara",
+ "Warm": "Cálido",
+ "Bright": "Brillante",
+ "Radio": "Radio",
+ "Low cut": "Corte de graves",
+ "Rumble and breath pops away": "Sin retumbos ni golpes de respiración",
+ "Warmth": "Calidez",
+ "Body": "Cuerpo",
+ "Air": "Aire",
+ "Even out": "Igualar",
+ "Quiet and loud parts closer together, so the voice sits steadily over the music": "Las partes suaves y fuertes se acercan, y la voz se mantiene estable sobre la música",
+ "A room around the voice. The exported mix has the same effects.": "Una sala alrededor de la voz. La mezcla exportada tiene los mismos efectos."
 }

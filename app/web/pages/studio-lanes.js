@@ -83,7 +83,7 @@ function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('stud
 // The project's lanes (tracks) in order: {key, name, color, vol, pan, mute, solo, echo, reverb}; a lane can be empty.
 // The clips (layers) carry their lane's settings too: the exported mix reads them there.
 const LANE_COLORS = ['#e4587a', '#f08c3a', '#d6a700', '#4cae5b', '#22a6a0', '#3d8bdb', '#8a63d2', '#c95bb5'];
-const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb'];
+const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', ...TONE_KEYS];
 function syncLanes() {
   ST.proj.lanes ||= [];
   for (const l of ST.proj.layers) {
@@ -129,7 +129,7 @@ function trackHead(x, i, ln) {
   return `<div class="st-head ${ln && ST.arm === ln.key ? 'armed' : ''}" data-i="${i}" ${ln ? `data-lane="${esc(ln.key)}"` : ''} ${isSinger ? 'data-singer' : ''} data-row="${esc(rk)}" style="height:${laneH(rk.slice(5))}px;${color ? `--c:${color}` : ''}">
     <div class="row" style="gap:5px">${color ? `<button class="st-color" data-col title="${tr('Colour')}"></button>` : ''}${ln ? `<input class="st-name" value="${esc(name)}" spellcheck="false">` : `<b class="st-fixed">${esc(name)}</b>`}
       <span class="spacer"></span>
-      ${fixed && !isSinger ? '' : `<button class="st-btn fx ${x.echo > 0.01 || x.reverb > 0.01 ? 'on' : ''}" data-fx title="${tr('Echo and reverb')}">FX</button>`}
+      ${fixed && !isSinger ? '' : `<button class="st-btn fx ${fxOn(x) ? 'on' : ''}" data-fx title="${tr('Effects: tone, evening out, echo and reverb')}">FX</button>`}
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
       ${ln ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button><button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
     <div class="row st-knobs"><span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
@@ -356,7 +356,7 @@ function bindStudio() {
     if ($('[data-p]', h)) { $('[data-p]', h).oninput = e => { set({ pan: +e.target.value / 100 }); fillRange(e.target); saveProject(); }; $('[data-p]', h).onchange = () => studioRefresh(); }
     if ($('.st-name', h)) $('.st-name', h).onchange = e => { snapshot(); set({ name: e.target.value.trim() || x.name }); drawStudio(); saveProject(); };
     if ($('[data-sc]', h)) $('[data-sc]', h).onclick = () => scoreLane(key);
-    if ($('[data-fx]', h)) $('[data-fx]', h).onclick = e => fxPop(e.currentTarget, key);
+    if ($('[data-fx]', h)) $('[data-fx]', h).onclick = e => fxPop(e.currentTarget, x, set);
   });
   // the ruler and the lyrics: jump there
   const seekAt = e => { const r = $('#st-canvas').getBoundingClientRect(); studioSeek((e.clientX - r.left) / ST.pps, true); };
@@ -409,7 +409,7 @@ function clipMenu(i, e) {
     { icon: 'scissors', label: tr('Split here'), run: () => splitClip(i, snap(at, 4, e.altKey)) },
     { icon: 'plus', label: tr('Duplicate after it'), run: () => { snapshot(); const b = ST.bufs[l.voice], len = (l.trim_end ?? b.duration) - (l.trim_start || 0); ST.proj.layers.push({ ...l, at: l.at + len }); drawStudio(); studioRefresh(); } },
     { icon: 'close', label: tr('No fades'), run: () => { snapshot(); l.fade_in = 0; l.fade_out = 0; drawStudio(); studioRefresh(); } },
-    { icon: 'sliders', label: tr('Echo and reverb…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), l.lane) },
+    { icon: 'sliders', label: tr('Effects…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), laneObj(l.lane), v => setLane(l.lane, v)) },
     '-',
     { icon: 'trash', label: tr('Delete this clip'), danger: true, run: () => deleteClip(i) }]);
 }
@@ -432,27 +432,6 @@ function splitAt(t) {
 }
 function deleteClip(i) {
   snapshot(); ST.proj.layers.splice(i, 1); ST.selClip = null; drawStudio(); studioRefresh();
-}
-function fxPop(anchor, key) {
-  $$('.vlook-pop').forEach(x => x.remove());
-  if (!anchor) return;
-  const x = laneOf(key)[0]; if (!x) return;
-  const pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
-  pop.innerHTML = `<div class="t">${tr('Echo')} <span class="mono faint" id="fx-ev">${Math.round((x.echo || 0) * 100)}%</span></div><input type="range" id="fx-e" min="0" max="100" step="5" value="${Math.round((x.echo || 0) * 100)}">
-    <div class="faint" style="margin:2px 0 10px">${tr('Two repeats, a beat apart')}</div>
-    <div class="t">${tr('Reverb')} <span class="mono faint" id="fx-rv">${Math.round((x.reverb || 0) * 100)}%</span></div><input type="range" id="fx-r" min="0" max="100" step="5" value="${Math.round((x.reverb || 0) * 100)}">
-    <div class="faint" style="margin-top:2px">${tr('A room around the voice. The exported mix has the same.')}</div>`;
-  document.body.appendChild(pop);
-  const r = anchor.getBoundingClientRect();
-  Object.assign(pop.style, { position: 'fixed', left: Math.min(innerWidth - 280, r.left) + 'px', top: (r.bottom + 6) + 'px', bottom: 'auto', transform: 'none', width: '260px', zIndex: 60 });
-  $$('input[type=range]', pop).forEach(fillRange);
-  let snapped = false;
-  const ch = (k, el, lab) => { if (!snapped) { snapshot(); snapped = true; } setLane(key, { [k]: +el.value / 100 }); fillRange(el); $(lab, pop).textContent = el.value + '%'; saveProject(); };
-  $('#fx-e', pop).oninput = e => ch('echo', e.target, '#fx-ev');
-  $('#fx-r', pop).oninput = e => ch('reverb', e.target, '#fx-rv');
-  $$('input', pop).forEach(el => el.onchange = () => { studioRefresh(); const b = $(`#st-heads .st-head[data-lane="${CSS.escape(key)}"] [data-fx]`); if (b) b.classList.toggle('on', x.echo > 0.01 || x.reverb > 0.01); });
-  pop.onclick = e => e.stopPropagation();
-  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
 function liveGain() {  // a volume heard at once, without starting over
   if (!ST.playing || ST.rec) return;

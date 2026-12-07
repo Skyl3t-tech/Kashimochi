@@ -326,3 +326,9 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .mv-item img { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-s); flex: none; cursor: pointer; background: var(--surface-2); }
 .mv-item .mv-txt { flex: 1; min-width: 0; }
 .mv-item .mv-txt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Studio: a track's effects */
+.st-fx-pop .st-fx-presets { margin: 6px 0 10px; gap: 6px; }
+.st-fx-pop .st-fx-row { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 12px; cursor: pointer; }
+.st-fx-pop .st-fx-row input { margin-top: 3px; }
+.st-fx-pop .st-fx-sub { display: block; font-size: 12px; }

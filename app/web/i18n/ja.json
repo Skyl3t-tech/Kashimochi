@@ -1540,5 +1540,21 @@
  "The music video": "MV",
  "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "曲を右クリック › MVを探す：MVが音楽に合わせて曲の下に流れます。",
  "More languages to sing": "歌える言語が増えました",
- "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "スペイン語、ポルトガル語、フランス語など：曲の詳細で言語を設定できます。今は歌詞とカラオケのみです。"
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "スペイン語、ポルトガル語、フランス語など：曲の詳細で言語を設定できます。今は歌詞とカラオケのみです。",
+ "Effects: tone, evening out, echo and reverb": "エフェクト：音色・音量の均し・エコー・リバーブ",
+ "Effects…": "エフェクト…",
+ "Sound": "サウンド",
+ "Natural": "ナチュラル",
+ "Clear voice": "クリアな声",
+ "Warm": "温かい",
+ "Bright": "明るい",
+ "Radio": "ラジオ",
+ "Low cut": "ローカット",
+ "Rumble and breath pops away": "こもった低音や息のポップを消します",
+ "Warmth": "温かみ",
+ "Body": "厚み",
+ "Air": "空気感",
+ "Even out": "均す",
+ "Quiet and loud parts closer together, so the voice sits steadily over the music": "小さい所と大きい所の差を縮め、声が音楽の上で安定します",
+ "A room around the voice. The exported mix has the same effects.": "声のまわりに部屋の響きを。書き出したミックスも同じ効果になります。"
 }

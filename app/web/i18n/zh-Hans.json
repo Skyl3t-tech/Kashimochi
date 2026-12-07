@@ -1540,5 +1540,21 @@
  "The music video": "MV",
  "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "右键点击歌曲 › 查找 MV：MV 会对准音乐，在歌曲下方播放。",
  "More languages to sing": "可以唱更多语言",
- "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "西班牙语、葡萄牙语、法语等：在歌曲详情里设置语言。目前仅支持歌词和卡拉 OK。"
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "西班牙语、葡萄牙语、法语等：在歌曲详情里设置语言。目前仅支持歌词和卡拉 OK。",
+ "Effects: tone, evening out, echo and reverb": "效果：音色、平衡音量、回声和混响",
+ "Effects…": "效果…",
+ "Sound": "声音",
+ "Natural": "自然",
+ "Clear voice": "清晰人声",
+ "Warm": "温暖",
+ "Bright": "明亮",
+ "Radio": "收音机",
+ "Low cut": "低切",
+ "Rumble and breath pops away": "去掉隆隆声和气息爆音",
+ "Warmth": "温暖感",
+ "Body": "厚度",
+ "Air": "空气感",
+ "Even out": "平衡",
+ "Quiet and loud parts closer together, so the voice sits steadily over the music": "让轻声和响亮的部分更接近，人声稳稳地在音乐上",
+ "A room around the voice. The exported mix has the same effects.": "在人声周围加上房间感。导出的混音效果相同。"
 }
