@@ -202,6 +202,9 @@ def run(log):
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
     win.main = webview.create_window("Kashimochi", url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
+    for ev in ("shown", "loaded", "minimized", "restored"):  # where opening stops, when the window doesn't appear
+        e = getattr(win.main.events, ev)
+        e += lambda ev=ev: print("window", ev, file=log)
     allow_microphone()
     storage = DATA / "webview"
     try:
