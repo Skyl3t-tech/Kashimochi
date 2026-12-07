@@ -1573,5 +1573,13 @@
  "Export": "書き出す",
  "Making the tracks": "トラックを作成中",
  "Making the mix": "ミックスを作成中",
- "{n} tracks saved.": "{n} トラックを保存しました。"
+ "{n} tracks saved.": "{n} トラックを保存しました。",
+ "Clip volume…": "クリップの音量…",
+ "Even the clip's level (peak at −3 dB)": "クリップの音量を揃える（ピーク −3 dB）",
+ "Copy (Ctrl+C)": "コピー (Ctrl+C)",
+ "Clip volume": "クリップの音量",
+ "Only this clip, on top of its track's volume": "このクリップだけ。トラックの音量に加えて",
+ "This clip is silent.": "このクリップは無音です。",
+ "Clip volume: {v} dB": "クリップの音量：{v} dB",
+ "Clip copied. Ctrl+V puts it at the playhead.": "クリップをコピーしました。Ctrl+V で再生位置に置きます。"
 }

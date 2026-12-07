@@ -1573,5 +1573,13 @@
  "Export": "导出",
  "Making the tracks": "正在制作音轨",
  "Making the mix": "正在制作混音",
- "{n} tracks saved.": "已保存 {n} 条音轨。"
+ "{n} tracks saved.": "已保存 {n} 条音轨。",
+ "Clip volume…": "片段音量…",
+ "Even the clip's level (peak at −3 dB)": "统一片段电平（峰值 −3 dB）",
+ "Copy (Ctrl+C)": "复制 (Ctrl+C)",
+ "Clip volume": "片段音量",
+ "Only this clip, on top of its track's volume": "仅此片段，在其音轨音量之上",
+ "This clip is silent.": "这个片段没有声音。",
+ "Clip volume: {v} dB": "片段音量：{v} dB",
+ "Clip copied. Ctrl+V puts it at the playhead.": "已复制片段。Ctrl+V 放到播放位置。"
 }

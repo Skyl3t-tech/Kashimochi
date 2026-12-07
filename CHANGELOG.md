@@ -9,6 +9,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **New**
 - Studio: each track (and the singer) has a voice chain under FX: presets (Natural, Clear voice, Warm, Bright, Radio), a low cut, three tone bands (warmth, body, air) and Even out (a compressor), before the echo and reverb. Heard as you play and the same in the exported mix. The singer's FX button works again.
 - Studio: Export the mix asks how: M4A, MP3 or WAV; loudness as mixed, at streaming level (-14 LUFS) or louder, measured over the whole mix with its peaks kept safe; or each track as its own file (stems, all the same length and starting together, for another music app).
+- Studio clips: each clip has its own volume (right-click › Clip volume, shown in its waveform), Even the clip's level (its loudest moment at −3 dB), and Copy / Paste / Duplicate with Ctrl+C, Ctrl+V (at the playhead, on the armed track or the clip's own) and Ctrl+D.
 
 ## 1.9.0
 

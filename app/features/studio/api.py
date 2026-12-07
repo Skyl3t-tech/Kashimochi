@@ -158,11 +158,12 @@ class StudioApi:
             if te:
                 end = max(end, at + length)
             fx = studio_fx(l, bpm, length)
+            vol = float(l.get("vol", 1)) * 10 ** (max(-24.0, min(12.0, float(l.get("cgain") or 0))) / 20)  # track × the clip's own
             if l.get("stereo"):  # an imported file: kept in stereo, at its own level
-                f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,volume={float(l.get('vol', 1)):.3f}{fx},"
+                f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,volume={vol:.3f}{fx},"
                      f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c1,adelay={ms}|{ms}[a{i}]")
             else:
-                f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={float(l.get('vol', 1)) * 1.6:.3f}{fx},"
+                f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={vol * 1.6:.3f}{fx},"
                      f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c0,adelay={ms}|{ms}[a{i}]")
             parts.append((f, f"[a{i}]", lane_names.get(l.get("lane")) or l.get("name") or "Track"))
         if not parts:

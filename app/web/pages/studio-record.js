@@ -79,6 +79,9 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); $('#st-pp').click(); }
   else if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? stRedo() : stUndo(); }
   else if (mod && k === 'y') { e.preventDefault(); stRedo(); }
+  else if (mod && k === 'c' && ST.selClip != null) { e.preventDefault(); clipCopy(ST.selClip); }
+  else if (mod && k === 'v' && ST.clipboard) { e.preventDefault(); clipPaste(); }
+  else if (mod && k === 'd' && ST.selClip != null) { e.preventDefault(); clipCopy(ST.selClip, true); clipPaste(ST.proj.layers[ST.selClip]); }
   else if (mod) return;
   else if (k === 'r') $('#s-rec').click();
   else if (k === 'm') $('#s-mic').click();

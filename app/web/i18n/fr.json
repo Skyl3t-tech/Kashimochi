@@ -1573,5 +1573,13 @@
  "Export": "Exporter",
  "Making the tracks": "Création des pistes",
  "Making the mix": "Création du mix",
- "{n} tracks saved.": "{n} pistes enregistrées."
+ "{n} tracks saved.": "{n} pistes enregistrées.",
+ "Clip volume…": "Volume du clip…",
+ "Even the clip's level (peak at −3 dB)": "Égaliser le niveau du clip (crête à −3 dB)",
+ "Copy (Ctrl+C)": "Copier (Ctrl+C)",
+ "Clip volume": "Volume du clip",
+ "Only this clip, on top of its track's volume": "Seulement ce clip, en plus du volume de sa piste",
+ "This clip is silent.": "Ce clip est silencieux.",
+ "Clip volume: {v} dB": "Volume du clip : {v} dB",
+ "Clip copied. Ctrl+V puts it at the playhead.": "Clip copié. Ctrl+V le place à la tête de lecture."
 }

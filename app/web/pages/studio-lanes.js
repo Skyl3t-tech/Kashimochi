@@ -265,7 +265,8 @@ function drawWave(cv, keep) {
   const w = Math.max(1, Math.round((te - ts) * ST.pps)), h = Math.max(10, laneH(lk) - 12), dpr = window.devicePixelRatio || 1;
   const box = cv.parentElement, sc = $('#st-scroll');
   cv.width = 1; cv.height = 1; cv.style.display = 'none';
-  const sig = [w, h, ts, ST.pps, l?.fade_in, l?.fade_out, dpr].join('|');
+  const cg = l ? Math.pow(10, (l.cgain || 0) / 20) : 1;  // the clip's own volume
+  const sig = [w, h, ts, ST.pps, l?.fade_in, l?.fade_out, dpr, cg].join('|');
   if (!keep || box.dataset.sig !== sig) { $$('canvas.wt', box).forEach(x => x.remove()); box.dataset.sig = sig; }
   const left = box.offsetLeft, view0 = (sc ? sc.scrollLeft : 0) - left, view1 = view0 + (sc ? sc.clientWidth : 1600);
   const near0 = view0 - TILE, near1 = view1 + TILE;
@@ -284,7 +285,7 @@ function drawWave(cv, keep) {
       const X = x0 + x, a = Math.floor((ts + X / ST.pps) / PEAK), b = Math.max(a + 1, Math.floor((ts + (X + 1) / ST.pps) / PEAK));
       let m = 0; for (let j = a; j < b && j < pk.length; j++) if (pk[j] > m) m = pk[j];
       const sec = X / ST.pps, f = Math.min(fi > 0.01 && sec < fi ? sec / fi : 1, fo > 0.01 && sec > len - fo ? (len - sec) / fo : 1);
-      const y = Math.max(1, Math.sqrt(m) * h * 0.95 * f);
+      const y = Math.max(1, Math.min(h, Math.sqrt(m * cg) * h * 0.95 * f));
       c.fillRect(x, (h - y) / 2, 1, y);
     }
     if (fi > 0.01 || fo > 0.01) {  // the fade's line
@@ -409,6 +410,9 @@ function clipMenu(i, e) {
     { icon: 'scissors', label: tr('Split here'), run: () => splitClip(i, snap(at, 4, e.altKey)) },
     { icon: 'plus', label: tr('Duplicate after it'), run: () => { snapshot(); const b = ST.bufs[l.voice], len = (l.trim_end ?? b.duration) - (l.trim_start || 0); ST.proj.layers.push({ ...l, at: l.at + len }); drawStudio(); studioRefresh(); } },
     { icon: 'close', label: tr('No fades'), run: () => { snapshot(); l.fade_in = 0; l.fade_out = 0; drawStudio(); studioRefresh(); } },
+    { icon: 'speaker', label: tr('Clip volume…'), run: () => clipGainPop(i, e) },
+    { icon: 'sparkle', label: tr('Even the clip\'s level (peak at −3 dB)'), run: () => clipNormalize(i) },
+    { icon: 'copy', label: tr('Copy (Ctrl+C)'), run: () => clipCopy(i) },
     { icon: 'sliders', label: tr('Effects…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), laneObj(l.lane), v => setLane(l.lane, v)) },
     '-',
     { icon: 'trash', label: tr('Delete this clip'), danger: true, run: () => deleteClip(i) }]);

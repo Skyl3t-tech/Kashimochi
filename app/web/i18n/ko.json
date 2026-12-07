@@ -1573,5 +1573,13 @@
  "Export": "내보내기",
  "Making the tracks": "트랙을 만드는 중",
  "Making the mix": "믹스를 만드는 중",
- "{n} tracks saved.": "트랙 {n}개를 저장했어요."
+ "{n} tracks saved.": "트랙 {n}개를 저장했어요.",
+ "Clip volume…": "클립 볼륨…",
+ "Even the clip's level (peak at −3 dB)": "클립 레벨 맞추기 (피크 −3 dB)",
+ "Copy (Ctrl+C)": "복사 (Ctrl+C)",
+ "Clip volume": "클립 볼륨",
+ "Only this clip, on top of its track's volume": "이 클립만, 트랙 볼륨에 더해서",
+ "This clip is silent.": "이 클립은 소리가 없어요.",
+ "Clip volume: {v} dB": "클립 볼륨: {v} dB",
+ "Clip copied. Ctrl+V puts it at the playhead.": "클립을 복사했어요. Ctrl+V로 재생 위치에 놓아요."
 }

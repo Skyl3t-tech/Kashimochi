@@ -110,3 +110,54 @@ function exportSheet(id) {
     } catch (e) { toast(e.message, 'bad'); b.disabled = false; b.innerHTML = `${icon('download', 18)} ${tr('Export')}`; }
   };
 }
+
+// ---------- a clip's own volume, copy and paste ----------
+// cgain: the clip's volume in dB, on top of its track's (the waveform shows it; the exported mix has it too)
+function clipGainPop(i, e) {
+  $$('.vlook-pop').forEach(p => p.remove());
+  const l = ST.proj.layers[i]; if (!l) return;
+  const pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
+  const lab = v => (v > 0 ? '+' : '') + v + ' dB';
+  pop.innerHTML = `<div class="t">${tr('Clip volume')} <span class="mono faint" id="cg-v">${lab(l.cgain || 0)}</span></div>
+    <input type="range" id="cg" min="-24" max="12" step="0.5" value="${l.cgain || 0}">
+    <div class="faint" style="margin-top:2px">${tr('Only this clip, on top of its track\'s volume')}</div>`;
+  document.body.appendChild(pop);
+  Object.assign(pop.style, { position: 'fixed', left: Math.min(innerWidth - 280, e.clientX) + 'px', top: (e.clientY + 8) + 'px', bottom: 'auto', transform: 'none', width: '260px', zIndex: 60 });
+  fitPop(pop);
+  const r = $('#cg', pop); fillRange(r);
+  let snapped = false;
+  r.oninput = () => { if (!snapped) { snapshot(); snapped = true; } l.cgain = +r.value; fillRange(r); $('#cg-v', pop).textContent = lab(l.cgain); refreshWaves(); saveProject(); };
+  r.onchange = () => { drawStudio(); studioRefresh(); };
+  pop.onclick = ev => ev.stopPropagation();
+  setTimeout(() => document.addEventListener('click', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
+// the clip's loudest moment brought to -3 dB (its trimmed part only)
+function clipNormalize(i) {
+  const l = ST.proj.layers[i], b = ST.bufs[l?.voice]; if (!b) return;
+  const a = Math.floor((l.trim_start || 0) * b.sampleRate), z = Math.min(b.length, Math.floor((l.trim_end ?? b.duration) * b.sampleRate));
+  let pk = 0;
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let j = a; j < z; j++) { const v = Math.abs(d[j]); if (v > pk) pk = v; } }
+  if (pk < 1e-4) return toast(tr('This clip is silent.'));
+  const gain = l.stereo ? 1 : 1.6, want = 20 * Math.log10(0.708 / (pk * gain * (l.vol || 1)));  // -3 dB after the track's volume
+  snapshot(); l.cgain = Math.max(-24, Math.min(12, Math.round(want * 2) / 2));
+  drawStudio(); studioRefresh();
+  toast(tr('Clip volume: {v} dB').replace('{v}', (l.cgain > 0 ? '+' : '') + l.cgain));
+}
+function clipCopy(i, quiet) {
+  const l = ST.proj.layers[i]; if (!l) return;
+  ST.clipboard = JSON.parse(JSON.stringify(l));
+  if (!quiet) toast(tr('Clip copied. Ctrl+V puts it at the playhead.'));
+}
+// pastes at the playhead, on the armed track or the clip's own (after: right after that clip instead)
+function clipPaste(after) {
+  const c = ST.clipboard; if (!c) return;
+  const b = ST.bufs[c.voice], len = (c.trim_end ?? b?.duration ?? 0) - (c.trim_start || 0);
+  const lane = (ST.arm && laneObj(ST.arm)) || laneObj(c.lane) || ST.proj.lanes[0];
+  if (!lane) return;
+  snapshot();
+  const l = { ...JSON.parse(JSON.stringify(c)), at: after ? after.at + len : Math.max(0, ST.t), lane: lane.key };
+  for (const k of LANE_KEYS) l[k] = lane[k];
+  ST.proj.layers.push(l);
+  ST.selClip = ST.proj.layers.length - 1;
+  drawStudio(); studioRefresh();
+}

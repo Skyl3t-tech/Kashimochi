@@ -410,7 +410,7 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     const b = ST.bufs[l.voice]; if (!b || !heard(l)) continue;
     const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
     const late = Math.max(0, from - l.at); if (late >= len) continue;
-    const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6);
+    const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6) * Math.pow(10, (l.cgain || 0) / 20);
     const src = ctx.createBufferSource(); src.buffer = b;
     const g = ctx.createGain();
     if (!l.stereo) { g.channelCount = 1; g.channelCountMode = 'explicit'; g.channelInterpretation = 'speakers'; }
