@@ -1,6 +1,6 @@
 # 0006. The microphone runs in its own process
 
-Date: 2026-12-07 · Status: accepted (target to confirm on V's PC) · Decided by: V (phase F of the App Framework)
+Date: 2026-12-07 · Status: accepted (ASIO 27 ms on V's PC, see the end) · Decided by: V (phase F of the App Framework)
 
 ## Context
 The app's own microphone (hearing yourself, takes, the pitch lane) used a sound card callback inside the main
@@ -27,3 +27,9 @@ the callback's slowest time and lost blocks; "Measure the delay" in the micropho
 - One more process while the app's microphone is on (it stays idle until the app quits).
 - Takes are read from the ring every 20 ms instead of a queue; the ring holds 8 s.
 - Done when V's PC shows the target met (log line `audio: ... = N ms (target 25 ms)` and a measured round trip).
+
+## Measured on V's PC (2026-12-07)
+- Scarlett 2i2 4th Gen, ASIO: hearing yourself 27.2 ms (sound card reports 12.5 + 14.5 ms); callback at most 0.35 ms, no lost blocks.
+- Scarlett through Windows (WASAPI shared): 84.9 ms. Razer Seiren Mini (USB, shared): about 180 ms.
+- Takes sit on the music with the window-click measure (160 ms Scarlett ASIO, 195 ms Razer, plus Studio's 50 ms lead).
+- Still open: hearing yourself through a USB microphone (exclusive mode not confirmed yet; next idea: microphone and speakers in separate streams, each at its own rate), and the 25 ms target on ASIO (a smaller ASIO buffer in Focusrite Control 2).

@@ -6,6 +6,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+## 1.8.1
+
 **Improved**
 - Studio projects have a ⋯ menu and a right-click menu: open the project, sing, study the song, or delete the project (your takes and mixes stay).
 - The app's own microphone runs on its own, at a higher priority, so the rest of the app (downloads, translations) can't make you hear yourself late or crackle.
