@@ -172,7 +172,7 @@ async function pageSettings() {
   $('#mochi-news').onclick = () => mochiNews(true);
   $$('#mochi-cheer button').forEach(b => b.onclick = () => {
     $$('#mochi-cheer button').forEach(x => x.classList.toggle('on', x === b));
-    mochiSave({ mochi_cheer: b.dataset.v }); if (b.dataset.v !== 'off') mochiCheer(true);
+    mochiSave({ mochi_cheer: b.dataset.v }); if (b.dataset.v !== 'off') mochiCheer(true); else mochiAway();
   });
   $('#gh').onclick = () => api('open_url', { url: 'https://github.com/Skyl3t-tech/Kashimochi' });
   $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };

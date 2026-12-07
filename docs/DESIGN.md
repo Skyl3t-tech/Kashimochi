@@ -89,3 +89,5 @@ all: a page draws once its data has arrived (the previous page stays until then)
 
 To do as pages move into modules (phase C): give each page its four states explicitly, a route, and the shared
 components.
+
+- Mochi's look and moves live in parts/mochi-anim.js (mochiFigure(mood): idle, joy, surprised, cheer, sign) and css/mochi.css; his colours are the --mochi-* tokens. Keep him an original character.

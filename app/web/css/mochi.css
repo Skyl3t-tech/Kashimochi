@@ -1,0 +1,78 @@
+/* Mochi: his body (parts/mochi-anim.js), moods and moves; the greeting in a corner; his idle spot at the top left */
+.mochi-fig { display: block; overflow: visible; }
+.mochi-fig .ms1 { stop-color: var(--mochi-skin-1); }
+.mochi-fig .ms2 { stop-color: var(--mochi-skin-2); }
+.mochi-fig .ms3 { stop-color: var(--mochi-skin-3); }
+.mochi-fig .m-body, .mochi-fig .m-arm { stroke: var(--mochi-edge); stroke-width: 4; }
+.mochi-fig .m-ground { fill: var(--mochi-ground); opacity: .18; }
+.mochi-fig .m-shine { fill: var(--mochi-skin-1); opacity: .9; }
+.mochi-fig .m-blush { fill: var(--mochi-blush); opacity: .6; }
+.mochi-fig .m-eyes ellipse, .mochi-fig .m-eyes circle { fill: var(--mochi-ink); }
+.mochi-fig .m-eyes .m-glint { fill: var(--mochi-skin-1); }
+.mochi-fig .m-eyes path { fill: none; stroke: var(--mochi-ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.mochi-fig .m-mouth.line { fill: none; stroke: var(--mochi-ink); stroke-width: 5; stroke-linecap: round; }
+.mochi-fig .m-mouth.open { fill: var(--mochi-ink); stroke: var(--mochi-ink); stroke-width: 3; stroke-linejoin: round; }
+.mochi-fig .m-all, .mochi-fig .m-arm, .mochi-fig .m-eyes { transform-box: fill-box; }
+.mochi-fig .m-all { transform-origin: 50% 100%; }
+.mochi-fig .m-arm { transform-origin: center; }
+.mochi-fig .m-eyes { transform-origin: center; }
+
+/* idle: breathing, and a blink now and then */
+.mochi-fig.idle .m-all { animation: m-breathe 3.2s ease-in-out infinite; }
+.mochi-fig.idle .m-eyes { animation: m-blink 4.6s infinite; }
+@keyframes m-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .96); } }
+@keyframes m-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+/* joy: bouncing happily, arms wiggling */
+.mochi-fig.joy .m-all { animation: m-hop .6s ease-in-out infinite; }
+.mochi-fig.joy .m-arm-l { animation: m-wiggle-l .3s ease-in-out infinite alternate; }
+.mochi-fig.joy .m-arm-r { animation: m-wiggle-r .3s ease-in-out infinite alternate; }
+@keyframes m-hop { 0%, 100% { transform: translateY(0) scale(1.06, .92); } 15% { transform: translateY(0) scale(.96, 1.05); } 50% { transform: translateY(-22%) scale(1, 1); } 85% { transform: translateY(0) scale(.98, 1.02); } }
+@keyframes m-wiggle-l { from { transform: rotate(-25deg) translateY(-4px); } to { transform: rotate(10deg); } }
+@keyframes m-wiggle-r { from { transform: rotate(25deg) translateY(-4px); } to { transform: rotate(-10deg); } }
+/* surprised: a little jump, arms up */
+.mochi-fig.surprised .m-all { animation: m-jump .5s ease-out 1; }
+.mochi-fig.surprised .m-arm-l { transform: translate(-4px, -58px) rotate(-55deg); transition: transform .25s ease; }
+.mochi-fig.surprised .m-arm-r { transform: translate(4px, -58px) rotate(55deg); transition: transform .25s ease; }
+@keyframes m-jump { 0% { transform: scale(1.05, .93); } 40% { transform: translateY(-16%) scale(.97, 1.04); } 100% { transform: none; } }
+/* cheer: clapping */
+.mochi-fig.cheer .m-all { animation: m-bob .6s ease-in-out infinite; }
+.mochi-fig.cheer .m-arm-l { animation: m-clap-l .3s ease-in-out infinite alternate; }
+.mochi-fig.cheer .m-arm-r { animation: m-clap-r .3s ease-in-out infinite alternate; }
+@keyframes m-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
+@keyframes m-clap-l { from { transform: translate(4px, -10px) rotate(-30deg); } to { transform: translate(58px, -22px) rotate(-75deg); } }
+@keyframes m-clap-r { from { transform: translate(-4px, -10px) rotate(30deg); } to { transform: translate(-58px, -22px) rotate(75deg); } }
+/* sign: both arms up holding the sign, swaying a little */
+.mochi-fig.sign .m-all { animation: m-sway 1.6s ease-in-out infinite; }
+.mochi-fig.sign .m-arm-l { transform: translate(16px, -92px) rotate(-70deg); }
+.mochi-fig.sign .m-arm-r { transform: translate(-16px, -92px) rotate(70deg); }
+@keyframes m-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+
+/* the greeting: Mochi in the bottom-left corner, his words in a bubble or on his sign */
+.mochi-cheer { position: fixed; left: 12px; bottom: 70px; z-index: 40; width: 216px; display: flex; gap: 6px; align-items: flex-end; cursor: pointer;
+  opacity: 0; transform: translateY(10px); transition: opacity .35s ease, transform .35s ease; }
+.mochi-cheer.in { opacity: 1; transform: none; }
+.mochi-cheer.leave { transform: translateX(-260px); opacity: 0; transition: transform .7s cubic-bezier(.5, -0.3, .7, .4), opacity .7s ease; }
+.mochi-cheer .mochi-stage { position: relative; width: 62px; flex: none; }
+.mochi-cheer .mochi-fig { width: 62px; }
+/* his words in a manga speech balloon: an oval with an ink outline and a pointed tail towards him */
+.mochi-cheer .m-say { position: relative; background: var(--surface); color: var(--text); border: 2.5px solid var(--mochi-ink); border-radius: 50%;
+  padding: 14px 18px; margin-bottom: 30px; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: center; transition: opacity .3s ease; }
+.mochi-cheer .m-say::before, .mochi-cheer .m-say::after { content: ""; position: absolute; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.mochi-cheer .m-say::before { z-index: -1; left: 46px; bottom: -24px; width: 30px; height: 34px; background: var(--mochi-ink); transform: skewX(-34deg); }
+.mochi-cheer .m-say::after { left: 50px; bottom: -17px; width: 21px; height: 26px; background: var(--surface); transform: skewX(-34deg); }
+.mochi-cheer .m-say.swap, .mochi-cheer .m-sign.swap { opacity: 0; }
+.mochi-cheer .m-sign { position: absolute; left: -2px; bottom: 37px; width: 150px; padding: 8px 10px; background: var(--surface); color: var(--text);
+  border: 3px solid var(--accent); border-radius: 8px; font-size: 12px; font-weight: 700; line-height: 1.35; text-align: center; box-shadow: var(--shadow);
+  transform-origin: 30px 100%; animation: m-sway 1.6s ease-in-out infinite; transition: opacity .3s ease; }
+.mochi-cheer:not(.signing) .m-sign, .mochi-cheer.signing .m-say { display: none; }
+.mochi-cheer.signing .mochi-stage { margin-top: 58px; }
+
+/* his idle spot: where the logo is at the top left (the logo is hidden while he's there) */
+.mochi-idle { position: fixed; z-index: 30; cursor: pointer; transition: left .9s cubic-bezier(.3, 1.3, .5, 1); }
+.mochi-idle .mochi-fig { width: 100%; }
+#rail .brand .logo.mochi-away { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mochi-fig *, .mochi-cheer .m-sign { animation: none !important; transition: none !important; }
+  .mochi-idle, .mochi-cheer { transition: none !important; }
+}

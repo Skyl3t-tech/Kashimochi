@@ -103,7 +103,7 @@ function mochiTour() {
     const el = st.el && $(st.el), r = el?.getBoundingClientRect();
     box.classList.toggle('center', !r);
     if (r) Object.assign(hole.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
-    bub.innerHTML = `<img src="mochi.svg" alt="" class="mochi-face"><div class="mochi-text">${tr(st.text)}</div>
+    bub.innerHTML = `${mochiFigure(i === steps.length - 1 ? 'cheer' : i ? 'idle' : 'joy').replace('class="mochi-fig', 'class="mochi-face mochi-fig')}<div class="mochi-text">${tr(st.text)}</div>
       <div class="mochi-dots">${steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
       <div class="mochi-actions">${i < steps.length - 1 ? `<button class="btn small" data-m="skip">${tr('Skip the tour')}</button>` : ''}<span class="spacer"></span>
         ${i ? `<button class="btn small" data-m="back">${tr('Back')}</button>` : ''}<button class="btn small primary" data-m="next">${tr(i < steps.length - 1 ? 'Next' : 'Close')}</button></div>`;
@@ -133,7 +133,7 @@ function mochiNews(all = false) {
   const sh = sheet('<div class="mochi-news"></div>');
   const draw = () => {
     const c = cards[i], box = $('.mochi-news', sh.el);
-    box.innerHTML = `<div class="mochi-news-head"><img src="mochi.svg" alt="" class="mochi-face"><div><div class="faint">${tr("What's new")}${news.length === 1 ? ' · ' + esc(news[0].v) : ''}</div>
+    box.innerHTML = `<div class="mochi-news-head">${mochiFigure('cheer').replace('class="mochi-fig', 'class="mochi-face mochi-fig')}<div><div class="faint">${tr("What's new")}${news.length === 1 ? ' · ' + esc(news[0].v) : ''}</div>
       <h2>${icon(c.icon, 22)} ${tr(c.title)}</h2></div></div><p>${tr(c.text)}</p>
       <div class="mochi-dots">${cards.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
       <div class="actions">${i ? `<button class="btn" data-m="back">${tr('Back')}</button>` : `<button class="btn" data-m="close">${tr('Close')}</button>`}
@@ -184,22 +184,60 @@ function mochiCheer(force = false) {
   const kinds = mochiLastFocus && Math.random() < 0.5 ? [mochiLastFocus, mochiLastFocus] : Math.random() < 0.5 ? ['study', 'sing'] : ['sing', 'study'];
   const a = pick(kinds[0]), msgs = [a, pick(kinds[1], a)];
   try { localStorage.setItem('lyricards.cheer', JSON.stringify(msgs)); } catch (e) { }
-  $('.mochi-cheer')?.remove();
+  $('.mochi-cheer')?.remove(); mochiAway();
   const el = document.createElement('div');
-  el.className = 'mochi-cheer'; el.title = tr('Close');
-  el.innerHTML = `<img src="mochi.svg" alt=""><span>${esc(tr(msgs[0]))}</span>`;
+  el.className = 'mochi-cheer'; el.title = tr('Next');
+  el.innerHTML = `<div class="mochi-stage"><div class="m-sign"></div>${mochiFigure('idle')}</div><span class="m-say"></span>`;
   document.body.appendChild(el);
+  const fig = $('.mochi-fig', el), say = $('.m-say', el), sign = $('.m-sign', el);
+  // each message with a mood: bouncing, surprised, clapping, or holding it up on a sign
+  const show = m => {
+    const mood = mochiPickMood();
+    el.classList.toggle('signing', mood === 'sign');
+    (mood === 'sign' ? sign : say).textContent = tr(m);
+    mochiMood(fig, mood);
+  };
+  show(msgs[0]);
   requestAnimationFrame(() => el.classList.add('in'));
-  // one message, then the other in its place; a click moves on to the next one, or closes after the last
+  // one message, then the other in its place; a click moves on to the next one; then he hops off to his spot
   let i = 0, t = null;
-  const bye = () => { clearTimeout(t); el.classList.remove('in'); setTimeout(() => el.remove(), 400); };
+  const bye = () => {
+    clearTimeout(t); el.onclick = null;
+    el.classList.add('leave');
+    setTimeout(() => { el.remove(); mochiSettle(); }, 700);
+  };
   const next = () => {
     clearTimeout(t);
     if (++i >= msgs.length) return bye();
-    const sp = el.querySelector('span'); sp.classList.add('swap');
-    setTimeout(() => { sp.textContent = tr(msgs[i]); sp.classList.remove('swap'); }, 300);
+    say.classList.add('swap'); sign.classList.add('swap');
+    setTimeout(() => { show(msgs[i]); say.classList.remove('swap'); sign.classList.remove('swap'); }, 300);
     t = setTimeout(next, 5000);
   };
   el.onclick = next;
   t = setTimeout(next, 5000);
+}
+
+// after his greeting, Mochi slides in from the left to where the logo is (top left) and idles there; a click makes him
+// happy for a moment. mochiAway() takes him off. Only when he showed up (Settings › About › Mochi's messages).
+function mochiSettle() {
+  const logo = $('#rail .brand .logo'); if (!logo || $('.mochi-idle')) return;
+  const el = document.createElement('div');
+  el.className = 'mochi-idle'; el.title = 'Mochi';
+  el.innerHTML = mochiFigure('idle');
+  document.body.appendChild(el);
+  const place = (from) => {
+    const r = logo.getBoundingClientRect(), w = r.width * 1.3;
+    Object.assign(el.style, { width: w + 'px', top: r.top + r.height / 2 - w * 200 / 240 / 2 + 'px', left: (from ?? r.left + r.width / 2 - w / 2) + 'px' });
+  };
+  place(-80);
+  logo.classList.add('mochi-away');
+  requestAnimationFrame(() => requestAnimationFrame(() => place()));
+  addEventListener('resize', () => el.isConnected && place());
+  const fig = $('.mochi-fig', el);
+  el.onclick = () => { mochiMood(fig, 'joy'); clearTimeout(el.t); el.t = setTimeout(() => mochiMood(fig, 'idle'), 1800); };
+}
+// takes Mochi off his spot (the logo comes back)
+function mochiAway() {
+  $('.mochi-idle')?.remove();
+  $('#rail .brand .logo')?.classList.remove('mochi-away');
 }
