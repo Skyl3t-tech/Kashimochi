@@ -210,7 +210,7 @@ async function pageSing({ id, practice }) {
           <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: what's shown, style, sizes, position and sync">${icon('subtitles')}</button></span>
-        <span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('loop')}</button></span>
+        <span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('practice')}</button></span>
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
         <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
       </div>
@@ -490,7 +490,7 @@ function pracChip() {
   const pr = S.prac, c = $('#s-pracind'); if (!c || !pr) return;
   const sc = pr.scores.length ? ` · ${tr('last pass')} ${pr.scores[pr.scores.length - 1]}%` : '';
   const what = pr.mode === 'echo' ? (pr.phase === 'listen' ? tr('Listen') : tr('Your turn')) + ` · ${tr('line')} ${pr.li + 1}/${pr.lines.length || 1}` : `${tr('pass')} ${pr.pass}${sc}`;
-  c.innerHTML = `${icon('loop', 16)} <b>${esc(pr.label)}</b> <span>${esc(what)}</span><button class="icon-btn" title="${tr('Stop practising')}">${icon('close', 16)}</button>`;
+  c.innerHTML = `${icon('practice', 16)} <b>${esc(pr.label)}</b> <span>${esc(what)}</span><button class="icon-btn" title="${tr('Stop practising')}">${icon('close', 16)}</button>`;
   c.hidden = false;
   c.classList.toggle('turn', pr.mode === 'echo' && pr.phase === 'sing');
   c.querySelector('button').onclick = () => pracStop();
@@ -1024,12 +1024,13 @@ function afterSong() {
   const el = document.createElement('div'); el.className = 'up-next';
   el.innerHTML = (id ? `<div><div class="faint">${tr('Up next')}</div><b class="notr">${s ? nmH(s) : esc(id)}</b> <span class="faint notr">${s ? nmH(s, 'artist') : ''}</span></div>
       <button class="btn small primary" data-go>Sing now</button>` : '')
-    + `<button class="btn small" data-again>${icon('replay', 15)} Sing again</button><button class="btn small tonal" data-learn>${icon('cards', 15)} Learn the words</button>`;
+    + `<button class="btn small" data-again>${icon('replay', 15)} Sing again</button><button class="btn small tonal" data-review>${icon('eye', 15)} Review the song</button><button class="btn small" data-learn>${icon('cards', 15)} Learn the words</button>`;
   $('#vbox')?.appendChild(el);
   el.onclick = e => {
     if (e.target.closest('[data-go]')) { el.remove(); queueNext(); }
     if (e.target.closest('[data-again]')) { el.remove(); if (S.sing) S.sing.endedAt = 0; player().currentTime = 0; player().play(); }
     if (e.target.closest('[data-learn]')) learnWords(cur);
+    if (e.target.closest('[data-review]')) go('sreview', { id: cur });
   };
 }
 // Karaoke → Study: the song's page, on its stand-out words
@@ -1178,7 +1179,7 @@ async function pagePractice() {
     const recent = ready.filter(s => hist[s.id]).sort((a, b) => hist[b.id].at - hist[a.id].at);
     const rest = ready.filter(s => !hist[s.id]);
     const tile = s => { const h = hist[s.id]; return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
-      <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}<span class="k-play">${icon('loop', 34)}</span></div>
+      <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}<span class="k-play">${icon('practice', 34)}</span></div>
       <div class="meta"><div class="title notr">${nmH(s)}</div><div class="artist notr">${nmH(s, 'artist')}</div>
         <div class="foot">${h ? `<span class="tag accent">${esc(h.part || '')}</span>${h.best != null ? `<span class="faint">${tr('best')} ${h.best}%</span>` : ''}<span class="spacer"></span><span class="faint">${new Date(h.at).toLocaleDateString()}</span>` : `<span class="faint">${tr('Not practised yet')}</span>`}</div></div></div>`; };
     $('#pr-body').innerHTML = (recent.length ? `<div class="section-title">${tr('Keep practising')}</div><div class="songs">${recent.map(tile).join('')}</div>` : '')

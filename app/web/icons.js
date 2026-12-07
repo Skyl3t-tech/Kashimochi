@@ -15,6 +15,7 @@ const ICONS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
   loop: '<path d="M17 4.5l2.5 2.5L17 9.5"/><path d="M19.5 7H8a4 4 0 0 0-4 4v.5M7 19.5 4.5 17 7 14.5"/><path d="M4.5 17H16a4 4 0 0 0 4-4v-.5"/>',
+  practice: '<circle cx="11" cy="13" r="7.5"/><circle cx="11" cy="13" r="3.5"/><path d="M11 13l8.5-8.5M16.5 4.5h3v3"/>',  // a target: aim, try again
   speaker: '<path d="M4.5 9.5h3.5L13 5.5v13l-5-4H4.5z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>',
   edit: '<path d="M4.5 19.5l1-4L16 5a2.1 2.1 0 0 1 3 3L8.5 18.5z"/><path d="M14 7l3 3"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/>',

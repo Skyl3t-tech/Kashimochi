@@ -1010,3 +1010,16 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .lk-font { grid-template-columns: 1fr 1fr; }
 .lk-font button { font-size: 15px; }
 .entry .tr-note { font-size: 12px; margin: -2px 0 4px 22px; }
+
+/* review the song */
+.sr-card { margin-bottom: 18px; padding: 20px 22px; }
+.sr-summary { font-size: 16.5px; line-height: 1.6; margin: 10px 0 6px; }
+.sr-line { display: flex; gap: 12px; align-items: flex-start; padding: 14px 6px; border-top: 1px solid var(--line); cursor: pointer; border-radius: 10px; }
+.sr-line:first-child { border-top: 0; margin-top: 8px; }
+.sr-line:hover { background: var(--surface-2); }
+.sr-line .vtext { font-size: calc(20px * var(--scale)); line-height: 1.85; }
+.sr-line .vtr { color: var(--text-2); font-size: 14px; margin-top: 2px; font-family: var(--font); }
+.sr-why { color: var(--accent-ink); font-size: 13.5px; margin-top: 6px; display: flex; gap: 6px; align-items: flex-start; }
+.sr-why .ic { flex: none; margin-top: 2px; }
+.sr-tags { margin-top: 8px; gap: 6px; }
+#sr-words .word-row { align-items: flex-start; }

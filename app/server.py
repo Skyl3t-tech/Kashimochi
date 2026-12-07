@@ -36,7 +36,7 @@ import bases
 import srs
 import video as vid
 from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
-from translators import LANG_NAMES, LocalLLM, Microsoft, TranslateError
+from translators import LANG_NAMES, LocalLLM, Microsoft, TranslateError, explain_song
 from ankifiles import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
 from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, ROOT, env, python
 from store import Settings, Store, pos_kind
@@ -447,6 +447,10 @@ class Api:
         self.key_q, self.key_worker, self.key_want, self.key_lock = {}, {}, {}, threading.Lock()  # karaoke keys being made
         self.nat_q, self.nat_busy = [], False  # guide vocals waiting to be sung again in their key by the vocoder
         self.closing = False
+        self._meaning_busy = set()  # songs whose meaning the local AI is working out
+        if not self.settings.get("sync_reset"):  # 1.7.1: the karaoke sync is never set automatically anymore
+            self.store.x("UPDATE songs SET sync = 0 WHERE sync IS NOT NULL AND sync != 0")
+            self.settings.update({"sync_reset": True})
         self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
         # two lines of work: downloads (light, one after another) and transcriptions (heavy;
@@ -993,19 +997,7 @@ class Api:
         out["tr_options"] = self._tr_options(s)
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
-            # each word as it's written in its first line, with its kind (shown in the stand-out words list)
-            try:
-                L, by_idx, forms = self.lang(s["lang"]), {l["idx"]: l for l in out["lines"]}, {}
-                for w in out["words"]:
-                    li = (w.get("lines") or [None])[0]
-                    if li in by_idx:
-                        if li not in forms:
-                            forms[li] = L.word_forms(by_idx[li]["text"])
-                        got = forms[li].get(w["lemma"])
-                        if got:
-                            w["form"], w["kind"], w["how"], w["parts"] = got
-            except Exception:
-                traceback.print_exc()
+            self._word_forms(s, out["lines"], out["words"])  # as written in its first line (the stand-out words list)
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
@@ -1026,6 +1018,173 @@ class Api:
         lvl = (self.settings.get("level") or {}).get(s["lang"], "beginner")
         return scoring.pick(L, lines, self.store.vocab(s["lang"]), self.store.in_decks(s["lang"]), lvl,
                             int(self.settings.get("picks") or 12), bool(self.settings.get("include_names")))
+
+    # ------------------------------------------------------------------ review the song (after singing it)
+    def _word_forms(self, s, lines, words):
+        """Each word as it's written in its first line, with its kind (form, kind, how, parts)."""
+        try:
+            L, by_idx, forms = self.lang(s["lang"]), {l["idx"]: l for l in lines}, {}
+            for w in words:
+                li = (w.get("lines") or [None])[0]
+                if li in by_idx:
+                    if li not in forms:
+                        forms[li] = L.word_forms(by_idx[li]["text"])
+                    got = forms[li].get(w["lemma"])
+                    if got:
+                        w["form"], w["kind"], w["how"], w["parts"] = got
+        except Exception:
+            traceback.print_exc()
+
+    @staticmethod
+    def _norm_line(t):
+        t = unicodedata.normalize("NFKC", t or "").lower()
+        return "".join(c for c in t if c.isalnum())
+
+    def _key_parts(self, s, lines, words):
+        """The lines and words that matter most to the song, found without AI: the lines it repeats (chorus, hook),
+        the lines with its title, the lines full of stand-out words; the words it repeats, in its title or chorus.
+        -> (lines: [{idx, count, reasons, score}], words: [{lemma, ..., reasons, score}])"""
+        norm = [self._norm_line(l["text"]) for l in lines]
+        groups = []  # [first line index in lines, [positions]]
+        for i, n in enumerate(norm):
+            if len(n) < 2:
+                continue
+            for g in groups:
+                m = norm[g[0]]
+                if n == m or (min(len(n), len(m)) >= 6 and difflib.SequenceMatcher(None, n, m).ratio() >= 0.85):
+                    g[1].append(i)
+                    break
+            else:
+                groups.append([i, [i]])
+        title = self._norm_line(re.sub(r"\(.*?\)|\[.*?\]|\s[-–]\s.*$", "", s.get("title") or ""))
+        picked = {w["lemma"] for w in words if w.get("picked")}
+        func = ("pronoun", "determiner", "particle", "conjunction", "auxiliary", "interjection", "preposition", "number")
+        content = {w["lemma"] for w in words if not w.get("name") and pos_kind(w.get("pos")) not in func}
+        chorus = set()
+        out = []
+        for first, pos in groups:
+            l = lines[first]
+            lem = {w["k"] for seg in l["segs"] for w in seg.get("w", [])}
+            reasons, score = [], 0.0
+            if len(pos) > 1:
+                reasons.append("repeated")
+                score += 1.6 * min(len(pos) - 1, 3)
+                chorus.update(lines[i]["idx"] for i in pos)
+            if len(title) >= 2 and title in norm[first]:
+                reasons.append("title")
+                score += 2.5
+            k = len(lem & picked)
+            if k:
+                reasons.append("words")
+                score += 0.9 * min(k, 3)
+            score += 0.15 * min(len(lem & content), 5)
+            out.append({"idx": l["idx"], "count": len(pos), "reasons": reasons, "score": round(score, 2)})
+        key_lines = sorted([x for x in out if x["reasons"]], key=lambda x: -x["score"])[:6]
+        kw = []
+        for w in words:
+            if w.get("name") or not w.get("has_entry") or w["lemma"] not in content:
+                continue
+            reasons, score = [], 0.35 * min(w["count"], 6) + (0.6 if w.get("picked") else 0)
+            if w["count"] > 1:
+                reasons.append("repeated")
+            if any(i in chorus for i in w["lines"]):
+                reasons.append("chorus")
+                score += 1.0
+            if len(title) >= 2 and self._norm_line(w.get("surface") or w["lemma"]) in title:
+                reasons.append("title")
+                score += 1.5
+            if pos_kind(w.get("pos")) in ("noun", "verb", "adjective", "na-adjective"):
+                score += 0.5
+            score += 0.4 * max(0.0, 1.0 - abs((w.get("zipf") or 4) - 4.0) / 2.5)  # neither the commonest nor rare
+            kw.append({**w, "reasons": reasons, "score": round(score, 2)})
+        kw.sort(key=lambda w: -w["score"])
+        return key_lines, kw[:10]
+
+    def song_review(self, id):
+        """Review the song: what it means (from the local AI, when there is one), its key lines and key words."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        lines = self.store.lines(id)
+        if s.get("lang") not in languages.LANGUAGES or not lines:
+            raise UserError("This song has no lyrics split into words yet.")
+        _, label, trs = self._line_translations(s, lines)
+        for l, t in zip(lines, trs):
+            l["tr"] = t
+        words = self.pick_words(s, lines)
+        self._word_forms(s, lines, words)
+        key_lines, key_words = self._key_parts(s, lines, words)
+        base = bases.base_of(self.settings)
+        row = self.store.one("SELECT data FROM song_meaning WHERE song_id = ? AND base = ?", (id, base))
+        ai = json.loads(row["data"]) if row else None
+        if ai:  # the AI's lines and words first, with why they matter; the others fill in
+            by_n = {i: l["idx"] for i, l in enumerate(lines)}
+            mine = {x["idx"]: x for x in key_lines}
+            merged = []
+            for x in ai.get("lines", []):
+                idx = by_n.get(x["n"])
+                if idx is None:
+                    continue
+                m = mine.pop(idx, {"idx": idx, "count": 1, "reasons": [], "score": 0})
+                merged.append({**m, "why": x.get("why", "")})
+            merged += sorted(mine.values(), key=lambda x: -x["score"])[:max(0, 7 - len(merged))]
+            key_lines = merged
+            seg_of = {}
+            for l in lines:
+                for seg in l["segs"]:
+                    if seg.get("w"):
+                        seg_of.setdefault(seg["t"], seg["w"][0]["k"])
+            by_lemma = {w["lemma"]: w for w in words}
+            mine = {w["lemma"]: w for w in key_words}
+            merged = []
+            for x in ai.get("words", []):
+                lemma = seg_of.get(x["word"]) or next((k for t, k in seg_of.items() if x["word"] in t), None)
+                if lemma and lemma in by_lemma and lemma not in [m.get("lemma") for m in merged]:
+                    merged.append({**mine.pop(lemma, by_lemma[lemma]), "why": x.get("why", "")})
+                elif not lemma:
+                    merged.append({"word": x["word"], "why": x.get("why", "")})
+            merged += list(mine.values())[:max(0, 10 - len(merged))]
+            key_words = merged
+        key_lines.sort(key=lambda x: x["idx"])
+        return {"song": self.song_summary(s), "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
+                "lines": lines, "words": words, "key_lines": key_lines, "key_words": key_words,
+                "translation": label, "meaning": ai, "base": base,
+                "meaning_busy": id in self._meaning_busy, "ai": self._ai_available()}
+
+    def _ai_available(self):
+        if oe.installed():
+            return True
+        try:
+            return bool(self._llm(start=False).status().get("has_model"))
+        except Exception:
+            return False
+
+    def song_meaning(self, id):
+        """Asks the local AI what the song means (in the background; a "meaning" event says when it's done)."""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        if id in self._meaning_busy:
+            return True
+        self._meaning_busy.add(id)
+        base = bases.base_of(self.settings)
+
+        def work():
+            try:
+                lines = [l["text"] for l in self.store.lines(id)]
+                data = explain_song(self._llm(), lines, s.get("lang"), base, s.get("title") or "", s.get("artist") or "")
+                self.store.x("INSERT OR REPLACE INTO song_meaning VALUES(?,?,?,?)",
+                             (id, base, json.dumps(data, ensure_ascii=False), time.time()))
+                self.events.emit("meaning", id=id, done=True)
+            except TranslateError as e:
+                self.events.emit("meaning", id=id, error=str(e))
+            except Exception as e:
+                traceback.print_exc()
+                self.events.emit("meaning", id=id, error=str(e))
+            finally:
+                self._meaning_busy.discard(id)
+        threading.Thread(target=work, daemon=True).start()
+        return True
 
     def reanalyze(self, id):
         """Splits the lines into words again (with the current dictionaries) and picks the stand-out words again."""
@@ -1537,7 +1696,6 @@ class Api:
         result = self._run_whisper(sid, s, model, quiet=True, voice=voice if clean else None)
         if result.get("words"):
             self.store.save_transcript(sid, result["words"], model)
-        self._auto_sync(sid)
         self.events.emit("timing", id=sid)
         if clean:
             self._queue_align(sid, force=True)
@@ -1562,7 +1720,6 @@ class Api:
                     if l["start"] is None or l["start"] - 4 <= a["start"] <= max(l["end"] or 0, l["start"] + 8) + 2:
                         l["start"], l["end"] = a["start"], a["end"]
                 self.store.save_lines(sid, lines)
-            self._auto_sync(sid)
             self._queue_align(sid, force=True)
         finally:
             self.events.emit("reanalyze", id=sid, part="timing", done=True)
@@ -1579,7 +1736,6 @@ class Api:
                     self.tq.append((sid, "retime"))
                     self.tcond.notify_all()
         else:
-            self._auto_sync(sid)
             self.events.emit("timing", id=sid)
             self._queue_align(sid, force=True)
 
@@ -1738,42 +1894,6 @@ class Api:
                 i += len(cs)
             if i == len(t):
                 l["kt"], l["kx"], l["kt_fa"] = per, 1.0, True
-
-    def _auto_sync(self, sid):
-        """The karaoke fill lined up with the voice: the word timings compared with when the singer is heard
-        (the separated voice), and the shift that matches them best becomes the song's sync. Left alone if you set
-        the sync yourself, or if the match isn't clear."""
-        try:
-            import numpy as np
-            s = self.store.song(sid)
-            if not s or float(s.get("sync") or 0) != 0:
-                return
-            p = self.pitch(sid)
-            words = self.store.transcript(sid)
-            if not p or not words:
-                return
-            hop = p["hop"]
-            v = np.array([1.0 if f else 0.0 for f in p["frames"]])
-            w = np.zeros_like(v)
-            for x in words:
-                if x.get("s") is None or x.get("e") is None:
-                    continue
-                w[int(x["s"] / hop):int(x["e"] / hop) + 1] = 1.0
-            if v.sum() < 50 or w.sum() < 50:
-                return
-            v, w = v - v.mean(), w - w.mean()
-            R = int(1.5 / hop)
-            def corr(L):
-                a, b = (v[L:], w[:len(w) - L]) if L >= 0 else (v[:L], w[-L:])
-                n = min(len(a), len(b))
-                return float(np.dot(a[:n], b[:n]) / (np.sqrt(np.dot(a[:n], a[:n]) * np.dot(b[:n], b[:n])) + 1e-9))
-            scores = {L: corr(L) for L in range(-R, R + 1)}
-            best = max(scores, key=scores.get)
-            if abs(best * hop) >= 0.06 and scores[best] - scores[0] > 0.02 and scores[best] > 0.2:
-                self.store.save_song(sid, sync=round(best * hop, 2))
-                print(f"auto sync {sid}: {best * hop:+.2f} s ({scores[0]:.2f} -> {scores[best]:.2f})")
-        except Exception as e:
-            print("auto sync:", e)
 
     def _separate(self, sid, s, report=None):
         """Runs separate.py: the voice alone (16 kHz FLAC, for transcription) and the music without it (.m4a, for karaoke).

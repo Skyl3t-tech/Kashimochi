@@ -89,6 +89,9 @@ class Store:
             CREATE TABLE IF NOT EXISTS gloss_mt(lang TEXT, head TEXT, reading TEXT, base TEXT, glosses TEXT,
                                                 PRIMARY KEY(lang, head, reading, base));
             CREATE TABLE IF NOT EXISTS collections(name TEXT PRIMARY KEY, url TEXT, created REAL);
+            -- what a song means, explained by the local AI in the language learnt from (Review the song)
+            CREATE TABLE IF NOT EXISTS song_meaning(song_id TEXT, base TEXT, data TEXT, created REAL,
+                                                    PRIMARY KEY(song_id, base));
             -- lookups by deck, note and card: without them, large decks (thousands of words) are slow to count and delete
             CREATE INDEX IF NOT EXISTS notes_deck ON notes(deck_id);
             CREATE INDEX IF NOT EXISTS cards_note ON cards(note_id);
@@ -219,7 +222,7 @@ class Settings:
         "keep_sources": False,
         "deepl_key": "", "deepl_target": "EN-US", "deepl_auto": False, "tr_default": "deepl",
         "ms_key": "", "ms_region": "", "last_deck": {}, "song_video": True, "song_view": "video", "llm_url": "http://127.0.0.1:11434", "llm_model": "qwen3:8b",
-        "ui_lang": "en", "setup_done": False, "clean_vocals": False, "onscreen_lyrics": "standard", "sub_scale": 1.0, "sub_pos": "bottom", "sub_xy": [50, 82], "sub_bg": 0.62, "kara_fill": "#ffd84d", "kara_rest": "#ffffff", "lyrics_font": "default", "guide_vocal": 0.0, "section": "study", "mic_monitor": False, "mic_echo": 0.3, "mic_vol": 1.0, "mic_clean": True, "mic_device": "", "mic_channel": "both", "sing_pitch": True, "kara_queue": [], "mic_engine": "app", "mic_asio": False, "mic_dev_app": None, "mic_chans": [0], "music_vol": 1.0, "kara_sort": "added", "song_names": "both", "kara_font": "karaoke", "palette": "sakura", "accent_custom": "", "roundness": 1.2, "kara_style": "outline", "kara_outline": 1.0, "kara_shadow": 1.0, "sub_rt": 1.0, "sub_ro": 1.0, "sub_tr": 1.0, "sing_tr": False, "sing_lyrics": True, "video_dim": 0.0, "lang_speed": {}, "look_profiles": None, "look_study": None, "look_karaoke": None, "precise_timing": True, "natural_voice": False, "base_lang": "", "learn_langs": [], "kara_edge": "#1b2a6b", "next_offset": 1, "prac_mem": 0, "section_asked": False, "update_check": True,
+        "ui_lang": "en", "setup_done": False, "clean_vocals": False, "onscreen_lyrics": "standard", "sub_scale": 1.0, "sub_pos": "bottom", "sub_xy": [50, 82], "sub_bg": 0.62, "kara_fill": "#ffd84d", "kara_rest": "#ffffff", "lyrics_font": "default", "guide_vocal": 0.0, "section": "study", "mic_monitor": False, "mic_echo": 0.3, "mic_vol": 1.0, "mic_clean": True, "mic_device": "", "mic_channel": "both", "sing_pitch": True, "kara_queue": [], "mic_engine": "app", "mic_asio": False, "mic_dev_app": None, "mic_chans": [0], "music_vol": 1.0, "kara_sort": "added", "song_names": "both", "kara_font": "karaoke", "palette": "sakura", "accent_custom": "", "roundness": 1.2, "kara_style": "outline", "kara_outline": 1.0, "kara_shadow": 1.0, "sub_rt": 1.0, "sub_ro": 1.0, "sub_tr": 1.0, "sing_tr": False, "sing_lyrics": True, "video_dim": 0.0, "lang_speed": {}, "look_profiles": None, "look_study": None, "look_karaoke": None, "precise_timing": True, "natural_voice": False, "sync_reset": False, "base_lang": "", "learn_langs": [], "kara_edge": "#1b2a6b", "next_offset": 1, "prac_mem": 0, "section_asked": False, "update_check": True,
     }
 
     def __init__(self, path):

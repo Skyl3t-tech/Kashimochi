@@ -169,6 +169,58 @@ class LocalLLM:
         return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip().strip('"')
 
 
+def explain_song(llm, lines, source, target, title="", artist=""):
+    """The local AI's reading of a song for a learner, in the language learnt from:
+    {"summary": str, "lines": [{"n": line number, "why": str}], "words": [{"word": as written, "why": str}]}.
+    Lines and words that aren't in the lyrics are dropped."""
+    src, dst = LANG_NAMES.get(source, "the original language"), LANG_NAMES.get(target, "English")
+    system = (f"You help a language learner understand a song in {src}. Write in simple, natural {dst}, briefly. "
+              "Pick the 3 to 6 lines that carry the song's meaning (the hook, the key images or feelings) and the 4 to 8 "
+              "words that matter most to its meaning, written exactly as they appear in the lyrics. Don't invent lines or "
+              "words that aren't in the lyrics. Answer only with JSON: "
+              '{"summary": "2 or 3 sentences: what the song is about, and its feeling", '
+              '"lines": [{"n": 1, "why": "one short sentence: what it says and why it matters"}], '
+              '"words": [{"word": "...", "why": "one short sentence: what it means here"}]}')
+    text = "\n".join(f"{i + 1}: {l}" for i, l in enumerate(lines))
+    user = (f"Song: {title}" + (f" — {artist}" if artist else "") + "\n\nLyrics (numbered lines):\n" + text[:6000])
+    try:
+        res = _post(llm.url + "/api/chat", {
+            "model": llm.model, "stream": False, "format": "json", "think": False,
+            "options": {"temperature": 0.3, "num_ctx": 8192},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}, {}, timeout=900)
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        if "not found" in body:
+            raise TranslateError(f"The model {llm.model} isn't downloaded yet. Download it in Settings → Translations.")
+        raise TranslateError(f"Ollama answered with an error ({e.code}).")
+    except OSError:
+        raise TranslateError(NOT_RUNNING)
+    content = re.sub(r"<think>.*?</think>", "", (res.get("message") or {}).get("content", ""), flags=re.S)
+    m = re.search(r"\{.*\}", content, re.S)
+    try:
+        data = json.loads(m.group(0) if m else content)
+    except ValueError:
+        raise TranslateError("The local AI didn't answer in the expected form. Try again.")
+    if not isinstance(data, dict):
+        raise TranslateError("The local AI didn't answer in the expected form. Try again.")
+    whole = "\n".join(lines)
+    out = {"summary": str(data.get("summary") or "").strip(), "lines": [], "words": []}
+    for x in data.get("lines") or []:
+        try:
+            n = int(x.get("n")) - 1
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if 0 <= n < len(lines) and n not in [y["n"] for y in out["lines"]]:
+            out["lines"].append({"n": n, "why": str(x.get("why") or "").strip()})
+    for x in data.get("words") or []:
+        w = str((x or {}).get("word") or "").strip() if isinstance(x, dict) else ""
+        if w and w in whole and w not in [y["word"] for y in out["words"]]:
+            out["words"].append({"word": w, "why": str(x.get("why") or "").strip()})
+    if not out["summary"] and not out["lines"]:
+        raise TranslateError("The local AI didn't answer in the expected form. Try again.")
+    return out
+
+
 def parse_lines(content):
     content = re.sub(r"<think>.*?</think>", "", content or "", flags=re.S).strip()
     m = re.search(r"\{.*\}", content, re.S)

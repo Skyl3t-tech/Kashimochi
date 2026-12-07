@@ -4,6 +4,16 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 ## 1.7.1
 
+**Review the song** (new)
+- After singing (or from a song's ⋯ menu): what the song is about, the lines that carry it, and the words that matter most to it, ready to hear, look up and turn into cards.
+- The key lines and words are found from the song itself: its chorus, its title, its stand-out words. With the local AI set up, it also explains the song's meaning and why each line matters (in the language you learn from).
+
+**Fixed**
+- The karaoke sync no longer changes by itself: it stays at 0.0 s unless you move it (the automatic sync is removed, and songs it had shifted are back to 0.0 s).
+
+**Look**
+- A new icon for Practice (it looked like a player's repeat button).
+
 **Opening on Windows**
 - Opening Kashimochi again while it's already open brings its window forward instead of starting a second copy; a copy left running without a window is closed first.
 - If the last start didn't end normally, Kashimochi opens in safe display mode (without the graphics card), which fixes most windows that stay blank or close by themselves.

@@ -251,6 +251,7 @@ function pageVideo(data) {
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
   $('#lyrics-btn').onclick = () => lyricsSheet();
   $('#song-more').onclick = e => menu(e.currentTarget, [
+    ...(LANG_NAME[s.lang] ? [{ icon: 'eye', label: 'Review the song: meaning, key lines and words', run: () => go('sreview', { id }) }] : []),
     { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
     { icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) },
     ...(isSong && s.audio && s.status === 'ready' ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
