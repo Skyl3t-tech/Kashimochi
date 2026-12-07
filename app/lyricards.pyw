@@ -179,12 +179,17 @@ def main():
 
 
 def couldnt_open(why):
-    """The window couldn't open: say so on screen instead of quitting silently (a Mac shows nothing otherwise)."""
+    """The window couldn't open: say so on screen instead of quitting silently (otherwise nothing shows)."""
     msg = f"Kashimochi couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
     if sys.platform == "darwin":
         import subprocess
         q = msg.replace("\\", "\\\\").replace('"', '\\"')
         subprocess.run(["osascript", "-e", f'display alert "Kashimochi" message "{q}" as critical'], capture_output=True)
+    elif sys.platform == "win32":
+        import ctypes
+        if "webview2" in why.lower() or "edgechromium" in why.lower():
+            msg += "\n\nWindows' WebView2 Runtime seems missing: install it from Microsoft (go.microsoft.com/fwlink/p/?LinkId=2124703), then open Kashimochi again."
+        ctypes.windll.user32.MessageBoxW(None, msg, "Kashimochi", 0x10)
     else:
         print(msg)
 
