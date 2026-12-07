@@ -11,6 +11,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Microphone menu: Measure the delay (a click goes out of the speakers and the microphone times it coming back). The delays are written to the log too.
 
 **Fixed**
+- Popups and menus always open inside the window: Studio's Hear yourself panel opened upward and was cut off at the top. A popup without room above its button now opens below it, moves in from the sides, and scrolls if it's taller than the window.
 - Deleting a song, starting a song over or deleting a deck no longer stays half-done if Kashimochi closes or the PC turns off midway: it's finished the next time the app starts. Files Windows still holds are deleted at the next start (a song downloaded again under the same name is kept).
 - In dark mode, notices at the bottom of the window (like "Translating…") were white text on a light background.
 - Review the song: the "local AI is reading the song" note sat at the bottom of the window instead of in the page.
