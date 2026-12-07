@@ -2150,7 +2150,7 @@ class Api:
                 print("natural guide vocal:", e)
 
     def _guide_voice(self):
-        """True once the guide voice's models are here; downloads them the first time (about 1 GB)."""
+        """True once the guide voice's models are here; downloads them the first time (about 2 GB)."""
         import guidevoice
         if all((GUIDE_DIR / f).exists() for f in guidevoice.FILES):
             return True
