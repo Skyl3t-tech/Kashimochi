@@ -11,7 +11,6 @@ import mimetypes
 import os
 import queue
 import re
-import unicodedata
 import secrets
 import shutil
 import subprocess
@@ -20,6 +19,7 @@ import tempfile
 import threading
 import time
 import traceback
+import unicodedata
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -27,26 +27,26 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import bases
+import features
 import lang as languages
-import ollama_engine as oe
 import lyrics as lyr
 import media
+import ollama_engine as oe
 import scoring
-import bases
 import srs
 import video as vid
-from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
-from translators import LANG_NAMES, LocalLLM, Microsoft, TranslateError, explain_song
-from ankifiles import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
-from paths import (APP, AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, GPU_LIBS, KARAOKE_DIR, MEANINGS_DIR, MODELS,
-                   NO_WINDOW, PARTIAL, RESTORE, ROOT, TAKES_DIR, VOCALS_DIR, WEB, env, python)
-from version import VERSION
+from core.cards import tag_surface
+from core.timing import KEEP
+from deepl import DeepL, DeepLError, TARGETS as DEEPL_TARGETS
 from infra.errors import UserError
 from infra.events import Events
 from lyric_fonts import LYRIC_FONTS
-from core.timing import KEEP
-import features
+from paths import (APP, AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, GPU_LIBS, KARAOKE_DIR, MEANINGS_DIR,
+                   MODELS, NO_WINDOW, PARTIAL, RESTORE, ROOT, TAKES_DIR, VOCALS_DIR, WEB, env, python)
 from store import Settings, Store, pos_kind
+from translators import LANG_NAMES, LocalLLM, Microsoft, TranslateError, explain_song
+from version import VERSION
 
 languages.EXTRA_DIR = EXTRA_DICTS
 GITHUB_REPO = "Skyl3t-tech/Kashimochi"  # "owner/repo" once the project is on GitHub: the app then checks its releases for updates
@@ -186,12 +186,14 @@ class Api(*features.MIXINS):
                 self._auto_karaoke(r["id"])
         threading.Thread(target=resume_karaoke, daemon=True).start()
 
+    # ------------------------------------------------------------------ helpers
     def lang(self, code):
         if code not in languages.LANGUAGES:
             raise UserError("Pick the song's language first.")
         return languages.get(code, DICTS)
 
 
+    # ------------------------------------------------------------------ batches, playlists, tags
     def retry_song(self, id):
         self.stopped.discard(id)
         s = self.store.song(id)
@@ -294,6 +296,7 @@ class Api(*features.MIXINS):
         return scoring.pick(L, lines, self.store.vocab(s["lang"]), self.store.in_decks(s["lang"]), lvl,
                             int(self.settings.get("picks") or 12), bool(self.settings.get("include_names")))
 
+    # ------------------------------------------------------------------ review the song (after singing it)
     def _word_forms(self, s, lines, words):
         """Each word as it's written in its first line, with its kind (form, kind, how, parts)."""
         try:
@@ -540,6 +543,7 @@ class Api(*features.MIXINS):
         return True
 
 
+    # ------------------------------------------------------------------ jobs
     def _worker(self):
         while True:
             kind, sid, opts = self.jobs.get()
@@ -892,6 +896,7 @@ class Api(*features.MIXINS):
             self._queue_align(id)  # a song made into karaoke before precise timing existed
         return False
 
+    # ---------- precise lyric timing (forced alignment on the clean voice)
     def _queue_align(self, sid, force=False):
         """Precise timing for a song, in the background (one song at a time); the model downloads first if needed."""
         if not self.settings.get("precise_timing"):
@@ -1255,6 +1260,7 @@ class Api(*features.MIXINS):
         self._queue_keys(id, [semi] + near, first=True)
         return {"ready": False, "key": semi}
 
+    # ------------------------------------------------------------------ saving: the instrumental, a karaoke video
     def _export_folder(self):
         folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")
         folder.mkdir(parents=True, exist_ok=True)
@@ -1438,6 +1444,7 @@ class Api(*features.MIXINS):
         shutil.copyfile(f, out)
         return {"path": str(out)}
 
+    # ------------------------------------------------------------------ the app's own microphone (audio_engine)
     def _engine(self):
         if getattr(self, "_eng", None) is None:
             if self.settings.get("mic_asio") and os.name == "nt":
@@ -1489,6 +1496,7 @@ class Api(*features.MIXINS):
         finally:
             Path(got["path"]).unlink(missing_ok=True)
 
+    # ------------------------------------------------------------------ takes (your singing, recorded)
     def save_take(self, id, token=None, start=0.0, offset=0.0, duration=0.0, src_path=None):
         """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
         offset: how late the voice reached the recording (sound out + microphone in), cut from its start."""
@@ -1583,6 +1591,7 @@ class Api(*features.MIXINS):
             f.unlink(missing_ok=True)
         return True
 
+    # ------------------------------------------------------------------ studio: takes as layers over the music
     def _studio_music(self, id, s, key):
         if self._karaoke_ready(id, s):
             return KARAOKE_DIR / (f"{id}{self._key_tag(key)}.m4a" if key and self._key_ready(id, key) else f"{id}.m4a")
@@ -1734,6 +1743,7 @@ class Api(*features.MIXINS):
         (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         return {"path": str(out), "url": f"/media/takes/{out.name}"}
 
+    # ------------------------------------------------------------------ pitch: how well you sing the melody
     def pitch(self, id):
         """The singer's melody (from the separated voice), one MIDI note per 20 ms (x10, 0 = none). Made once."""
         voice = KARAOKE_DIR / f"{id}.voice.m4a"
@@ -1788,6 +1798,7 @@ class Api(*features.MIXINS):
         out["key"] = key
         return out
 
+    # ------------------------------------------------------------------ studio: grid, sections, outro, lyric timing
     def analyze_song(self, id, force=False):
         """The song's tempo, first beat and key (worked out once; the person can change them in the Studio)."""
         s = self.store.song(id)
@@ -2043,6 +2054,7 @@ class Api(*features.MIXINS):
             except Exception:
                 pass
 
+    # ------------------------------------------------------------------ other lyrics sources
     def _lrclib_names(self, s):
         """LRCLIB, with the song's native-script names first when it has them, then its names in the alphabet."""
         tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist"))]
@@ -2085,6 +2097,7 @@ class Api(*features.MIXINS):
                             ". Copy them from the page and paste them instead.")
         return {"text": text}
 
+    # ------------------------------------------------------------------ lyrics sites
     def lyric_sites(self):
         mine = self.settings.get("lyric_sites")
         return mine if isinstance(mine, list) else [dict(x) for x in lyr.DEFAULT_SITES]
@@ -2219,6 +2232,7 @@ class Api(*features.MIXINS):
         return {"path": str(path)}
 
 
+    # ---------- lyrics burnt into the video
     def _video_file(self, s):
         if s and s.get("video"):
             f = vid.VIDEOS / s["video"]
@@ -2448,332 +2462,12 @@ class Api(*features.MIXINS):
         return self.store.q("SELECT lemma, status, updated FROM vocab WHERE lang = ? AND status = ? ORDER BY updated DESC",
                             (lang, status))
 
-    def decks(self):
-        now = srs.iso(srs.now())
-        rows = self.store.q("SELECT * FROM decks ORDER BY name COLLATE NOCASE")
-        for d in rows:
-            d["kinds"] = json.loads(d["kinds"] or "[]")
-            if d["id"] in getattr(self, "deleting", {}):
-                d.update(deleting=self.deleting[d["id"]], notes=0, due=0, new=0)
-                continue
-            d["notes"] = self.store.one("SELECT COUNT(*) n FROM notes WHERE deck_id = ?", (d["id"],))["n"]
-            d["due"] = self.store.one("SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ? "
-                                      "AND c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps > 0 AND c.due <= ?", (d["id"], now))["n"]
-            d["new"] = self.store.one("SELECT COUNT(*) n FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ? "
-                                      "AND c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND c.reps = 0", (d["id"],))["n"]
-        return rows
-
-    def create_deck(self, name, lang, kinds=None):
-        name = (name or "").strip()
-        if not name:
-            raise UserError("Give the deck a name.")
-        if self.store.one("SELECT id FROM decks WHERE name = ? COLLATE NOCASE", (name,)):
-            raise UserError("There's already a deck with that name.")
-        did = self.store.x("INSERT INTO decks(name, lang, kinds, created) VALUES(?,?,?,?)",
-                           (name, lang, json.dumps(kinds or self.settings.get("kinds")), time.time()))
-        self.events.emit("decks")
-        return {"id": did}
-
-    def copy_decks_to_base(self, ids):
-        """Copies of these decks with the meanings in the language learnt from (Settings › Your languages): new decks
-        named "<deck> (<language>)", new cards (the progress starts again), and the original decks left as they are.
-        Runs in the background; "deck_copy" events tell how far it is."""
-        base = bases.base_of(self.settings)
-        decks = [d for d in (self.store.one("SELECT * FROM decks WHERE id = ?", (i,)) for i in ids or []) if d]
-        if not decks:
-            raise UserError("Choose one.")
-        if getattr(self, "_copying", False):
-            raise UserError("Wait until it's done, then try again.")
-        self._copying = True
-        name = bases.NATIVE[base]
-
-        def work():
-            try:
-                cols = [r["name"] for r in self.store.q("PRAGMA table_info(notes)") if r["name"] not in ("id", "anki_id", "anki_mod")]
-                total = sum(self.store.one("SELECT COUNT(*) n FROM notes WHERE deck_id = ?", (d["id"],))["n"] for d in decks)
-                done = 0
-                for d in decks:
-                    new = f"{d['name']} ({name})"
-                    k = 2
-                    while self.store.one("SELECT id FROM decks WHERE name = ? COLLATE NOCASE", (new,)):
-                        new, k = f"{d['name']} ({name} {k})", k + 1
-                    did = self.store.x("INSERT INTO decks(name, lang, kinds, created) VALUES(?,?,?,?)",
-                                       (new, d["lang"], d["kinds"], time.time()))
-                    kinds = json.loads(d["kinds"] or "null") or self.settings.get("kinds")
-                    L = self.lang(d["lang"]) if d["lang"] in languages.LANGUAGES else None
-                    for n in self.store.q("SELECT * FROM notes WHERE deck_id = ? ORDER BY created, id", (d["id"],)):
-                        row = dict(n)
-                        if L is not None and (row.get("kind") or "word") == "word":
-                            entries = self._in_base(d["lang"], row["lemma"], L.lookup(row["lemma"], 3, row.get("reading") or None))
-                            if entries and entries[0].get("src") in ("dict", "mt"):
-                                row["meaning"] = "; ".join(entries[0]["glosses"][:3])
-                        row.update(deck_id=did, created=time.time(), modified=time.time())
-                        nid = self.store.x(f"INSERT INTO notes({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
-                                           tuple(row.get(c) for c in cols))
-                        self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
-                        done += 1
-                        if done % 20 == 0:
-                            self.events.emit("deck_copy", progress=done / max(1, total), step=f"{done} / {total}")
-                self.events.emit("deck_copy", done=True)
-                self.events.emit("decks")
-            except Exception as e:
-                traceback.print_exc()
-                self.events.emit("deck_copy", error=str(e))
-            finally:
-                self._copying = False
-        threading.Thread(target=work, daemon=True).start()
-        return True
-
-    def update_deck(self, id, name=None, kinds=None):
-        if name is not None:
-            self.store.x("UPDATE decks SET name = ? WHERE id = ?", (name.strip(), id))
-        if kinds is not None:
-            self.store.x("UPDATE decks SET kinds = ? WHERE id = ?", (json.dumps(kinds), id))
-            for n in self.store.q("SELECT * FROM notes WHERE deck_id = ?", (id,)):
-                self._sync_cards(n, kinds)
-        self.events.emit("decks")
-        return True
-
-    def delete_deck(self, id):
-        """Deletes a deck in the background, a few hundred words at a time (the rest of the app keeps working
-        meanwhile), with "deck_delete" events for its progress. The deck shows as being deleted until it's gone."""
-        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
-        if not deck:
-            return True
-        if not hasattr(self, "deleting"):
-            self.deleting = {}
-        if id in self.deleting:
-            return True
-        self.deleting[id] = 0.0
-
-        def work():
-            try:
-                ids = [r["id"] for r in self.store.q("SELECT id FROM notes WHERE deck_id = ?", (id,))]
-                total = len(ids) or 1
-                for i in range(0, len(ids), 400):
-                    self.store.delete_notes(ids[i:i + 400])
-                    self.deleting[id] = min(1, (i + 400) / total)
-                    self.events.emit("deck_delete", id=id, progress=self.deleting[id])
-                    time.sleep(0.02)  # room for the rest of the app between two batches
-                self.store.delete_notes([r["id"] for r in self.store.q("SELECT id FROM notes WHERE deck_id = ?", (id,))])  # any added meanwhile
-                self.store.x("DELETE FROM decks WHERE id = ?", (id,))
-                self.events.emit("deck_delete", id=id, done=True, name=deck["name"])
-            except Exception as e:
-                traceback.print_exc()
-                self.events.emit("deck_delete", id=id, error=f"Couldn't delete the deck: {e}")
-            finally:
-                self.deleting.pop(id, None)
-                self.events.emit("decks")
-        threading.Thread(target=work, daemon=True).start()
-        return True
-
-    def deck_for(self, lang):
-        last = (self.settings.get("last_deck") or {}).get(lang)
-        if last and self.store.one("SELECT id FROM decks WHERE id = ?", (last,)):
-            return last
-        d = self.store.one("SELECT id FROM decks WHERE lang = ? ORDER BY id LIMIT 1", (lang,))
-        if d:
-            return d["id"]
-        name = {"ko": "Korean", "ja": "Japanese", "zh": "Chinese", "en": "English"}.get(lang, lang) + " lyrics"
-        return self.create_deck(name, lang)["id"]
-
-    def _sync_cards(self, note, kinds):
-        have = {c["kind"]: c for c in self.store.q("SELECT * FROM cards WHERE note_id = ?", (note["id"],))}
-        if note.get("kind") == "sentence":  # sentence notes: read the line, and (from videos) a scene to listen to
-            kinds = ["sentence"] + (["scene"] if note.get("image") and note.get("audio") else [])
-        else:
-            kinds = [k for k in kinds if k not in ("sentence", "scene")]
-        for k in kinds:
-            if k == "listening" and not note.get("audio"):
-                continue
-            if k == "cloze" and not note.get("example"):
-                continue
-            if k not in have:
-                js, due, state = srs.new_card()
-                self.store.x("INSERT INTO cards(note_id, kind, fsrs, due, state, created) VALUES(?,?,?,?,?,?)",
-                             (note["id"], k, js, due, state, time.time()))
-            elif have[k]["suspended"] == 2:  # turned off earlier, now back on
-                self.store.x("UPDATE cards SET suspended = 0 WHERE id = ?", (have[k]["id"],))
-        for k, c in have.items():
-            if k not in kinds and c["suspended"] == 0:
-                self.store.x("UPDATE cards SET suspended = 2 WHERE id = ?", (c["id"],))
-
-    def add_cards(self, song_id, items, deck_id=None):
-        s = self.store.song(song_id)
-        L = self.lang(s["lang"])
-        deck_id = deck_id or self.deck_for(s["lang"])
-        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (deck_id,))
-        # the deck used last becomes the default next time (per language)
-        self.settings.update({"last_deck": {**(self.settings.get("last_deck") or {}), s["lang"]: deck_id}})
-        kinds = json.loads(deck["kinds"] or "[]") or self.settings.get("kinds")
-        lines = {l["idx"]: l for l in self.store.lines(song_id)}
-        _, _, trs = self._line_translations(s, list(lines.values()))
-        for l, t in zip(lines.values(), trs):
-            l["tr"] = t
-        added, skipped = 0, 0
-        for it in items:
-            if it.get("sentence"):
-                line = lines.get(it.get("line_idx"))
-                if not line:
-                    continue
-                if self.store.one("SELECT id FROM notes WHERE deck_id = ? AND kind = 'sentence' AND song_id = ? AND line_idx = ?",
-                                  (deck_id, song_id, line["idx"])):
-                    skipped += 1
-                    continue
-                clip = ""
-                if line.get("start") is not None and s.get("audio"):
-                    try:
-                        clip = media.cut_clip(AUDIO / s["audio"], line["start"], line["end"], f"{song_id}-{line['idx']}.mp3")
-                    except Exception:
-                        clip = ""
-                image = self.line_frame(song_id, line["idx"])
-                nid = self.store.x(
-                    "INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, song_id, line_idx, "
-                    "audio, tags, created, modified, kind, image, translation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (deck_id, s["lang"], line["text"], L.romanize(line["text"]), it.get("meaning") or line.get("tr", ""),
-                     "sentence", line["text"], L.romanize(line["text"]), song_id, line["idx"], clip, "", time.time(),
-                     time.time(), "sentence", image, line.get("tr", "")))
-                self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
-                added += 1
-                continue
-            lemma = it["lemma"]
-            if self.store.one("SELECT id FROM notes WHERE deck_id = ? AND lemma = ?", (deck_id, lemma)):
-                skipped += 1
-                continue
-            entries = self._in_base(s["lang"], lemma, L.lookup(lemma, 3, it.get("hint") or None))
-            meaning = it.get("meaning") or ("; ".join(entries[0]["glosses"][:3]) if entries else "")
-            reading = it.get("reading") if it.get("reading") is not None else L.word_reading(lemma, entries[0] if entries else None, it.get("hint"))
-            line = lines.get(it.get("line_idx"))
-            if line is None:
-                line = next((l for l in lines.values() if any(w["k"] == lemma for sg in l["segs"] for w in sg.get("w", []))), None)
-            surface = it.get("surface") or ""
-            if line and not surface:
-                surface = next((sg["t"] for sg in line["segs"] for w in sg.get("w", []) if w["k"] == lemma), lemma)
-            clip = ""
-            if line and line.get("start") is not None and s.get("audio"):
-                try:
-                    clip = media.cut_clip(AUDIO / s["audio"], line["start"], line["end"], f"{song_id}-{line['idx']}.mp3")
-                except Exception:
-                    clip = ""
-            form, fpos, how, parts = (L.word_forms(line["text"]).get(lemma) if line else None) or (surface or lemma, "", "", "")
-            pos = pos_kind(it.get("pos") or fpos or (entries[0]["pos"] if entries else ""))
-            image = self.line_frame(song_id, line["idx"]) if line and s.get("video") else ""
-            nid = self.store.x(
-                "INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, song_id, line_idx, "
-                "audio, tags, created, modified, kind, image, translation, form, form_how, form_parts, fmt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,2)",
-                (deck_id, s["lang"], lemma, reading, meaning, pos, line["text"] if line else "",
-                 L.romanize(line["text"]) if line else "", song_id, line["idx"] if line else None, clip,
-                 surface_tag(surface), time.time(), time.time(), "word", image, line.get("tr", "") if line else "", form, how, parts))
-            self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
-            added += 1
-        self.events.emit("decks")
-        self.events.emit("vocab", lang=s["lang"])
-        return {"added": added, "skipped": skipped, "deck_id": deck_id}
-
-    def deck_notes(self, id):
-        rows = self.store.q("SELECT n.*, s.title song_title, s.artist song_artist FROM notes n "
-                            "LEFT JOIN songs s ON s.id = n.song_id WHERE n.deck_id = ? ORDER BY n.created DESC", (id,))
-        for n in rows:
-            cards = self.store.q("SELECT id, kind, due, reps, suspended, fsrs FROM cards WHERE note_id = ?", (n["id"],))
-            for c in cards:
-                c["stability"] = round(srs.stability(c.pop("fsrs")), 1)
-            n["cards"] = cards
-            n["surface"] = tag_surface(n.get("tags"))
-        return rows
-
-    def update_note(self, id, **fields):
-        allowed = {k: v for k, v in fields.items() if k in ("lemma", "reading", "meaning", "pos", "example", "example_reading")}
-        if allowed:
-            cols = ", ".join(f"{k} = ?" for k in allowed)
-            self.store.x(f"UPDATE notes SET {cols}, modified = ? WHERE id = ?", (*allowed.values(), time.time(), id))
-        if "deck_id" in fields:
-            self.store.x("UPDATE notes SET deck_id = ?, modified = ? WHERE id = ?", (fields["deck_id"], time.time(), id))
-        self.events.emit("decks")
-        return self.store.one("SELECT * FROM notes WHERE id = ?", (id,))
-
-    def delete_notes(self, ids):
-        for i in ids:
-            self.store.x("DELETE FROM cards WHERE note_id = ?", (i,))
-            self.store.x("DELETE FROM notes WHERE id = ?", (i,))
-        self.events.emit("decks")
-        return True
-
-    def suspend_cards(self, ids, on=True):
-        for i in ids:
-            self.store.x("UPDATE cards SET suspended = ? WHERE id = ?", (1 if on else 0, i))
-        self.events.emit("decks")
-        return True
-
-    def reset_cards(self, note_ids):
-        for nid in note_ids:
-            for c in self.store.q("SELECT id FROM cards WHERE note_id = ?", (nid,)):
-                js, due, state = srs.new_card()
-                self.store.x("UPDATE cards SET fsrs = ?, due = ?, state = ?, reps = 0, first_review = NULL WHERE id = ?",
-                             (js, due, state, c["id"]))
-        self.events.emit("decks")
-        return True
-
+    # ------------------------------------------------------------------ review
     def _new_today(self):
         start = srs.iso(srs.today_start_utc())
         return self.store.one("SELECT COUNT(*) n FROM cards WHERE first_review >= ?", (start,))["n"]
 
-    def word_form(self, song_id, line_idx, lemma):
-        """How a word appears in a line (for the Add cards window): its form there, part of speech, and how."""
-        s = self.store.song(song_id)
-        line = self.store.one("SELECT text FROM lines WHERE song_id = ? AND idx = ?", (song_id, line_idx)) if line_idx is not None else None
-        if not s or not line:
-            return {"form": lemma, "pos": "", "how": "", "parts": ""}
-        form, pos, how, parts = self.lang(s["lang"]).word_forms(line["text"]).get(lemma) or (lemma, "", "", "")
-        return {"form": form, "pos": pos, "how": how, "parts": parts}
-
-    def format_status(self):
-        old = self.store.one("SELECT COUNT(*) n FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
-                             "AND lang IN ('ko', 'ja')")["n"]
-        pending = self.store.one("SELECT COUNT(*) n FROM notes WHERE fmt_pending = 1")["n"]
-        return {"old": old, "pending": pending}
-
-    def _form_for(self, n):
-        try:
-            got = self.lang(n["lang"]).word_forms(n["example"]).get(n["lemma"])
-        except Exception:
-            got = None
-        if got:
-            return got
-        surf = tag_surface(n.get("tags")) or n["lemma"]
-        return (surf, "", "", "")
-
-    def format_preview(self, limit=4):
-        """A few older cards as they are, and as they'd look in the new format."""
-        rows = self.store.q("SELECT * FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
-                            "AND lang IN ('ko', 'ja') ORDER BY created DESC LIMIT ?", (limit,))
-        out = []
-        for n in rows:
-            form, pos, how, parts = self._form_for(n)
-            out.append({"lang": n["lang"], "lemma": n["lemma"], "meaning": n["meaning"], "form": form, "pos": pos or pos_kind(n["pos"]), "how": how, "parts": parts})
-        return out
-
-    def format_update(self):
-        """Older Korean and Japanese cards -> the new format. Kept as 'pending' until format_keep or format_revert."""
-        rows = self.store.q("SELECT * FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
-                            "AND lang IN ('ko', 'ja')")
-        for n in rows:
-            form, pos, how, parts = self._form_for(n)
-            # the kind of word as used in the line, else the dictionary's, made plain; the old one is kept for Revert
-            self.store.x("UPDATE notes SET form = ?, form_how = ?, form_parts = ?, fmt = 2, fmt_pending = 1, pos_old = pos, pos = ?, pos_auto = 1 WHERE id = ?",
-                         (form, how, parts, pos or pos_kind(n["pos"]), n["id"]))
-        self.events.emit("decks")
-        return {"updated": len(rows)}
-
-    def format_keep(self):
-        self.store.x("UPDATE notes SET fmt_pending = NULL, pos_auto = NULL, pos_old = NULL WHERE fmt_pending = 1")
-        return True
-
-    def format_revert(self):
-        self.store.x("UPDATE notes SET pos = COALESCE(pos_old, '') WHERE fmt_pending = 1 AND pos_auto = 1")
-        self.store.x("UPDATE notes SET fmt = 1, fmt_pending = NULL, pos_auto = NULL, pos_old = NULL WHERE fmt_pending = 1")
-        self.events.emit("decks")
-        return True
-
+    # ------------------------------------------------------------------ the card format: word as in the lyrics + dictionary form + type
     def _review_where(self, deck_id=None, group=None, lang=None):
         where, args = ("AND n.deck_id = ?", [deck_id]) if deck_id else ("", [])
         if lang:
@@ -2910,6 +2604,7 @@ class Api(*features.MIXINS):
     def card_state(self, card_id):
         return self.store.one("SELECT fsrs, due, state, reps, first_review FROM cards WHERE id = ?", (card_id,))
 
+    # ------------------------------------------------------------------ stats
     def summary(self):
         counts = self.queue_counts()
         return {**counts, "songs": self.store.one("SELECT COUNT(*) n FROM songs")["n"],
@@ -2996,250 +2691,7 @@ class Api(*features.MIXINS):
             out.append({"day": a.astimezone().date().isoformat(), "due": n})
         return out
 
-    def export_deck(self, id, folder="", with_progress=True):
-        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
-        notes = self.deck_notes(id)
-        for n in notes:
-            n["song"] = " — ".join(x for x in (n.get("song_title"), n.get("song_artist")) if x)
-        folder = Path(folder or self.settings.get("export_folder") or Path.home() / "Downloads")
-        folder.mkdir(parents=True, exist_ok=True)
-        safe = re.sub(r'[<>:"/\\|?*]', "_", deck["name"])
-        path = folder / f"{safe}.apkg"
-        kinds = json.loads(deck["kinds"] or "[]")
-        progress = {(str(c["note_id"]), c["kind"]): c for c in self.store.q(
-            "SELECT c.note_id, c.kind, c.fsrs, c.reps, c.suspended FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ?", (id,))}
-        export_apkg(deck["name"], id, notes, path, CLIPS,
-                    lambda n: [c["kind"] for c in n["cards"] if c["suspended"] != 2] or kinds, vid.FRAMES,
-                    progress=progress if with_progress else None)
-        return {"path": str(path), "count": len(notes)}
-
-    def import_preview(self, token):
-        up = self.uploads.get(token)
-        if not up:
-            raise UserError("The file is gone. Pick it again.")
-        try:
-            data = read_apkg(up["path"], CLIPS)
-        except ValueError as e:
-            raise UserError(str(e))
-        except Exception as e:
-            raise UserError(f"Couldn't read this deck ({e}).")
-        up["data"] = data
-        models = []
-        for mid, m in data["models"].items():
-            notes = [n for n in data["notes"] if n["mid"] == mid]
-            if not notes:
-                continue
-            models.append({"id": mid, "name": m["name"], "fields": m["fields"], "count": len(notes),
-                           "sample": [[strip_html(f)[:80] for f in n["fields"]] for n in notes[:3]],
-                           "mapping": guess_mapping(m["fields"])})
-        text = " ".join(" ".join(n["fields"]) for n in data["notes"][:200])
-        return {"name": up["name"], "models": models, "lang": languages.detect(text)}
-
-    def import_commit(self, token, model_id, mapping, lang, deck_id=None, deck_name="", mark_known=False):
-        up = self.uploads.get(token)
-        if not up or "data" not in up:
-            raise UserError("The file is gone. Pick it again.")
-        if not deck_id:
-            deck_id = self.create_deck(deck_name or Path(up["name"]).stem, lang)["id"]
-        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (deck_id,))
-        kinds = json.loads(deck["kinds"] or "[]")
-        media_map = up["data"]["media"]
-
-        def field(n, role):
-            i = mapping.get(role)
-            return strip_html(n["fields"][int(i)]) if i not in (None, "", -1) and int(i) < len(n["fields"]) else ""
-
-        added, lemmas = 0, []
-        for n in up["data"]["notes"]:
-            if n["mid"] != str(model_id):
-                continue
-            word = field(n, "word")
-            if not word or self.store.one("SELECT id FROM notes WHERE deck_id = ? AND lemma = ?", (deck_id, word)):
-                continue
-            audio = ""
-            for f in n["fields"]:
-                snd = sound_of(f)
-                if snd and snd in media_map:
-                    audio = media_map[snd]
-                    break
-            nid = self.store.x("INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, "
-                               "audio, tags, created, modified) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                               (deck_id, lang, word, field(n, "reading"), field(n, "meaning"), "", field(n, "example"), "",
-                                audio, n["tags"], time.time(), time.time()))
-            self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
-            lemmas.append(word)
-            added += 1
-        if mark_known and lemmas:
-            self.store.set_vocab(lang, lemmas, "known")
-        self.events.emit("decks")
-        return {"added": added, "deck_id": deck_id}
-
-    def anki(self):
-        return AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
-
-    def anki_status(self):
-        try:
-            v = self.anki()("version", _timeout=3)
-            return {"ok": True, "version": v, "decks": self.anki()("deckNames")}
-        except Exception as e:
-            return {"ok": False, "error": str(e)}
-
-    def anki_sync(self, id):
-        """Sends new and changed words to Anki, brings back meanings edited in Anki, and marks words
-        Anki already knows well (interval of N days or more) as known here."""
-        a = self.anki()
-        deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
-        try:
-            a.ensure_model()
-            target = deck.get("anki_deck") or anki_deck_name(deck["name"])
-            if target.startswith("Lyricards::"):
-                target = self._anki_rename_deck(a, target, "Kashimochi::" + target[len("Lyricards::"):])
-            a("createDeck", deck=target)
-            self.store.x("UPDATE decks SET anki_deck = ? WHERE id = ?", (target, id))
-            notes = self.deck_notes(id)
-            sent = updated = pulled = 0
-            # Anki side first: edits made there win when our copy didn't change since the last sync
-            linked = [n for n in notes if n.get("anki_id")]
-            info = {i["noteId"]: i for i in (a("notesInfo", notes=[n["anki_id"] for n in linked]) if linked else []) if i}
-            for n in linked:
-                i = info.get(n["anki_id"])
-                if not i:
-                    self.store.x("UPDATE notes SET anki_id = NULL WHERE id = ?", (n["id"],))
-                    n["anki_id"] = None
-                    continue
-                f = {k: v["value"] for k, v in i["fields"].items()}
-                anki_mod = i.get("mod", 0)
-                if n["modified"] <= (n["anki_mod"] or 0) and anki_mod > (n["anki_mod"] or 0):
-                    self.store.x("UPDATE notes SET meaning = ?, reading = ?, anki_mod = ?, modified = ? WHERE id = ?",
-                                 (strip_html(f.get("Meaning", n["meaning"])), strip_html(f.get("Reading", n["reading"])),
-                                  anki_mod, anki_mod, n["id"]))
-                    pulled += 1
-                elif n["modified"] > (n["anki_mod"] or 0):
-                    audio = a.store_media(CLIPS / n["audio"]) if n.get("audio") and (CLIPS / n["audio"]).exists() else ""
-                    image = a.store_media(vid.FRAMES / n["image"]) if n.get("image") and (vid.FRAMES / n["image"]).exists() else ""
-                    a("updateNoteFields", note={"id": n["anki_id"], "fields": note_fields(
-                        n, [c["kind"] for c in n["cards"] if c["suspended"] != 2], audio, song_label(n), image)})
-                    self.store.x("UPDATE notes SET anki_mod = ? WHERE id = ?", (time.time() + 1, n["id"]))
-                    updated += 1
-            for n in notes:
-                if n.get("anki_id"):
-                    continue
-                audio = a.store_media(CLIPS / n["audio"]) if n.get("audio") and (CLIPS / n["audio"]).exists() else ""
-                image = a.store_media(vid.FRAMES / n["image"]) if n.get("image") and (vid.FRAMES / n["image"]).exists() else ""
-                fields = note_fields(n, [c["kind"] for c in n["cards"] if c["suspended"] != 2], audio, song_label(n), image)
-                try:
-                    nid = a("addNote", note={"deckName": target, "modelName": a.model, "fields": fields,
-                                             "tags": ["kashimochi"] + (n.get("tags") or "").split(),
-                                             "options": {"allowDuplicate": False}})
-                except RuntimeError as e:
-                    if "duplicate" not in str(e).lower():
-                        raise
-                    found = a("findNotes", query=f'"deck:{target}" "LyricardsId:{n["id"]}"')
-                    nid = found[0] if found else None
-                if nid:
-                    self.store.x("UPDATE notes SET anki_id = ?, anki_mod = ? WHERE id = ?", (nid, time.time() + 1, n["id"]))
-                    sent += 1
-            known = self._anki_known(a, f'"deck:{target}"', deck["lang"], field="Word")
-            return {"sent": sent, "updated": updated, "pulled": pulled, "known": known, "deck": target}
-        except (ConnectionError, RuntimeError) as e:
-            raise UserError(str(e))
-
-    def _anki_rename_deck(self, a, old, new):
-        """A deck synced under the former name (Lyricards::…) moved to Kashimochi::…, with its cards and their
-        reviews; the old deck (and the Lyricards parent, once empty) removed. On any trouble, the old one stays used."""
-        try:
-            a("createDeck", deck=new)
-            cids = a("findCards", query=f'"deck:{old}" -"deck:{old}::*"')
-            if cids:
-                a("changeDeck", cards=cids, deck=new)
-                nids = list({c["note"] for c in a("cardsInfo", cards=cids)})
-                try:
-                    a("replaceTags", notes=nids, tag_to_replace="lyricards", replace_with_tag="kashimochi")
-                except RuntimeError:
-                    pass
-            names = a("deckNames")
-            if not a("findCards", query=f'"deck:{old}"') and not any(d.startswith(old + "::") for d in names):
-                a("deleteDecks", decks=[old], cardsToo=True)
-            names = a("deckNames")
-            if "Lyricards" in names and not any(d.startswith("Lyricards::") for d in names) and not a("findCards", query='"deck:Lyricards"'):
-                a("deleteDecks", decks=["Lyricards"], cardsToo=True)
-            return new
-        except RuntimeError as e:
-            print("anki: couldn't move the deck to its new name:", e)
-            return old
-
-    def _anki_known(self, a, query, lang, field):
-        days = int(self.settings.get("anki_known_days") or 21)
-        cids = a("findCards", query=f"{query} prop:ivl>={days}")
-        if not cids:
-            return 0
-        nids = list({c["note"] for c in a("cardsInfo", cards=cids)})
-        words = []
-        for i in a("notesInfo", notes=nids):
-            f = i.get("fields", {})
-            name = field if field in f else (list(f)[0] if f else None)
-            if name:
-                words.append(strip_html(f[name]["value"]))
-        words = [w for w in words if w]
-        self.store.set_vocab(lang, words, "known")
-        return len(words)
-
-    def anki_deck_fields(self, deck):
-        a = self.anki()
-        try:
-            nids = a("findNotes", query=f'"deck:{deck}"')
-            if not nids:
-                return {"count": 0, "models": []}
-            infos = a("notesInfo", notes=nids[:2000])
-        except (ConnectionError, RuntimeError) as e:
-            raise UserError(str(e))
-        models = {}
-        for i in infos:
-            m = models.setdefault(i["modelName"], {"name": i["modelName"], "fields": list(i["fields"]), "count": 0, "sample": []})
-            m["count"] += 1
-            if len(m["sample"]) < 3:
-                m["sample"].append([strip_html(i["fields"][f]["value"])[:80] for f in m["fields"]])
-        for m in models.values():
-            m["mapping"] = guess_mapping(m["fields"])
-            m["id"] = m["name"]
-        text = " ".join(strip_html(v["value"]) for i in infos[:100] for v in i["fields"].values())
-        return {"count": len(nids), "models": list(models.values()), "lang": languages.detect(text)}
-
-    def anki_import(self, deck, model, mapping, lang, mode="known", target_deck_id=None):
-        """mode 'known': only mark the words as known here. mode 'cards': also copy them into a deck."""
-        a = self.anki()
-        try:
-            nids = a("findNotes", query=f'"deck:{deck}" "note:{model}"')
-            infos = a("notesInfo", notes=nids)
-        except (ConnectionError, RuntimeError) as e:
-            raise UserError(str(e))
-        names = None
-        words, added = [], 0
-        if mode == "cards" and not target_deck_id:
-            target_deck_id = self.create_deck(deck.split("::")[-1], lang)["id"]
-        kinds = json.loads((self.store.one("SELECT kinds FROM decks WHERE id = ?", (target_deck_id,)) or {"kinds": "[]"})["kinds"] or "[]")
-        for i in infos:
-            names = names or list(i["fields"])
-
-            def get(role):
-                idx = mapping.get(role)
-                return strip_html(i["fields"][names[int(idx)]]["value"]) if idx not in (None, "", -1) and int(idx) < len(names) else ""
-            w = get("word")
-            if not w:
-                continue
-            words.append(w)
-            if mode == "cards" and not self.store.one("SELECT id FROM notes WHERE deck_id = ? AND lemma = ?", (target_deck_id, w)):
-                nid = self.store.x("INSERT INTO notes(deck_id, lang, lemma, reading, meaning, example, created, modified) "
-                                   "VALUES(?,?,?,?,?,?,?,?)", (target_deck_id, lang, w, get("reading"), get("meaning"),
-                                                              get("example"), time.time(), time.time()))
-                self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
-                added += 1
-        if mode == "known":
-            self.store.set_vocab(lang, words, "known")
-        self.events.emit("decks")
-        self.events.emit("vocab", lang=lang)
-        return {"words": len(words), "added": added}
-
+    # ------------------------------------------------------------------ extra dictionaries
     def dict_download(self, lang):
         """Downloads the Wiktionary dictionary for a language (kaikki-to-yomitan) and builds it."""
         import yomitan
@@ -3293,6 +2745,7 @@ class Api(*features.MIXINS):
         p.unlink(missing_ok=True)
         return True
 
+    # ------------------------------------------------------------------ video clips
     def _source(self, sid):
         r = self.store.one("SELECT * FROM sources WHERE id = ?", (sid,))
         if not r:
@@ -3853,6 +3306,7 @@ class Api(*features.MIXINS):
         except UserError:
             traceback.print_exc()
 
+    # ------------------------------------------------------------------ graphics card
     def gpu_status(self):
         ready = any(GPU_LIBS.glob("nvidia/cublas/bin/*.dll")) and any(GPU_LIBS.glob("nvidia/cudnn/bin/*.dll"))
         vocals = ready and (GPU_LIBS / "ort" / "onnxruntime").exists() and any(GPU_LIBS.glob("nvidia/cufft/bin/*.dll"))
@@ -3893,6 +3347,7 @@ class Api(*features.MIXINS):
         finally:
             self._gpu_busy = False
 
+    # ------------------------------------------------------------------ first run, updates, problem reports
     def _first_run(self):
         """Choices made in the installer (app language, speech model) arrive in data/install.json."""
         f = DATA / "install.json"
@@ -4145,6 +3600,7 @@ class Api(*features.MIXINS):
             f(bool(on))
         return True
 
+    # ------------------------------------------------------------------ misc
     def models_on_disk(self):
         out = []
         for d in MODELS.glob("*"):
@@ -4182,21 +3638,6 @@ def eta_words(sec):
         return "less than a minute"
     m = round(sec / 60)
     return f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d} min"
-
-
-def surface_tag(surface):
-    return f"surface:{surface}" if surface else ""
-
-
-def tag_surface(tags):
-    for t in (tags or "").split():
-        if t.startswith("surface:"):
-            return t[8:]
-    return ""
-
-
-def song_label(n):
-    return " — ".join(x for x in (n.get("song_title"), n.get("song_artist")) if x)
 
 
 # ====================================================================== HTTP
