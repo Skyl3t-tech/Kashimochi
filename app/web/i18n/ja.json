@@ -1425,5 +1425,8 @@
  "From 70% speed, 10% faster each time round, up to normal speed.": "速度 70% から始めて、1回ごとに 10% ずつ速くし、通常の速さまで上げます。",
  "singer": "歌手",
  "Loop from A to B: press for A, again for B, again to stop": "A から B までくり返す：1回目で A、2回目で B、3回目で止める",
- "Play a little further, then press again for B.": "もう少し進めてから、もう一度押して B を決めてください。"
+ "Play a little further, then press again for B.": "もう少し進めてから、もう一度押して B を決めてください。",
+ "Pick a song below: the practice tools are on its singing screen.": "下から曲を選んでください。練習ツールはその曲の歌唱画面にあります。",
+ "A–B loop": "A–B リピート",
+ "Any part you choose, again and again: press for A, again for B.": "好きな部分を何度でも：1回押して A、もう一度押して B。"
 }
