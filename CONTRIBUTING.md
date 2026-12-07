@@ -34,4 +34,17 @@ Lyrics sites are only searched when the user asks, and users can add their own i
 - `app/transcribe.py`: transcription in its own process
 - `build/`: dictionary builders, installer scripts
 
-Keep changes focused, and describe in the pull request how you tested them.
+How it all fits together, and the restructuring under way: `docs/ARCHITECTURE.md`. Why things are the way they are: `docs/decisions/`.
+
+### Rules (checked by `build/checks/run.sh` on every push)
+
+- `settings.get("key")` takes the key only; defaults live in `Settings.DEFAULTS` (`app/store.py`).
+- No file over 600 lines. The files already over it may only shrink: put new code in a new module.
+- No new direct file deletes, moves or renames (`os.remove`, `Path.unlink`, `shutil.rmtree`…): Windows may still hold the file and the operation stops half-way. Use `Api._remove_files` for now; a shared helper comes with the restructuring. A line that really needs one ends with a comment saying `check: allow` and why.
+- No new colours written in the CSS or set from JavaScript: use the palette variables (`var(--accent)`, `var(--text-2)`…).
+- After removing code, run `python build/checks/ratchet.py --update` to lock in the lower numbers.
+
+### Every change
+
+- Add a line under **Unreleased** in `CHANGELOG.md` (or under **Internal** if users won't notice it).
+- Keep changes focused, and describe in the pull request how you tested them.
