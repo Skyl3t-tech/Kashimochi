@@ -1,0 +1,282 @@
+// Karaoke: practice, and the microphone. Part of the window's scripts (index.html loads them in order; they share one global scope).
+// ---------------------------------------------------------------- practice
+// Loop a part (a Studio section, a few lines, the current line), or "listen, then sing" line by line: each line
+// plays with the singer, then again without. The words can be hidden bit by bit to learn them by heart; a word
+// shows as it's sung. With the pitch lane on, each pass of a loop gets a score.
+const MEM_LEVELS = [['All the words', 0], ['Hints', 1], ['Gaps', 2], ['From memory', 3]];
+function pracParts() {
+  const s = S.song.song, end = s.outro ?? (player().duration || s.duration || 0);
+  const lines = S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
+  let secs = []; try { secs = JSON.parse(s.sections || '[]'); } catch (e) { }
+  const parts = [];
+  if (secs.length) secs.forEach((x, i) => parts.push({ label: x.name || tr('Section'), from: x.t, to: secs[i + 1]?.t ?? end }));
+  else for (let i = 0; i < lines.length; i += 4) {
+    const grp = lines.slice(i, i + 4);
+    parts.push({ label: grp.length > 1 ? tr('Lines {a}–{b}').replace('{a}', i + 1).replace('{b}', i + grp.length) : tr('Line {a}').replace('{a}', i + 1), from: grp[0].start, to: lines[i + 4]?.start ?? Math.max(...grp.map(l => l.end ?? l.start)) + 1 });
+  }
+  return parts.filter(x => x.to > x.from + 0.5);
+}
+function pracLineNow() {
+  const t = player().currentTime - (S.song.song.sync || 0);
+  const lines = S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
+  const l = [...lines].reverse().find(x => x.start <= t + 0.2) || lines[0];
+  return l ? { label: tr('This line'), from: l.start, to: (l.end ?? l.start + 3) + 0.4 } : null;
+}
+function pracPop() {
+  const old = $('.prac-pop'); if (old) { old.remove(); return; }
+  $$('.vlook-pop').forEach(x => x.remove());
+  const pr = S.prac || {}, parts = pracParts(), mem = S.boot.settings.prac_mem ?? 0, mode = pr.mode || 'loop';
+  const pop = document.createElement('div'); pop.className = 'vlook-pop prac-pop';
+  pop.innerHTML = `<div class="t">${tr('Practise a part')}</div>
+    <div class="prac-parts">${parts.map((x, i) => `<button class="chip ${pr.on && Math.abs(pr.from - x.from) < 0.05 ? 'on' : ''}" data-i="${i}">${esc(x.label)} <span class="faint mono">${fmtTime(x.from)}</span></button>`).join('')}
+      <button class="chip" data-line>${tr('This line')}</button></div>
+    ${parts.length ? '' : `<div class="faint" style="margin-top:4px">${tr('Mark sections in the Studio to practise them by name.')}</div>`}
+    <div class="t" style="margin-top:14px">${tr('How')}</div>
+    <div class="seg prac-mode"><button data-m="loop" class="${mode === 'loop' ? 'on' : ''}">${tr('Loop')}</button><button data-m="echo" class="${mode === 'echo' ? 'on' : ''}">${tr('Listen, then sing')}</button></div>
+    <div class="faint" style="margin-top:4px" id="pp-mdesc"></div>
+    <label class="row rp-row" style="padding:8px 2px"><span style="flex:1">${tr('Guide vocal while practising')}</span><label class="switch"><input type="checkbox" id="pp-guide" ${pr.guide ?? true ? 'checked' : ''}><span></span></label></label>
+    <div class="t" style="margin-top:6px">${tr('The words')}</div>
+    <div class="seg prac-mem">${MEM_LEVELS.map(([n, v]) => `<button data-v="${v}" class="${mem === v ? 'on' : ''}">${tr(n)}</button>`).join('')}</div>
+    <div class="faint" style="margin-top:4px">${tr('Hide words to learn them by heart; each one shows as it is sung.')}</div>
+    <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="pp-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="pp-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
+    ${pr.on ? `<button class="btn danger rp-big" id="pp-stop" style="margin-top:14px">${icon('stop', 18)} ${tr('Stop practising')}</button>` : ''}`;
+  $('.prac-wrap').appendChild(pop); hydrate(pop);
+  $$('input[type=range]', pop).forEach(fillRange);
+  pop.onclick = e => e.stopPropagation();
+  const desc = m => { $('#pp-mdesc', pop).textContent = m === 'echo' ? tr('Each line plays with the singer, then again for you to sing.') : tr('The part plays again and again; with the pitch lane on, each pass gets a score.'); };
+  desc(mode);
+  let curMode = mode;
+  $$('.prac-mode button', pop).forEach(b => b.onclick = () => { curMode = b.dataset.m; $$('.prac-mode button', pop).forEach(x => x.classList.toggle('on', x === b)); desc(curMode); if (S.prac?.on) pracStart({ ...S.prac, mode: curMode }); });
+  const go = part => { pracStart({ ...part, mode: curMode, guide: $('#pp-guide', pop).checked }); pop.remove(); };
+  $$('.prac-parts [data-i]', pop).forEach(b => b.onclick = () => go(parts[+b.dataset.i]));
+  $('.prac-parts [data-line]', pop).onclick = () => { const l = pracLineNow(); if (l) go(l); };
+  $('#pp-guide', pop).onchange = e => { if (S.prac?.on) { S.prac.guide = e.target.checked; pracGuide(); } };
+  $$('.prac-mem button', pop).forEach(b => b.onclick = () => {
+    $$('.prac-mem button', pop).forEach(x => x.classList.toggle('on', x === b));
+    S.boot.settings.prac_mem = +b.dataset.v; api('settings_update', { values: { prac_mem: +b.dataset.v } }).catch(() => { }); singLyrics(true);
+  });
+  $('#pp-s', pop).oninput = e => { fillRange(e.target); $('#pp-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
+  if ($('#pp-stop', pop)) $('#pp-stop', pop).onclick = () => { pracStop(); pop.remove(); };
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
+function pracStart(part) {
+  const p = player(), sync = S.song.song.sync || 0;
+  const lines = S.song.lines.filter(l => l.start != null && l.start >= part.from - 0.05 && l.start < part.to).sort((a, b) => a.start - b.start);
+  S.prac = { ...part, on: true, song: S.song.song.id, pass: 1, scores: [], lines, li: 0, phase: 'listen', guide: part.guide ?? true };
+  p.currentTime = Math.max(0, part.from - 1 + sync);
+  S.prac.seekAt = p.currentTime;
+  pracGuide(); pracChip();
+  $('#s-prac')?.classList.add('on');
+  if (p.paused && S.song.karaoke_view) p.play().catch(() => { });
+  pracSave();
+}
+function pracSave() {
+  const pr = S.prac; if (!pr) return;
+  const h = pracHist(), old = h[pr.song] || {};
+  const best = pr.scores.length ? Math.max(...pr.scores, old.part === pr.label ? old.best ?? 0 : 0) : (old.part === pr.label ? old.best : null);
+  h[pr.song] = { at: Date.now(), part: pr.label, mode: pr.mode, best: best ?? null };
+  pracHist(h);
+}
+function pracStop(quiet) {
+  if (!S.prac) return;
+  S.prac = null; S.guideOverride = null; applyMix();
+  $('#s-prac')?.classList.remove('on');
+  const c = $('#s-pracind'); if (c) c.hidden = true;
+  if (!quiet) toast(tr('Practice over.'));
+}
+// the singer's voice: up while listening, as set (or off) while you sing
+function pracGuide() {
+  const pr = S.prac; if (!pr) return;
+  if (pr.mode === 'echo') S.guideOverride = pr.phase === 'listen' ? 1 : 0;
+  else S.guideOverride = pr.guide ? Math.max(0.6, +(S.boot.settings.guide_vocal ?? 0)) : null;
+  applyMix();
+}
+function pracChip() {
+  const pr = S.prac, c = $('#s-pracind'); if (!c || !pr) return;
+  const sc = pr.scores.length ? ` · ${tr('last pass')} ${pr.scores[pr.scores.length - 1]}%` : '';
+  const what = pr.mode === 'echo' ? (pr.phase === 'listen' ? tr('Listen') : tr('Your turn')) + ` · ${tr('line')} ${pr.li + 1}/${pr.lines.length || 1}` : `${tr('pass')} ${pr.pass}${sc}`;
+  c.innerHTML = `${icon('practice', 16)} <b>${esc(pr.label)}</b> <span>${esc(what)}</span><button class="icon-btn" title="${tr('Stop practising')}">${icon('close', 16)}</button>`;
+  c.hidden = false;
+  c.classList.toggle('turn', pr.mode === 'echo' && pr.phase === 'sing');
+  c.querySelector('button').onclick = () => pracStop();
+}
+function pracTick(p) {
+  const pr = S.prac, sync = S.song.song.sync || 0, t = p.currentTime - sync;
+  if (p.paused || p.seeking || Math.abs(p.currentTime - pr.seekAt) < 0.05) return;
+  const end = Math.min(pr.to, (p.duration || 1e9) - 0.4);
+  const jump = to => { p.currentTime = Math.max(0, to + sync); pr.seekAt = p.currentTime; };
+  if (pr.mode === 'echo' && pr.lines.length) {
+    const l = pr.lines[pr.li], lend = (l.end ?? l.start + 3) + 0.3;
+    if (t >= lend) {
+      if (pr.phase === 'listen') { pr.phase = 'sing'; jump(l.start - 0.8); }
+      else { pr.phase = 'listen'; pr.li = (pr.li + 1) % pr.lines.length; if (pr.li === 0) pr.pass++; jump(pr.lines[pr.li].start - 0.8); }
+      pracGuide(); pracChip();
+    }
+    return;
+  }
+  if (t >= end) {
+    const run = typeof PT !== 'undefined' && PT.run;
+    if (run && run.ref > 20) { pr.scores.push(Math.round(run.hits / run.ref * 100)); pracSave(); }
+    pr.pass++; jump(pr.from - 1); pracChip();
+  }
+}
+// hidden words for learning them by heart: every other word (hints blur it, gaps leave a blank), or all of them
+function memMark() {
+  const lv = S.boot.settings.prac_mem ?? 0, box = $('#vsub');
+  if (!box) return;
+  for (let i = 0; i < 4; i++) box.classList.toggle('mem-' + i, lv === i);
+  if (!lv) return;
+  $$('.vsub-line', box).forEach(line => {
+    const idx = +line.dataset.idx || 0; let j = 0;
+    $$('.ks', line).forEach(k => {
+      if (!/[\p{L}\p{N}]/u.test(k.textContent)) return;
+      k.classList.toggle('mh', lv === 3 || (j + idx) % 2 === 1); j++;
+    });
+  });
+}
+
+// ---------------------------------------------------------------- the microphone
+// Your voice goes through a small effects chain: dry + reverb + echo. You can hear it (with headphones: through
+// speakers the microphone hears them too), and a take records exactly that, then is mixed with the music.
+function micSettings() {
+  const st = S.boot.settings;
+  return { monitor: !!st.mic_monitor, echo: st.mic_echo ?? 0.3, clean: st.mic_clean ?? true, device: st.mic_device || '', vol: st.mic_vol ?? 1, channel: st.mic_channel || 'both' };
+}
+function saveMic(v) {
+  Object.assign(S.boot.settings, v);
+  clearTimeout(S.micT); S.micT = setTimeout(() => api('settings_update', { values: v }).then(x => S.boot.settings = x).catch(() => { }), 400);
+}
+function impulse(ctx, secs = 2.2, decay = 2.6) {
+  const n = Math.round(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+  return b;
+}
+// the app's own microphone (low delay, one input of an interface), when it's available and chosen
+const micNative = () => S.boot.settings.mic_engine !== 'window' && !!S.micApp?.available;
+async function micAppLoad() { try { S.micApp = await api('mic_devices'); } catch (e) { S.micApp = { available: false, devices: [] }; } return S.micApp; }
+setTimeout(micAppLoad, 1200);
+S.listeners.mic = [m => { if (S.mic?.native) { S.mic.level = m.level; S.mic.pitch = m.pitch; } }];
+async function micOn() {
+  if (!S.micApp) await micAppLoad();
+  if (micNative()) {
+    micOff(true);
+    const st = S.boot.settings, ms = micSettings();
+    try {
+      const info = await api('mic_start', { device: st.mic_dev_app ?? null, channels: st.mic_chans || [0], monitor: ms.monitor, echo: ms.echo, vol: ms.vol });
+      S.mic = { native: true, info, level: 0, pitch: 0 };
+    } catch (e) {
+      if (st.mic_dev_app != null) { saveMic({ mic_dev_app: null }); toast("The chosen microphone isn't available: using the default one."); return micOn(); }
+      toast(e.message, 'bad'); return false;
+    }
+    $$('.mic-ctl').forEach(x => x.classList.add('on'));
+    return true;
+  }
+  const ms = micSettings();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: ms.device ? { exact: ms.device } : undefined,
+      echoCancellation: ms.clean, noiseSuppression: false, autoGainControl: false, channelCount: ms.channel === 'both' ? 1 : 2, latency: 0 } });
+  } catch (e) {
+    if (ms.device) {  // the chosen microphone isn't there any more (unplugged, renamed): the default one
+      saveMic({ mic_device: '' }); toast("The chosen microphone isn't available: using the default one.");
+      return micOn();
+    }
+    toast('No microphone available (or it was not allowed).', 'bad'); return false;
+  }
+  micOff(true);
+  // hearing yourself: as little delay as the sound system allows (the smallest buffer, no resampling)
+  const rate = stream.getAudioTracks()[0]?.getSettings().sampleRate;
+  let ctx;
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0, ...(rate ? { sampleRate: rate } : {}) }); }
+  catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); }
+  const src = ctx.createMediaStreamSource(stream), input = ctx.createGain(), bus = ctx.createGain();
+  // one channel: some microphones send two different ones (the voice on one side only); heard on both sides
+  input.channelCount = 1; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
+  const rev = ctx.createConvolver(); rev.buffer = impulse(ctx);
+  const revGain = ctx.createGain(), delay = ctx.createDelay(1), fb = ctx.createGain(), echoGain = ctx.createGain();
+  delay.delayTime.value = 0.28; fb.gain.value = 0.32;
+  const analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  const monitor = ctx.createGain(), rec = ctx.createMediaStreamDestination();
+  // an interface with two inputs (a Scarlett, say): only the one the microphone is plugged into
+  if (ms.channel !== 'both' && src.channelCount >= 2) { const sp = ctx.createChannelSplitter(2); src.connect(sp); sp.connect(input, ms.channel === '2' ? 1 : 0); }
+  else src.connect(input);
+  input.connect(analyser); input.connect(bus);
+  input.connect(rev); rev.connect(revGain); revGain.connect(bus);
+  input.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(echoGain); echoGain.connect(bus);
+  bus.connect(monitor); monitor.connect(ctx.destination); bus.connect(rec);
+  S.mic = { ctx, stream, input, revGain, echoGain, monitor, rec, analyser, buf: new Float32Array(2048) };
+  micApply();
+  $$('.mic-ctl').forEach(x => x.classList.add('on'));
+  return true;
+}
+// how late you hear yourself: the microphone coming in, plus the sound going out (in ms)
+function micDelay() {
+  const m = S.mic; if (!m) return null;
+  if (m.native) return Math.round(((m.info.in || 0) + (m.info.out || 0)) * 1000);
+  const inLat = m.stream.getAudioTracks()[0]?.getSettings().latency || 0;
+  return Math.round(((m.ctx.baseLatency || 0) + (m.ctx.outputLatency || 0) + inLat) * 1000);
+}
+function micApply() {
+  const m = S.mic; if (!m) return;
+  const ms = micSettings();
+  if (m.native) { clearTimeout(S.micSetT); S.micSetT = setTimeout(() => api('mic_set', { monitor: ms.monitor, echo: ms.echo, vol: ms.vol }).catch(() => { }), 80); return; }
+  m.input.gain.value = ms.vol;
+  m.revGain.gain.value = 0.55 * ms.echo; m.echoGain.gain.value = 0.35 * ms.echo;
+  m.monitor.gain.value = ms.monitor ? 1 : 0;
+}
+function micOff(quiet) {
+  if (S.take) takeStop();
+  const m = S.mic; if (!m) return;
+  if (m.native) { S.mic = null; api('mic_stop').catch(() => { }); if (!quiet) $$('.mic-ctl').forEach(x => x.classList.remove('on')); return; }
+  m.stream.getTracks().forEach(t => t.stop());
+  m.ctx.close().catch(() => { });
+  S.mic = null;
+  if (!quiet) $$('.mic-ctl').forEach(x => x.classList.remove('on'));
+}
+// the level of your voice, under the microphone button
+function micLoop() {
+  requestAnimationFrame(micLoop);
+  if (S.mic && !['sing', 'studio', 'settings'].includes(S.page) && !S.take) return micOff();
+  const el = document.getElementById('s-level'); if (!el || !S.mic) return;
+  let peak = 0;
+  if (S.mic.native) peak = S.mic.level || 0;
+  else { S.mic.analyser.getFloatTimeDomainData(S.mic.buf); for (const v of S.mic.buf) peak = Math.max(peak, Math.abs(v)); }
+  el.style.width = Math.min(100, Math.sqrt(peak) * 110).toFixed(0) + '%';
+  el.classList.toggle('hot', peak > 0.9);
+  if (S.take) { const t = (performance.now() - S.take.t0) / 1000; const x = document.getElementById('s-rect'); if (x) x.textContent = fmtTime(t); }
+}
+requestAnimationFrame(micLoop);
+async function micPop(refresh) {
+  const old = $('.mic-pop');
+  if (old && !refresh) { old.remove(); return; }
+  old?.remove();
+  const ms = micSettings();
+  let devs = [];
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) { }
+  const pop = document.createElement('div');
+  pop.className = 'vlook-pop mic-pop';
+  pop.innerHTML = `<label class="row" style="gap:10px;cursor:pointer"><input type="checkbox" id="mp-mon" ${ms.monitor ? 'checked' : ''}> <b>Hear yourself</b></label>
+    <div class="faint" style="margin:4px 0 0 26px">With headphones. Through speakers the microphone hears them too.${S.mic ? ' ' + tr('Delay when hearing yourself: about {n} ms').replace('{n}', micDelay()) + '.' : ''}</div>
+    <div class="t" style="margin-top:14px">Echo <span class="mono faint" id="mp-ev">${Math.round(ms.echo * 100)}%</span></div>
+    <input type="range" id="mp-echo" min="0" max="100" step="5" value="${Math.round(ms.echo * 100)}">
+    <div class="t" style="margin-top:12px">Microphone volume <span class="mono faint" id="mp-vv">${Math.round(ms.vol * 100)}%</span></div>
+    <input type="range" id="mp-vol" min="20" max="300" step="10" value="${Math.round(ms.vol * 100)}">
+    <label class="row" style="gap:10px;cursor:pointer;margin-top:12px" ${micNative() ? 'hidden' : ''}><input type="checkbox" id="mp-clean" ${ms.clean ? 'checked' : ''}> <b>Remove the music from the microphone</b></label>
+    <div class="faint" style="margin:4px 0 0 26px" ${micNative() ? 'hidden' : ''}>For speakers. With headphones, turn it off for a cleaner voice.</div>
+    <div ${micNative() ? 'hidden' : ''}><div class="t" style="margin-top:12px">Microphone input</div>
+    <div class="seg" id="mp-ch">${[['both', 'Both'], ['1', 'Input 1'], ['2', 'Input 2']].map(([k, l]) => `<button data-c="${k}" class="${ms.channel === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="faint" style="margin-top:4px">With an audio interface (two inputs), pick the one your microphone is plugged into.</div></div>
+    ${micNative() ? `<div class="faint" style="margin-top:12px">${tr('Microphone and input: Settings › Karaoke and microphone.')}</div>` : ''}
+    ${!micNative() && devs.length > 1 ? `<div class="t" style="margin-top:12px">Microphone</div><select class="input" id="mp-dev">${devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === ms.device ? 'selected' : ''}>${esc(d.label || 'Microphone ' + (i + 1))}</option>`).join('')}</select>` : ''}`;
+  $('.mic-wrap').appendChild(pop);
+  hydrate(pop);
+  $$('input[type=range]', pop).forEach(fillRange);
+  pop.onclick = e => e.stopPropagation();
+  $('#mp-mon', pop).onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
+  $('#mp-echo', pop).oninput = e => { $('#mp-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
+  $('#mp-vol', pop).oninput = e => { $('#mp-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
+  $('#mp-clean', pop).onchange = e => { saveMic({ mic_clean: e.target.checked }); if (S.mic && !S.take) micOn(); };
+  $$('#mp-ch button', pop).forEach(b => b.onclick = () => { saveMic({ mic_channel: b.dataset.c }); $$('#mp-ch button', pop).forEach(x => x.classList.toggle('on', x === b)); if (S.mic && !S.take) micOn(); });
+  if ($('#mp-dev', pop)) $('#mp-dev', pop).onchange = e => { saveMic({ mic_device: e.target.value }); if (S.mic && !S.take) micOn(); };
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}

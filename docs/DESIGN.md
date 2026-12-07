@@ -11,7 +11,7 @@ or dark (Kurogoma, black sesame), plus a custom accent colour, roundness and tex
 ## Design tokens
 
 - **Source:** `app/web/tokens/tokens.json`. Edit only this file, then run `python build/tokens.py`.
-- **Generated:** `app/web/tokens/tokens.css` (the CSS variables, loaded before `app.css`) and
+- **Generated:** `app/web/tokens/tokens.css` (the CSS variables, loaded before `app.css` and `css/*.css`) and
   `app/web/tokens/palettes.js` (the flavours for the Settings swatches). The checks fail when they're out of date.
 - **Primitives:** named colours by family and lightness (`sakura-62`, `kurogoma-8`, `status-41`, `white-100`).
 - **Semantic names** (what components use): `accent`, `accent-2` (tint), `accent-ink` (accent text on light),
@@ -21,7 +21,7 @@ or dark (Kurogoma, black sesame), plus a custom accent colour, roundness and tex
 - **Themes:** `light` holds the default values (Sakura); each flavour overrides some of them; `dark` and each flavour's
   dark accent; `custom` for a chosen accent colour. Applied with `data-palette`, `data-theme` and `data-custom` on
   `<html>` (`applyTheme()` in app.js).
-- **Rule:** no raw colours in `app.css` or the scripts. 169 remain in `app.css` and 43 in the scripts (counted by
+- **Rule:** no raw colours in the CSS or the scripts. 169 remain in `app.css` and `css/` and 43 in the scripts (counted by
   `build/checks/ratchet.py`, which only lets the counts go down); each one moved to a semantic token lowers them.
 
 ## Component gallery
@@ -30,7 +30,7 @@ or dark (Kurogoma, black sesame), plus a custom accent colour, roundness and tex
 Open it at `/gallery.html` while KM runs, or straight from the file. `.github/workflows/gallery.yml` screenshots it in
 all 12 flavour × light/dark combinations when the look changes (artifact "gallery").
 
-Shared pieces (CSS classes in `app.css`):
+Shared pieces (CSS classes in `app.css`, page styles in `css/`):
 
 | Kind | Classes |
 |---|---|

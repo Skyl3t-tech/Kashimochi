@@ -21,6 +21,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Models, updates and yt-dlp moved to app/features/models (download sources in models/downloads.py); extra dictionaries to app/features/dictionaries.
 - The job queue and workers moved to app/features/processing (precise timing in processing/align.py): server.py is down to the HTTP server and start-up (446 lines).
 - app.js split into app/web/pages/ (one file per page) and app/web/parts/, with start-up in start.js, loaded last; the checks lint the scripts in index.html's order.
+- sing.js, studio.js and video.js split into app/web/pages/; app.css into app.css, css/pages.css and css/touches.css. No file is over 600 lines now.
 - The colours, shapes and fonts come from one file, app/web/tokens/tokens.json (build/tokens.py writes what the window loads).
 - A component gallery (app/web/gallery.html), screenshotted by CI in every flavour, light and dark; docs/DESIGN.md.
 - A product rules check (no tracking; features released free stay free: docs/released-free.txt).
