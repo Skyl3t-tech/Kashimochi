@@ -417,8 +417,11 @@ class VideoApi:
                 aud = next((x["lang"] for x in r.get("audio") or [] if x["lang"] in languages.LANGUAGES), "")
                 lang = aud or "auto"
             self.store.save_song(cid, lang=lang)
-        # English line by line (from subtitles), when there are some
-        en = self._choose_sub(r["subs"], lang, opts.get("english_sub"), english=True)
+        # English line by line (from subtitles), when there are some: picked by hand, or picked for a clip in another
+        # language (for English, or a language not known yet, they'd be the same words, not a translation)
+        pick = opts.get("english_sub")
+        en = self._choose_sub(r["subs"], lang, pick, english=True) \
+            if pick not in (None, "", "auto") or (lang in languages.LANGUAGES and lang != "en") else None
         if en:
             self.progress(cid, "Getting the English subtitles...", 0.2)
             cues = vid.window(self._sub_cues(r, en), a, b)

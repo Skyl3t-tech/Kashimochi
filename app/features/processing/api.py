@@ -337,7 +337,9 @@ class ProcessingApi:
             self.store.save_song(sid, lang=lang)
         src = {"id": sid, "kind": "link", "ref": info["url"], "extra": {"url": info["url"]}}
         try:
-            en = self._choose_sub(choices, lang, "auto", english=True)
+            # English subtitles are a translation only for a song in another language, known by now: for an English
+            # song (or one whose language isn't known yet) they're the same words, not a translation
+            en = self._choose_sub(choices, lang, "auto", english=True) if lang in languages.LANGUAGES and lang != "en" else None
             if en:
                 self.progress(sid, "Getting the English subtitles...", 0.2)
                 cues = self._sub_cues(src, en)

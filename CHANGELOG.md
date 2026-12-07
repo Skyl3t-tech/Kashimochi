@@ -21,6 +21,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - A–B loop on the song page, the video page and (from the Practice tab) the singing screen: press for A, again for B, and the part plays again and again (shown as a band on the progress bar); press once more to stop.
 - Practice: Start slow, speed up (from 70 % speed, 10 % faster each time round, up to normal speed; the pitch stays).
 
+**Fixed**
+- An English song (or video clip) no longer gets its own English subtitles as a "translation" (English into English): English subtitles are only kept as the translation of a song in another language, and nothing is translated into a song's own language. English songs translated that way before no longer show it.
+
 ## 1.8.1
 
 **Improved**
