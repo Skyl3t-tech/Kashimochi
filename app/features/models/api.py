@@ -1,0 +1,282 @@
+"""Models and updates: the graphics card add-on, the voice and transcription models, lyrics fonts, yt-dlp, and updating the app. The window's API methods (/api/<name>), mixed into server.Api."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+import media
+from infra.errors import UserError
+from lyric_fonts import LYRIC_FONTS
+from paths import DATA, FONTS_DIR, GPU_LIBS, MODELS, NO_WINDOW, ROOT, VOCAL_MODEL, env, python
+from version import GITHUB_REPO, VERSION
+
+from .downloads import MAC_UPDATE_SCRIPT, ORT_GPU, UPDATE_FILES, VOCAL_MODEL_SHA256, VOCAL_MODEL_SIZE, VOCAL_MODEL_URL
+
+
+class ModelsApi:
+    def gpu_status(self):
+        ready = any(GPU_LIBS.glob("nvidia/cublas/bin/*.dll")) and any(GPU_LIBS.glob("nvidia/cudnn/bin/*.dll"))
+        vocals = ready and (GPU_LIBS / "ort" / "onnxruntime").exists() and any(GPU_LIBS.glob("nvidia/cufft/bin/*.dll"))
+        nvidia = os.name == "nt" and (bool(shutil.which("nvidia-smi")) or Path(r"C:\Windows\System32\nvidia-smi.exe").exists())
+        return {"nvidia": nvidia, "ready": ready, "vocals_gpu": vocals, "busy": getattr(self, "_gpu_busy", False)}
+
+    def install_gpu(self):
+        if getattr(self, "_gpu_busy", False):
+            return True
+        self._gpu_busy = True
+        threading.Thread(target=self._job_gpu, daemon=True).start()
+        return True
+
+    def _job_gpu(self):
+        try:
+            GPU_LIBS.mkdir(parents=True, exist_ok=True)
+            self.events.emit("gpu", step="Downloading graphics card support (about 1 GB)...")
+            pip = [python(), "-m", "pip", "install", "--no-input", "--disable-pip-version-check"]
+            # transcription (CTranslate2): cuBLAS and cuDNN; clean vocals (onnxruntime, CUDA 12 build) adds the
+            # CUDA runtime and cuFFT, and its own onnxruntime kept apart from the app's
+            for args in (pip + ["--target", str(GPU_LIBS), "--upgrade", "nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*",
+                                "nvidia-cuda-runtime-cu12", "nvidia-cufft-cu12"],
+                         pip + ["--target", str(GPU_LIBS / "ort"), "--upgrade", "--no-deps", ORT_GPU]):
+                p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                     errors="replace", env=env(), creationflags=NO_WINDOW)
+                tail = []
+                for line in p.stdout:
+                    line = line.strip()
+                    if line:
+                        tail.append(line)
+                        if line.startswith(("Collecting", "Downloading", "Installing")):
+                            self.events.emit("gpu", step=line[:120])
+                if p.wait() != 0:
+                    raise RuntimeError(tail[-1] if tail else "pip failed")
+            self.events.emit("gpu", step="Graphics card support is ready.", done=True)
+        except Exception as e:
+            self.events.emit("gpu", step=f"Couldn't set up the graphics card: {e}", error=True)
+        finally:
+            self._gpu_busy = False
+
+    def vocals_status(self):
+        g = self.gpu_status()
+        return {"have": VOCAL_MODEL.exists(), "busy": bool(getattr(self, "_vocals_busy", False)), "on": bool(self.settings.get("clean_vocals")),
+                "size": VOCAL_MODEL_SIZE, "gpu": g["vocals_gpu"], "nvidia": g["nvidia"]}
+
+    def download_vocal_model(self):
+        if VOCAL_MODEL.exists() or getattr(self, "_vocals_busy", False):
+            return True
+        self._vocals_busy = True
+
+        def work():
+            import hashlib
+            part = VOCAL_MODEL.with_suffix(".part")
+            try:
+                VOCAL_MODEL.parent.mkdir(parents=True, exist_ok=True)
+                req = urllib.request.Request(VOCAL_MODEL_URL, headers={"User-Agent": "Kashimochi"})
+                h, got, t0 = hashlib.sha256(), 0, time.time()
+                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
+                    total = int(r.headers.get("Content-Length") or VOCAL_MODEL_SIZE)
+                    while True:
+                        b = r.read(1 << 20)
+                        if not b:
+                            break
+                        f.write(b)
+                        h.update(b)
+                        got += len(b)
+                        el = time.time() - t0
+                        self.events.emit("vocals", progress=got / total, eta=el / got * (total - got) if got else -1,
+                                         step=f"Downloading the vocals model: {got >> 20} of {total >> 20} MB")
+                if h.hexdigest() != VOCAL_MODEL_SHA256:
+                    raise RuntimeError("the download was damaged, try again")
+                part.replace(VOCAL_MODEL)
+                self.events.emit("vocals", done=True, step="The vocals model is ready.")
+                for r in self.store.q("SELECT id FROM songs WHERE auto_kara = 1 AND status = 'ready'"):
+                    self._auto_karaoke(r["id"])  # songs added from Karaoke that were waiting for the model
+            except Exception as e:
+                part.unlink(missing_ok=True)
+                self.events.emit("vocals", error=True, step=f"Couldn't download the vocals model: {e}")
+            finally:
+                self._vocals_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def model_status(self):
+        have = {m["id"] for m in self.models_on_disk()}
+        return {"have": sorted(have), "busy": getattr(self, "_model_busy", None), "chosen": self.settings.get("model")}
+
+    def download_model(self, name):
+        import transcribe
+        if name not in transcribe.REPOS:
+            raise UserError("Unknown speech model.")
+        if getattr(self, "_model_busy", None):
+            return True
+        self._model_busy = name
+
+        def work():
+            try:
+                transcribe.model_path(name, lambda f, text, eta=-1: self.events.emit(
+                    "model", name=name, progress=min(1.0, f / 0.3), step=text, eta=eta))
+                self.events.emit("model", name=name, done=True, step="The speech model is ready.")
+            except Exception as e:
+                self.events.emit("model", name=name, error=True, step=f"Couldn't download the speech model: {e}")
+            finally:
+                self._model_busy = None
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def check_update(self):
+        """The newest release on GitHub, compared with this version, with the file for this computer."""
+        if not GITHUB_REPO:
+            return {"newer": False, "latest": VERSION, "url": ""}
+        try:
+            req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+                                         headers={"User-Agent": "Kashimochi", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                rel = json.loads(r.read())
+        except Exception as e:
+            raise UserError(f"Couldn't check for updates ({e}).")
+        latest = (rel.get("tag_name") or "").lstrip("vV")
+        num = lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3])  # noqa: E731
+        want = UPDATE_FILES.get(sys.platform)
+        assets = {a.get("name"): a for a in rel.get("assets") or []}
+        asset = next((assets[n] for n in want or () if n in assets), None)
+        return {"newer": bool(latest) and num(latest) > num(VERSION), "latest": latest or VERSION, "current": VERSION,
+                "url": rel.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases", "notes": (rel.get("body") or "")[:4000],
+                "file": asset and {"name": asset["name"], "url": asset["browser_download_url"], "size": asset.get("size") or 0},
+                "can_install": bool(asset) and self._can_self_update()}
+
+    def _can_self_update(self):
+        if os.name == "nt":
+            return (ROOT / "Kashimochi.exe").exists() or (ROOT / "Lyricards.exe").exists()  # an installed copy (not from the source code)
+        if sys.platform == "darwin":
+            return ROOT.parent.parent.suffix == ".app"
+        return False
+
+    def download_update(self):
+        """Downloads the new version's installer (Windows) or disk image (Mac) in the background."""
+        info = self.check_update()
+        if not info["newer"] or not info["file"]:
+            raise UserError("There's no update to download.")
+        if getattr(self, "_upd_busy", False):
+            return True
+        self._upd_busy = True
+        f = info["file"]
+        folder = DATA / "updates"
+
+        def work():
+            try:
+                shutil.rmtree(folder, ignore_errors=True)
+                folder.mkdir(parents=True, exist_ok=True)
+                part, done_path = folder / (f["name"] + ".part"), folder / f["name"]
+                req = urllib.request.Request(f["url"], headers={"User-Agent": "Kashimochi"})
+                t0, got, last = time.time(), 0, 0
+                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
+                    total = int(r.headers.get("Content-Length") or f["size"] or 0)
+                    while True:
+                        chunk = r.read(1 << 20)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        got += len(chunk)
+                        if time.time() - last > 0.4:
+                            last = time.time()
+                            speed = got / max(0.1, last - t0)
+                            frac = got / total if total else 0
+                            self.events.emit("upd", progress=frac, eta=(total - got) / speed if total and speed else -1,
+                                             step=f"Downloading Kashimochi {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
+                if total and got < total:
+                    raise RuntimeError("the download stopped early")
+                part.replace(done_path)
+                self._upd_file = done_path
+                self.events.emit("upd", progress=1, done=True, step="Downloaded. Ready to install.")
+            except Exception as e:
+                self.events.emit("upd", error=True, step=f"Couldn't download the update: {e}")
+            finally:
+                self._upd_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def install_update(self):
+        """Closes the app, installs the downloaded version and opens it again."""
+        path = getattr(self, "_upd_file", None)
+        if not path or not Path(path).exists():
+            raise UserError("Download the update first.")
+        if os.name == "nt":
+            # the installer replaces the program (your songs, decks and models stay), then opens Kashimochi again
+            subprocess.Popen([str(path), "/S", "/UPDATE", f"/D={ROOT}"], close_fds=True,  # /D: update the copy that's running, wherever it is
+                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        elif sys.platform == "darwin":
+            app = ROOT.parent.parent
+            script = Path(path).with_name("install.sh")
+            script.write_text(MAC_UPDATE_SCRIPT, encoding="utf-8")
+            subprocess.Popen(["/bin/bash", str(script), str(os.getpid()), str(app), str(path)], start_new_session=True, close_fds=True)
+        else:
+            raise UserError("Install the update from the download page.")
+        quit_app = self.hooks.get("quit")
+        if quit_app:
+            threading.Timer(1.0, quit_app).start()
+        return True
+
+    def ytdlp_version(self):
+        try:
+            code, out, err = media.run([media.tool("yt-dlp"), "--version"], timeout=30)
+            return {"version": out.strip() if code == 0 else ""}
+        except Exception:
+            return {"version": ""}
+
+    def font_ensure(self, key):
+        """A lyrics font ready to use: downloaded once from Google Fonts' repository (OFL) into the fonts folder.
+        -> {"url": "/media/fonts/<key>.ttf"} (None for the computer's own fonts)."""
+        f = next((x for fs in LYRIC_FONTS.values() for x in fs if x["key"] == key), None)
+        if not f:
+            raise UserError("That font isn't in the list.")
+        if not f.get("file"):
+            return {"url": None}
+        dest = FONTS_DIR / f"{key}.ttf"
+        if not dest.exists():
+            FONTS_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = dest.with_suffix(".part")
+            try:
+                req = urllib.request.Request("https://raw.githubusercontent.com/google/fonts/main/" + f["file"], headers={"User-Agent": "Kashimochi"})
+                with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as out:
+                    shutil.copyfileobj(r, out)
+                tmp.replace(dest)
+            except Exception as e:
+                tmp.unlink(missing_ok=True)
+                raise UserError(f"Couldn't download the font ({e}).")
+        return {"url": f"/media/fonts/{key}.ttf"}
+
+    def ytdlp_check(self):
+        """The downloader's version and the newest one on GitHub (latest: "" when GitHub can't be reached)."""
+        have = self.ytdlp_version()["version"]
+        latest = ""
+        try:
+            req = urllib.request.Request("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest",
+                                         headers={"User-Agent": "Kashimochi", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                latest = (json.loads(r.read()).get("tag_name") or "").strip()
+        except Exception:
+            pass
+        norm = lambda v: tuple(int(x) for x in re.findall(r"\d+", v or ""))  # noqa: E731
+        return {"version": have, "latest": latest, "newer": bool(have and latest and norm(latest) > norm(have))}
+
+    def update_ytdlp(self):
+        """Sites change often, and the downloader gets fixes for them every few weeks."""
+        try:
+            code, out, err = media.run([media.tool("yt-dlp"), "-U"], timeout=300)
+        except subprocess.TimeoutExpired:
+            raise UserError("The update took too long. Try again later.")
+        text = (out + "\n" + err).strip().splitlines()
+        if code != 0:
+            raise UserError("Couldn't update the downloader: " + (text[-1] if text else "unknown error"))
+        return {"message": text[-1] if text else "Up to date.", **self.ytdlp_version()}
+
+    def models_on_disk(self):
+        out = []
+        for d in MODELS.glob("*"):
+            if (d / "model.bin").exists():
+                out.append({"id": d.name, "size": sum(f.stat().st_size for f in d.rglob("*") if f.is_file())})
+        return out
