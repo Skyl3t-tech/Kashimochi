@@ -14,7 +14,6 @@ import sqlite3
 import threading
 from pathlib import Path
 
-LATIN = re.compile(r"[A-Za-z]")
 # words that are never worth a card, in any language
 NOISE = re.compile(r"^(?:[\W\d_]+|[A-Za-z' -]+)$")
 
@@ -25,7 +24,6 @@ class Language:
     native = ""
     script = re.compile(".")  # characters that belong to the language
     reading_name = "Reading"
-    romanization_name = "Romanization"
 
     def __init__(self, dict_dir, extra_dir=None):
         self.dict_path = Path(dict_dir) / f"{self.code}.db"
@@ -106,10 +104,6 @@ class Language:
 
     def in_script(self, text):
         return bool(self.script.search(text or ""))
-
-    def share_in_script(self, text):
-        chars = [c for c in text if not c.isspace() and c.isalpha()]
-        return sum(1 for c in chars if self.script.match(c)) / len(chars) if chars else 0.0
 
     def is_noise(self, lemma):
         return bool(NOISE.match(lemma)) or not self.in_script(lemma)

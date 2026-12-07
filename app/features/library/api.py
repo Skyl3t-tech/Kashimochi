@@ -208,7 +208,7 @@ class LibraryApi:
             files.append(vid.VIDEOS / s["video"])
         return files
 
-    def delete_song(self, id, keep_cards=True):
+    def delete_song(self, id):
         s = self.store.song(id)
         if not s:
             return True

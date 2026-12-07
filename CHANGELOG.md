@@ -12,6 +12,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Review the song: the "local AI is reading the song" note sat at the bottom of the window instead of in the page.
 
 **Internal**
+- Phase E cleanup: an unused API call (set_translation), unused functions and settings constants, and 25 translation keys no longer used (Jellyfin, old wordings) removed. build/checks/i18n_unused.py reports keys that may be unused.
 - Phase D: every file delete, move and rename goes through app/infra/fs.py (retries, a queue for the next start); song and deck deletes and starting over are journalled (app/infra/ops.py). build/checks/test_infra.py and imports.py added to the checks.
 - Phase C started: settings, backup, storage and support moved out of server.py into app/features/ (each with a manifest); events and user errors in app/infra/; the version in app/version.py; lyrics fonts in app/lyric_fonts.py.
 - The library (songs, tags, playlists, open, edit, delete, reset) moved to app/features/library; line and word timing helpers to app/core/timing.py.

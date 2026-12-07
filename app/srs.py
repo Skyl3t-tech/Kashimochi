@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from fsrs import Card, Rating, Scheduler, State
+from fsrs import Card, Rating, Scheduler
 
 KINDS = {
     "recognition": "Word → meaning",
@@ -75,6 +75,3 @@ def today_start_utc():
     if local < start:
         start -= timedelta(days=1)
     return start.astimezone(timezone.utc)
-
-
-STATE_NAMES = {int(State.Learning): "learning", int(State.Review): "review", int(State.Relearning): "relearning"}
