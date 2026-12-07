@@ -15,30 +15,55 @@ const MOCHI_NEWS = [
     { icon: 'loop', title: 'A–B loop', text: 'Press A–B where a part starts, again where it ends: it plays again and again. On the song page too.' },
   ] },
 ];
-// cheering messages at start (a small bubble in a corner): about 10 more every 2 or 3 releases
-const MOCHI_CHEERS = [
+// cheering messages at start (small bubbles in a corner), one list for studying and one for singing: about 10 more
+// every 2 or 3 releases, spread over both
+const MOCHI_CHEERS = {
   // 1.9.0
-  "Welcome back! Ready for a song?",
-  "Every word you learn makes the next song easier.",
-  "Your voice is worth hearing. Sing it out!",
-  "A few minutes a day adds up to a lot.",
-  "Mistakes are just practice in disguise.",
-  "You're doing great. Keep it going!",
-  "Pick a song you love today.",
-  "Little by little, the lyrics will start to make sense.",
-  "Singing along counts as practice too.",
-  "Proud of you for showing up today!",
-  "New words are waiting in your songs.",
-  "Hum it, sing it, learn it.",
-  "Every expert was once a beginner.",
-  "Today is a good day to learn one more word.",
-  "Your favourite song is also a great teacher.",
-  "Take it slow. You're getting there.",
-  "Hi again! I missed you.",
-  "Let's make some music together.",
-  "One chorus at a time.",
-  "You've got this!",
-];
+  study: [
+    "Welcome back! Ready to learn a few words?",
+    "Every word you learn makes the next song easier.",
+    "A few minutes a day adds up to a lot.",
+    "Little by little, the lyrics will start to make sense.",
+    "New words are waiting in your songs.",
+    "Every expert was once a beginner.",
+    "Today is a good day to learn one more word.",
+    "Your favourite song is also a great teacher.",
+    "Mistakes are just practice in disguise.",
+    "Take it slow. You're getting there.",
+    "Your review cards are happy to see you.",
+    "A short review now keeps the words for a long time.",
+    "One song, a handful of new words: that's real progress.",
+    "Reading the lyrics out loud helps them stick.",
+    "Words you understand make every song feel closer.",
+    "Proud of you for showing up today!",
+    "Curious about a word? Tap it and find out.",
+    "You remember more than you think.",
+    "Learning with songs you love is learning that lasts.",
+    "You're doing great. Keep it going!",
+  ],
+  sing: [
+    "Welcome back! Ready for a song?",
+    "Your voice is worth hearing. Sing it out!",
+    "Singing along counts as practice too.",
+    "Hum it, sing it, learn it.",
+    "Let's make some music together.",
+    "One chorus at a time.",
+    "Pick a song you love today.",
+    "You've got this!",
+    "Hi again! I missed you.",
+    "Warm up your voice, the stage is yours.",
+    "Every time you sing it, it gets easier.",
+    "No one is judging: sing like nobody's listening.",
+    "Your next favourite take might be today's.",
+    "Feel the rhythm, the words will follow.",
+    "A deep breath, and off you go!",
+    "Singing in another language is brave. Well done!",
+    "Try a new song today, or your old favourite.",
+    "Your voice grows a little every time you sing.",
+    "The chorus is waiting for you.",
+    "Have fun: that's the whole point!",
+  ],
+};
 const MOCHI_TOUR = [
   { text: "Hi, I'm Mochi! Let me show you around Kashimochi. It only takes a minute." },
   { el: '#sec-sw', sec: 'study', text: 'Kashimochi has two sides: Study, to learn the words of your songs, and Karaoke, to sing them. Switch here any time.' },
@@ -136,22 +161,37 @@ function mochiFirstRun() {
   if (!S.boot.settings.tour_done) setTimeout(mochiTour, 500);
 }
 
-// a cheering message in the bottom-left corner, over the side bar's empty part: never twice the same in a row
+// What the last opening was mostly about: the time spent in each section (Study, Karaoke) is counted while the app
+// is open; the next start reads the last one's
+const FOCUS_KEY = 'lyricards.focus';
+let mochiLastFocus = null;
+(() => {
+  try {
+    const f = JSON.parse(localStorage.getItem(FOCUS_KEY) || 'null'), total = f ? f.study + f.karaoke : 0;
+    if (total >= 3) mochiLastFocus = f.study >= total * 0.75 ? 'study' : f.karaoke >= total * 0.75 ? 'sing' : null;
+  } catch (e) { }
+  const now = { study: 0, karaoke: 0 };
+  setInterval(() => { now[S.sec === 'karaoke' ? 'karaoke' : 'study']++; try { localStorage.setItem(FOCUS_KEY, JSON.stringify(now)); } catch (e) { } }, 20000);
+})();
+// two kind messages in the bottom-left corner, over the side bar's empty part: one about studying and one about
+// singing, or (half the time) both about the one the last opening was mostly about. Never the last ones again.
 function mochiCheer(force = false) {
   const mode = S.boot.settings.mochi_cheer || 'always';
   if (!force && (mode === 'off' || (mode === 'random' && Math.random() < 0.5))) return;
   if (!force && ($('.mochi-tour') || $('.scrim'))) return;
-  let last = -1; try { last = +(localStorage.getItem('lyricards.cheer') ?? -1); } catch (e) { }
-  let i = Math.floor(Math.random() * MOCHI_CHEERS.length);
-  if (i === last) i = (i + 1) % MOCHI_CHEERS.length;
-  try { localStorage.setItem('lyricards.cheer', i); } catch (e) { }
+  let last = []; try { last = JSON.parse(localStorage.getItem('lyricards.cheer') || '[]'); } catch (e) { }
+  const pick = (kind, not) => { const pool = MOCHI_CHEERS[kind].filter(m => !last.includes(m) && m !== not); return pool[Math.floor(Math.random() * pool.length)]; };
+  const kinds = mochiLastFocus && Math.random() < 0.5 ? [mochiLastFocus, mochiLastFocus] : Math.random() < 0.5 ? ['study', 'sing'] : ['sing', 'study'];
+  const a = pick(kinds[0]), msgs = [a, pick(kinds[1], a)];
+  try { localStorage.setItem('lyricards.cheer', JSON.stringify(msgs)); } catch (e) { }
   $('.mochi-cheer')?.remove();
   const el = document.createElement('div');
   el.className = 'mochi-cheer'; el.title = tr('Close');
-  el.innerHTML = `<img src="mochi.svg" alt=""><span>${esc(tr(MOCHI_CHEERS[i]))}</span>`;
+  el.innerHTML = `<img src="mochi.svg" alt=""><div class="mochi-says">${msgs.map(m => `<span>${esc(tr(m))}</span>`).join('')}</div>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('in'));
+  setTimeout(() => el.querySelector('span:nth-child(2)')?.classList.add('in'), 1400);  // the second one a moment later
   const bye = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 400); };
   el.onclick = bye;
-  setTimeout(bye, 7000);
+  setTimeout(bye, 9000);
 }
