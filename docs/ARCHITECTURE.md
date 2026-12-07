@@ -73,7 +73,7 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 
 | Tier | In Kashimochi today | Target |
 |---|---|---|
-| P0 real-time | microphone and monitoring (`audio_engine.py`), in the main process | its own process or a native callback with nothing else in it (phase F, needed for singing on the phone) |
+| P0 real-time | microphone and monitoring: the callback in its own process (`audio_worker.py`, higher priority, buffers made once), voice shared through memory rings; `audio_engine.py` reads them for the meter, pitch and takes. Delays and lost blocks in the log (`audio: …`), "Measure the delay" for the real round trip | target: hearing yourself under 25 ms (decision 0006), to confirm on V's PC |
 | P1 interactive | HTTP handlers. Calls over 0.5 s are logged as `slow: <api> <s>` | slow calls become jobs |
 | P2 jobs | separation and transcription in child processes; downloads, alignment, keys, translation and meanings in threads | one job runner with slots per resource, cancel and progress events |
 | P3 maintenance | resume karaoke after start, update check | after the first screen, skipped while singing |
@@ -122,7 +122,7 @@ After a cleanup, `python build/checks/ratchet.py --update` locks in the lower nu
 | C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | done: no file over 600 lines; features are mixins on `Api` (no `service.py` yet), scripts are classic scripts in one global scope (not ES modules yet) |
 | D | `app/infra/fs.py` and an operation journal (`app/infra/ops.py`) in place of direct file operations | done |
 | E | dead code and unused translation keys removed | done: vulture (60 %) reports only dynamic uses (API methods called by name, attributes set for libraries); `build/checks/i18n_unused.py` lists 108 keys built at run time (plurals, numbers, joined strings), kept |
-| F | microphone on its own real-time tier | before 2.0 |
+| F | microphone on its own real-time tier | done in code (decision 0006); the 25 ms target is checked on V's PC |
 
 ## Decisions
 

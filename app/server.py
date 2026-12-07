@@ -121,6 +121,8 @@ class Api(*features.MIXINS):
     def shutdown(self):
         self.closing = True
         self.engine.stop()
+        if getattr(self, "_eng", None):
+            self._eng.close()  # the microphone's own process ends with the app
         for p in list(self.active.values()):
             try:
                 p.kill()
