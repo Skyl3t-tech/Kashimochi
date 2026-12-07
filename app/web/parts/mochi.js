@@ -187,30 +187,49 @@ function mochiCheer(force = false) {
   $('.mochi-cheer')?.remove(); mochiAway();
   const el = document.createElement('div');
   el.className = 'mochi-cheer'; el.title = tr('Next');
-  el.innerHTML = `<div class="mochi-stage"><div class="m-sign"></div>${mochiFigure('idle')}</div><span class="m-say"></span>`;
+  el.innerHTML = `<div class="mochi-stage"><div class="m-sign"><div class="m-board"><span class="m-txt"></span></div></div>${mochiFigure('idle')}</div>
+    <div class="m-say"><span class="m-txt"></span></div>`;
   document.body.appendChild(el);
-  const fig = $('.mochi-fig', el), say = $('.m-say', el), sign = $('.m-sign', el);
-  // each message with a mood: bouncing, surprised, clapping, or holding it up on a sign
-  const show = m => {
-    const mood = mochiPickMood();
-    el.classList.toggle('signing', mood === 'sign');
-    (mood === 'sign' ? sign : say).textContent = tr(m);
-    mochiMood(fig, mood);
+  const fig = $('.mochi-fig', el), sayTxt = $('.m-say .m-txt', el), signTxt = $('.m-sign .m-txt', el);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const swapText = async (txt, text, then) => { txt.classList.add('swap'); await wait(300); txt.textContent = text; then?.(); txt.classList.remove('swap'); };
+  // each message with a mood: bouncing, surprised, clapping, or holding it up on a sign. Mochi stays on screen between
+  // two messages: same kind, only the words change; to the sign, he moves back and lifts it; from it, he lowers it and
+  // moves under the balloon.
+  let signing = null;
+  const show = async (m, first) => {
+    const mood = mochiPickMood(), sign = mood === 'sign', text = tr(m);
+    if (first) {
+      el.classList.toggle('at-say', !sign); el.classList.add(sign ? 'signing' : 'saying');
+      (sign ? signTxt : sayTxt).textContent = text; mochiMood(fig, mood);
+    } else if (sign && signing) await swapText(signTxt, text);
+    else if (!sign && !signing) await swapText(sayTxt, text, () => mochiMood(fig, mood));
+    else if (sign) {
+      el.classList.remove('saying'); mochiMood(fig, 'idle'); await wait(250);
+      el.classList.remove('at-say'); await wait(550);
+      signTxt.textContent = text; mochiMood(fig, 'sign'); el.classList.add('signing');
+    } else {
+      el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(400);
+      el.classList.add('at-say'); await wait(550);
+      sayTxt.textContent = text; mochiMood(fig, mood); el.classList.add('saying');
+    }
+    signing = sign;
   };
-  show(msgs[0]);
+  show(msgs[0], true);
   requestAnimationFrame(() => el.classList.add('in'));
-  // one message, then the other in its place; a click moves on to the next one; then he hops off to his spot
-  let i = 0, t = null;
-  const bye = () => {
-    clearTimeout(t); el.onclick = null;
+  // one message, then the other; a click moves on to the next one; then he puts the sign down and hops off to his spot
+  let i = 0, t = null, busy = false;
+  const bye = async () => {
+    el.onclick = null;
+    if (signing) { el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(400); }
     el.classList.add('leave');
     setTimeout(() => { el.remove(); mochiSettle(); }, 700);
   };
-  const next = () => {
+  const next = async () => {
+    if (busy) return;
     clearTimeout(t);
     if (++i >= msgs.length) return bye();
-    say.classList.add('swap'); sign.classList.add('swap');
-    setTimeout(() => { show(msgs[i]); say.classList.remove('swap'); sign.classList.remove('swap'); }, 300);
+    busy = true; await show(msgs[i]); busy = false;
     t = setTimeout(next, 5000);
   };
   el.onclick = next;
