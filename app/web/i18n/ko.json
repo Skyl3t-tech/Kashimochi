@@ -1534,5 +1534,11 @@
  "Tagalog": "타갈로그어",
  "Hindi": "힌디어",
  "Arabic": "아랍어",
- "Turkish": "튀르키예어"
+ "Turkish": "튀르키예어",
+ "Spotify playlists": "Spotify 플레이리스트",
+ "Paste a Spotify playlist, album or song link: each song is found on YouTube and added, with its Spotify title and artist.": "Spotify 플레이리스트, 앨범, 노래 링크를 붙여 넣으세요. 각 노래를 YouTube에서 찾아 Spotify의 제목과 아티스트로 추가해요.",
+ "The music video": "뮤직비디오",
+ "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "노래를 우클릭 › 뮤직비디오 찾기: 영상이 음악에 맞춰 노래 아래에서 재생돼요.",
+ "More languages to sing": "부를 수 있는 언어가 늘었어요",
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "스페인어, 포르투갈어, 프랑스어 등: 노래 정보에서 언어를 정하세요. 지금은 가사와 노래방만 돼요."
 }

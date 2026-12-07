@@ -1534,5 +1534,11 @@
  "Tagalog": "タガログ語",
  "Hindi": "ヒンディー語",
  "Arabic": "アラビア語",
- "Turkish": "トルコ語"
+ "Turkish": "トルコ語",
+ "Spotify playlists": "Spotifyのプレイリスト",
+ "Paste a Spotify playlist, album or song link: each song is found on YouTube and added, with its Spotify title and artist.": "Spotifyのプレイリスト・アルバム・曲のリンクを貼り付けると、各曲をYouTubeで探して、Spotifyの曲名とアーティスト名で追加します。",
+ "The music video": "MV",
+ "Right-click a song › Find the music video: its video plays under the song, lined up with the music.": "曲を右クリック › MVを探す：MVが音楽に合わせて曲の下に流れます。",
+ "More languages to sing": "歌える言語が増えました",
+ "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now.": "スペイン語、ポルトガル語、フランス語など：曲の詳細で言語を設定できます。今は歌詞とカラオケのみです。"
 }

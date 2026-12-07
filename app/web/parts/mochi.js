@@ -13,6 +13,9 @@ const MOCHI_NEWS = [
     { icon: 'speaker', title: 'Fade the singer out', text: 'The singer gets quieter each time round, until you sing alone.' },
     { icon: 'replay', title: 'Start slow, speed up', text: 'From 70% speed, 10% faster each time round, up to normal speed. The pitch stays the same.' },
     { icon: 'loop', title: 'A–B loop', text: 'Press A–B where a part starts, again where it ends: it plays again and again. On the song page too.' },
+    { icon: 'link', title: 'Spotify playlists', text: 'Paste a Spotify playlist, album or song link: each song is found on YouTube and added, with its Spotify title and artist.' },
+    { icon: 'film', title: 'The music video', text: 'Right-click a song › Find the music video: its video plays under the song, lined up with the music.' },
+    { icon: 'globe', title: 'More languages to sing', text: "Spanish, Portuguese, French and more: set a song's language in its details. Lyrics and karaoke for now." },
   ] },
 ];
 // cheering messages at start (small bubbles in a corner), one list for studying and one for singing: about 10 more
