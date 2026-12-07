@@ -315,10 +315,10 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 /* Batch links: the list of songs found, with a + in its corner to fill the window (DESIGN.md: expandable boxes) */
 .b-list-wrap { position: relative; }
 .b-list { max-height: 34vh; overflow: auto; padding: 6px 14px; }
-.b-grow { position: absolute; top: 6px; right: 6px; z-index: 1; width: 30px; height: 30px; background: var(--surface); box-shadow: var(--shadow); }
+.b-grow { position: absolute; top: 6px; right: 18px; z-index: 1; width: 30px; height: 30px; background: var(--surface); box-shadow: var(--shadow); }
 .sheet.b-grown .b-form { display: none; }
 .sheet.b-grown .b-list { max-height: calc(100vh - 260px); }
-.b-list > :first-child { padding-right: 40px !important; }  /* room for the + */
+.b-list > :first-child { padding-right: 46px !important; }  /* room for the + */
 
 /* Find the music video: the YouTube results, picture first */
 .mv-list { max-height: 56vh; overflow: auto; margin-top: 10px; }
