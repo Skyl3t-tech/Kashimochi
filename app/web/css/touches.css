@@ -302,3 +302,9 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .mochi-news-head .mochi-face { width: 64px; flex: none; }
 .mochi-news-head h2 { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; }
 .mochi-news p { line-height: 1.55; margin: 14px 0; }
+.mochi-cheer { position: fixed; left: 14px; bottom: 74px; z-index: 40; max-width: 210px; display: flex; gap: 8px; align-items: flex-end; cursor: pointer;
+  opacity: 0; transform: translateY(10px); transition: opacity .35s ease, transform .35s ease; }
+.mochi-cheer.in { opacity: 1; transform: none; }
+.mochi-cheer img { width: 40px; flex: none; }
+.mochi-cheer span { background: var(--surface); border: 1px solid var(--surface-3); border-radius: var(--radius-s) var(--radius-s) var(--radius-s) 4px;
+  padding: 8px 11px; font-size: 12.5px; line-height: 1.4; box-shadow: var(--shadow); }

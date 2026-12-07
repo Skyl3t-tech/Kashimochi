@@ -125,6 +125,7 @@ async function pageSettings() {
     <div class="card">
       <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">Kashimochi ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
       <div class="setting"><div class="row" style="gap:12px;align-items:center"><img src="mochi.svg" alt="" style="width:40px"><div><div class="t">Mochi</div><div class="d">${tr('A tour of the app, and what changed in the latest version.')}</div></div></div><div class="c"><button class="btn small" id="mochi-tour">${tr('Take the tour')}</button><button class="btn small" id="mochi-news">${tr("What's new")}</button></div></div>
+      <div class="setting"><div><div class="t">${tr("Mochi's messages")}</div><div class="d">${tr('A few kind words in a corner when Kashimochi opens.')}</div></div><div class="c"><div class="seg" id="mochi-cheer">${[['always', 'Every time'], ['random', 'Sometimes'], ['off', 'Never']].map(([k, l]) => `<button data-v="${k}" class="${(S.boot.settings.mochi_cheer || 'always') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">${tr('Updates')}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
       <div class="setting"><div><div class="t">Downloader (yt-dlp)</div><div class="d" id="ytv">Sites change often; if songs stop downloading, update it.</div></div><div class="c"><button class="btn small" id="ytu">${icon('download', 16)} Update</button></div></div>
       <div class="setting"><div><div class="t">Something not working?</div><div class="d">Copy a report (versions and the end of the log — no keys or personal paths) to paste into a bug report.</div></div><div class="c"><button class="btn small" id="rep">Copy a report</button><button class="btn small" id="logs">Open the log</button></div></div>
@@ -169,6 +170,10 @@ async function pageSettings() {
   $('#tour').onclick = () => setupWizard();
   $('#mochi-tour').onclick = () => mochiTour();
   $('#mochi-news').onclick = () => mochiNews(true);
+  $$('#mochi-cheer button').forEach(b => b.onclick = () => {
+    $$('#mochi-cheer button').forEach(x => x.classList.toggle('on', x === b));
+    mochiSave({ mochi_cheer: b.dataset.v }); if (b.dataset.v !== 'off') mochiCheer(true);
+  });
   $('#gh').onclick = () => api('open_url', { url: 'https://github.com/Skyl3t-tech/Kashimochi' });
   $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };
   $('#site-add').onclick = () => siteSheet();

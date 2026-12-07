@@ -2,6 +2,8 @@
 // - mochiTour(): the guided tour on first run (after the setup): the page dims, a hole shows one part of the window
 //   at a time, and Mochi explains it in a bubble next to it. Next, Back, Skip. Again any time from Settings › About.
 // - mochiNews(): after an update, short cards about what's new (one idea each, closable). Also from Settings › About.
+// - mochiCheer(): a short encouraging message in a corner when the app opens (Settings › About: every time,
+//   sometimes, never). It goes away by itself, or on a click.
 
 // what's new, per version (the newest first); shown once after updating to that version or later
 const MOCHI_NEWS = [
@@ -12,6 +14,30 @@ const MOCHI_NEWS = [
     { icon: 'replay', title: 'Start slow, speed up', text: 'From 70% speed, 10% faster each time round, up to normal speed. The pitch stays the same.' },
     { icon: 'loop', title: 'A–B loop', text: 'Press A–B where a part starts, again where it ends: it plays again and again. On the song page too.' },
   ] },
+];
+// cheering messages at start (a small bubble in a corner): about 10 more every 2 or 3 releases
+const MOCHI_CHEERS = [
+  // 1.9.0
+  "Welcome back! Ready for a song?",
+  "Every word you learn makes the next song easier.",
+  "Your voice is worth hearing. Sing it out!",
+  "A few minutes a day adds up to a lot.",
+  "Mistakes are just practice in disguise.",
+  "You're doing great. Keep it going!",
+  "Pick a song you love today.",
+  "Little by little, the lyrics will start to make sense.",
+  "Singing along counts as practice too.",
+  "Proud of you for showing up today!",
+  "New words are waiting in your songs.",
+  "Hum it, sing it, learn it.",
+  "Every expert was once a beginner.",
+  "Today is a good day to learn one more word.",
+  "Your favourite song is also a great teacher.",
+  "Take it slow. You're getting there.",
+  "Hi again! I missed you.",
+  "Let's make some music together.",
+  "One chorus at a time.",
+  "You've got this!",
 ];
 const MOCHI_TOUR = [
   { text: "Hi, I'm Mochi! Let me show you around Kashimochi. It only takes a minute." },
@@ -102,9 +128,30 @@ function mochiStart() {
   const st = S.boot.settings;
   if (!st.tour_done && !st.news_seen) mochiSave({ tour_done: true });
   if (vcmp(st.news_seen || '1.8.1', S.boot.version) < 0) setTimeout(mochiNews, 800);
+  else setTimeout(mochiCheer, 1800);  // after the first screen, and never on top of the news
 }
 // after the setup and the first choice (Study or Karaoke): the tour, once; nothing counts as new yet
 function mochiFirstRun() {
   mochiSave({ news_seen: S.boot.version });
   if (!S.boot.settings.tour_done) setTimeout(mochiTour, 500);
+}
+
+// a cheering message in the bottom-left corner, over the side bar's empty part: never twice the same in a row
+function mochiCheer(force = false) {
+  const mode = S.boot.settings.mochi_cheer || 'always';
+  if (!force && (mode === 'off' || (mode === 'random' && Math.random() < 0.5))) return;
+  if (!force && ($('.mochi-tour') || $('.scrim'))) return;
+  let last = -1; try { last = +(localStorage.getItem('lyricards.cheer') ?? -1); } catch (e) { }
+  let i = Math.floor(Math.random() * MOCHI_CHEERS.length);
+  if (i === last) i = (i + 1) % MOCHI_CHEERS.length;
+  try { localStorage.setItem('lyricards.cheer', i); } catch (e) { }
+  $('.mochi-cheer')?.remove();
+  const el = document.createElement('div');
+  el.className = 'mochi-cheer'; el.title = tr('Close');
+  el.innerHTML = `<img src="mochi.svg" alt=""><span>${esc(tr(MOCHI_CHEERS[i]))}</span>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  const bye = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 400); };
+  el.onclick = bye;
+  setTimeout(bye, 7000);
 }
