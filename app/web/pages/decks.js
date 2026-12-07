@@ -1,0 +1,219 @@
+// Decks. Part of the window's scripts (index.html loads them in order; they share one global scope).
+// ================================================================ DECKS
+async function pageDecks() {
+  const navAt = S.nav;
+  const decks = await api('decks');  // Anki's status comes after: reaching it can take a moment when it's closed
+  S.decks = decks;
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
+    <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd">${icon('plus', 18)} New deck</button></div></div>
+    ${decks.length ? `<div class="grid cols-3">${decks.map(d => d.deleting != null ? `<div class="card deck-del" data-del="${d.id}">
+      <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span></div>
+      <h2 style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${tr('Deleting…')} <span class="mono" data-delv>${Math.round(d.deleting * 100)}%</span></div>
+      <div class="meter" style="margin-top:18px"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}">
+      <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span><span class="spacer"></span>${d.anki_deck ? `<span class="tag accent">${icon('sync', 13)} Anki</span>` : ''}</div>
+      <h2 style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
+      <div class="row" style="margin-top:18px"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
+      <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
+      `<div class="card empty"><div class="big">🗂️</div>No decks yet. Add words from a song, or import an Anki deck.</div>`}
+    <div id="fmt-banner"></div>
+    <div class="section-title">Anki</div>
+    <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>
+  </div>`;
+  $$('[data-d]').forEach(c => c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); });
+  $$('[data-review]').forEach(b => b.onclick = () => go('review', { deck: +b.dataset.review }));
+  $('#nd').onclick = newDeckSheet;
+  $('#imp').onclick = importApkg;
+  formatBanner($('#fmt-banner'));
+  ankiCard();
+}
+async function ankiCard() {
+  const card = $('#anki-card'); if (!card) return;
+  const anki = await api('anki_status').catch(() => ({ ok: false }));
+  if (!card.isConnected) return;
+  card.innerHTML = `<div class="row"><div><h2>${anki.ok ? 'Connected to Anki' : 'Anki isn\'t connected'}</h2>
+      <div class="muted">${anki.ok ? `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.` : 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.'}</div></div>
+      <span class="spacer"></span>${anki.ok ? `<button class="btn tonal" id="from-anki">${icon('download', 18)} Bring words from Anki</button>` : `<button class="btn" id="anki-retry">${icon('sync', 18)} Check again</button>`}</div>`;
+  hydrate(card);
+  $('#anki-retry') && ($('#anki-retry').onclick = () => { card.innerHTML = `<div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div>`; ankiCard(); });
+  $('#from-anki') && ($('#from-anki').onclick = () => fromAnkiSheet(anki.decks));
+}
+function newDeckSheet() {
+  let lang = S.boot.languages[0].code;
+  const sh = sheet(`<h2>New deck</h2><div class="stack" style="margin-top:14px"><div class="field"><label>Name</label><input class="input" id="n" placeholder="e.g. K-pop words"></div>
+    <div class="field"><label>Language</label>${langChips(lang, false, 'nl')}</div></div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`);
+  bindChips(sh.el, '.nl .chip', b => lang = b.dataset.lang);
+  $('#n', sh.el).focus();
+  $('#ok', sh.el).onclick = async () => { const r = await call('create_deck', { name: $('#n', sh.el).value, lang }); sh.close(); go('deck', { id: r.id }); };
+}
+function mappingForm(model, root) {
+  const roles = [['word', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['example', 'Example sentence']];
+  root.innerHTML = `<div class="grid cols-2" style="margin-top:12px">${roles.map(([k, l]) => `<div class="field"><label>${l}</label><select class="input" data-role="${k}">
+      <option value="">—</option>${model.fields.map((f, i) => `<option value="${i}" ${model.mapping[k] === i ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="hint" style="margin-top:12px">Example: ${model.sample[0] ? esc(model.sample[0].slice(0, 4).filter(Boolean).join('  ·  ')) : ''}</div>`;
+  return () => Object.fromEntries($$('select[data-role]', root).map(s => [s.dataset.role, s.value === '' ? null : +s.value]));
+}
+function importApkg() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.apkg,.colpkg';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    toast('Reading the deck…');
+    const tok = await upload(f);
+    let p; try { p = await call('import_preview', { token: tok }); } catch (e) { return; }
+    if (!p.models.length) return toast('This deck has no notes.', 'bad');
+    let lang = p.lang || 'ko', model = p.models[0], getMap;
+    const decks = await api('decks');
+    const sh = sheet(`<h2>Import ${esc(p.name)}</h2><p class="muted">${plural(p.models.reduce((a, m) => a + m.count, 0), 'note')}. Pick which fields hold the word and its meaning.</p>
+      ${p.models.length > 1 ? `<div class="field" style="margin-top:12px"><label>Note type</label><select class="input" id="mdl">${p.models.map((m, i) => `<option value="${i}">${esc(m.name)} (${m.count})</option>`).join('')}</select></div>` : ''}
+      <div id="map"></div>
+      <div class="grid cols-2" style="margin-top:14px"><div class="field"><label>Language</label>${langChips(lang, false, 'il')}</div>
+      <div class="field"><label>Into</label><select class="input" id="tgt"><option value="">A new deck: ${esc(p.name.replace(/\.apkg$/i, ''))}</option>${decks.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div></div>
+      <div class="setting" style="margin-top:6px"><div><div class="t">Mark these words as known</div><div class="d">They won't be suggested as stand-out words in songs.</div></div><div class="c"><label class="switch"><input type="checkbox" id="mk" checked><span></span></label></div></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Import</button></div>`, { wide: true });
+    bindChips(sh.el, '.il .chip', b => lang = b.dataset.lang);
+    getMap = mappingForm(model, $('#map', sh.el));
+    $('#mdl', sh.el) && ($('#mdl', sh.el).onchange = e => { model = p.models[+e.target.value]; getMap = mappingForm(model, $('#map', sh.el)); });
+    $('#ok', sh.el).onclick = async () => {
+      const tgt = $('#tgt', sh.el).value;
+      const r = await call('import_commit', { token: tok, model_id: model.id, mapping: getMap(), lang, deck_id: tgt ? +tgt : null, deck_name: p.name.replace(/\.apkg$/i, ''), mark_known: $('#mk', sh.el).checked });
+      sh.close(); toast(`${plural(r.added, 'word')} imported.`); go('deck', { id: r.deck_id });
+    };
+  };
+  inp.click();
+}
+function fromAnkiSheet(ankiDecks) {
+  let lang = 'ko', info = null, getMap, model;
+  const sh = sheet(`<h2>Bring words from Anki</h2><p class="muted">Use a deck you already study in Anki, so the app knows which words you've learned.</p>
+    <div class="field" style="margin-top:14px"><label>Anki deck</label><select class="input" id="ad"><option value="">Pick a deck…</option>${ankiDecks.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+    <div id="ab"></div>`, { wide: true });
+  $('#ad', sh.el).onchange = async e => {
+    const deck = e.target.value; if (!deck) return;
+    $('#ab', sh.el).innerHTML = '<div class="faint" style="padding:14px">Reading the deck…</div>';
+    info = await call('anki_deck_fields', { deck });
+    if (!info.models.length) { $('#ab', sh.el).innerHTML = '<div class="faint" style="padding:14px">This deck is empty.</div>'; return; }
+    lang = info.lang || 'ko'; model = info.models[0];
+    $('#ab', sh.el).innerHTML = `${info.models.length > 1 ? `<div class="field" style="margin-top:12px"><label>Note type</label><select class="input" id="mdl">${info.models.map((m, i) => `<option value="${i}">${esc(m.name)} (${m.count})</option>`).join('')}</select></div>` : ''}
+      <div id="map"></div><div class="field" style="margin-top:14px"><label>Language</label>${langChips(lang, false, 'al')}</div>
+      <div class="field" style="margin-top:14px"><label>What to do</label><div class="seg" id="mode"><button data-m="cards">Copy into a deck here</button><button data-m="known">Mark as known only</button></div>
+        <div class="d faint" id="mode-d" style="margin-top:6px">Choose one.</div></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok" disabled>Go</button></div>`;
+    hydrate($('#ab', sh.el));
+    $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
+    bindChips(sh.el, '.al .chip', b => lang = b.dataset.lang);
+    $$('#mode button', sh.el).forEach(b => b.onclick = () => {
+      $$('#mode button', sh.el).forEach(x => x.classList.toggle('on', x === b));
+      $('#mode-d', sh.el).textContent = tr(b.dataset.m === 'cards' ? 'Makes a deck here with these words (and marks nothing as known).' : 'Only marks these words as known here: no deck is made.');
+      $('#ok', sh.el).disabled = false;
+    });
+    getMap = mappingForm(model, $('#map', sh.el));
+    $('#mdl', sh.el) && ($('#mdl', sh.el).onchange = ev => { model = info.models[+ev.target.value]; getMap = mappingForm(model, $('#map', sh.el)); });
+    $('#ok', sh.el).onclick = async () => {
+      const mode = $('#mode .on', sh.el).dataset.m;
+      const r = await call('anki_import', { deck, model: model.name, mapping: getMap(), lang, mode });
+      sh.close(); toast(mode === 'known' ? `${plural(r.words, 'word')} marked as known.` : `${plural(r.added, 'word')} copied.`); pageDecks();
+    };
+  };
+}
+
+async function pageDeck({ id }) {
+  const navAt = S.nav;
+  const decks = await api('decks');
+  const d = decks.find(x => x.id === id);
+  if (!d) return go('decks');
+  const notes = await api('deck_notes', { id });
+  S.deckNotes = notes; S.deckQ = S.deckQ || '';
+  if (navAt !== S.nav) return;
+  $('#main').innerHTML = `<div class="page"><div class="hero">
+      <button class="icon-btn" onclick="go('decks')" style="align-self:center">${icon('back')}</button>
+      <div><h1>${esc(d.name)}</h1><div class="sub"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang]}</span> ${plural(d.notes, 'word')} · ${d.new} new · ${d.due} due</div></div>
+      <div class="end"><button class="btn" id="sync">${icon('sync', 18)} Sync with Anki</button><button class="btn" id="exp">${icon('download', 18)} Export .apkg</button>
+      <button class="btn primary" id="rev" ${d.new + d.due ? '' : 'disabled'}>Review</button><button class="icon-btn" id="dmore">${icon('more')}</button></div></div>
+    <div class="card"><div class="row wrap"><div><h2>Card types</h2><div class="muted">Which cards each word gets.</div></div><span class="spacer"></span>
+      <div class="chips" id="kinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${d.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
+    <div class="card"><div class="row" style="margin-bottom:8px"><h2>Words</h2><span class="spacer"></span>
+      <div style="width:280px;position:relative"><input class="input" id="dq" placeholder="Search" value="${esc(S.deckQ)}" style="padding-left:46px"><span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span></div></div>
+      <div class="chips" id="dgroups" style="margin:4px 0 12px">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.deckGroup || '') === k ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>
+      <div id="ntable"></div></div></div>`;
+  $('#rev').onclick = () => go('review', { deck: id });
+  $('#exp').onclick = async () => { const r = await call('export_deck', { id }); toast(`Saved ${plural(r.count, 'word')} to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); };
+  $('#sync').onclick = async () => {
+    $('#sync').disabled = true; $('#sync').innerHTML = `${icon('sync', 18)} Syncing…`;
+    try { const r = await call('anki_sync', { id }); toast(`Synced with "${r.deck}": ${r.sent} sent, ${r.updated} updated, ${r.pulled} brought back, ${r.known} known in Anki.`); pageDeck({ id }); }
+    catch (e) { $('#sync').disabled = false; $('#sync').innerHTML = `${icon('sync', 18)} Sync with Anki`; }
+  };
+  $('#dmore').onclick = e => menu(e.currentTarget, [
+    { icon: 'edit', label: 'Rename', run: async () => { const n = prompt('Deck name', d.name); if (n) { await call('update_deck', { id, name: n }); pageDeck({ id }); } } },
+    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: async () => { if (await confirmSheet('Delete this deck?', `${plural(d.notes, 'word')} and their review history are removed. This can't be undone.`, 'Delete', true)) { await call('delete_deck', { id }); toast(tr('Deleting the deck… You can keep using the app meanwhile.')); go('decks'); } } }]);
+  $$('#kinds .chip').forEach(c => c.onclick = async () => {
+    c.classList.toggle('on');
+    const kinds = $$('#kinds .chip.on').map(x => x.dataset.k);
+    if (!kinds.length) { c.classList.add('on'); return toast('Keep at least one card type.'); }
+    await call('update_deck', { id, kinds });
+  });
+  $('#dq').oninput = e => { S.deckQ = e.target.value; drawNotes(d); };
+  bindChips($('#main'), '#dgroups .chip', b => { S.deckGroup = b.dataset.g || null; drawNotes(d); });
+  drawNotes(d);
+}
+function strength(cards) {
+  const s = Math.max(0, ...cards.filter(c => c.reps).map(c => c.stability));
+  const lv = s >= 90 ? 5 : s >= 21 ? 4 : s >= 7 ? 3 : s >= 2 ? 2 : cards.some(c => c.reps) ? 1 : 0;
+  return `<span class="strength" title="${cards.some(c => c.reps) ? 'Remembered for about ' + Math.round(s) + ' days' : 'Not studied yet'}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+const noteGroup = n => n.kind === 'sentence' ? 'sentences' : ({ noun: 'nouns', pronoun: 'nouns', name: 'nouns', verb: 'verbs', auxiliary: 'verbs', adjective: 'adjectives', 'na-adjective': 'adjectives', adverb: 'adverbs' }[posKind(n.pos)] || 'other');
+// older cards (dictionary form only) -> the new format, with a look first, and Keep / Revert after
+async function formatBanner(box) {
+  if (!box) return;
+  const st = await api('format_status').catch(() => null);
+  if (!st) return;
+  if (st.pending) {
+    box.innerHTML = `<div class="card fmt-banner"><div style="flex:1"><b>${plural(st.pending, 'card')} updated to the new format</b>
+      <div class="muted">Each card now shows the word as it is in the lyrics, its dictionary form and its type. Keep it, or go back to how they were.</div></div>
+      <button class="btn" id="fmt-revert">${icon('undo', 18)} Revert</button><button class="btn primary" id="fmt-keep">${icon('check', 18)} Save</button></div>`;
+    $('#fmt-revert', box).onclick = async () => { await call('format_revert'); toast('Your cards are back to how they were.'); S.page === 'review' ? pageReview() : go(S.page, S.params); };
+    $('#fmt-keep', box).onclick = async () => { await call('format_keep'); box.innerHTML = ''; toast('Saved.'); };
+  } else if (st.old) {
+    box.innerHTML = `<div class="card fmt-banner"><div style="flex:1"><b>Update ${plural(st.old, 'card')} to the new format?</b>
+      <div class="muted">Cards made before now show only the dictionary form. You can revert it if you don't like it.</div></div>
+      <button class="btn tonal" id="fmt-see">See the change</button></div>`;
+    $('#fmt-see', box).onclick = () => formatSheet(box);
+  } else box.innerHTML = '';
+}
+async function formatSheet(box) {
+  const ex = await api('format_preview');
+  const sh = sheet(`<h2>Update your cards to the new format?</h2><p class="muted">The word as it is in the lyrics comes first, with its dictionary form and its type (noun, verb, adjective…). The type also lets you review one kind of word at a time.</p>
+    <table class="table fmt-prev"><thead><tr><th>Now</th><th>New format</th></tr></thead><tbody>${ex.map(n => `<tr>
+      <td><div class="word" lang="${n.lang}">${esc(n.lemma)}</div><div class="faint notr" style="font-size:13px">${esc(n.meaning)}</div></td>
+      <td><div class="word" lang="${n.lang}">${esc(n.form)}</div>${n.form !== n.lemma ? `<div class="faint" style="font-size:13px"><span>Dictionary form</span> <span lang="${n.lang}">${esc(n.lemma)}</span></div>` : ''}${typeChips(n.pos, n.how)}${contrLine(n.parts, n.lang)}</td></tr>`).join('')}</tbody></table>
+    <div class="faint" style="font-size:13px;margin-top:10px">Your progress on each card stays the same. After updating, you can revert it if you don't like it.</div>
+    <div class="actions"><button class="btn" data-close>Not now</button><button class="btn primary" id="fmt-go">Update my cards</button></div>`, { wide: true });
+  $('#fmt-go', sh.el).onclick = async () => { const r = await call('format_update'); sh.close(); toast(`${plural(r.updated, 'card')} updated.`); formatBanner(box); };
+}
+function drawNotes(d) {
+  const q = (S.deckQ || '').toLowerCase();
+  const list = S.deckNotes.filter(n => (!S.deckGroup || noteGroup(n) === S.deckGroup) && (!q || (n.lemma + (n.form || '') + n.meaning + (n.reading || '')).toLowerCase().includes(q)));
+  $('#ntable').innerHTML = list.length ? `<table class="table"><thead><tr><th>Word</th><th>Meaning</th><th>From</th><th>Strength</th><th></th></tr></thead><tbody>
+    ${list.map(n => `<tr data-n="${n.id}"><td style="width:22%"><div class="word" lang="${d.lang}">${esc(newFmt(n) ? n.form : n.lemma)}</div>${newFmt(n) && n.form !== n.lemma ? `<div class="faint" style="font-size:13px" lang="${d.lang}">${esc(n.lemma)}</div>` : ''}<div class="faint" style="font-size:13px">${esc(n.reading || '')}</div>${n.kind !== 'sentence' ? typeChips(n.pos, newFmt(n) ? n.form_how : '') : ''}</td>
+      <td><input class="cell-edit" data-f="meaning" value="${esc(n.meaning)}"></td>
+      <td style="width:22%" class="faint ellipsis">${esc(n.song_title || '')}</td>
+      <td style="width:90px">${strength(n.cards)}${n.cards.some(c => c.suspended === 1) ? ' <span class="tag">paused</span>' : ''}</td>
+      <td style="width:50px"><button class="icon-btn" data-more="${n.id}">${icon('more', 20)}</button></td></tr>`).join('')}</tbody></table>` :
+    `<div class="empty">${S.deckNotes.length ? 'No words match.' : 'No words yet. Open a song and add some.'}</div>`;
+  $$('.cell-edit').forEach(inp => inp.onchange = async () => { const id = +inp.closest('tr').dataset.n; await call('update_note', { id, [inp.dataset.f]: inp.value }); toast('Saved.'); });
+  $$('[data-more]').forEach(b => b.onclick = e => {
+    const n = S.deckNotes.find(x => x.id === +b.dataset.more);
+    const paused = n.cards.some(c => c.suspended === 1);
+    menu(e.currentTarget, [
+      { icon: 'edit', label: 'Edit', run: () => editNoteSheet(n, d) },
+      { icon: paused ? 'play' : 'pause', label: paused ? 'Resume' : 'Pause (skip in reviews)', run: async () => { await call('suspend_cards', { ids: n.cards.filter(c => c.suspended !== 2).map(c => c.id), on: !paused }); pageDeck({ id: d.id }); } },
+      { icon: 'undo', label: 'Start over (forget progress)', run: async () => { await call('reset_cards', { note_ids: [n.id] }); pageDeck({ id: d.id }); } },
+      ...(n.song_id ? [{ icon: 'music', label: 'Open the song', run: () => go('song', { id: n.song_id }) }] : []),
+      '-', { icon: 'trash', label: 'Delete', danger: true, run: async () => { await call('delete_notes', { ids: [n.id] }); pageDeck({ id: d.id }); } }]);
+  });
+}
+function editNoteSheet(n, d) {
+  const f = [['lemma', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['pos', 'Part of speech'], ['example', 'Example (lyric line)'], ['example_reading', 'Example reading']];
+  const sh = sheet(`<h2>Edit word</h2><div class="stack" style="margin-top:14px">${f.map(([k, l]) => `<div class="field"><label>${l}</label><input class="input" data-f="${k}" value="${esc(n[k] || '')}" ${['lemma', 'example'].includes(k) ? `lang="${d.lang}"` : ''}></div>`).join('')}</div>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
+  $('#ok', sh.el).onclick = async () => { const v = Object.fromEntries($$('[data-f]', sh.el).map(i => [i.dataset.f, i.value])); await call('update_note', { id: n.id, ...v }); sh.close(); pageDeck({ id: d.id }); };
+}
