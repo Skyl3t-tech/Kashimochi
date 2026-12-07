@@ -3,6 +3,13 @@
 name: Guide voice demo
 on:
   workflow_dispatch:
+    inputs:
+      steps:
+        description: diffusion steps (more is cleaner and slower)
+        default: "10"
+      semis:
+        description: keys to try, in semitones
+        default: "0,3,-3"
   push:
     branches: [main]
     paths: [build/guidevoice/demo.py, .github/workflows/guidevoice.yml]
@@ -31,6 +38,9 @@ jobs:
           find vocalset -maxdepth 3 -type d | head -30
       - name: Listening test
         timeout-minutes: 100
+        env:
+          STEPS: ${{ inputs.steps || '10' }}
+          SEMIS: ${{ inputs.semis || '0,3,-3' }}
         run: python build/guidevoice/demo.py vocalset seedvc out
       - name: Attach to the "guide-voice-demo" release
         if: always()

@@ -53,7 +53,7 @@ for kind, who in srcs.items():
     src = work / f"src-{kind}.wav"
     clip(excerpts(who)[0], src, 15)
     mp3(src, f"1-{kind}-original.mp3")
-    for semi in (0, 3, -3):
+    for semi in [int(x) for x in os.environ.get("SEMIS", "0,3,-3").split(",")]:
         tag = f"{'+' if semi > 0 else ''}{semi}"
         if semi:  # the usual pitch shift, to compare
             r = 2 ** (semi / 12)
@@ -68,7 +68,7 @@ for kind, who in srcs.items():
                        cwd=seed, check=True)
         times[f"{kind} {tag}"] = round(time.time() - t0, 1)
         wav = sorted(od.glob("*.wav"))[-1]
-        mp3(wav, f"3-{kind}-{tag}-guide-voice.mp3")
+        mp3(wav, f"3-{kind}-{tag}-guide-voice-{os.environ.get('STEPS', '10')}steps.mp3")
 info = {"seconds_of_audio": 15, "processor_seconds": times,
         "references": refs, "sources": srcs, "machine": os.cpu_count()}
 (out / "demo.json").write_text(json.dumps(info, indent=1))
