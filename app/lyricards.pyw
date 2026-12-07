@@ -163,6 +163,8 @@ def main():
     log = open(lf, "a", encoding="utf-8", buffering=1)
     print(f"\n===== Kashimochi started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
     sys.stdout = sys.stderr = log
+    import faulthandler
+    faulthandler.enable(file=log)  # a crash inside a compiled library (no Python error) still leaves its trace in the log
     import logging
     import platform
     for h in logging.getLogger("pywebview").handlers:  # pywebview's messages (it set them up before the log was open)
