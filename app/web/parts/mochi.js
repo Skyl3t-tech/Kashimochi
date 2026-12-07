@@ -192,7 +192,7 @@ function mochiCheer(force = false) {
   document.body.appendChild(el);
   const fig = $('.mochi-fig', el), sayTxt = $('.m-say .m-txt', el), signTxt = $('.m-sign .m-txt', el);
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const swapText = async (txt, text, then) => { txt.classList.add('swap'); await wait(300); txt.textContent = text; then?.(); txt.classList.remove('swap'); };
+  const swapText = async (txt, text, then) => { txt.classList.add('swap'); await wait(375); txt.textContent = text; then?.(); txt.classList.remove('swap'); };
   // each message with a mood: bouncing, surprised, clapping, or holding it up on a sign. Mochi stays on screen between
   // two messages: same kind, only the words change; to the sign, he moves back and lifts it; from it, he lowers it and
   // moves under the balloon.
@@ -200,18 +200,18 @@ function mochiCheer(force = false) {
   const show = async (m, first) => {
     const mood = first || mochiPickMood(), sign = mood === 'sign', text = tr(m);
     if (first) {  // he's already in place (see below): the sign goes up, or the balloon opens
-      await wait(1100);
+      await wait(1000); el.classList.remove('look-r'); await wait(375);
       (sign ? signTxt : sayTxt).textContent = text; mochiMood(fig, mood);
       el.classList.add(sign ? 'signing' : 'saying');
     } else if (sign && signing) await swapText(signTxt, text);
     else if (!sign && !signing) await swapText(sayTxt, text, () => mochiMood(fig, mood));
     else if (sign) {
-      el.classList.remove('saying'); mochiMood(fig, 'idle'); await wait(250);
-      el.classList.remove('at-say'); await wait(550);
+      el.classList.remove('saying'); mochiMood(fig, 'idle'); await wait(310);
+      el.classList.add('look-l'); el.classList.remove('at-say'); await wait(690); el.classList.remove('look-l');
       signTxt.textContent = text; mochiMood(fig, 'sign'); el.classList.add('signing');
     } else {
-      el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(400);
-      el.classList.add('at-say'); await wait(550);
+      el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(500);
+      el.classList.add('look-r', 'at-say'); await wait(690); el.classList.remove('look-r');
       sayTxt.textContent = text; mochiMood(fig, mood); el.classList.add('saying');
     }
     signing = sign;
@@ -220,15 +220,15 @@ function mochiCheer(force = false) {
   let i = 0, t = null, busy = true;
   const firstMood = mochiPickMood();
   el.classList.toggle('at-say', firstMood !== 'sign');
-  el.getBoundingClientRect(); el.classList.add('in');  // (the layout first, so the slide runs)
+  el.classList.add('look-r'); el.getBoundingClientRect(); el.classList.add('in');  // (the layout first, so the slide runs)
   show(msgs[0], firstMood).then(() => { busy = false; t = setTimeout(next, 5000); });
   // one message, then the other; a click moves on to the next one; then he puts the sign down and hops off to his spot
   const bye = async () => {
     el.onclick = null;
-    if (signing) { el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(400); }
-    else { el.classList.remove('saying'); mochiMood(fig, 'idle'); await wait(350); }
-    el.classList.add('leave');
-    setTimeout(() => { el.remove(); mochiSettle(); }, 700);
+    if (signing) { el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(500); }
+    else { el.classList.remove('saying'); mochiMood(fig, 'idle'); await wait(440); }
+    el.classList.add('look-l', 'leave');
+    setTimeout(() => { el.remove(); mochiSettle(); }, 880);
   };
   const next = async () => {
     if (busy) return;
@@ -254,7 +254,9 @@ function mochiSettle() {
   };
   place(-80);
   logo.classList.add('mochi-away');
+  el.classList.add('look-r');
   requestAnimationFrame(() => requestAnimationFrame(() => place()));
+  setTimeout(() => el.classList.remove('look-r'), 1100);
   addEventListener('resize', () => el.isConnected && place());
   const fig = $('.mochi-fig', el);
   el.onclick = () => { mochiMood(fig, 'joy'); clearTimeout(el.t); el.t = setTimeout(() => mochiMood(fig, 'idle'), 1800); };

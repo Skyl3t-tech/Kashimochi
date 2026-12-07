@@ -18,51 +18,52 @@
 .mochi-fig .m-eyes { transform-origin: center; }
 
 /* idle: breathing, and a blink now and then */
-.mochi-fig.idle .m-all { animation: m-breathe 3.2s ease-in-out infinite; }
+.mochi-fig.idle .m-all { animation: m-breathe 4s ease-in-out infinite; }
 .mochi-fig.idle .m-eyes { animation: m-blink 4.6s infinite; }
 @keyframes m-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .96); } }
 @keyframes m-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 /* joy: bouncing happily, arms wiggling */
-.mochi-fig.joy .m-all { animation: m-hop .6s ease-in-out infinite; }
-.mochi-fig.joy .m-arm-l { animation: m-wiggle-l .3s ease-in-out infinite alternate; }
-.mochi-fig.joy .m-arm-r { animation: m-wiggle-r .3s ease-in-out infinite alternate; }
+.mochi-fig.joy .m-all { animation: m-hop .75s ease-in-out infinite; }
+.mochi-fig.joy .m-arm-l { animation: m-wiggle-l .38s ease-in-out infinite alternate; }
+.mochi-fig.joy .m-arm-r { animation: m-wiggle-r .38s ease-in-out infinite alternate; }
 @keyframes m-hop { 0%, 100% { transform: translateY(0) scale(1.06, .92); } 15% { transform: translateY(0) scale(.96, 1.05); } 50% { transform: translateY(-22%) scale(1, 1); } 85% { transform: translateY(0) scale(.98, 1.02); } }
 @keyframes m-wiggle-l { from { transform: rotate(-25deg) translateY(-4px); } to { transform: rotate(10deg); } }
 @keyframes m-wiggle-r { from { transform: rotate(25deg) translateY(-4px); } to { transform: rotate(-10deg); } }
 /* surprised: a little jump, arms up */
-.mochi-fig.surprised .m-all { animation: m-jump .5s ease-out 1; }
-.mochi-fig.surprised .m-arm-l { transform: translate(-4px, -58px) rotate(-55deg); transition: transform .25s ease; }
-.mochi-fig.surprised .m-arm-r { transform: translate(4px, -58px) rotate(55deg); transition: transform .25s ease; }
+.mochi-fig.surprised .m-all { animation: m-jump .62s ease-out 1; }
+.mochi-fig.surprised .m-arm-l { transform: translate(-4px, -58px) rotate(-55deg); transition: transform .31s ease; }
+.mochi-fig.surprised .m-arm-r { transform: translate(4px, -58px) rotate(55deg); transition: transform .31s ease; }
 @keyframes m-jump { 0% { transform: scale(1.05, .93); } 40% { transform: translateY(-16%) scale(.97, 1.04); } 100% { transform: none; } }
 /* cheer: clapping */
-.mochi-fig.cheer .m-all { animation: m-bob .6s ease-in-out infinite; }
-.mochi-fig.cheer .m-arm-l { animation: m-clap-l .3s ease-in-out infinite alternate; }
-.mochi-fig.cheer .m-arm-r { animation: m-clap-r .3s ease-in-out infinite alternate; }
+.mochi-fig.cheer .m-all { animation: m-bob .75s ease-in-out infinite; }
+.mochi-fig.cheer .m-arm-l { animation: m-clap-l .38s ease-in-out infinite alternate; }
+.mochi-fig.cheer .m-arm-r { animation: m-clap-r .38s ease-in-out infinite alternate; }
 @keyframes m-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
 @keyframes m-clap-l { from { transform: translate(4px, -10px) rotate(-30deg); } to { transform: translate(58px, -22px) rotate(-75deg); } }
 @keyframes m-clap-r { from { transform: translate(-4px, -10px) rotate(30deg); } to { transform: translate(-58px, -22px) rotate(75deg); } }
 /* sign: both arms up holding the sign, swaying a little */
-.mochi-fig.sign .m-all { animation: m-sway 1.6s ease-in-out infinite; }
+.mochi-fig.sign .m-all { animation: m-sway 2s ease-in-out infinite; }
 .mochi-fig.sign .m-arm-l { transform: translate(16px, -92px) rotate(-70deg); }
 .mochi-fig.sign .m-arm-r { transform: translate(-16px, -92px) rotate(70deg); }
 @keyframes m-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 
+/* Mochi's moves are unhurried on purpose: he should look relaxed */
 /* the greeting: Mochi in the bottom-left corner, his words in a bubble or on his sign */
 .mochi-cheer { position: fixed; left: 12px; bottom: 70px; z-index: 40; width: 216px; height: 52px; cursor: pointer;
-  transform: translateX(-260px); transition: transform .8s cubic-bezier(.3, 1.15, .5, 1); }  /* he comes in from the left edge */
+  transform: translateX(-260px); transition: transform 1s cubic-bezier(.3, 1.15, .5, 1); }  /* he comes in from the left edge */
 .mochi-cheer.in { transform: none; }
-.mochi-cheer.leave { transform: translateX(-260px); transition: transform .7s cubic-bezier(.5, -0.3, .7, .4); }
+.mochi-cheer.leave { transform: translateX(-260px); transition: transform .88s cubic-bezier(.5, -0.3, .7, .4); }
 /* Mochi stays on screen from one message to the next: he moves under the balloon's tail, or back to hold his sign */
-.mochi-cheer .mochi-stage { position: absolute; left: 0; bottom: 0; width: 62px; transition: transform .55s cubic-bezier(.4, 1.3, .6, 1); }
+.mochi-cheer .mochi-stage { position: absolute; left: 0; bottom: 0; width: 62px; transition: transform .69s cubic-bezier(.4, 1.3, .6, 1); }
 .mochi-cheer.at-say .mochi-stage { transform: translateX(58px); }
 .mochi-cheer .mochi-fig { width: 62px; }
-.mochi-cheer .mochi-fig .m-arm { transition: transform .35s ease; }
-.mochi-cheer .m-txt { display: block; transition: opacity .3s ease; }
+.mochi-cheer .mochi-fig .m-arm { transition: transform .44s ease; }
+.mochi-cheer .m-txt { display: block; transition: opacity .38s ease; }
 .mochi-cheer .m-txt.swap { opacity: 0; }
 /* his words in a manga speech balloon: an oval with an ink outline and a pointed tail towards him */
 /* the wrapper moves and fades; the balloon inside stays flat so its tail (drawn under it) never shows through */
 .mochi-cheer .m-say-wrap { position: absolute; left: 68px; bottom: 68px; width: 148px; opacity: 0; transform: translateY(8px) scale(.75); transform-origin: 30% 100%;
-  pointer-events: none; transition: opacity .3s ease, transform .3s cubic-bezier(.3, 1.4, .6, 1); }
+  pointer-events: none; transition: opacity .38s ease, transform .38s cubic-bezier(.3, 1.4, .6, 1); }
 .mochi-cheer.saying .m-say-wrap { opacity: 1; transform: none; pointer-events: auto; }
 .mochi-cheer .m-say { position: relative; box-sizing: border-box; background: var(--surface); color: var(--text);
   border: 2.5px solid var(--mochi-ink); border-radius: 50%; padding: 14px 18px; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: center; }
@@ -71,13 +72,13 @@
 .mochi-cheer .m-say::after { left: 50px; bottom: -17px; width: 21px; height: 26px; background: var(--surface); transform: skewX(-34deg); }
 /* the sign: lifted up from his arms, lowered again before he moves */
 .mochi-cheer .m-sign { position: absolute; left: -2px; bottom: 37px; width: 150px; opacity: 0; transform: translateY(36px) scale(.45); transform-origin: 30px 100%;
-  pointer-events: none; transition: opacity .3s ease, transform .4s cubic-bezier(.3, 1.4, .6, 1); }
+  pointer-events: none; transition: opacity .38s ease, transform .5s cubic-bezier(.3, 1.4, .6, 1); }
 .mochi-cheer.signing .m-sign { opacity: 1; transform: none; pointer-events: auto; }
 .mochi-cheer .m-board { padding: 8px 10px; background: var(--surface); color: var(--text); border: 3px solid var(--accent); border-radius: 8px;
-  font-size: 12px; font-weight: 700; line-height: 1.35; text-align: center; box-shadow: var(--shadow); transform-origin: 30px 100%; animation: m-sway 1.6s ease-in-out infinite; }
+  font-size: 12px; font-weight: 700; line-height: 1.35; text-align: center; box-shadow: var(--shadow); transform-origin: 30px 100%; animation: m-sway 2s ease-in-out infinite; }
 
 /* his idle spot: where the logo is at the top left (the logo is hidden while he's there) */
-.mochi-idle { position: fixed; z-index: 30; cursor: pointer; transition: left .9s cubic-bezier(.3, 1.3, .5, 1); }
+.mochi-idle { position: fixed; z-index: 30; cursor: pointer; transition: left 1.12s cubic-bezier(.3, 1.3, .5, 1); }
 .mochi-idle .mochi-fig { width: 100%; }
 #rail .brand .logo.mochi-away { visibility: hidden; }
 
@@ -85,3 +86,8 @@
   .mochi-fig *, .mochi-cheer .m-board { animation: none !important; transition: none !important; }
   .mochi-idle, .mochi-cheer, .mochi-cheer * { transition: none !important; }
 }
+
+/* he looks where he's going: his face turns towards the way he moves */
+.mochi-fig .m-face, .mochi-fig .m-blush { transition: transform .5s ease; }
+.look-r .mochi-fig .m-face, .look-r .mochi-fig .m-blush { transform: translateX(22px); }
+.look-l .mochi-fig .m-face, .look-l .mochi-fig .m-blush { transform: translateX(-22px); }
