@@ -1,15 +1,18 @@
 #!/bin/bash
 # Quick checks run on every push (and by hand): Python errors (pyflakes), the window's JavaScript (eslint, the
 # scripts joined in the order index.html loads them), the translation files, and the guard rails that may only
-# tighten (file sizes, direct file deletes, raw colours: build/checks/ratchet.py).
+# tighten (file sizes, direct file deletes, raw colours: build/checks/ratchet.py), the design tokens being up to date
+# (build/tokens.py) and the product rules (build/checks/product.py).
 set -e
 cd "$(dirname "$0")/../.."
 python -m pyflakes app/*.py app/lang/*.py build/*.py
 # the app's Settings.get takes the key only (the defaults are in store.py)
 ! grep -n 'settings\.get("[a-z_]*", ' app/*.py
-mkdir -p /tmp/kcheck && cat app/web/icons.js app/web/i18n.js app/web/app.js app/web/video.js app/web/sing.js app/web/studio.js > /tmp/kcheck/all.js
+mkdir -p /tmp/kcheck && cat app/web/icons.js app/web/i18n.js app/web/tokens/palettes.js app/web/app.js app/web/video.js app/web/sing.js app/web/studio.js > /tmp/kcheck/all.js
 cp build/checks/.eslintrc.json /tmp/kcheck/
 (cd /tmp/kcheck && npx --yes eslint@8 --no-eslintrc -c .eslintrc.json all.js)
+cat app/web/icons.js app/web/tokens/palettes.js app/web/gallery.js > /tmp/kcheck/gallery.js
+(cd /tmp/kcheck && npx --yes eslint@8 --no-eslintrc -c .eslintrc.json gallery.js)
 python - <<'PY'
 import json, glob, re
 en = set()
@@ -19,5 +22,7 @@ for f in glob.glob("app/web/i18n/*.json"):
     assert not bad, f"{f}: placeholders differ in {bad[:3]}"
 print("translations ok")
 PY
+python build/tokens.py --check
+python build/checks/product.py
 python build/checks/ratchet.py
 echo "checks ok"

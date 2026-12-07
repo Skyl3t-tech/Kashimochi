@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- KM component gallery (App Framework §2.4): every shared piece of the interface, in each flavour and light/dark.
+     For designers and developers; CI screenshots it (.github/workflows/gallery.yml). Open it from the running app at
+     /gallery.html, or straight from the file. Parameters: ?palette=matcha&theme=dark&round=1.2 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kashimochi · component gallery</title>
+<link rel="stylesheet" href="tokens/tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { overflow: auto; }
+  .gal { max-width: 1180px; margin: 0 auto; padding: 24px 28px 80px; }
+  .gal-bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 0; background: var(--bg); }
+  .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .gal-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .gal-cap { font-size: 12px; color: var(--text-3); margin-top: 6px; }
+  .gal .card h2 { font-size: 16px; }
+  .gal-static { position: static !important; animation: none !important; transform: none !important; }
+  .gal-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .gal-sw { border-radius: var(--radius-s); overflow: hidden; border: 1px solid var(--line); font-size: 12px; }
+  .gal-sw i { display: block; height: 40px; }
+  .gal-sw div { padding: 6px 8px; background: var(--surface); }
+</style>
+</head>
+<body>
+<div class="gal" id="gal"></div>
+<script src="icons.js"></script>
+<script src="tokens/palettes.js"></script>
+<script src="gallery.js"></script>
+</body>
+</html>

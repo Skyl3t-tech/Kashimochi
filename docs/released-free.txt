@@ -1,0 +1,18 @@
+# Features released free (core): once free, always free (foundations/philosophy.md). One feature name per line,
+# as in its manifest (app/features/<name>/__init__.py, from phase C on). Checked by build/checks/product.py.
+library          # songs from links and files, batch links, playlists kept as collections, tags, Processing panel
+transcription    # lyrics written down offline (Whisper), subtitles, LRCLIB, lyrics sites, pasted lyrics
+study            # the song page: video or audio, lyrics, readings, stand-out words, karaoke view, sync
+translations     # local AI, DeepL, Microsoft; several languages, two shown at once
+meanings         # offline dictionaries and meaning dictionaries in the language learnt from
+cards            # decks, word, listening, fill-in, sentence and scene cards
+review           # spaced repetition (FSRS), review groups
+anki             # .apkg export and import, AnkiConnect sync
+review_song      # Review the song / video: meaning, key lines, key words
+clips            # video clips from links and files, shadowing, reading burnt-in lyrics (OCR)
+karaoke          # karaoke versions, key change, guide vocal, queue, playlists, microphone, takes, practice
+studio           # the Studio for takes
+lyric_timing     # precise lyric timing (forced alignment)
+looks            # Study and Karaoke looks, fonts, flavours, dark mode
+languages        # the app in 7 languages, learning from any of them
+updates          # the in-app updater

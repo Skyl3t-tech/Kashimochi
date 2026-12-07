@@ -6,7 +6,14 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+**Fixed**
+- In dark mode, notices at the bottom of the window (like "Translating…") were white text on a light background.
+- Review the song: the "local AI is reading the song" note sat at the bottom of the window instead of in the page.
+
 **Internal**
+- The colours, shapes and fonts come from one file, app/web/tokens/tokens.json (build/tokens.py writes what the window loads).
+- A component gallery (app/web/gallery.html), screenshotted by CI in every flavour, light and dark; docs/DESIGN.md.
+- A product rules check (no tracking; features released free stay free: docs/released-free.txt).
 - Guard rails in the checks: the largest files can't grow, and no new direct file deletes or raw colours (build/checks/ratchet.py).
 - docs/ARCHITECTURE.md and the first decision records (docs/decisions/).
 
