@@ -59,6 +59,25 @@ def _stft_mag(y, n_fft, hop, win, center, power=1):
     return out
 
 
+def fill_gaps(f0, longest=8):
+    """Pitch dropouts of up to `longest` frames (80 ms) inside a sung phrase bridged (in log pitch): left as they
+    are, the guide voice stops for an instant there, like a tiny cut."""
+    f0 = np.array(f0, np.float64)
+    v = f0 > 1
+    i, n = 0, len(f0)
+    while i < n:
+        if v[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and not v[j]:
+            j += 1
+        if i > 0 and j < n and j - i <= longest:
+            f0[i:j] = np.exp(np.linspace(np.log(f0[i - 1]), np.log(f0[j]), j - i + 2)[1:-1])
+        i = j
+    return f0
+
+
 # ---------------------------------------------------------------- the guide voice
 class GuideVoice:
     def __init__(self, folder, ort, providers=None):
@@ -111,7 +130,7 @@ class GuideVoice:
         cents[sal.max(1) <= 0.03] = 0
         f0 = 10 * 2 ** (cents / 1200)
         f0[f0 == 10] = 0
-        return f0.astype(np.float32)
+        return fill_gaps(f0).astype(np.float32)
 
     def pick_voice(self, f0):
         sung = f0[f0 > 1]
