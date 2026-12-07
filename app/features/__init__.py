@@ -9,11 +9,13 @@ from .backup.api import BackupApi
 from .decks.api import DecksApi
 from .karaoke.api import KaraokeApi
 from .library.api import LibraryApi
+from .lyrics.api import LyricsApi
 from .review.api import ReviewApi
 from .settings.api import SettingsApi
 from .sing.api import SingApi
 from .storage.api import StorageApi
+from .studio.api import StudioApi
 from .study.api import StudyApi
 from .support.api import SupportApi
 
-MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi, SingApi)
+MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi, SingApi, StudioApi, LyricsApi)
