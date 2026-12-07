@@ -1418,5 +1418,6 @@
  "Set up the local AI to get the video explained. The key lines and words below are found without it.": "로컬 AI를 설정하면 영상 내용을 설명받을 수 있어요. 아래 핵심 대사와 단어는 AI 없이 찾은 거예요.",
  "No key lines found in this video.": "이 영상에서 핵심 대사를 찾지 못했어요.",
  "No key words found in this video.": "이 영상에서 핵심 단어를 찾지 못했어요.",
- "Repeated": "반복"
+ "Repeated": "반복",
+ "Processing": "처리 중"
 }

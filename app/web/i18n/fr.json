@@ -1418,5 +1418,6 @@
  "Set up the local AI to get the video explained. The key lines and words below are found without it.": "Installez l'IA locale pour avoir la vidéo expliquée. Les phrases et mots clés ci-dessous sont trouvés sans elle.",
  "No key lines found in this video.": "Aucune phrase clé trouvée dans cette vidéo.",
  "No key words found in this video.": "Aucun mot clé trouvé dans cette vidéo.",
- "Repeated": "Répété"
+ "Repeated": "Répété",
+ "Processing": "En cours"
 }

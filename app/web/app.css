@@ -1023,3 +1023,12 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .sr-why .ic { flex: none; margin-top: 2px; }
 .sr-tags { margin-top: 8px; gap: 6px; }
 #sr-words .word-row { align-items: flex-start; }
+
+/* library: what's being made */
+.proc-card { margin: 0 6px 20px; padding: 14px 18px; }
+.proc-card > .row { gap: 8px; margin-bottom: 4px; }
+.proc-row { display: flex; gap: 12px; align-items: center; padding: 8px 6px; border-radius: 12px; cursor: pointer; }
+.proc-row:hover { background: var(--surface-2); }
+.proc-row .progress { margin-top: 6px; }
+.proc-row .step { font-size: 13px; }
+.proc-cover { width: 46px; height: 46px; border-radius: 10px; flex: none; background: var(--surface-3) center/cover; display: grid; place-items: center; color: var(--text-3); }

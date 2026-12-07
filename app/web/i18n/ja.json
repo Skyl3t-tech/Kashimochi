@@ -1418,5 +1418,6 @@
  "Set up the local AI to get the video explained. The key lines and words below are found without it.": "ローカルAIを設定すると、動画の内容を説明してもらえます。下の大事なセリフと単語はAIなしで選んでいます。",
  "No key lines found in this video.": "この動画では大事なセリフが見つかりませんでした。",
  "No key words found in this video.": "この動画では大事な単語が見つかりませんでした。",
- "Repeated": "くり返し"
+ "Repeated": "くり返し",
+ "Processing": "処理中"
 }

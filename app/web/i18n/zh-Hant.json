@@ -1418,5 +1418,6 @@
  "Set up the local AI to get the video explained. The key lines and words below are found without it.": "設定本機 AI 後，就能解釋這部影片。下面的關鍵台詞和詞語不用 AI 也能找出。",
  "No key lines found in this video.": "這部影片裡沒找到關鍵台詞。",
  "No key words found in this video.": "這部影片裡沒找到關鍵詞語。",
- "Repeated": "重複"
+ "Repeated": "重複",
+ "Processing": "處理中"
 }

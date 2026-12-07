@@ -12,6 +12,9 @@ The text under each version is what goes in the GitHub release notes, and what t
 **Translations with the local AI**
 - The AI now works out where each sentence starts and ends before translating: a sentence sung over several lines, cut short or inverted reads as one natural sentence across its lines. The whole song is sent at once, in order. To redo a song's translation: ⋯ › Re-analyze song › Translation.
 
+**Library**
+- A "Processing" panel at the top of the Library shows the songs and clips being made, with their step and progress (and a button to stop each one), whatever the filters.
+
 **Fixed**
 - The karaoke sync no longer changes by itself: it stays at 0.0 s unless you move it (the automatic sync is removed, and songs it had shifted are back to 0.0 s).
 - Back from a song opened from its review goes to where you came from (the Library…), not to the review again.

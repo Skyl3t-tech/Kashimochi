@@ -329,6 +329,13 @@ function connectEvents() {
 }
 function onSongEvent(m) {
   if (m.status === 'working' && m.started) S.live[m.id] = m; else if (m.status !== 'working') delete S.live[m.id];
+  const row = $(`.proc-row[data-id="${CSS.escape(m.id)}"]`);
+  if (row) {
+    const bar = $('.progress', row), step = $('.step', row);
+    if (step && m.step) step.textContent = m.step;
+    if (bar && m.progress != null) { bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
+    if (['ready', 'failed', 'stopped'].includes(m.status) && S.page === 'library') loadSongs().then(drawSongGrid);
+  }
   const tile = $(`.song-tile[data-id="${CSS.escape(m.id)}"]`);
   if (tile) {
     const bar = $('.progress', tile), step = $('.step', tile);
@@ -483,7 +490,7 @@ async function pageLibrary() {
       ${attention ? `<button class="chip ${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
       ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} ${esc(t.name)} <span class="faint">${t.count}</span></button>`).join('')}
 </div>` : ''}
-    <div id="song-grid"></div></div>`;
+    <div id="lib-proc"></div><div id="song-grid"></div></div>`;
   bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });
   $('#lib-q').oninput = e => { f.q = e.target.value; drawSongGrid(); };
   $('#lib-sort').onchange = e => { f.sort = e.target.value; drawSongGrid(); };
@@ -509,7 +516,24 @@ async function pageLibrary() {
   $$('#lib-kind button').forEach(b => b.onclick = () => { f.kind = b.dataset.k; $$('#lib-kind button').forEach(x => x.classList.toggle('on', x === b)); drawSongGrid(); });
   drawSongGrid();
 }
+// songs and clips being made, whatever the filters: one compact row each, with the step and its progress
+function drawProcessing() {
+  const box = $('#lib-proc'); if (!box) return;
+  const work = S.songs.filter(s => ['working', 'queued'].includes(s.status));
+  box.innerHTML = work.length ? `<div class="card proc-card"><div class="row">${icon('sync', 18)}<b>${tr('Processing')}</b><span class="faint">${work.length}</span></div>
+    ${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
+      <div class="proc-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon(s.kind === 'video' ? 'film' : 'music', 18)}</div>
+      <div style="flex:1;min-width:0"><div class="row" style="gap:8px"><b class="notr ellipsis">${nmH(s)}</b><span class="spacer"></span><span class="live-time faint" data-live="${esc(s.id)}"></span></div>
+        <div class="faint step ellipsis">${esc(s.step || (s.status === 'queued' ? 'Waiting…' : ''))}</div>${progressBar(s)}</div>
+      <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}</div>` : '';
+  $$('.proc-row', box).forEach(r => r.onclick = async e => {
+    if (e.target.closest('[data-stop]')) { e.stopPropagation(); await call('cancel', { id: r.dataset.id }); loadSongs().then(drawSongGrid); return; }
+    go('song', { id: r.dataset.id });
+  });
+  tickLive();
+}
 function drawSongGrid() {
+  drawProcessing();
   const g = $('#song-grid');
   if (!g) return;
   const f = S.libFilter || { lang: 'all', q: '' };
