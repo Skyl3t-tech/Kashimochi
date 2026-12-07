@@ -1,0 +1,110 @@
+// Mochi, the app's companion (first version). Part of the window's scripts (index.html loads them in order).
+// - mochiTour(): the guided tour on first run (after the setup): the page dims, a hole shows one part of the window
+//   at a time, and Mochi explains it in a bubble next to it. Next, Back, Skip. Again any time from Settings › About.
+// - mochiNews(): after an update, short cards about what's new (one idea each, closable). Also from Settings › About.
+
+// what's new, per version (the newest first); shown once after updating to that version or later
+const MOCHI_NEWS = [
+  { v: '1.9.0', cards: [
+    { icon: 'practice', title: 'Practice has its own tab', text: 'Open a song from Karaoke › Practice: the practice tools are on its singing screen. "What can you do here?" lists them all.' },
+    { icon: 'next', title: 'Line drill', text: 'Each line plays a few times (2, 3 or 5), then the next one.' },
+    { icon: 'speaker', title: 'Fade the singer out', text: 'The singer gets quieter each time round, until you sing alone.' },
+    { icon: 'replay', title: 'Start slow, speed up', text: 'From 70% speed, 10% faster each time round, up to normal speed. The pitch stays the same.' },
+    { icon: 'loop', title: 'A–B loop', text: 'Press A–B where a part starts, again where it ends: it plays again and again. On the song page too.' },
+  ] },
+];
+const MOCHI_TOUR = [
+  { text: "Hi, I'm Mochi! Let me show you around Kashimochi. It only takes a minute." },
+  { el: '#sec-sw', sec: 'study', text: 'Kashimochi has two sides: Study, to learn the words of your songs, and Karaoke, to sing them. Switch here any time.' },
+  { el: '[data-page=library]', sec: 'study', text: 'Your songs and videos live in the Library. Add one with its link: the lyrics are written down and timed for you.' },
+  { el: '[data-page=review]', sec: 'study', text: 'Words you keep from your songs become cards. Review them here a few minutes a day.' },
+  { el: '[data-page=decks]', sec: 'study', text: 'Your cards are sorted into decks, one per language. You can bring Anki decks in, or send yours to Anki.' },
+  { el: '[data-page=stats]', sec: 'study', text: 'See how much you have learnt, day after day.' },
+  { el: '[data-page=karaoke]', sec: 'karaoke', text: "In Karaoke, songs play without the singer's voice and the lyrics light up as they're sung. Sing along, change the key, record yourself." },
+  { el: '[data-page=kpractice]', sec: 'karaoke', text: 'Practice helps you learn a song part by part: loops, line drills, slowing down, hiding the words.' },
+  { el: '[data-page=kstudio]', sec: 'karaoke', text: 'In the Studio, your takes become layers over the music: harmonies, ad-libs, and a mix to save.' },
+  { el: '[data-page=settings]', text: 'Languages, the look, translations and your microphone are all in Settings. You can take this tour again from Settings › About.' },
+  { text: "That's it! Have fun with your songs. I'll be around when something new comes along." },
+];
+
+const vnum = v => (v || '0').split('.').map(n => parseInt(n, 10) || 0);
+const vcmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+const mochiSave = v => api('settings_update', { values: v }).then(x => S.boot.settings = x).catch(() => { });
+
+function mochiTour() {
+  $('.mochi-tour')?.remove();
+  const startSec = S.sec || 'study';
+  const steps = MOCHI_TOUR.filter(s => !s.el || $(s.el));
+  let i = 0;
+  const box = document.createElement('div');
+  box.className = 'mochi-tour';
+  box.innerHTML = '<div class="mochi-hole"></div><div class="mochi-bubble" role="dialog"></div>';
+  document.body.appendChild(box);
+  const hole = $('.mochi-hole', box), bub = $('.mochi-bubble', box);
+  const end = () => {
+    box.remove(); removeEventListener('resize', draw); document.removeEventListener('keydown', key, true);
+    if (S.sec !== startSec) showSection(startSec);
+    mochiSave({ tour_done: true });
+  };
+  const draw = () => {
+    const st = steps[i];
+    if (st.sec && S.sec !== st.sec) showSection(st.sec);
+    const el = st.el && $(st.el), r = el?.getBoundingClientRect();
+    box.classList.toggle('center', !r);
+    if (r) Object.assign(hole.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
+    bub.innerHTML = `<img src="mochi.svg" alt="" class="mochi-face"><div class="mochi-text">${tr(st.text)}</div>
+      <div class="mochi-dots">${steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="mochi-actions">${i < steps.length - 1 ? `<button class="btn small" data-m="skip">${tr('Skip the tour')}</button>` : ''}<span class="spacer"></span>
+        ${i ? `<button class="btn small" data-m="back">${tr('Back')}</button>` : ''}<button class="btn small primary" data-m="next">${tr(i < steps.length - 1 ? 'Next' : 'Close')}</button></div>`;
+    // the bubble next to what it explains (to its right, or below), always inside the window
+    const bw = bub.offsetWidth, bh = bub.offsetHeight, g = 14;
+    let x = r ? r.right + g : (innerWidth - bw) / 2, y = r ? r.top + r.height / 2 - bh / 2 : (innerHeight - bh) / 2;
+    if (r && x + bw > innerWidth - 10) { x = r.left + r.width / 2 - bw / 2; y = r.bottom + g; }
+    bub.style.left = Math.max(10, Math.min(x, innerWidth - bw - 10)) + 'px';
+    bub.style.top = Math.max(10, Math.min(y, innerHeight - bh - 10)) + 'px';
+    bub.querySelector('[data-m=next]').focus();
+  };
+  const act = m => { if (m === 'skip') return end(); if (m === 'back') i = Math.max(0, i - 1); else if (++i >= steps.length) return end(); draw(); };
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); end(); } else if (e.key === 'ArrowRight') act('next'); else if (e.key === 'ArrowLeft') act('back'); };
+  bub.onclick = e => { const b = e.target.closest('[data-m]'); if (b) act(b.dataset.m); };
+  addEventListener('resize', draw); document.addEventListener('keydown', key, true);
+  draw();
+}
+
+// what's new: the cards of every version newer than the last one seen (all = the latest version's, from Settings)
+function mochiNews(all = false) {
+  const seen = S.boot.settings.news_seen || '1.8.1';  // the last version before Mochi
+  const news = all ? MOCHI_NEWS.slice(0, 1) : MOCHI_NEWS.filter(n => vcmp(n.v, seen) > 0 && vcmp(n.v, S.boot.version) <= 0);
+  mochiSave({ news_seen: S.boot.version });
+  const cards = news.flatMap(n => n.cards);
+  if (!cards.length) { if (all) toast(tr('Nothing new to show.')); return; }
+  let i = 0;
+  const sh = sheet('<div class="mochi-news"></div>');
+  const draw = () => {
+    const c = cards[i], box = $('.mochi-news', sh.el);
+    box.innerHTML = `<div class="mochi-news-head"><img src="mochi.svg" alt="" class="mochi-face"><div><div class="faint">${tr("What's new")}${news.length === 1 ? ' · ' + esc(news[0].v) : ''}</div>
+      <h2>${icon(c.icon, 22)} ${tr(c.title)}</h2></div></div><p>${tr(c.text)}</p>
+      <div class="mochi-dots">${cards.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="actions">${i ? `<button class="btn" data-m="back">${tr('Back')}</button>` : `<button class="btn" data-m="close">${tr('Close')}</button>`}
+        <button class="btn primary" data-m="next">${tr(i < cards.length - 1 ? 'Next' : 'Got it')}</button></div>`;
+  };
+  sh.el.onclick = e => {
+    const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return;
+    if (m === 'close' || (m === 'next' && i === cards.length - 1)) return sh.close();
+    i += m === 'next' ? 1 : -1; draw();
+  };
+  draw();
+}
+
+// at start, for people who already set the app up: what's new after an update. Who had the app before Mochi gets
+// the news, not the tour (it's in Settings › About); a new install gets the tour after its setup (askSection)
+function mochiStart() {
+  const st = S.boot.settings;
+  if (!st.tour_done && !st.news_seen) mochiSave({ tour_done: true });
+  if (vcmp(st.news_seen || '1.8.1', S.boot.version) < 0) setTimeout(mochiNews, 800);
+}
+// after the setup and the first choice (Study or Karaoke): the tour, once; nothing counts as new yet
+function mochiFirstRun() {
+  mochiSave({ news_seen: S.boot.version });
+  if (!S.boot.settings.tour_done) setTimeout(mochiTour, 500);
+}

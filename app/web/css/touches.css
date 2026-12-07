@@ -285,3 +285,20 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .xb-item { display: contents; }
 .xb-item .ic, .xb-item .xb-ab { color: var(--accent); align-self: center; }
 .xb-item .xb-ab { font-weight: 800; font-size: 11px; }
+
+/* Mochi: the guided tour (a hole over what's explained, a bubble next to it) and the what's new cards */
+.mochi-tour { position: fixed; inset: 0; z-index: 70; }
+.mochi-tour .mochi-hole { position: fixed; border-radius: var(--radius-s); box-shadow: 0 0 0 200vmax var(--scrim-strong); transition: all .25s ease; pointer-events: none; }
+.mochi-tour.center .mochi-hole { left: 50% !important; top: 50% !important; width: 0 !important; height: 0 !important; }
+.mochi-bubble { position: fixed; width: 340px; background: var(--surface); color: var(--text); border-radius: var(--radius); padding: 16px 18px 14px;
+  box-shadow: var(--shadow); border: 1px solid var(--surface-3); display: grid; gap: 10px; transition: left .25s ease, top .25s ease; }
+.mochi-bubble .mochi-face { width: 54px; margin: -42px 0 -6px; filter: drop-shadow(0 4px 8px var(--tint)); }
+.mochi-text { line-height: 1.5; }
+.mochi-dots { display: flex; gap: 5px; justify-content: center; }
+.mochi-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--line); }
+.mochi-dots i.on { background: var(--accent); width: 16px; }
+.mochi-actions { display: flex; gap: 8px; align-items: center; }
+.mochi-news-head { display: flex; gap: 14px; align-items: center; }
+.mochi-news-head .mochi-face { width: 64px; flex: none; }
+.mochi-news-head h2 { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; }
+.mochi-news p { line-height: 1.55; margin: 14px 0; }

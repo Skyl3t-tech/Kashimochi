@@ -7,6 +7,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 ## Unreleased
 
 **New**
+- Mochi, the app's companion: a guided tour of the app after the first setup (the window dims and Mochi explains one part at a time; Next, Back, Skip), and short "What's new" cards after an update. Both again any time from Settings › About.
 - The practice tools (Practise a part, the A–B loop on the singing screen) are now in the Practice tab only: a song opened from Sing is just for singing. The Practice tab lists every tool under "What can you do here?" (a + in its corner opens it, − closes it).
 - Practice: Line drill (each line a few times, 2, 3 or 5, then the next one).
 - Practice: Fade the singer out (the singer gets quieter each time round, until you sing alone).
