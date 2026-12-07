@@ -60,9 +60,12 @@ class SingApi:
         if not getattr(self, "_eng", None) or not self._eng.running:
             raise UserError("Turn the app's microphone on first.")
         try:
-            return self._eng.measure() if measure else self._eng.latency_report()
+            r = self._eng.measure() if measure else self._eng.latency_report()
         except RuntimeError as e:
             raise UserError(str(e))
+        if measure and r.get("ms"):  # kept per microphone: takes are lined up with it (mic_record_start)
+            self.settings.update({"mic_roundtrip": {**(self.settings.get("mic_roundtrip") or {}), self._eng.info["device"]: r["ms"]}})
+        return r
 
     def mic_stop(self):
         if getattr(self, "_eng", None):
@@ -74,7 +77,12 @@ class SingApi:
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         path = TAKES_DIR / f"rec-{secrets.token_hex(4)}.wav"
         info = self._engine().record_start(path)
-        self._rec = {"id": id, "start": float(start), "offset": float(info["in"] or 0) + float(out_latency or 0), "path": path}
+        # how late your voice reaches the take after the music you hear: the measured round trip for this microphone
+        # (Measure the delay), otherwise what the sound card and the window report
+        measured = (self.settings.get("mic_roundtrip") or {}).get((self._engine().info or {}).get("device"))
+        offset = measured / 1000 if measured else float(info["in"] or 0) + float(out_latency or 0)
+        print(f"take: lined up {offset * 1000:.0f} ms earlier ({'measured' if measured else 'reported'} delay)")
+        self._rec = {"id": id, "start": float(start), "offset": offset, "path": path}
         return True
 
     def mic_record_stop(self, save=True):

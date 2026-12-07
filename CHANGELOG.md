@@ -9,6 +9,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Improved**
 - The app's own microphone runs on its own, at a higher priority, so the rest of the app (downloads, translations) can't make you hear yourself late or crackle.
 - Microphone menu: Measure the delay. Half a second after pressing it, three loud clicks go out of the speakers and the microphone times each one coming back; you get their average. The delays are written to the log too.
+- Takes recorded with the app's microphone line up with the music using the measured delay of that microphone (once Measure the delay has been used), instead of the sound card's own estimate.
 
 **Fixed**
 - Popups and menus always open inside the window: Studio's Hear yourself panel opened upward and was cut off at the top. A popup without room above its button now opens below it, moves in from the sides, and scrolls if it's taller than the window.

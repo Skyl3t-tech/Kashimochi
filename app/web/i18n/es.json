@@ -1405,5 +1405,6 @@
  "Measure the delay": "Medir el retardo",
  "The click wasn't heard back. Measuring needs the microphone to hear the speakers.": "No se oyó el clic. Para medir, el micrófono tiene que oír los altavoces.",
  "Turn the app's microphone on first.": "Activa primero el micrófono de la app.",
- "Measured round trip: {n} ms (average of {k} clicks)": "Ida y vuelta medida: {n} ms (media de {k} clics)"
+ "Measured round trip: {n} ms (average of {k} clicks)": "Ida y vuelta medida: {n} ms (media de {k} clics)",
+ "Takes are lined up with it.": "Las tomas se alinean con este valor."
 }
