@@ -54,6 +54,16 @@ class SingApi:
     def mic_set(self, monitor=None, echo=None, vol=None):
         return self._engine().set(monitor, echo, vol)
 
+    def mic_latency(self, measure=False):
+        """How late you hear yourself: what the sound card reports, the callback's time and lost blocks; with measure,
+        the real round trip (a click out, heard back by the microphone)."""
+        if not getattr(self, "_eng", None) or not self._eng.running:
+            raise UserError("Turn the app's microphone on first.")
+        try:
+            return self._eng.measure() if measure else self._eng.latency_report()
+        except RuntimeError as e:
+            raise UserError(str(e))
+
     def mic_stop(self):
         if getattr(self, "_eng", None):
             self._eng.stop()

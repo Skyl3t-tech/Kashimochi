@@ -1,18 +1,28 @@
-"""Kashimochi' own microphone: the voice taken straight from the sound card (PortAudio, through sounddevice), with as
+"""Kashimochi's own microphone: the voice taken straight from the sound card (PortAudio, through sounddevice), with as
 little delay as the system allows, and only the input channel(s) you sing into.
 
 The window's own microphone goes through the web engine, which adds delay and can't pick one channel of an audio
 interface: some (a Scarlett, say) also send what the computer plays back, mixed in. Here the device is opened
 with all its channels and only the chosen ones are kept; you hear yourself through a small block (about 5 ms),
-with an echo and a little reverb made here; takes are written as they're sung; and the level and the note you're
-singing are sent to the window about 30 times a second, for the meter and the pitch lane."""
+with an echo and a little reverb.
+
+Real-time tier (App Framework §3.3, P0): the sound card's callback runs in its own process (audio_worker.py), at a
+higher priority, with nothing else in it. This side only reads what it writes in shared memory: the level and the
+note you're singing (sent to the window about 30 times a second, for the meter and the pitch lane), and the takes,
+written to a file as they're sung. The delays are written to the log (see latency_report)."""
+import json
 import os
 import queue
+import subprocess
 import threading
 import time
 import wave
+from multiprocessing import shared_memory
 
 import numpy as np
+
+import audio_worker as W
+from paths import APP, NO_WINDOW, env, python
 
 try:
     import sounddevice as sd
@@ -21,59 +31,8 @@ except Exception as e:  # no PortAudio: the window's microphone is used instead
     sd = None
     ERROR = str(e)
 
-BLOCK = 256
-
-
-class Effects:
-    """Echo (a delay that repeats) and a small room (Schroeder: 4 combs, 2 all-passes), one block at a time.
-    Every delay is longer than a block, so each block is worked out at once from what came before."""
-
-    def __init__(self, sr):
-        self.sr = sr
-        s = sr / 44100
-        self.combs = [(int(d * s), g) for d, g in ((1557, 0.80), (1617, 0.79), (1491, 0.81), (1422, 0.82))]
-        self.alls = [(int(d * s), 0.5) for d in (556, 441)]
-        self.echo_d = int(0.28 * sr)
-        n = max(max(d for d, _ in self.combs), self.echo_d) + 4 * BLOCK + 8
-        self.cy = [np.zeros(n, np.float32) for _ in self.combs]       # each comb's output
-        self.ax = [np.zeros(n, np.float32) for _ in self.alls]        # each all-pass' input
-        self.ay = [np.zeros(n, np.float32) for _ in self.alls]        # and output
-        self.ey = np.zeros(n, np.float32)                             # the echo's output
-        self.n = n
-        self.w = 0  # where the next block goes in the rings
-
-    def _past(self, ring, d, m):
-        i = (self.w - d) % self.n
-        if i + m <= self.n:
-            return ring[i:i + m]
-        return np.concatenate([ring[i:], ring[:i + m - self.n]])
-
-    def _put(self, ring, x):
-        i, m = self.w, len(x)
-        if i + m <= self.n:
-            ring[i:i + m] = x
-        else:
-            k = self.n - i
-            ring[i:] = x[:k]
-            ring[:m - k] = x[k:]
-
-    def process(self, x, amount):
-        m = len(x)
-        rev = np.zeros(m, np.float32)
-        for k, (d, g) in enumerate(self.combs):
-            y = x + g * self._past(self.cy[k], d, m)
-            self._put(self.cy[k], y)
-            rev += y
-        rev *= 0.25 * 0.18
-        for k, (d, g) in enumerate(self.alls):
-            y = -g * rev + self._past(self.ax[k], d, m) + g * self._past(self.ay[k], d, m)
-            self._put(self.ax[k], rev)
-            self._put(self.ay[k], y)
-            rev = y
-        echo = x + 0.32 * self._past(self.ey, self.echo_d, m)
-        self._put(self.ey, echo)
-        self.w = (self.w + m) % self.n
-        return x + amount * (0.55 * rev + 0.35 * (echo - x))
+RING = 48000 * 8  # 8 s of voice in shared memory (takes are read from it every 20 ms)
+TARGET_MS = 25    # hearing yourself (microphone in + sound out) should stay under this
 
 
 def yin(x, sr, fmin=70.0, fmax=1000.0):
@@ -113,15 +72,12 @@ def yin(x, sr, fmin=70.0, fmax=1000.0):
 class Engine:
     def __init__(self, emit):
         self.emit = emit
-        self.stream = None
+        self.proc = None
         self.lock = threading.Lock()
-        self.cfg = {"monitor": False, "echo": 0.3, "vol": 1.0}
+        self.shm = None
+        self.info = None
+        self.running = False
         self.rec = None
-        self.recq = queue.Queue()
-        self.hist = np.zeros(4096, np.float32)  # the last samples, for the meter and the pitch
-        self.peak = 0.0
-        self.sr = 48000
-        self.fx = None
         self.watch = None
 
     # ---------- devices ----------
@@ -147,114 +103,187 @@ class Engine:
             default = None
         return {"available": bool(out), "devices": out, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ}
 
+    # ---------- the real-time process ----------
+    def _ask(self, **cmd):
+        """A command to the audio process, and its answer."""
+        with self.lock:
+            if not self.proc or self.proc.poll() is not None:
+                self._spawn()
+            while not self.replies.empty():
+                self.replies.get_nowait()
+            self.proc.stdin.write(json.dumps(cmd) + "\n")
+            self.proc.stdin.flush()
+            try:
+                line = self.replies.get(timeout=15)
+            except queue.Empty:  # stuck (a sound driver that doesn't answer): start a new one next time
+                self.proc.kill()
+                raise RuntimeError("the audio process didn't answer")
+        if not line:
+            raise RuntimeError("the audio process stopped")
+        r = json.loads(line)
+        if not r.get("ok"):
+            raise RuntimeError(r.get("error") or "audio error")
+        return r.get("result")
+
+    def _spawn(self):
+        self.proc = subprocess.Popen([python(), "-u", str(APP / "audio_worker.py")], stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                     env=env(), creationflags=NO_WINDOW, bufsize=1)
+
+        self.replies = queue.Queue()
+
+        def relay(p):
+            for line in p.stderr:
+                print("audio worker:", line.rstrip())
+
+        def answers(p, q):
+            for line in p.stdout:
+                q.put(line)
+            q.put("")  # ended
+        threading.Thread(target=relay, args=(self.proc,), daemon=True).start()
+        threading.Thread(target=answers, args=(self.proc, self.replies), daemon=True).start()
+
+    def _views(self):
+        return W.layout(self.shm.buf, RING)
+
     # ---------- running ----------
     def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
         if sd is None:
             raise RuntimeError(ERROR or "no audio library")
         self.stop()
-        din = sd.query_devices(device if device is not None else sd.default.device[0], "input")
-        dev_in = din["index"]
-        api = sd.query_hostapis(din["hostapi"])
-        # the output: on ASIO the same device (its outputs), otherwise the system's default output on the same API
-        if "ASIO" in api["name"]:
-            dev_out = dev_in
-        else:
-            dev_out = api.get("default_output_device", -1)
-            if dev_out is None or dev_out < 0:
-                dev_out = sd.default.device[1]
-        nin = din["max_input_channels"]
-        chans = [c for c in (channels or [0]) if 0 <= c < nin] or [0]
-        self.chans = chans
-        self.sr = int(din["default_samplerate"] or 48000)
-        self.fx = Effects(self.sr)
-        self.cfg.update(monitor=bool(monitor), echo=float(echo), vol=float(vol))
-        nout = min(2, max(1, sd.query_devices(dev_out)["max_output_channels"]))
-
-        def cb(indata, outdata, frames, t, status):
-            x = indata[:, chans].mean(1).astype(np.float32) * self.cfg["vol"]
-            y = self.fx.process(x, self.cfg["echo"])
-            np.clip(y, -1, 1, out=y)
-            if self.cfg["monitor"]:
-                outdata[:] = y[:, None]
-            else:
-                outdata.fill(0)
-            self.hist = np.concatenate([self.hist[frames:], x]) if frames < len(self.hist) else x[-len(self.hist):]
-            self.peak = max(self.peak * 0.85, float(np.abs(x).max()) if frames else 0.0)
-            if self.rec is not None:
-                self.recq.put(y.copy())
-        extra = None
-        if "WASAPI" in api["name"] and hasattr(sd, "WasapiSettings"):
-            ws = sd.WasapiSettings(auto_convert=True)  # the microphone and the speakers can run at different rates
-            extra = (ws, ws)
-        try:
-            self.stream = sd.Stream(device=(dev_in, dev_out), samplerate=self.sr, blocksize=BLOCK, latency="low",
-                                    channels=(nin, nout), dtype="float32", callback=cb, **({"extra_settings": extra} if extra else {}))
-            self.monitor_ok = True
-        except Exception as e:  # the output won't open with the microphone: the microphone alone (no hearing yourself)
-            print("audio engine: output with the input failed, input alone:", e)
-
-            def cb_in(indata, frames, t, status):
-                cb(indata, np.zeros((frames, 1), np.float32), frames, t, status)
-            self.stream = sd.InputStream(device=dev_in, samplerate=self.sr, blocksize=BLOCK, latency="low", channels=nin,
-                                         dtype="float32", callback=cb_in, **({"extra_settings": extra[0]} if extra else {}))
-            self.monitor_ok = False
-        self.stream.start()
+        if self.shm is None:
+            self.shm = shared_memory.SharedMemory(create=True, size=W.shm_size(RING))
+        self.hdr, self.st, self.raw, self.wet = self._views()
+        self.hdr[:] = 0
+        self.st[:] = 0
+        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol,
+                         shm=self.shm.name, ring=RING)
+        self.info, self.sr, self.t0 = info, info["rate"], time.monotonic()
+        ms = (info["in"] + info["out"]) * 1000
+        print(f"audio: {info['device']} at {self.sr} Hz in its own process (pid {info['pid']}), block "
+              f"{info['block'] * 1000:.1f} ms; sound card delay in {info['in'] * 1000:.1f} ms + out {info['out'] * 1000:.1f} ms "
+              f"= {ms:.1f} ms (target {TARGET_MS} ms){'' if ms <= TARGET_MS else ' - over the target'}")
         self.running = True
-        self.watch = threading.Thread(target=self._report, daemon=True)
+        self.watch = threading.Thread(target=self._report, daemon=True, name="mic-report")
         self.watch.start()
-        lat = self.stream.latency
-        lin, lout = (lat, 0.0) if not isinstance(lat, (tuple, list)) else lat
-        return {"rate": self.sr, "in": lin, "out": lout, "device": din["name"], "channels": nin, "monitor": self.monitor_ok}
+        return {k: info[k] for k in ("rate", "in", "out", "device", "channels", "monitor")}
 
     def set(self, monitor=None, echo=None, vol=None):
-        for k, v in (("monitor", monitor), ("echo", echo), ("vol", vol)):
-            if v is not None:
-                self.cfg[k] = bool(v) if k == "monitor" else float(v)
+        self._ask(cmd="set", monitor=monitor, echo=echo, vol=vol)
         return True
 
     def stop(self):
+        was = self.running
         self.running = False
         if self.rec is not None:
             self.record_stop()
-        s, self.stream = self.stream, None
-        if s:
+        if self.proc and self.proc.poll() is None:
             try:
-                s.stop()
-                s.close()
+                self._ask(cmd="stop")
+            except Exception as e:
+                print("audio: stop:", e)
+        if was:
+            print("audio:", self.latency_report()["text"])
+
+    def close(self):
+        """When the app quits: the audio process ends with it."""
+        self.stop()
+        if self.proc:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(timeout=3)
+            except Exception:
+                self.proc.kill()
+        if self.shm:
+            self.shm.close()
+            try:
+                self.shm.unlink()  # shared memory, not a file (check: allow)
             except Exception:
                 pass
+            self.shm = None
 
     def _report(self):
-        """The level and the note sung, about 30 times a second, while the microphone is on."""
-        while self.running and self.stream:
-            x = self.hist[-2048:]
-            self.emit("mic", level=round(self.peak, 3), pitch=round(yin(x, self.sr), 2))
+        """The level and the note sung, about 30 times a second; every 30 s a line in the log if sound was lost."""
+        seen, last_log, lost = int(self.hdr[0]), time.monotonic(), 0
+        while self.running:
+            w = int(self.hdr[0])
+            n = min(max(0, w - seen), RING)
+            peak = float(np.abs(self._read(self.raw, w - n, n)).max()) if n else 0.0
+            x = self._read(self.raw, w - 2048, 2048) if w >= 2048 else np.zeros(2048, np.float32)
+            seen = w
+            self.emit("mic", level=round(peak, 3), pitch=round(yin(x, self.sr), 2))
+            if time.monotonic() - last_log > 30:
+                last_log = time.monotonic()
+                if int(self.hdr[1] + self.hdr[2]) > lost:
+                    lost = int(self.hdr[1] + self.hdr[2])
+                    print("audio:", self.latency_report()["text"])
             time.sleep(1 / 30)
+
+    def _read(self, ring, start, n):
+        i = start % RING
+        if i + n <= RING:
+            return ring[i:i + n].copy()
+        return np.concatenate([ring[i:], ring[:n - (RING - i)]])
+
+    # ---------- delays ----------
+    def latency_report(self):
+        """What the sound card says, how long the callback takes, and sound lost (blocks too late)."""
+        if not self.info:
+            return {"text": "not started"}
+        calls = int(self.hdr[3]) or 1
+        r = {"in_ms": round(self.info["in"] * 1000, 1), "out_ms": round(self.info["out"] * 1000, 1),
+             "block_ms": round(self.info["block"] * 1000, 1), "target_ms": TARGET_MS,
+             "callback_max_ms": round(float(self.st[0]) * 1000, 2), "callback_avg_ms": round(float(self.st[1]) / calls * 1000, 3),
+             "callbacks": int(self.hdr[3]), "input_lost": int(self.hdr[1]), "output_lost": int(self.hdr[2])}
+        r["text"] = (f"delay in {r['in_ms']} + out {r['out_ms']} ms (target {TARGET_MS}), block {r['block_ms']} ms, "
+                     f"callback avg {r['callback_avg_ms']} max {r['callback_max_ms']} ms over {r['callbacks']}, "
+                     f"lost blocks in {r['input_lost']} out {r['output_lost']}")
+        return r
+
+    def measure(self):
+        """The real round trip: a click goes out, the microphone listens for it. Needs the microphone to hear the
+        speakers (or a cable from the output to the input); with headphones nothing comes back."""
+        if not self.running:
+            raise RuntimeError("the microphone isn't on")
+        self.hdr[5] = 0
+        self.hdr[4] = 1
+        t = time.monotonic()
+        while self.hdr[4] != 3 and time.monotonic() - t < 3:
+            time.sleep(0.02)
+        frames = int(self.hdr[5]) if self.hdr[4] == 3 else -1
+        self.hdr[4] = 0
+        ms = round(frames / self.sr * 1000, 1) if frames > 0 else None
+        print(f"audio: measured round trip {ms} ms" if ms else "audio: round trip not measured (the click wasn't heard)")
+        return {"ms": ms, "target_ms": TARGET_MS, **{k: v for k, v in self.latency_report().items() if k != "text"}}
 
     # ---------- takes ----------
     def record_start(self, path):
-        while not self.recq.empty():
-            self.recq.get_nowait()
         w = wave.open(str(path), "wb")
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(self.sr)
-        self.rec = {"wave": w, "path": str(path), "frames": 0, "t0": time.monotonic()}
+        r = {"wave": w, "path": str(path), "frames": 0, "from": int(self.hdr[0])}
+        self.rec = r
 
         def writer(r):
-            while self.rec is r or not self.recq.empty():
-                try:
-                    y = self.recq.get(timeout=0.1)
-                except queue.Empty:
-                    continue
-                r["wave"].writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
-                r["frames"] += len(y)
+            pos = r["from"]
+            while True:
+                stop = self.rec is not r
+                end = int(self.hdr[0])
+                if end - pos > RING:  # fell behind by more than the ring: skip ahead (never happens at 20 ms)
+                    pos = end - RING
+                if end > pos:
+                    y = self._read(self.wet, pos, end - pos)
+                    r["wave"].writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+                    r["frames"] += len(y)
+                    pos = end
+                if stop:
+                    break
+                time.sleep(0.02)
             r["wave"].close()
-            r["done"] = True
-        self.rec["thread"] = threading.Thread(target=writer, args=(self.rec,), daemon=True)
-        self.rec["thread"].start()
-        lat = self.stream.latency if self.stream else 0
-        return {"in": lat[0] if isinstance(lat, (tuple, list)) else lat}
+        r["thread"] = threading.Thread(target=writer, args=(r,), daemon=True, name="mic-take")
+        r["thread"].start()
+        return {"in": self.info["in"] if self.info else 0}
 
     def record_stop(self):
         r, self.rec = self.rec, None

@@ -1401,5 +1401,9 @@
  "Into the languages you pick: each line is translated once and kept.": "翻译成你选的语言：每行只翻译一次并保存。",
  "With": "使用",
  "Translated": "已翻译",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "还没有设置翻译服务：本地 AI、DeepL 或 Microsoft。"
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "还没有设置翻译服务：本地 AI、DeepL 或 Microsoft。",
+ "Measure the delay": "测量延迟",
+ "Measured round trip: {n} ms": "测得的往返延迟：{n} 毫秒",
+ "The click wasn't heard back. Measuring needs the microphone to hear the speakers.": "没有听到咔嗒声。测量需要麦克风能听到扬声器。",
+ "Turn the app's microphone on first.": "请先打开应用的麦克风。"
 }

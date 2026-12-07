@@ -267,12 +267,23 @@ async function micPop(refresh) {
     <div class="seg" id="mp-ch">${[['both', 'Both'], ['1', 'Input 1'], ['2', 'Input 2']].map(([k, l]) => `<button data-c="${k}" class="${ms.channel === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="faint" style="margin-top:4px">With an audio interface (two inputs), pick the one your microphone is plugged into.</div></div>
     ${micNative() ? `<div class="faint" style="margin-top:12px">${tr('Microphone and input: Settings › Karaoke and microphone.')}</div>` : ''}
+    ${micNative() && S.mic ? `<div class="row" style="gap:10px;margin-top:10px"><button class="btn small" id="mp-meas">${tr('Measure the delay')}</button><span class="faint" id="mp-mres"></span></div>` : ''}
     ${!micNative() && devs.length > 1 ? `<div class="t" style="margin-top:12px">Microphone</div><select class="input" id="mp-dev">${devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === ms.device ? 'selected' : ''}>${esc(d.label || 'Microphone ' + (i + 1))}</option>`).join('')}</select>` : ''}`;
   $('.mic-wrap').appendChild(pop);
   hydrate(pop);
   $$('input[type=range]', pop).forEach(fillRange);
   pop.onclick = e => e.stopPropagation();
   $('#mp-mon', pop).onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
+  // the real round trip: a click out of the speakers, heard back by the microphone (written to the log too)
+  const meas = $('#mp-meas', pop);
+  if (meas) meas.onclick = async () => {
+    meas.disabled = true; $('#mp-mres', pop).textContent = tr('Measuring…');
+    try {
+      const r = await api('mic_latency', { measure: true });
+      $('#mp-mres', pop).textContent = r.ms ? tr('Measured round trip: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.");
+    } catch (e) { $('#mp-mres', pop).textContent = e.message; }
+    meas.disabled = false;
+  };
   $('#mp-echo', pop).oninput = e => { $('#mp-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
   $('#mp-vol', pop).oninput = e => { $('#mp-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
   $('#mp-clean', pop).onchange = e => { saveMic({ mic_clean: e.target.checked }); if (S.mic && !S.take) micOn(); };

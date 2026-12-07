@@ -1401,5 +1401,9 @@
  "Into the languages you pick: each line is translated once and kept.": "選んだ言語に翻訳します。各行は一度翻訳されたら保存されます。",
  "With": "使用：",
  "Translated": "翻訳済み",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "翻訳サービスがまだ設定されていません（ローカルAI、DeepL、Microsoft）。"
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "翻訳サービスがまだ設定されていません（ローカルAI、DeepL、Microsoft）。",
+ "Measure the delay": "遅延を測る",
+ "Measured round trip: {n} ms": "測定した往復の遅延：{n} ms",
+ "The click wasn't heard back. Measuring needs the microphone to hear the speakers.": "クリック音が聞こえませんでした。測定にはマイクがスピーカーの音を拾う必要があります。",
+ "Turn the app's microphone on first.": "先にアプリのマイクをオンにしてください。"
 }
