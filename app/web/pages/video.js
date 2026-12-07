@@ -34,7 +34,7 @@ function pageVideo(data) {
           <button class="icon-btn" id="v-rep" title="Play this line again (S)">${icon('replay')}</button>
           <button class="icon-btn" id="v-next" title="Next line (D)">${icon('next')}</button>
           <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
-          <input type="range" id="v-seek" min="0" max="1000" value="0">
+          <input type="range" id="v-seek" min="0" max="1000" value="0">${abHtml()}
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
@@ -211,6 +211,7 @@ function setupVideo(d) {
     savePosition();
   };
   seek.oninput = () => { v.currentTime = seek.value / 1000 * (v.duration || d.song.duration); S.vid.stopAt = null; };
+  abBind($('#ab'), seek, d.song.id, v);
   const speeds = [1, 0.85, 0.7];
   $('#v-speed').textContent = v.playbackRate + '×';
   $('#v-speed').onclick = () => { const i = (speeds.indexOf(v.playbackRate) + 1) % speeds.length; v.playbackRate = speeds[i]; $('#v-speed').textContent = speeds[i] + '×'; };

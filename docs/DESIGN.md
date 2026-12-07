@@ -40,6 +40,10 @@ Shared pieces (CSS classes in `app.css`, page styles in `css/`):
 | Feedback | `.tag` (`accent`, `good`, `warn`, `bad`), `.progress` (`indet`), `.spin`, `.busy-note` (floating), `.toast` (`bad`), `.empty`, `.status-bar`, `.proc-row` |
 | Overlays | `.scrim` + `.sheet` (`wide`), `.menu`, `.vlook-pop` (a panel opened from a button: echo, lyrics look, takes…) |
 
+- **Rule: expandable banners** (V, 2026-12-07). A banner that can open shows only its title, with a small **+**
+  button in its top-right corner; pressing it opens the banner and the same button becomes **−** to close it again.
+  Use `xbanner(id, title, body)` (`app/web/parts/xbanner.js`): it draws the banner, handles the button and remembers
+  on this computer whether each banner is open. Inside, keep it short: one line per item (icon, name, one sentence).
 - **Rule: popups and menus stay inside the window.** `fitPop()` in `app.js` fits every `.vlook-pop` and `.menu` when it
   appears, when its content changes size and when the window is resized: a popup that would be cut off above its
   button opens below it (or the other way), one that would go past a side moves in, and one taller than the room it

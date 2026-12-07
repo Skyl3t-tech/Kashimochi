@@ -1,7 +1,8 @@
 // Karaoke: practice, and the microphone. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ---------------------------------------------------------------- practice
-// Loop a part (a Studio section, a few lines, the current line), or "listen, then sing" line by line: each line
-// plays with the singer, then again without. The words can be hidden bit by bit to learn them by heart; a word
+// Loop a part (a Studio section, a few lines, the current line), "listen, then sing" line by line (each line plays
+// with the singer, then again without), or a line drill (each line a few times, then the next). The singer can fade
+// out a little more each time round, and the speed can start slow and go up each time round. The words can be hidden bit by bit to learn them by heart; a word
 // shows as it's sung. With the pitch lane on, each pass of a loop gets a score.
 const MEM_LEVELS = [['All the words', 0], ['Hints', 1], ['Gaps', 2], ['From memory', 3]];
 function pracParts() {
@@ -32,9 +33,14 @@ function pracPop() {
       <button class="chip" data-line>${tr('This line')}</button></div>
     ${parts.length ? '' : `<div class="faint" style="margin-top:4px">${tr('Mark sections in the Studio to practise them by name.')}</div>`}
     <div class="t" style="margin-top:14px">${tr('How')}</div>
-    <div class="seg prac-mode"><button data-m="loop" class="${mode === 'loop' ? 'on' : ''}">${tr('Loop')}</button><button data-m="echo" class="${mode === 'echo' ? 'on' : ''}">${tr('Listen, then sing')}</button></div>
+    <div class="seg prac-mode"><button data-m="loop" class="${mode === 'loop' ? 'on' : ''}">${tr('Loop')}</button><button data-m="echo" class="${mode === 'echo' ? 'on' : ''}">${tr('Listen, then sing')}</button><button data-m="drill" class="${mode === 'drill' ? 'on' : ''}">${tr('Line drill')}</button></div>
     <div class="faint" style="margin-top:4px" id="pp-mdesc"></div>
+    <div class="row" style="gap:10px;margin-top:8px" id="pp-repsrow" ${mode === 'drill' ? '' : 'hidden'}><span style="flex:1">${tr('Times per line')}</span><div class="seg" id="pp-reps">${[2, 3, 5].map(n => `<button data-n="${n}" class="${(S.boot.settings.prac_reps ?? 3) === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     <label class="row rp-row" style="padding:8px 2px"><span style="flex:1">${tr('Guide vocal while practising')}</span><label class="switch"><input type="checkbox" id="pp-guide" ${pr.guide ?? true ? 'checked' : ''}><span></span></label></label>
+    <label class="row rp-row" style="padding:2px 2px 0"><span style="flex:1">${tr('Fade the singer out')}</span><label class="switch"><input type="checkbox" id="pp-fade" ${S.boot.settings.prac_fade ? 'checked' : ''}><span></span></label></label>
+    <div class="faint" style="margin:0 2px 6px">${tr('Quieter each time round, until you sing alone.')}</div>
+    <label class="row rp-row" style="padding:2px 2px 0"><span style="flex:1">${tr('Start slow, speed up')}</span><label class="switch"><input type="checkbox" id="pp-ramp" ${S.boot.settings.prac_ramp ? 'checked' : ''}><span></span></label></label>
+    <div class="faint" style="margin:0 2px 6px">${tr('From 70% speed, 10% faster each time round, up to normal speed.')}</div>
     <div class="t" style="margin-top:6px">${tr('The words')}</div>
     <div class="seg prac-mem">${MEM_LEVELS.map(([n, v]) => `<button data-v="${v}" class="${mem === v ? 'on' : ''}">${tr(n)}</button>`).join('')}</div>
     <div class="faint" style="margin-top:4px">${tr('Hide words to learn them by heart; each one shows as it is sung.')}</div>
@@ -43,7 +49,10 @@ function pracPop() {
   $('.prac-wrap').appendChild(pop); hydrate(pop);
   $$('input[type=range]', pop).forEach(fillRange);
   pop.onclick = e => e.stopPropagation();
-  const desc = m => { $('#pp-mdesc', pop).textContent = m === 'echo' ? tr('Each line plays with the singer, then again for you to sing.') : tr('The part plays again and again; with the pitch lane on, each pass gets a score.'); };
+  const desc = m => {
+    $('#pp-mdesc', pop).textContent = m === 'echo' ? tr('Each line plays with the singer, then again for you to sing.') : m === 'drill' ? tr('Each line plays a few times, then the next one.') : tr('The part plays again and again; with the pitch lane on, each pass gets a score.');
+    $('#pp-repsrow', pop).hidden = m !== 'drill';
+  };
   desc(mode);
   let curMode = mode;
   $$('.prac-mode button', pop).forEach(b => b.onclick = () => { curMode = b.dataset.m; $$('.prac-mode button', pop).forEach(x => x.classList.toggle('on', x === b)); desc(curMode); if (S.prac?.on) pracStart({ ...S.prac, mode: curMode }); });
@@ -51,6 +60,10 @@ function pracPop() {
   $$('.prac-parts [data-i]', pop).forEach(b => b.onclick = () => go(parts[+b.dataset.i]));
   $('.prac-parts [data-line]', pop).onclick = () => { const l = pracLineNow(); if (l) go(l); };
   $('#pp-guide', pop).onchange = e => { if (S.prac?.on) { S.prac.guide = e.target.checked; pracGuide(); } };
+  const keep = v => { Object.assign(S.boot.settings, v); api('settings_update', { values: v }).catch(() => { }); if (S.prac?.on) { Object.assign(S.prac, { fade: !!S.boot.settings.prac_fade, ramp: !!S.boot.settings.prac_ramp, reps: S.boot.settings.prac_reps ?? 3 }); pracGuide(); pracSpeed(); pracChip(); } };
+  $('#pp-fade', pop).onchange = e => keep({ prac_fade: e.target.checked });
+  $('#pp-ramp', pop).onchange = e => keep({ prac_ramp: e.target.checked });
+  $$('#pp-reps button', pop).forEach(b => b.onclick = () => { $$('#pp-reps button', pop).forEach(x => x.classList.toggle('on', x === b)); keep({ prac_reps: +b.dataset.n }); });
   $$('.prac-mem button', pop).forEach(b => b.onclick = () => {
     $$('.prac-mem button', pop).forEach(x => x.classList.toggle('on', x === b));
     S.boot.settings.prac_mem = +b.dataset.v; api('settings_update', { values: { prac_mem: +b.dataset.v } }).catch(() => { }); singLyrics(true);
@@ -62,10 +75,12 @@ function pracPop() {
 function pracStart(part) {
   const p = player(), sync = S.song.song.sync || 0;
   const lines = S.song.lines.filter(l => l.start != null && l.start >= part.from - 0.05 && l.start < part.to).sort((a, b) => a.start - b.start);
-  S.prac = { ...part, on: true, song: S.song.song.id, pass: 1, scores: [], lines, li: 0, phase: 'listen', guide: part.guide ?? true };
+  const st = S.boot.settings, speed0 = S.prac?.on ? S.prac.speed0 : p.playbackRate;
+  S.prac = { ...part, on: true, song: S.song.song.id, pass: 1, rep: 1, scores: [], lines, li: 0, phase: 'listen', guide: part.guide ?? true,
+    fade: !!st.prac_fade, ramp: !!st.prac_ramp, reps: st.prac_reps ?? 3, speed0 };
   p.currentTime = Math.max(0, part.from - 1 + sync);
   S.prac.seekAt = p.currentTime;
-  pracGuide(); pracChip();
+  pracGuide(); pracSpeed(); pracChip();
   $('#s-prac')?.classList.add('on');
   if (p.paused && S.song.karaoke_view) p.play().catch(() => { });
   pracSave();
@@ -79,22 +94,37 @@ function pracSave() {
 }
 function pracStop(quiet) {
   if (!S.prac) return;
+  const speed0 = S.prac.ramp ? S.prac.speed0 : null;
   S.prac = null; S.guideOverride = null; applyMix();
+  if (speed0) { const p = player(); p.playbackRate = speed0; S.player_speed = speed0; }
   $('#s-prac')?.classList.remove('on');
   const c = $('#s-pracind'); if (c) c.hidden = true;
   if (!quiet) toast(tr('Practice over.'));
 }
-// the singer's voice: up while listening, as set (or off) while you sing
+// how many times round so far: passes of a loop, repeats of a line in a drill
+const pracRound = pr => pr.mode === 'drill' ? pr.rep : pr.pass;
+// the singer's voice: up while listening, as set (or off) while you sing; fading out a third each time round
 function pracGuide() {
   const pr = S.prac; if (!pr) return;
   if (pr.mode === 'echo') S.guideOverride = pr.phase === 'listen' ? 1 : 0;
+  else if (pr.guide && pr.fade) S.guideOverride = Math.max(0, 1 - (pracRound(pr) - 1) / 3);
   else S.guideOverride = pr.guide ? Math.max(0.6, +(S.boot.settings.guide_vocal ?? 0)) : null;
   applyMix();
+}
+// start slow, speed up: 70 % the first time round, 10 % more each time, up to normal speed (the pitch stays)
+function pracSpeed() {
+  const pr = S.prac; if (!pr) return;
+  const p = player();
+  if (!pr.ramp) { if (p.playbackRate !== pr.speed0) { p.playbackRate = pr.speed0; S.player_speed = pr.speed0; } return; }
+  const rate = Math.min(1, 0.7 + 0.1 * (pracRound(pr) - 1));
+  p.preservesPitch = true; p.playbackRate = rate; S.player_speed = rate;
 }
 function pracChip() {
   const pr = S.prac, c = $('#s-pracind'); if (!c || !pr) return;
   const sc = pr.scores.length ? ` · ${tr('last pass')} ${pr.scores[pr.scores.length - 1]}%` : '';
-  const what = pr.mode === 'echo' ? (pr.phase === 'listen' ? tr('Listen') : tr('Your turn')) + ` · ${tr('line')} ${pr.li + 1}/${pr.lines.length || 1}` : `${tr('pass')} ${pr.pass}${sc}`;
+  const extra = (pr.ramp ? ` · ${Math.round(player().playbackRate * 100)}%` : '') + (pr.fade && pr.guide && pr.mode !== 'echo' ? ` · ${tr('singer')} ${Math.round((S.guideOverride ?? 0) * 100)}%` : '');
+  const what = (pr.mode === 'echo' ? (pr.phase === 'listen' ? tr('Listen') : tr('Your turn')) + ` · ${tr('line')} ${pr.li + 1}/${pr.lines.length || 1}`
+    : pr.mode === 'drill' ? `${tr('line')} ${pr.li + 1}/${pr.lines.length || 1} · ${pr.rep}/${pr.reps}` : `${tr('pass')} ${pr.pass}${sc}`) + extra;
   c.innerHTML = `${icon('practice', 16)} <b>${esc(pr.label)}</b> <span>${esc(what)}</span><button class="icon-btn" title="${tr('Stop practising')}">${icon('close', 16)}</button>`;
   c.hidden = false;
   c.classList.toggle('turn', pr.mode === 'echo' && pr.phase === 'sing');
@@ -114,10 +144,19 @@ function pracTick(p) {
     }
     return;
   }
+  if (pr.mode === 'drill' && pr.lines.length) {
+    const l = pr.lines[pr.li], lend = (l.end ?? l.start + 3) + 0.3;
+    if (t >= lend) {
+      if (pr.rep < pr.reps) pr.rep++;
+      else { pr.rep = 1; pr.li = (pr.li + 1) % pr.lines.length; if (pr.li === 0) pr.pass++; }
+      jump(pr.lines[pr.li].start - 0.8); pracGuide(); pracSpeed(); pracChip();
+    }
+    return;
+  }
   if (t >= end) {
     const run = typeof PT !== 'undefined' && PT.run;
     if (run && run.ref > 20) { pr.scores.push(Math.round(run.hits / run.ref * 100)); pracSave(); }
-    pr.pass++; jump(pr.from - 1); pracChip();
+    pr.pass++; jump(pr.from - 1); pracGuide(); pracSpeed(); pracChip();
   }
 }
 // hidden words for learning them by heart: every other word (hints blur it, gaps leave a blank), or all of them

@@ -6,6 +6,13 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+**New**
+- The practice tools (Practise a part, the A–B loop on the singing screen) are now in the Practice tab only: a song opened from Sing is just for singing. The Practice tab lists every tool under "What can you do here?" (a + in its corner opens it, − closes it).
+- Practice: Line drill (each line a few times, 2, 3 or 5, then the next one).
+- Practice: Fade the singer out (the singer gets quieter each time round, until you sing alone).
+- A–B loop on the song page, the video page and (from the Practice tab) the singing screen: press for A, again for B, and the part plays again and again (shown as a band on the progress bar); press once more to stop.
+- Practice: Start slow, speed up (from 70 % speed, 10 % faster each time round, up to normal speed; the pitch stays).
+
 ## 1.8.1
 
 **Improved**

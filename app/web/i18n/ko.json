@@ -1415,5 +1415,21 @@
  "Delete the project": "프로젝트 삭제",
  "Delete this project?": "이 프로젝트를 삭제할까요?",
  "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "레이어, 섹션, 믹스 설정이 삭제됩니다. 테이크와 저장한 믹스는 내 테이크에 남습니다.",
- "Project deleted.": "프로젝트를 삭제했습니다."
+ "Project deleted.": "프로젝트를 삭제했습니다.",
+ "Line drill": "한 줄씩 연습",
+ "Times per line": "한 줄당 횟수",
+ "Each line plays a few times, then the next one.": "각 줄을 몇 번 반복한 뒤 다음 줄로 넘어갑니다.",
+ "Fade the singer out": "가수 목소리 점점 줄이기",
+ "Quieter each time round, until you sing alone.": "반복할 때마다 작아져서 결국 혼자 부르게 됩니다.",
+ "Start slow, speed up": "천천히 시작해서 빠르게",
+ "From 70% speed, 10% faster each time round, up to normal speed.": "70% 속도에서 시작해 반복할 때마다 10%씩 빨라져 보통 속도까지 올라갑니다.",
+ "singer": "가수",
+ "Loop from A to B: press for A, again for B, again to stop": "A부터 B까지 반복: 한 번 누르면 A, 다시 누르면 B, 한 번 더 누르면 멈춤",
+ "Play a little further, then press again for B.": "조금 더 재생한 뒤 다시 눌러 B를 정하세요.",
+ "Pick a song below: the practice tools are on its singing screen.": "아래에서 곡을 고르세요. 연습 도구는 그 곡의 노래 화면에 있습니다.",
+ "A–B loop": "A–B 반복",
+ "Any part you choose, again and again: press for A, again for B.": "원하는 부분을 계속 반복: 한 번 눌러 A, 다시 눌러 B.",
+ "What can you do here?": "여기서 할 수 있는 것",
+ "A section, a few lines or the line you are on, again and again.": "구간, 몇 줄 또는 지금 줄을 계속 반복.",
+ "Show more": "더 보기"
 }

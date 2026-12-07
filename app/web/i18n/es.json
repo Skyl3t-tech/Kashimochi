@@ -1415,5 +1415,21 @@
  "Delete the project": "Eliminar el proyecto",
  "Delete this project?": "¿Eliminar este proyecto?",
  "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "Se eliminan sus capas, secciones y ajustes de mezcla. Tus tomas y mezclas guardadas siguen en Mis tomas.",
- "Project deleted.": "Proyecto eliminado."
+ "Project deleted.": "Proyecto eliminado.",
+ "Line drill": "Práctica línea a línea",
+ "Times per line": "Veces por línea",
+ "Each line plays a few times, then the next one.": "Cada línea suena varias veces y luego la siguiente.",
+ "Fade the singer out": "Desvanecer al cantante",
+ "Quieter each time round, until you sing alone.": "Más bajo en cada vuelta, hasta que cantes solo.",
+ "Start slow, speed up": "Empezar lento y acelerar",
+ "From 70% speed, 10% faster each time round, up to normal speed.": "Desde el 70 % de velocidad, un 10 % más rápido en cada vuelta, hasta la velocidad normal.",
+ "singer": "cantante",
+ "Loop from A to B: press for A, again for B, again to stop": "Bucle de A a B: pulsa para A, otra vez para B, otra vez para parar",
+ "Play a little further, then press again for B.": "Avanza un poco más y vuelve a pulsar para B.",
+ "Pick a song below: the practice tools are on its singing screen.": "Elige una canción abajo: las herramientas de práctica están en su pantalla de canto.",
+ "A–B loop": "Bucle A–B",
+ "Any part you choose, again and again: press for A, again for B.": "La parte que elijas, una y otra vez: pulsa para A y otra vez para B.",
+ "What can you do here?": "¿Qué puedes hacer aquí?",
+ "A section, a few lines or the line you are on, again and again.": "Una sección, unas líneas o la línea actual, una y otra vez.",
+ "Show more": "Mostrar más"
 }

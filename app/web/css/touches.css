@@ -112,9 +112,6 @@ h2, h3 { font-weight: 800; }
 .st-btn.fx { width: auto; padding: 0 4px; font-size: 10px; }
 .st-btn.fx.on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 .st-fx-pop { padding: 14px; }
-.prac-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.prac-how .card { margin: 0 !important; display: grid; gap: 6px; align-content: start; }
-.prac-how b { display: flex; align-items: center; gap: 8px; color: var(--accent-ink, var(--accent)); }
 /* Studio: full screen, track colours, master */
 body.studio-full #rail { display: none; }
 body.studio-full #main .page.studio { max-width: none !important; padding: 0 18px 18px; }
@@ -271,3 +268,20 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .tr-lang.on { border-color: var(--accent); background: var(--accent-2); }
 .tr-lang.on .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tr-lang .tag { margin-left: auto; }
+
+/* A–B loop: the button (A… while waiting for B) and the band over the progress bar */
+.ab-btn .ab-t { font-weight: 700; font-size: 12.5px; letter-spacing: -.02em; }
+.ab-btn.half { color: var(--accent); }
+.ab-band { position: absolute; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; z-index: 1; }
+
+/* Expandable banners (docs/DESIGN.md): the title, a small + / − in the corner, the body only when open */
+.xbanner { position: relative; padding: 14px 18px; }
+.xbanner .xb-head { display: flex; align-items: center; gap: 10px; }
+.xbanner .xb-head b { flex: 1; }
+.xbanner .xb-toggle { width: 30px; height: 30px; margin: -4px -6px -4px 0; }
+.xbanner .xb-body { display: none; margin-top: 10px; }
+.xbanner.open .xb-body { display: block; }
+.xb-list { display: grid; grid-template-columns: 22px max-content 1fr; gap: 6px 12px; align-items: baseline; }
+.xb-item { display: contents; }
+.xb-item .ic, .xb-item .xb-ab { color: var(--accent); align-self: center; }
+.xb-item .xb-ab { font-weight: 800; font-size: 11px; }

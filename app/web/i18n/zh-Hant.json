@@ -1415,5 +1415,21 @@
  "Delete the project": "刪除專案",
  "Delete this project?": "刪除這個專案？",
  "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "它的音軌層、段落和混音設定會被刪除。你的錄音和已儲存的混音仍在「我的錄音」中。",
- "Project deleted.": "專案已刪除。"
+ "Project deleted.": "專案已刪除。",
+ "Line drill": "逐行練習",
+ "Times per line": "每行次數",
+ "Each line plays a few times, then the next one.": "每一行播放幾遍，然後進入下一行。",
+ "Fade the singer out": "逐漸淡出歌手",
+ "Quieter each time round, until you sing alone.": "每一遍都更小聲，直到你獨自演唱。",
+ "Start slow, speed up": "先慢後快",
+ "From 70% speed, 10% faster each time round, up to normal speed.": "從 70% 的速度開始，每一遍快 10%，直到正常速度。",
+ "singer": "歌手",
+ "Loop from A to B: press for A, again for B, again to stop": "從 A 到 B 循環：按一下設 A，再按設 B，再按停止",
+ "Play a little further, then press again for B.": "再往後播放一點，然後再按一次設 B。",
+ "Pick a song below: the practice tools are on its singing screen.": "在下面選一首歌：練習工具在它的演唱畫面上。",
+ "A–B loop": "A–B 循環",
+ "Any part you choose, again and again: press for A, again for B.": "任意選擇的片段，一遍又一遍：按一下設 A，再按設 B。",
+ "What can you do here?": "在這裡可以做什麼？",
+ "A section, a few lines or the line you are on, again and again.": "一個段落、幾行或目前這一行，一遍又一遍。",
+ "Show more": "展開"
 }

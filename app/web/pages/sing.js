@@ -173,6 +173,10 @@ async function pageSing({ id, practice }) {
   else try { [d] = await Promise.all([api('song', { id }), S.songs?.length ? null : loadSongs()]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
   if (navAt !== S.nav) return;
   if (isClip(d) || !d.song.audio) return go('song', { id });
+  // practice tools (practise a part, A–B loop) only when the song is opened from the Practice tab
+  const pracMode = !!practice || (S.prac?.on && S.prac.song === id) || (!!back && S.pracSong === id);
+  S.pracSong = pracMode ? id : null;
+  if (!pracMode) { if (S.prac?.on) pracStop(true); abClear(); }
   const s = d.song, st = S.boot.settings, ready = !!d.karaoke?.ready;
   d.karaoke_view = ready;  // always karaoke here, without changing the view saved for Study
   S.song = d;
@@ -205,13 +209,13 @@ async function pageSing({ id, practice }) {
         <button class="icon-btn filled" id="v-pp" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
         <button class="icon-btn" id="s-restart" title="From the start">${icon('replay')}</button>
         <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
-        <input type="range" id="v-seek" min="0" max="1000" value="0">
+        <input type="range" id="v-seek" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
           <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: what's shown, style, sizes, position and sync">${icon('subtitles')}</button></span>
-        <span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('practice')}</button></span>
+        ${pracMode ? `<span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('practice')}</button></span>` : ''}
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
         <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
       </div>
@@ -243,7 +247,7 @@ async function pageSing({ id, practice }) {
   $('#s-mix').onclick = e => { e.stopPropagation(); mixPop(); };
   $('#s-help').onclick = () => shortcutsSheet();
   $('#s-q').onclick = () => sqToggle();
-  $('#s-prac').onclick = e => { e.stopPropagation(); pracPop(); };
+  if ($('#s-prac')) $('#s-prac').onclick = e => { e.stopPropagation(); pracPop(); };
   if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();
   if (practice && !S.prac) setTimeout(() => { if (S.page === 'sing' && !$('.prac-pop')) pracPop(); }, 400);
   sqBadge(); if (S.sqOpen) sqPanel();
@@ -269,6 +273,7 @@ async function pageSing({ id, practice }) {
     else afterSong();
   };
   seek.oninput = () => { p.currentTime = seek.value / 1000 * (p.duration || s.duration); };
+  abBind($('#ab'), seek, id);
   setIcon();
   singLyrics(true);
 }
