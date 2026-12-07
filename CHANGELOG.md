@@ -2,6 +2,15 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
+## 1.7.1
+
+**Opening on Windows**
+- Opening Kashimochi again while it's already open brings its window forward instead of starting a second copy; a copy left running without a window is closed first.
+- If the last start didn't end normally, Kashimochi opens in safe display mode (without the graphics card), which fixes most windows that stay blank or close by themselves.
+- If the window still can't show the app, Kashimochi opens in your web browser instead.
+- No more PowerShell at start-up (some antivirus programs blocked it).
+- More details in the log (log.txt) when something goes wrong, to help find the cause.
+
 ## 1.7.0
 
 **Learn from any language**

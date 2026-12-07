@@ -121,21 +121,6 @@ class Window:
         return r[0] if r else ""
 
 
-def kill_leftovers():
-    """Transcriptions left running by an earlier version that didn't stop them on close."""
-    if os.name != "nt":
-        return
-    import subprocess
-    folder = str(ROOT).replace("'", "''")
-    cmd = ("Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*transcribe.py*' "
-           f"-and $_.ExecutablePath -like '{folder}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}")
-    try:
-        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd], timeout=20,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except Exception:
-        pass
-
-
 def user_tools():
     """Mac: yt-dlp updates itself, so it runs from a copy outside the (read-only) app bundle."""
     if not USER_TOOLS:
@@ -151,6 +136,69 @@ def user_tools():
             subprocess.run(["xattr", "-d", "com.apple.quarantine", str(dst)], capture_output=True)
 
 
+STATE = DATA / "window-state.txt"  # starting → loaded → closed: how the last start ended
+PIDFILE = DATA / "app.pid"
+
+
+def single_instance(log):
+    """Windows: one Kashimochi at a time. Opening it again brings the open window forward; a copy still running without
+    a window (stuck) is closed first, so invisible copies don't pile up."""
+    if os.name != "nt":
+        return True
+    import ctypes
+    from ctypes import wintypes
+    k, u = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("user32")
+    H = wintypes.HANDLE
+    k.CreateMutexW.restype = k.OpenProcess.restype = H
+    k.TerminateProcess.argtypes = (H, wintypes.UINT)
+    k.CloseHandle.argtypes = (H,)
+    k.QueryFullProcessImageNameW.argtypes = (H, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
+    single_instance.mutex = k.CreateMutexW(None, False, "Local\\Kashimochi")  # kept while this copy runs
+    if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
+        return True
+    try:
+        pid = int(PIDFILE.read_text().strip())
+    except (OSError, ValueError):
+        return True
+    h = k.OpenProcess(0x1000 | 0x0001, False, pid)  # QUERY_LIMITED_INFORMATION | TERMINATE
+    if not h:
+        return True
+    try:
+        buf, n = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        if not k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) or \
+                not buf.value.lower().startswith(str(ROOT).lower()):
+            return True  # that number now belongs to another program
+        found = []
+
+        def each(hwnd, _):
+            p = wintypes.DWORD()
+            u.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+            if p.value == pid and u.IsWindowVisible(hwnd) and u.GetWindowTextLengthW(hwnd):
+                t = ctypes.create_unicode_buffer(256)
+                u.GetWindowTextW(hwnd, t, 256)
+                if t.value == "Kashimochi":
+                    found.append(hwnd)
+            return True
+        u.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(each), 0)
+        if found:
+            u.ShowWindow(found[0], 9)  # SW_RESTORE
+            u.SetForegroundWindow(found[0])
+            print("already open: its window was brought forward", file=log)
+            return False
+        k.TerminateProcess(h, 1)
+        print(f"a copy without a window was still running ({pid}): closed", file=log)
+        return True
+    finally:
+        k.CloseHandle(h)
+
+
+def set_state(s):
+    try:
+        STATE.write_text(s)
+    except OSError:
+        pass
+
+
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
     user_tools()
@@ -163,6 +211,8 @@ def main():
     log = open(lf, "a", encoding="utf-8", buffering=1)
     print(f"\n===== Kashimochi started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
     sys.stdout = sys.stderr = log
+    import warnings
+    warnings.filterwarnings("ignore", category=SyntaxWarning)  # old escapes in jieba's source: harmless, only noise in the log
     import faulthandler
     faulthandler.enable(file=log)  # a crash inside a compiled library (no Python error) still leaves its trace in the log
     import logging
@@ -171,6 +221,12 @@ def main():
         if isinstance(h, logging.StreamHandler):
             h.setStream(log)
     print(f"{platform.platform()} · Python {platform.python_version()} · pywebview {getattr(webview, '__version__', '?')}", file=log)
+    if not single_instance(log):
+        os._exit(0)
+    try:
+        PIDFILE.write_text(str(os.getpid()))
+    except OSError:
+        pass
     try:
         run(log)
     except BaseException:
@@ -197,21 +253,45 @@ def couldnt_open(why):
 
 
 def run(log):
-    kill_leftovers()
+    try:
+        last = STATE.read_text().strip()
+    except OSError:
+        last = "closed"
+    if os.name == "nt" and last != "closed" and "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" not in os.environ:
+        # the last start didn't end normally (the window didn't appear, or the app was cut off): this time without the
+        # graphics card, which is what most often breaks Windows' web view (drivers, preview versions of Windows)
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-gpu"
+        print(f"safe display (the last start ended as '{last}')", file=log)
+    set_state("starting")
     win = Window()
     srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit,
                                                  "pick_file": win.pick_file})
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
     win.main = webview.create_window("Kashimochi", url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
+    loaded = threading.Event()
+
+    def on(ev):
+        print("window", ev, file=log)
+        if ev == "loaded":
+            loaded.set()
+            set_state("loaded")
     for ev in ("shown", "loaded", "minimized", "restored"):  # where opening stops, when the window doesn't appear
         e = getattr(win.main.events, ev)
-        e += lambda ev=ev: print("window", ev, file=log)
+        e += (lambda ev: lambda: on(ev))(ev)  # no parameter: pywebview would pass the window to one
+
+    def watchdog():  # the window didn't manage to show the app: open it in the web browser instead
+        if not loaded.wait(25):
+            print("the window didn't load: opened in the web browser", file=log)
+            import webbrowser
+            webbrowser.open(url)
+    threading.Thread(target=watchdog, daemon=True).start()
     allow_microphone()
     storage = DATA / "webview"
     try:
         webview.start(private_mode=False, storage_path=str(storage), icon=str(ROOT / "icon.ico"))
         print("window closed", file=log)
+        set_state("closed")
     finally:
         api.shutdown()  # a transcription in progress stops with the window
 
