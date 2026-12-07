@@ -80,14 +80,18 @@ def fill_gaps(f0, longest=8):
 
 # ---------------------------------------------------------------- the guide voice
 class GuideVoice:
-    def __init__(self, folder, ort, providers=None):
+    def __init__(self, folder, ort, providers=None, nsf=None):
+        """nsf: a vocoder.Vocoder (OpenVPI's singing vocoder) to make the sound instead of BigVGAN: much faster on
+        the processor, through a fixed mapping between the two mel scales (gv-voices.npz "mel_map")."""
         folder = Path(folder)
         so = ort.SessionOptions()
         so.log_severity_level = 3
         prov = providers or ["CPUExecutionProvider"]
-        self.s = {k: ort.InferenceSession(str(folder / f"gv-{k}.onnx"), so, providers=prov)
-                  for k in ("whisper", "rmvpe", "regulator", "dit", "bigvgan")}
+        parts = ("whisper", "rmvpe", "regulator", "dit") + (() if nsf else ("bigvgan",))
+        self.s = {k: ort.InferenceSession(str(folder / f"gv-{k}.onnx"), so, providers=prov) for k in parts}
+        self.nsf = nsf
         v = np.load(folder / "gv-voices.npz")
+        self.mel_map = v["mel_map"] if "mel_map" in v.files else None
         self.voices = {k: {"mel": v[f"{k}_mel"], "cond": v[f"{k}_cond"], "style": v[f"{k}_style"],
                            "f0": float(v[f"{k}_f0"])} for k in ("male", "female")}
         self.wmel = mel_filters(SR16, 400, 80, 0, 8000)
@@ -147,6 +151,7 @@ class GuideVoice:
         n = 1 + (len(y44) - HOP) // HOP                              # the mel frames of the song (as Seed-VC)
         cond = self.s["regulator"].run(None, {"S": S[None].astype(np.float32), "ylens": np.array([n], np.int64),
                                               "f0": f0[None]})[0]
+        f0v = self._f0_frames(f0, n) if self.nsf else None
         rng = np.random.default_rng(seed)
         win = WINDOW - g["mel"].shape[1]
         out, prev, done = [], None, 0
@@ -157,7 +162,7 @@ class GuideVoice:
             piece = cond[:, done:done + win]
             last = done + win >= cond.shape[1]
             mel = self._draw(np.concatenate([g["cond"], piece], 1), g, steps, cfg, rng)
-            wav = self.s["bigvgan"].run(None, {"mel": mel})[0].reshape(-1)
+            wav = self._sound(mel, None if f0v is None else f0v[done:done + mel.shape[2]])
             if prev is not None:
                 k = min(lap, len(wav))
                 wav[:k] = wav[:k] * fade_in[:k] + prev[:k] * fade_out[:k]
@@ -171,6 +176,24 @@ class GuideVoice:
                 progress(min(1.0, done / cond.shape[1]))
         y = np.concatenate(out) if out else np.zeros(0, np.float32)
         return y[:len(y44)] if len(y) >= len(y44) else np.pad(y, (0, len(y44) - len(y)))
+
+    @staticmethod
+    def _f0_frames(f0, n):
+        """The pitch line (100 per second) at the mel frames, carried across the gaps in log pitch: the singing
+        vocoder always needs a pitch to follow."""
+        t = np.arange(len(f0)) * 0.01
+        on = f0 > 1
+        if not on.any():
+            return np.zeros(n, np.float32)
+        lh = np.interp(np.arange(n) * HOP / SR, t[on], np.log(f0[on]))
+        return np.exp(lh).astype(np.float32)
+
+    def _sound(self, mel, f0):
+        if self.nsf is None:
+            return self.s["bigvgan"].run(None, {"mel": mel})[0].reshape(-1)
+        m = np.log(np.maximum(self.mel_map @ np.exp(mel[0]), 1e-5)).T  # Seed-VC's mel scale -> the vocoder's
+        k = min(len(m), len(f0))
+        return self.nsf.run(m[:k], f0[:k])
 
     def _draw(self, mu, g, steps, cfg, rng):
         """Euler steps of the flow from noise to the mel spectrogram, with classifier-free guidance (Seed-VC's

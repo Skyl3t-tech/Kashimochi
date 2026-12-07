@@ -27,7 +27,7 @@ jobs:
           git clone --depth 1 https://github.com/Plachtaa/seed-vc seedvc
           pip install --quiet torch==2.4.0 torchaudio==2.4.0 --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet "numpy<2" scipy==1.13.1 librosa==0.10.2 "huggingface-hub>=0.28.1" munch==4.0.0 einops==0.8.0 \
-            transformers==4.46.3 soundfile pydub hydra-core pyyaml descript-audio-codec==1.0.0 onnx onnxruntime
+            transformers==4.46.3 soundfile pydub hydra-core pyyaml descript-audio-codec==1.0.0 onnx==1.16.2 onnxruntime==1.20.1
       - name: VocalSet (kept between runs)
         id: vs
         uses: actions/cache@v4
@@ -39,8 +39,13 @@ jobs:
         run: |
           curl -sSL -o vocalset.zip "https://zenodo.org/records/1442513/files/VocalSet11.zip?download=1"
           unzip -q vocalset.zip -d vocalset && rm vocalset.zip
+      - name: OpenVPI singing vocoder (PC-NSF-HiFiGAN, CC BY-NC-SA 4.0)
+        run: |
+          curl -sSL -o nsf.zip "https://github.com/openvpi/vocoders/releases/download/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.oudep"
+          mkdir nsf && unzip -q nsf.zip -d nsf && ls nsf
       - name: Export, check and time
         env:
+          NSF_MODEL: nsf/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.onnx
           STEPS: ${{ inputs.steps || '10' }}
           PROMPT_S: ${{ inputs.prompt || '10' }}
         run: python build/guidevoice/export.py vocalset seedvc out
