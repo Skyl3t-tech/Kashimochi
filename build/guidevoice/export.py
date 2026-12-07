@@ -133,6 +133,7 @@ export(reg, (S_ex, torch.LongTensor([207]), f0_ex), "regulator", ["S", "ylens", 
        {"S": {1: "Ts"}, "f0": {1: "Tf"}, "cond": {1: "T"}})
 T = 300
 est = model.cfm.estimator
+est.style_as_token, est.time_as_token = int(est.style_as_token), int(est.time_as_token)  # added to a tensor: bools don't trace
 export(DiT(est), (torch.randn(2, 128, T), torch.randn(2, 128, T), torch.LongTensor([T, T]), torch.tensor([0.3, 0.3]),
                   torch.randn(2, 192), torch.randn(2, T, 768)), "dit",
        ["x", "prompt_x", "x_lens", "t", "style", "mu"], ["dphi"],
