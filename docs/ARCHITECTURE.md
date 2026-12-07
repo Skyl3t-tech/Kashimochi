@@ -1,6 +1,6 @@
 # Architecture
 
-How Kashimochi is put together today, and where it's heading. It follows the App Framework that all of V's apps share. Phases A (this document and the guard rails) and B (design tokens, gallery, design notes in docs/DESIGN.md) are done. The later phases are listed at the end.
+How Kashimochi is put together today, and where it's heading. It follows the App Framework that all of V's apps share. Phases A (this document and the guard rails) and B (design tokens, gallery, design notes in docs/DESIGN.md) are done; phase C is under way. The later phases are listed at the end.
 
 ## Overview
 
@@ -28,9 +28,9 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Paths, tools, environment | `app/paths.py` | all data folders are named here |
 | Version, GitHub repo | `app/version.py` | read by the Mac build too |
 | Events, user errors | `app/infra/` | no knowledge of features |
-| Features moved out of the server | `app/features/<name>/` | `__init__.py` = manifest (`FEATURE`), `api.py` = API methods mixed into `server.Api`; so far: settings, backup, storage, support, library, decks, anki, review, study, karaoke, sing, studio, lyrics, video, translation, models, dictionaries |
+| Features moved out of the server | `app/features/<name>/` | `__init__.py` = manifest (`FEATURE`), `api.py` = API methods mixed into `server.Api`; so far: settings, backup, storage, support, library, decks, anki, review, study, karaoke, sing, studio, lyrics, video, translation, models, dictionaries, processing (with `processing/align.py`) |
 | Shared logic for several features | `app/core/` | `timing.py`: line, word and character timings; `cards.py`: card helpers; `fmt.py`: times for people |
-| Server, remaining API methods | `app/server.py` (1,132 lines) | being split by feature (phase C) |
+| Server: HTTP, events stream, start-up, window helpers | `app/server.py` (446 lines) | `Api` = the feature mixins + shared state |
 | Library data, settings | `app/store.py` | `Settings.DEFAULTS` is the one place for defaults |
 | Languages | `app/lang/{ko,ja,zh,en}.py`, `base.py`, `kana.py`, `pinyin.py` | one module per language |
 | Lyrics search, sites | `app/lyrics.py` | |
@@ -109,7 +109,7 @@ After a cleanup, `python build/checks/ratchet.py --update` locks in the lower nu
 |---|---|---|
 | A | guard rails, this document, decision records, changelog section for unreleased changes | done |
 | B | palettes and sizes in one tokens file (`app/web/tokens/tokens.json` → `build/tokens.py`), product rules check, component gallery with CI screenshots, list of pages (`docs/DESIGN.md`) | done |
-| C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | next |
+| C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | server split done (all API groups in `app/features/`); window scripts next |
 | D | `app/fs.py` and an operation journal in place of direct file operations | |
 | E | dead code and unused translation keys removed | |
 | F | microphone on its own real-time tier | before 2.0 |
