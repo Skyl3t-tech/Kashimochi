@@ -45,7 +45,7 @@ WEB = APP / "web"
 EXTRA_DICTS = DATA / "dicts"
 PARTIAL = DATA / "partial"
 languages.EXTRA_DIR = EXTRA_DICTS
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 GITHUB_REPO = "Skyl3t-tech/Kashimochi"  # "owner/repo" once the project is on GitHub: the app then checks its releases for updates
 
 

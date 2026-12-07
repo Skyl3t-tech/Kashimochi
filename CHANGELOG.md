@@ -2,7 +2,7 @@
 
 The text under each version is what goes in the GitHub release notes, and what the app shows in its update window.
 
-## 1.7.1
+## 1.7.2
 
 **Review the song** (new)
 - After singing (or from a song's ⋯ menu): what the song is about, the lines that carry it, and the words that matter most to it, ready to hear, look up and turn into cards.
@@ -13,6 +13,8 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 **Look**
 - A new icon for Practice (it looked like a player's repeat button).
+
+## 1.7.1
 
 **Opening on Windows**
 - Opening Kashimochi again while it's already open brings its window forward instead of starting a second copy; a copy left running without a window is closed first.
