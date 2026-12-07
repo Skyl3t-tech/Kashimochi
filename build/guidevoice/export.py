@@ -279,64 +279,18 @@ log(json.dumps(report["checks"], indent=1))
 
 # ---------------------------------------------------------------- the whole thing, timed
 STEPS = int(os.environ.get("STEPS", "10"))
-for voice, semi in (("male", 0),) if os.environ.get("NSF_MODEL") else (("male", 0), ("male", 3), ("female", 12)):
+for voice, semi in (("male", 0),):
     t0 = time.time()
     y = G.convert(src, s16, semi=semi, voice=voice, steps=STEPS)
     report["seconds"][f"convert_15s_{voice}_{semi:+d}_{STEPS}steps"] = round(time.time() - t0, 1)
     mp3(y, f"2-onnx-{voice}-{semi:+d}-{STEPS}steps.mp3")
     log(voice, semi, report["seconds"][f"convert_15s_{voice}_{semi:+d}_{STEPS}steps"], "s")
 
-# ---------------------------------------------------------------- faster sound: OpenVPI's singing vocoder instead of BigVGAN
-# Seed-VC's mel scale (0 Hz to 22 kHz) mapped onto the vocoder's (40 Hz to 16 kHz) by one 128x128 matrix, fitted on
-# the singers' own spectra (least squares); checked on another singer
-import vocoder as nsfv  # noqa: E402
-NSF = os.environ.get("NSF_MODEL", "")
-if NSF and Path(NSF).exists():
-    import librosa  # noqa: E402
-
-    def spectra(y):
-        pad = (nsfv.WIN - nsfv.HOP) // 2
-        y = np.pad(y.astype(np.float32), (pad, nsfv.WIN - nsfv.HOP - pad), mode="reflect")
-        n = 1 + (len(y) - nsfv.NFFT) // nsfv.HOP
-        win = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(nsfv.WIN) / nsfv.WIN)).astype(np.float32)
-        fr = np.lib.stride_tricks.sliding_window_view(y, nsfv.NFFT)[::nsfv.HOP][:n]
-        return np.abs(np.fft.rfft(fr * win, nsfv.NFFT)).T.astype(np.float64)
-
-    B1 = librosa.filters.mel(sr=44100, n_fft=2048, n_mels=128, fmin=0, fmax=None).astype(np.float64)
-    B2 = nsfv.mel_basis().astype(np.float64)
-    train = np.concatenate([spectra(load44(excerpt(w), 30)) for w in ("male11", "female9", "male3", "female3")], 1)
-    X, Y = B1 @ train, B2 @ train
-    lam = 1e-3 * np.trace(X @ X.T) / 128
-    Mmap = (Y @ X.T @ np.linalg.inv(X @ X.T + lam * np.eye(128))).astype(np.float32)
-    test = spectra(src)
-    got = np.log(np.maximum(Mmap @ (B1 @ test), 1e-5))
-    want = np.log(np.maximum(B2 @ test, 1e-5))
-    loud = want.max(0) > want.max() - 8
-    report["checks"]["mel_map_mean_abs_log_err"] = float(np.abs(got - want)[:, loud].mean())
-    voices["mel_map"] = Mmap
-    np.savez(out / "gv-voices.npz", **voices)
-    N = gv.GuideVoice(out, ort, nsf=nsfv.Vocoder(NSF))
-    # the vocoder alone on the singer's own (mapped) mel, against the vocoder on its true mel: what the mapping costs
-    m1 = to_mel(torch.tensor(src)[None]).numpy().astype(np.float32)
-    nfr = m1.shape[2]
-    f0f = N._f0_frames(gv.fill_gaps(f0_fn(torch.tensor(s16), thred=0.03)), nfr)
-    t0 = time.time()
-    y = N._sound(m1, f0f)
-    report["seconds"]["nsf_vocoder_15s"] = round(time.time() - t0, 2)
-    mp3(y, "3-resynth-nsf-mapped-mel.mp3")
-    mp3(nsfv.Vocoder(NSF).run(nsfv.mel(src)[:nfr], f0f), "3-resynth-nsf-true-mel.mp3")
-    mp3(G._sound(m1, None), "3-resynth-bigvgan.mp3")
-    for voice, semi in (("male", 0), ("male", 3), ("female", 12)):
-        t0 = time.time()
-        y = N.convert(src, s16, semi=semi, voice=voice, steps=STEPS)
-        report["seconds"][f"convert_15s_{voice}_{semi:+d}_{STEPS}steps_nsf"] = round(time.time() - t0, 1)
-        mp3(y, f"2-onnx-nsf-{voice}-{semi:+d}-{STEPS}steps.mp3")
-        log("nsf", voice, semi, report["seconds"][f"convert_15s_{voice}_{semi:+d}_{STEPS}steps_nsf"], "s")
-    feed1 = {k: v[:1] for k, v in feed.items()}
-    feed1["x_lens"] = feed["x_lens"][:1]
-    t0 = time.time()
-    G.s["dit"].run(None, feed1)
-    report["seconds"]["dit_one_step_no_cfg_%d_frames" % Tt] = round(time.time() - t0, 2)
+# ---------------------------------------------------------------- without classifier-free guidance: half the work per step
+feed1 = {k: v[:1] for k, v in feed.items()}
+t0 = time.time()
+G.s["dit"].run(None, feed1)
+report["seconds"]["dit_one_step_no_cfg_%d_frames" % Tt] = round(time.time() - t0, 2)
 
 # ---------------------------------------------------------------- smaller: int8 weights for the transformer parts
 try:

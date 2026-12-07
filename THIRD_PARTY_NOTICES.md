@@ -77,6 +77,4 @@ The built-in local AI downloads Ollama (https://github.com/ollama/ollama, MIT Li
 
 Precise lyric timing downloads Meta's MMS forced-alignment model (torchaudio's MMS_FA, from "Scaling Speech Technology to 1,000+ Languages", Pratap et al., 2023), licensed CC BY-NC 4.0, converted to ONNX by this project's "Lyric timing model" workflow.
 
-The natural guide voice in other keys downloads OpenVPI's PC-NSF-HiFiGAN singing vocoder (pc_nsf_hifigan_44.1k_hop512_128bin_2025.02, https://github.com/openvpi/vocoders), provided by the OpenVPI Team under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-nc-sa/4.0/). It is used unchanged; its NOTICE files, with the full acknowledgement list, are saved next to it.
-
 Word meanings in other languages than English (downloaded when you learn from one of them) come from JMdict (EDRDG, CC BY-SA 4.0; French and Spanish meanings, through jmdict-simplified) and from the French, Spanish, Japanese, Korean and Chinese Wiktionaries (CC BY-SA 4.0), extracted by kaikki.org (wiktextract); Chinese meanings are converted between Simplified and Traditional characters with OpenCC. Built by this project's "Meaning dictionaries" workflow.

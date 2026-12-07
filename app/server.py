@@ -161,10 +161,7 @@ TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice al
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
 MEANINGS_DIR = DATA / "meanings"  # dictionaries with meanings in other languages than English (<lang>-<base>.db)
 MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/meanings/"
-VOCODER_DIR = MODELS / "vocoder"  # the singing vocoder that sings the guide vocal in other keys, downloaded once
-VOCODER_URL = ("https://github.com/openvpi/vocoders/releases/download/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/"
-               "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.oudep")
-VOCODER_MODEL = "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.onnx"
+GUIDE_DIR = MODELS / "guidevoice"  # the 1.8 guide voice (guidevoice.py): its models, once set up
 ALIGN_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/"
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
 KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
@@ -2091,9 +2088,9 @@ class Api:
             elif err:
                 print(err)
 
-    # the guide vocal in another key, sung again by a singing vocoder: the key is made at once with the usual pitch
-    # shift (quick, a bit metallic), then the vocoder's version replaces the voice in the background, for the key the
-    # singer picked (the ones around it, made ahead, stay as they are until picked)
+    # the guide vocal in another key, sung again by the guide voice (1.8): the key is made at once with the usual pitch
+    # shift (quick, a bit metallic), then the guide voice's version replaces the voice in the background, for the key
+    # the singer picked (the ones around it, made ahead, stay as they are until picked)
     def _natural_mark(self, sid, semi):
         return KARAOKE_DIR / f"{sid}{self._key_tag(semi)}.voice.natural"
 
@@ -2103,6 +2100,10 @@ class Api:
 
     def _natural_undo(self):
         """With the natural guide voice off, the keys it sang go back to the usual pitch shift (made again when sung)."""
+        # 1.7.2: the first try (OpenVPI's vocoder, non-commercial licence) is gone: its model and the keys it sang too
+        shutil.rmtree(MODELS / "vocoder", ignore_errors=True)
+        if self.settings.get("natural_voice") and self._guide_voice() is None:
+            self.settings.update({"natural_voice": False})
         if self.settings.get("natural_voice") or not KARAOKE_DIR.exists():
             return
         for m in KARAOKE_DIR.glob("*.voice.natural"):
@@ -2134,61 +2135,40 @@ class Api:
             except Exception as e:
                 print("natural guide vocal:", e)
 
-    def _vocoder_model(self):
-        """The singing vocoder (OpenVPI's PC-NSF-HiFiGAN, about 53 MB), downloaded once from OpenVPI's release."""
-        onnx = VOCODER_DIR / VOCODER_MODEL
-        if onnx.exists():
-            if getattr(self, "_vocoder", None) is None:
-                import vocoder
-                self._vocoder = vocoder.Vocoder(onnx)
-            return self._vocoder
-        VOCODER_DIR.mkdir(parents=True, exist_ok=True)
-        part = VOCODER_DIR / "vocoder.oudep.part"
-        try:
-            req = urllib.request.Request(VOCODER_URL, headers={"User-Agent": "Kashimochi"})
-            with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
-                total, done, last = int(r.headers.get("Content-Length") or 0), 0, 0.0
-                while True:
-                    chunk = r.read(1 << 20)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-                    done += len(chunk)
-                    if total and time.time() - last > 1:
-                        last = time.time()
-                        self.events.emit("natural", progress=done / total, step=f"Getting the singing voice model: {done / 1e6:.0f} of {total / 1e6:.0f} MB")
-            import zipfile
-            with zipfile.ZipFile(part) as z:  # the model and its licence notices (CC BY-NC-SA 4.0)
-                for n in z.namelist():
-                    if n == VOCODER_MODEL or n.startswith("NOTICE"):
-                        (VOCODER_DIR / Path(n).name).write_bytes(z.read(n))
-        except Exception as e:
-            print("singing voice model:", e)
-            (VOCODER_DIR / VOCODER_MODEL).unlink(missing_ok=True)
+    def _guide_voice(self):
+        """The guide voice (guidevoice.py) when its models are set up (1.8), else None."""
+        import guidevoice
+        if not all((GUIDE_DIR / f).exists() for f in guidevoice.FILES):
             return None
-        finally:
-            part.unlink(missing_ok=True)
-        self.events.emit("natural", done=True, step="The singing voice model is ready.")
-        return self._vocoder_model()
+        if getattr(self, "_gv", None) is None:
+            import onnxruntime as ort
+            self._gv = guidevoice.GuideVoice(GUIDE_DIR, ort)
+        return self._gv
+
+    def _read_mono(self, path, sr):
+        import numpy as np
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(path), "-ac", "1", "-ar", str(sr),
+                            "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        return np.frombuffer(p.stdout, np.float32)
 
     def _make_natural(self, sid, semi):
-        voc = self._vocoder_model()
-        if voc is None:
+        gv = self._guide_voice()
+        if gv is None:
             return
         import numpy as np
-        import vocoder
         tag = self._key_tag(semi)
         src, dest = KARAOKE_DIR / f"{sid}.voice.m4a", KARAOKE_DIR / f"{sid}{tag}.voice.m4a"
         t0 = time.time()
         self.events.emit("natural", id=sid, key=semi, busy=True)
-        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(src), "-ac", "1", "-ar", str(vocoder.SR),
-                            "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-        y = np.frombuffer(p.stdout, np.float32)
-        if not len(y):
+        y44, y16 = self._read_mono(src, 44100), self._read_mono(src, 16000)
+        if not len(y44):
             raise RuntimeError("couldn't read the voice")
-        out = voc.shift(y, semi)
+        out = gv.convert(y44, y16, semi=semi)
+        peak = float(np.max(np.abs(out))) if len(out) else 1.0
+        if peak > 1:
+            out = out / peak
         tmp = KARAOKE_DIR / f"{sid}{tag}.voice.natural.part.m4a"
-        q = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(vocoder.SR), "-ac", "1",
+        q = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", "44100", "-ac", "1",
                             "-i", "-", "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(tmp)], input=out.astype(np.float32).tobytes(),
                            capture_output=True, timeout=600, creationflags=NO_WINDOW)
         if q.returncode != 0 or not tmp.exists():
@@ -2199,7 +2179,7 @@ class Api:
             return
         os.replace(tmp, dest)
         self._natural_mark(sid, semi).write_text("")
-        print(f"natural guide vocal {sid}{tag}: {time.time() - t0:.0f} s")
+        print(f"guide voice {sid}{tag}: {time.time() - t0:.0f} s")
         self.events.emit("natural", id=sid, key=semi, done=True)
         self.events.emit("key", id=sid, key=semi, done=True)  # the player picks up the new voice
 
