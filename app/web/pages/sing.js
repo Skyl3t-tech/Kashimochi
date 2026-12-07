@@ -151,18 +151,7 @@ async function pageKaraoke() {
   };
   draw();
 }
-function karaTileMenu(anchor, s) {
-  menu(anchor, [
-    { icon: 'mic', label: 'Sing', run: () => go('sing', { id: s.id }) },
-    { icon: 'plus', label: 'Add to the queue', run: () => queueAdd(s.id) },
-    { icon: 'next', label: 'Play next', run: () => queueAdd(s.id, true) },
-    { icon: 'decks', label: 'Add to a playlist', run: () => playlistPick(anchor, s.id) },
-    { icon: 'edit', label: 'Edit the details', run: () => editSongInfo(s, () => S.kdraw ? loadSongs().then(S.kdraw) : null) },
-    ...(s.status === 'ready' && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
-    ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, () => loadSongs().then(() => S.kdraw && S.kdraw())) }] : []),
-    { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
-  ]);
-}
+function karaTileMenu(anchor, s) { karaSongMenu(anchor, s, 'card'); }  // parts/song-menu.js
 
 // ---------------------------------------------------------------- singing a song
 // Only what's needed to sing: the karaoke lyrics, the guide vocal, the key. No word cards, no translation.
@@ -189,7 +178,7 @@ async function pageSing({ id, practice }) {
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div></div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button></div></div>
+        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
@@ -252,6 +241,7 @@ async function pageSing({ id, practice }) {
   if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();
   if (practice && !S.prac) setTimeout(() => { if (S.page === 'sing' && !$('.prac-pop')) pracPop(); }, 400);
   sqBadge(); if (S.sqOpen) sqPanel();
+  $('#s-more').onclick = e => karaSongMenu(e.currentTarget, S.songs.find(x => x.id === id) || s, 'page');  // the same menu as its card
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
     { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },

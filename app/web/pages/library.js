@@ -49,26 +49,7 @@ function bindTiles(root = document) {
   });
 }
 // the song's menu from the library: right-click a card, or its ⋯ button (the same choices as on the song's page)
-function tileMenu(anchor, s) {
-  const id = s.id, isSong = (s.kind || 'song') !== 'video', ready = s.status === 'ready', busy = ['working', 'queued'].includes(s.status);
-  const refresh = () => loadSongs().then(drawSongGrid);
-  menu(anchor, [
-    { icon: 'play', label: 'Open', run: () => go('song', { id }) },
-    ...(isSong && ready && s.audio ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
-    ...(!busy ? [{ icon: 'edit', label: isSong ? 'Edit title and artist' : 'Rename', run: () => editSongInfo(s, refresh) }] : []),
-    ...(ready ? [{ icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) }] : []),
-    ...(isSong && ready && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
-    ...(isSong && ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); toast('Downloading the video…', '', { label: 'Open', run: () => go('song', { id }) }); } }] : []),
-    ...(isSong && s.url ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
-    ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
-    ...(ready ? [{ icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } }] : []),
-    '-',
-    ...(isSong && (s.url || s.status === 'ready') && !busy ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, refresh) }] : []),
-    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
-    { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => {
-      if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); refresh(); } } },
-  ]);
-}
+function tileMenu(anchor, s) { studySongMenu(anchor, s, 'card'); }  // parts/song-menu.js
 async function pageLibrary() {
   const navAt = S.nav;
   const [, tags] = await Promise.all([loadSongs(), api('tags')]);

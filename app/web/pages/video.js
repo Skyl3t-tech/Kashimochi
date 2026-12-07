@@ -58,20 +58,7 @@ function pageVideo(data) {
   $('#back').onclick = () => go(S.prevPage && S.prevPage !== 'song' ? S.prevPage : 'library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
   $('#lyrics-btn').onclick = () => lyricsSheet();
-  $('#song-more').onclick = e => menu(e.currentTarget, [
-    ...(LANG_NAME[s.lang] ? [{ icon: 'eye', label: isSong ? 'Review the song: meaning, key lines and words' : 'Review the video: meaning, key lines and words', run: () => go('sreview', { id }) }] : []),
-    { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
-    { icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) },
-    ...(isSong && s.audio && s.status === 'ready' ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
-    ...(isSong ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
-    ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
-    { icon: 'download', label: 'Save subtitles as .srt', run: async () => { const r = await call('export_srt', { id }); toast(`Saved to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } },
-    { icon: 'edit', label: 'Rename', run: editSongInfo },
-    '-',
-    ...(isSong && s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s) }] : []),
-    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
-    { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => { if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'The video, sound and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); go('library'); } } },
-  ]);
+  $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   bindTrChip(data);
   bindViewSwitch(id); bindKara();
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; await call('cancel', { id }); pageSong({ id }); };

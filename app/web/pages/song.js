@@ -218,22 +218,7 @@ async function pageSong({ id, preload }) {
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
   $('#lyrics-btn').onclick = () => lyricsSheet();
   bindVdl(); bindKara();
-  $('#song-more').onclick = e => menu(e.currentTarget, [
-    { icon: 'edit', label: 'Edit title and artist', run: editSongInfo },
-    ...(LANG_NAME[s.lang] ? [{ icon: 'eye', label: 'Review the song: meaning, key lines and words', run: () => go('sreview', { id }) }] : []),
-    { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
-    { icon: 'mic', label: 'Transcribe again', run: () => retranscribeSheet(id) },
-    ...(s.status === 'ready' && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
-    ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); const b = $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); } } }] : []),
-    ...(s.audio && s.status === 'ready' ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
-    { icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) },
-    ...(s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
-    { icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } },
-    '-',
-    ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s) }] : []),
-    { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
-    { icon: 'trash', label: 'Delete song', danger: true, run: async () => { if (await confirmSheet('Delete this song?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); go('library'); } } },
-  ]);
+  $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
   if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
@@ -515,6 +500,9 @@ function translateSheet(data) {
 async function reanalyze(id) {
   toast('Analyzing the words again…');
   const fresh = await call('reanalyze', { id });
+  if (S.song?.song?.id !== id || !['song', 'video'].includes(S.page)) {  // from the song's card: nothing on screen to redraw
+    return toast(`Done: ${plural(fresh.words.filter(w => w.picked).length, 'word')} picked for ${levelName(fresh.song.lang)}.`);
+  }
   S.song.lines = fresh.lines; S.song.words = fresh.words; S.song.song = fresh.song;
   S.selectedSong = null;
   if (S.song.song.kind === 'video') { pageVideo(fresh); } else { drawLyrics(); drawWords(); highlightNow(true); }
