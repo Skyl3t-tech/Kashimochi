@@ -5,8 +5,9 @@ class whose methods become the window's API (/api/<method>) by being mixed into 
 state (store, settings, events) through self, until each gets a service of its own.
 """
 from .backup.api import BackupApi
+from .library.api import LibraryApi
 from .settings.api import SettingsApi
 from .storage.api import StorageApi
 from .support.api import SupportApi
 
-MIXINS = (SettingsApi, BackupApi, StorageApi, SupportApi)
+MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi)

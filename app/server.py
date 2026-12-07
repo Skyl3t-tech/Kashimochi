@@ -44,6 +44,7 @@ from version import VERSION
 from infra.errors import UserError
 from infra.events import Events
 from lyric_fonts import LYRIC_FONTS
+from core.timing import KEEP
 import features
 from store import Settings, Store, pos_kind
 
@@ -100,29 +101,6 @@ def mac_ui_lang():
 WORD_GROUPS = {"nouns": ["noun", "pronoun", "name"], "verbs": ["verb", "auxiliary"], "adjectives": ["adjective", "na-adjective"],
                "adverbs": ["adverb"]}
 
-MUSIC_HOSTS = ("music.youtube.com", "soundcloud.com", "bandcamp.com", "spotify.com", "music.apple.com")
-MUSIC_WORDS = re.compile(r"(\bm/?v\b|official (audio|video|music video)|music video|\blyrics?\b|lyric video|\bcover\b|live clip|"
-                         r"performance video|dance practice|歌ってみた|歌詞|가사|뮤직비디오|音乐|歌曲)", re.I)
-
-
-def looks_like_song(info, url=""):
-    """True if the link is clearly music, False if the site files it under something else, None if we can't tell."""
-    url = (info.get("webpage_url") or url or "").lower()
-    if any(h in url for h in MUSIC_HOSTS) or info.get("track") or info.get("artist"):
-        return True
-    cats = [c.lower() for c in info.get("categories") or [] if c]
-    if any("music" in c for c in cats) or (info.get("channel") or info.get("uploader") or "").endswith(" - Topic"):
-        return True
-    if MUSIC_WORDS.search(info.get("title") or ""):
-        return True
-    return False if cats else None
-
-
-def link_key(url):
-    """The same song pasted as youtu.be, youtube.com, music.youtube.com or a shorts link gets one key."""
-    m = re.search(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
-    return f"Youtube-{m.group(1)}" if m else (url or "").split("#")[0].rstrip("/")
-
 
 # Clean vocals: HT-Demucs v4 fine-tuned vocals model (Meta, MIT), ONNX export by StemSplit (fp16 weights)
 VOCAL_MODEL = MODELS / "vocals" / "htdemucs_ft_vocals_fp16weights.onnx"
@@ -135,74 +113,6 @@ MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/mean
 ALIGN_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/"
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
 ORT_GPU = "onnxruntime-gpu==1.24.4"  # the last line of builds made for CUDA 12, like the transcription's libraries
-
-KEEP = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（）「」『』\[\]]")
-
-
-def karaoke_times(lines, words):
-    """When each character of each line is sung, for the karaoke fill:
-    line["kt"] = per seg, a list of [start, end] for each of its characters (spaces and punctuation left out).
-    Each line's text is lined up character by character with what the transcription heard around it, so lyrics
-    from anywhere (pasted, subtitles, sites) get the heard timings; characters that weren't heard the same way
-    (other spellings, kanji written as kana…) share the time between their neighbours. No transcription: the line's
-    time is spread evenly. line["kx"] = share of characters with heard timings."""
-    heard = []  # (char, start, end), in song order
-    for w in words or []:
-        if w.get("s") is None or w.get("e") is None:
-            continue
-        t = [c.lower() for c in w.get("w", "") if KEEP.match(c)]
-        d = max(0.0, w["e"] - w["s"])
-        for k, c in enumerate(t):
-            heard.append((c, w["s"] + d * k / len(t), w["s"] + d * (k + 1) / len(t)))
-    for l in lines:
-        st, en, segs = l.get("start"), l.get("end"), l.get("segs") or []
-        if st is None or en is None or en <= st or not segs:
-            continue
-        chars = [(si, c.lower()) for si, sg in enumerate(segs) for c in sg.get("t", "") if KEEP.match(c)]
-        if not chars:
-            continue
-        near = [h for h in heard if st - 1.0 <= h[1] <= en + 0.5]
-        times = [None] * len(chars)
-        found = 0
-        if near:
-            sm = difflib.SequenceMatcher(None, [c for _, c in chars], [h[0] for h in near], autojunk=False)
-            for a, b, size in sm.get_matching_blocks():
-                for k in range(size):
-                    h = near[b + k]
-                    times[a + k] = [max(st, h[1]), min(en, max(h[2], h[1] + 0.05))]
-        # keep the found times in order, then share the gaps between neighbours (or the line's edges)
-        last = st
-        for k, t in enumerate(times):
-            if t and t[0] < last - 0.05:
-                times[k] = None
-            elif t:
-                last = t[0]
-                found += 1
-        k = 0
-        while k < len(times):
-            if times[k]:
-                k += 1
-                continue
-            j = k
-            while j < len(times) and not times[j]:
-                j += 1
-            a = times[k - 1][1] if k else st
-            b = max(a, times[j][0] if j < len(times) else en)
-            n = j - k
-            d = (b - a) / n
-            if found and d > 0.6:  # next to heard words: don't stretch a few characters over a pause
-                d = 0.6
-                if j >= len(times):  # at the end of the line: they come right after the last heard word
-                    b = a + d * n
-                else:  # before a heard word: they lead into it
-                    a = b - d * n
-            for m in range(n):
-                times[k + m] = [a + d * m, a + d * (m + 1)]
-            k = j
-        per = [[] for _ in segs]
-        for (si, _), t in zip(chars, times):
-            per[si].append([round(t[0], 2), round(max(t[0], t[1]), 2)])
-        l["kt"], l["kx"] = per, round(found / len(chars), 2)
 
 
 # The Studio's effects, the same in the window (studio.js) and in the exported mix: echo = two repeats a beat apart
@@ -230,115 +140,6 @@ def studio_fx(l, bpm, length):
     if taps:
         out += ",apad=pad_dur=1.5,aecho=1:1:" + "|".join(f"{t * 1000:.0f}" for t, _ in taps) + ":" + "|".join(f"{g:.3f}" for _, g in taps)
     return out
-
-
-def melody_times(lines, notes, reach=0.18):
-    """The karaoke fill fitted to the melody: a sung syllable starts on a note (the singer's voice, taken out of the
-    song), so each character's start moves to the nearest note start within `reach` seconds (in order, never past
-    the next one), its end runs to the next character's start, and a line's last character ends with its note.
-    Lines whose words were timed by hand are left alone (those come after)."""
-    if not notes:
-        return
-    starts = sorted(n[0] for n in notes)
-    ends = sorted(n[1] for n in notes)
-    import bisect
-
-    def nearest(arr, t, lo, hi):
-        i = bisect.bisect_left(arr, t)
-        best = None
-        for j in (i - 1, i):
-            if 0 <= j < len(arr) and lo < arr[j] < hi and abs(arr[j] - t) <= reach and (best is None or abs(arr[j] - t) < abs(best - t)):
-                best = arr[j]
-        return best
-    for l in lines:
-        kt = l.get("kt")
-        if not kt or l.get("start") is None or l.get("kt_fa"):
-            continue
-        flat = [c for seg in kt for c in seg if c]
-        if len(flat) < 2:
-            continue
-        prev, moved = l["start"] - reach, 0
-        orig = [list(c) for c in flat]
-        for k, c in enumerate(flat):
-            nxt = orig[k + 1][0] if k + 1 < len(orig) else c[1]
-            got = nearest(starts, c[0], prev + 0.04, max(prev + 0.05, nxt - 0.02 if k + 1 < len(orig) else c[1]))
-            if got is not None:
-                c[0] = round(got, 3)
-                moved += 1
-            prev = c[0]
-        for k in range(len(flat) - 1):  # each runs to the next (when they were joined), and never backwards
-            if orig[k][1] >= orig[k + 1][0] - 0.06 or flat[k][1] > flat[k + 1][0]:
-                flat[k][1] = flat[k + 1][0]
-            flat[k][1] = max(flat[k][1], flat[k][0] + 0.03)
-        last = flat[-1]
-        e = nearest(ends, last[1], last[0] + 0.05, last[1] + reach + 0.01)
-        if e is not None:
-            last[1] = round(e, 3)
-        last[1] = max(last[1], last[0] + 0.05)
-        if moved:
-            l["kt_mel"] = moved
-
-
-def syllable_starts(text):
-    """Where each sung syllable of an alphabet word starts, as indexes among its letters: "dreaming" -> [0, 4]
-    (drea-ming), "baby" -> [0, 2]. A final silent e isn't one (love)."""
-    s = "".join(c.lower() for c in text if KEEP.match(c))
-    groups = [m.start() for m in re.finditer(r"[aeiouy]+", s)]
-    if len(groups) > 1 and s.endswith("e") and groups[-1] == len(s) - 1 and not s.endswith(("le", "ee", "ye")):
-        groups.pop()
-    starts = [0]
-    for g in groups[1:]:
-        b = g - 1 if g - 1 > starts[-1] and s[g - 1] not in "aeiouy" else g  # a consonant goes with the vowel after it
-        starts.append(max(starts[-1] + 1, b))
-    return [x for x in starts if x < max(1, len(s))]
-
-
-def melody_times_syllables(lines, notes, reach=0.18):
-    """melody_times for the alphabet: syllables (not letters) start on notes; a syllable's letters share its time.
-    Each line also gets "syl": per seg, the letters where a syllable starts (the Studio's notes follow them)."""
-    work = []
-    for l in lines:
-        kt, segs = l.get("kt"), l.get("segs") or []
-        if not kt or l.get("kt_fa"):
-            continue
-        bounds_all, gkt, syl = [], [], []
-        for si, seg in enumerate(kt):
-            st = syllable_starts(segs[si].get("t", "")) if seg and si < len(segs) else []
-            st = [a for a in st if a < len(seg)]
-            bounds = [(a, st[k + 1] if k + 1 < len(st) else len(seg)) for k, a in enumerate(st)]
-            bounds_all.append(bounds)
-            syl.append(st)
-            gkt.append([[seg[a][0], seg[b - 1][1]] for a, b in bounds])
-        l["syl"] = syl
-        work.append((l, bounds_all, {"kt": gkt, "start": l.get("start")}))
-    melody_times([w[2] for w in work], notes, reach)
-    for l, bounds_all, g in work:
-        if not g.get("kt_mel"):
-            continue
-        for si, bounds in enumerate(bounds_all):
-            for (a, b), (s, e) in zip(bounds, g["kt"][si]):
-                n = b - a
-                for k in range(n):
-                    l["kt"][si][a + k] = [round(s + (e - s) * k / n, 3), round(s + (e - s) * (k + 1) / n, 3)]
-        l["kt_mel"] = g["kt_mel"]
-
-
-def apply_word_times(lines, by_idx):
-    """Words timed by hand (the Studio) replace the worked-out fill: each word's time spread over its characters."""
-    for l in lines:
-        got = by_idx.get(l.get("idx"))
-        segs = l.get("segs") or []
-        if not got or got[0] != l.get("text") or len(got[1]) != len(segs):
-            continue
-        per = []
-        for sg, w in zip(segs, got[1]):
-            n = sum(1 for c in sg.get("t", "") if KEEP.match(c))
-            if not w or not n:
-                per.append([])
-                continue
-            a, b = float(w[0]), max(float(w[0]), float(w[1]))
-            per.append([[round(a + (b - a) * k / n, 3), round(a + (b - a) * (k + 1) / n, 3)] for k in range(n)])
-        l["kt"], l["kx"], l["kt_hand"] = per, 1.0, True
 
 
 class Api(*features.MIXINS):
@@ -385,188 +186,11 @@ class Api(*features.MIXINS):
                 self._auto_karaoke(r["id"])
         threading.Thread(target=resume_karaoke, daemon=True).start()
 
-    # ------------------------------------------------------------------ helpers
     def lang(self, code):
         if code not in languages.LANGUAGES:
             raise UserError("Pick the song's language first.")
         return languages.get(code, DICTS)
 
-    def progress(self, sid, step, frac=None, eta=None):
-        """Job progress: also kept in memory so a page opened later shows the same bar and time left."""
-        self.store.save_song(sid, step=step)
-        live = self.live.setdefault(sid, {"started": time.time()})
-        live.update(step=step, progress=frac, eta=eta if eta is not None and eta >= 0 else None, at=time.time())
-        self.events.emit("song", id=sid, status="working", **live)
-
-    def song_summary(self, s, vocab_cache=None):
-        out = dict(s)
-        out["cover"] = f"/media/covers/{s['thumb']}" if s.get("thumb") else ""
-        try:
-            out["tags"] = json.loads(s.get("tags") or "[]")
-        except ValueError:
-            out["tags"] = []
-        out["known"] = None
-        if s.get("lang") in languages.LANGUAGES and s.get("status") == "ready":
-            L = self.lang(s["lang"])
-            cache = vocab_cache if vocab_cache is not None else {}
-            if s["lang"] not in cache:
-                cache[s["lang"]] = (self.store.vocab(s["lang"]), self.store.in_decks(s["lang"]))
-            vocab, decks = cache[s["lang"]]
-            out["known"] = scoring.known_share(L, self.store.lines(s["id"]), vocab, decks)
-        if s["id"] in self.live and s.get("status") in ("working", "queued"):
-            out["live"] = self.live[s["id"]]
-        out["cards"] = self.store.one("SELECT COUNT(*) n FROM notes WHERE song_id = ?", (s["id"],))["n"]
-        out["kara"] = (s.get("kind") or "song") == "song" and bool(self._karaoke_ready(s["id"], s))
-        if s["id"] in self.kara:
-            out["kara_busy"] = {k: v for k, v in self.kara[s["id"]].items() if k != "stopped"}
-        return out
-
-    # ------------------------------------------------------------------ songs
-    def songs(self):
-        cache = {}
-        return [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
-
-    def add_song(self, url, lang="auto", tags=None, karaoke=False):
-        url = (url or "").strip()
-        if not re.match(r"^https?://", url):
-            raise UserError("Paste a link that starts with http:// or https://")
-        have = self._library_keys()
-        key = link_key(url)
-        if key in have:
-            sid = have[key]
-            if tags:
-                self._add_tags(sid, tags)
-            if karaoke:
-                self._auto_karaoke(sid, force=True)
-            return {"id": sid, "existing": True}
-        tmp_id = "pending-" + secrets.token_hex(4)
-        self.store.save_song(tmp_id, url=url, title=url, lang=lang, status="queued", tags=json.dumps(tags or [], ensure_ascii=False),
-                             auto_kara=1 if karaoke else 0,
-                             step="Waiting to download..." if self.active else "Starting...")
-        self.events.emit("songs")
-        self.jobs.put(("song", tmp_id, {}))
-        return {"id": tmp_id}
-
-    # ------------------------------------------------------------------ batches, playlists, tags
-    def _library_keys(self):
-        out = {}
-        for r in self.store.q("SELECT id, url FROM songs WHERE COALESCE(kind, 'song') = 'song'"):
-            out[r["id"]] = r["id"]
-            if r.get("url"):
-                out[link_key(r["url"])] = r["id"]
-        return out
-
-    def check_links(self, text):
-        """Finds every link in the pasted text and looks each one up: a song, a playlist (with its songs),
-        or a link that won't work. Marks what's already in the library."""
-        urls = list(dict.fromkeys(u.rstrip(").,;]>'\"") for u in re.findall(r"https?://[^\s<>\"']+", text or "")))
-        if not urls:
-            raise UserError("No links found. Paste one link per line.")
-        if len(urls) > 300:
-            raise UserError("That's more than 300 links. Add them in a few rounds.")
-        with ThreadPoolExecutor(4) as ex:
-            items = list(ex.map(self._check_link, urls))
-        have = self._library_keys()
-        seen = set()
-        for it in items:
-            for e in ([it] if it["kind"] == "song" else it.get("entries", [])):
-                k = e.get("id") or link_key(e["url"])
-                e["in_library"] = k in have or link_key(e["url"]) in have
-                e["repeat"] = k in seen
-                seen.add(k)
-        return {"items": items}
-
-    def _check_link(self, url):
-        mix = re.search(r"[?&]list=(RD|UL|LL|WL)", url)  # radio mixes and personal lists: just the one song
-        plist = re.search(r"[?&]list=", url) and not mix
-        args = [media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings",
-                "--yes-playlist" if plist else "--no-playlist", url]
-        try:
-            code, out, err = media.run(args, timeout=180)
-        except subprocess.TimeoutExpired:
-            return {"url": url, "kind": "error", "error": "The site took too long to answer."}
-        if code != 0:
-            return {"url": url, "kind": "error", "error": media.friendly(err)}
-        try:
-            info = json.loads(out)
-        except ValueError:
-            return {"url": url, "kind": "error", "error": "The site sent back something unexpected."}
-        if info.get("_type") == "playlist":
-            entries = []
-            for e in info.get("entries") or []:
-                if not e:
-                    continue
-                eurl = e.get("url") or e.get("webpage_url") or ""
-                if e.get("ie_key") == "Youtube" or (e.get("id") and "youtube" in (eurl or url)):
-                    eurl = f"https://www.youtube.com/watch?v={e['id']}"
-                title, artist = media.split_title({**e, "uploader": e.get("uploader") or e.get("channel") or ""})
-                gone = (e.get("title") or "").strip("[]").lower() in ("private video", "deleted video") or \
-                    e.get("availability") in ("private", "needs_auth", "subscriber_only")
-                entries.append({"url": eurl, "id": media.song_id({"extractor_key": e.get("ie_key") or info.get("extractor_key"),
-                                                                   "id": e.get("id")}) if e.get("id") else "",
-                                "title": (e.get("title") or "").strip("[]") if gone else title, "artist": artist, "duration": e.get("duration") or 0, "unavailable": gone})
-            v = re.search(r"[?&]v=([\w-]{11})", url)
-            return {"url": url, "kind": "playlist", "title": info.get("title") or "Playlist",
-                    "uploader": info.get("uploader") or info.get("channel") or "", "entries": entries,
-                    "single": next((e for e in entries if v and e["url"].endswith(v.group(1))), None)}
-        title, artist = media.split_title(info)
-        return {"url": info.get("webpage_url") or url, "kind": "song", "id": media.song_id(info), "title": title,
-                "artist": artist, "duration": info.get("duration") or 0, "lang": info.get("language") or "",
-                "music": looks_like_song(info, url), "category": ((info.get("categories") or [""])[0] or "")}
-
-    def add_batch(self, urls, lang="auto", collection="", collection_url=""):
-        collection = (collection or "").strip()[:80]
-        if collection:
-            self.store.x("INSERT OR IGNORE INTO collections VALUES(?,?,?)", (collection, collection_url or "", time.time()))
-        added, existing = 0, 0
-        for u in urls:
-            r = self.add_song(u, lang, [collection] if collection else None)
-            existing += bool(r.get("existing"))
-            added += not r.get("existing")
-        self.events.emit("songs")
-        return {"added": added, "existing": existing}
-
-    def _tags(self, sid):
-        s = self.store.song(sid) or {}
-        try:
-            return json.loads(s.get("tags") or "[]")
-        except ValueError:
-            return []
-
-    def _add_tags(self, sid, tags):
-        cur = self._tags(sid)
-        self.store.save_song(sid, tags=json.dumps(cur + [t for t in tags if t and t not in cur], ensure_ascii=False))
-        self.events.emit("songs")
-
-    def set_tags(self, id, tags):
-        clean = list(dict.fromkeys(t.strip()[:40] for t in tags if t and t.strip()))
-        self.store.save_song(id, tags=json.dumps(clean, ensure_ascii=False))
-        self.events.emit("songs")
-        return clean
-
-    def tags(self):
-        counts = {}
-        for r in self.store.q("SELECT tags FROM songs WHERE tags IS NOT NULL AND tags != '[]'"):
-            for t in json.loads(r["tags"] or "[]"):
-                counts[t] = counts.get(t, 0) + 1
-        cols = {r["name"]: r["url"] for r in self.store.q("SELECT * FROM collections")}
-        return [{"name": t, "count": n, "playlist": t in cols, "url": cols.get(t, "")}
-                for t, n in sorted(counts.items(), key=lambda kv: kv[0].lower())]
-
-    def rename_tag(self, old, new):
-        new = (new or "").strip()[:40]
-        for r in self.store.q("SELECT id, tags FROM songs WHERE tags LIKE ?", (f"%{json.dumps(old, ensure_ascii=False)[1:-1]}%",)):
-            t = json.loads(r["tags"] or "[]")
-            if old in t:
-                t = [x for x in t if x != old]
-                if new and new not in t:
-                    t.append(new)
-                self.store.save_song(r["id"], tags=json.dumps(t, ensure_ascii=False))
-        if new:
-            self.store.x("UPDATE OR IGNORE collections SET name = ? WHERE name = ?", (new, old))
-        self.store.x("DELETE FROM collections WHERE name = ?", (old,))
-        self.events.emit("songs")
-        return True
 
     def retry_song(self, id):
         self.stopped.discard(id)
@@ -590,85 +214,6 @@ class Api(*features.MIXINS):
         self.store.save_song(id, status="queued", step="Waiting to transcribe...")
         self.events.emit("song", id=id, status="queued", step="Waiting to transcribe...")
         self._queue_transcription(id, model)
-        return True
-
-    @staticmethod
-    def _remove_files(paths):
-        """Deletes a song's files. A file still open (Windows: the video the window was playing) is tried again for a
-        few seconds, then left in a background retry, so the rest of the work never stops half-way."""
-        left = []
-        for f in paths:
-            try:
-                Path(f).unlink(missing_ok=True)
-            except OSError:
-                try:
-                    left.append((Path(f), Path(f).stat().st_mtime))
-                except OSError:
-                    pass
-
-        def later():
-            for _ in range(40):
-                time.sleep(0.5)
-                for f, mt in list(left):
-                    try:
-                        if not f.exists() or f.stat().st_mtime != mt:  # gone, or already made again: leave it
-                            left.remove((f, mt))
-                            continue
-                        f.unlink()
-                        left.remove((f, mt))
-                    except OSError:
-                        pass
-                if not left:
-                    return
-            print("couldn't delete (still in use):", ", ".join(str(f) for f, _ in left))
-        if left:
-            threading.Thread(target=later, daemon=True).start()
-
-    def _song_files(self, id, s):
-        files = [VOCALS_DIR / f"{id}.flac"] + (list(KARAOKE_DIR.glob(f"{id}.*")) if KARAOKE_DIR.exists() else [])
-        if s.get("audio"):
-            files.append(AUDIO / s["audio"])
-        if s.get("video"):
-            files.append(vid.VIDEOS / s["video"])
-        return files
-
-    def delete_song(self, id, keep_cards=True):
-        s = self.store.song(id)
-        if not s:
-            return True
-        self._remove_files(self._song_files(id, s) + ([COVERS / s["thumb"]] if s.get("thumb") else []))
-        self.store.delete_song(id)
-        self.events.emit("songs")
-        return True
-
-    def _repair_missing(self):
-        """A song whose sound file is gone (e.g. a start-over cut short in an older version) is started over."""
-        for s in self.store.q("SELECT id, audio, url, kind, status FROM songs WHERE status = 'ready'"):
-            if (s.get("kind") or "song") == "song" and s.get("url") and s.get("audio") and not (AUDIO / s["audio"]).exists():
-                print("sound missing, starting over:", s["id"])
-                try:
-                    self.reset_song(s["id"])
-                except UserError as e:
-                    print("  couldn't:", e)
-
-    def reset_song(self, id):
-        """Starts a song over, as if it had just been added: its sound, video, lyrics, timings, translations and
-        karaoke version are made again. Cards, takes and playlists stay."""
-        s = self.store.song(id)
-        if not s:
-            raise UserError("This song isn't in the library anymore.")
-        if s.get("status") in ("working", "queued") or id in self.kara:
-            raise UserError("Wait until it's done, then start over.")
-        if (s.get("kind") or "song") != "song" or not s.get("url"):
-            raise UserError("Only songs added from a link can start over.")
-        self._remove_files(self._song_files(id, s))
-        self.store.clear_song_text(id)
-        self.store.save_song(id, status="queued", step="Waiting to download...", error="", audio=None, video=None, lyrics_source=None,
-                             sync=0, kara_key=0, view=None, position=0, auto_kara=0)
-        self.stopped.discard(id)
-        self.events.emit("songs")
-        self.events.emit("song", id=id, status="queued")
-        self.jobs.put(("song", id, {}))
         return True
 
     REANALYZE = ("timing", "words", "translation", "melody", "karaoke")
@@ -743,76 +288,12 @@ class Api(*features.MIXINS):
         self.events.emit("songs")
         return {"parts": parts}
 
-    def song(self, id):
-        s = self.store.song(id)
-        if not s:
-            raise UserError("This song isn't in the library anymore.")
-        self.store.x("UPDATE songs SET opened = ? WHERE id = ?", (time.time(), id))
-        out = {"song": self.song_summary(s), "lines": self.store.lines(id), "words": [],
-               "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
-               "video": f"/media/videos/{urllib.parse.quote(s['video'])}" if s.get("video") else "",
-               "has_transcript": self.store.transcript(id) is not None, "translation": ""}
-        shown = self._shown(s)
-        labels = []
-        for i, c in enumerate(shown):
-            _, label, trs = self._line_translations({**s, "tr_choice": c}, out["lines"])
-            labels.append(label)
-            for l, t in zip(out["lines"], trs):
-                l["tr" if i == 0 else "tr2"] = t
-        if not shown:
-            for l in out["lines"]:
-                l["tr"] = ""
-        out["translation"], out["tr_choice"], out["tr_shown"] = " · ".join(labels), shown[0] if shown else "off", shown
-        out["tr_available"] = self._tr_available(s, out["lines"])
-        out["tr_providers"] = self._tr_providers()
-        out["tr_langs"] = [{"code": c, "name": n, "native": bases.NATIVE[c]} for c, n in bases.BASES.items()
-                           if bases.SAME.get(c) != s.get("lang")]
-        out["tr_base"] = bases.base_of(self.settings)
-        kara = self._karaoke_ready(id, s)
-        out["karaoke"] = {"ready": bool(kara), "busy": self.kara.get(id)}
-        if kara:
-            # once made, the song plays from its two parts: the voice's volume makes it the original or the karaoke
-            out["stems"] = {"music": f"/media/karaoke/{id}.m4a", "voice": f"/media/karaoke/{id}.voice.m4a"}
-            # Karaoke can be in another key (made once per key); Video and Audio stay in the song's own key
-            key = int(s.get("kara_key") or 0)
-            if key and self._key_ready(id, key):
-                tag = self._key_tag(key)
-                vf = KARAOKE_DIR / f"{id}{tag}.voice.m4a"
-                out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a",
-                                    "voice": f"/media/karaoke/{id}{tag}.voice.m4a?v={int(vf.stat().st_mtime)}"}
-        out["karaoke"]["key"] = int(s.get("kara_key") or 0) if kara else 0
-        out["karaoke_view"] = bool(kara) and s.get("view") == "karaoke"
-        if out["karaoke_view"] and id not in self.kara:
-            k = out["karaoke"]["key"]
-            if k and not self._key_ready(id, k):  # its key isn't made (yet, or anymore): make it first, it loads when ready
-                self.key_want[id] = k
-                self._queue_keys(id, [k], first=True)
-            self._queue_keys(id, [k + 1, k - 1] + ([1, -1, 2, -2] if k == 0 else []))
-        if s.get("lang") in languages.LANGUAGES and out["lines"]:
-            out["words"] = self.pick_words(s, out["lines"])
-            self._word_forms(s, out["lines"], out["words"])  # as written in its first line (the stand-out words list)
-        try:
-            heard = self.store.transcript(id) or []
-            karaoke_times(out["lines"], heard)
-            self._apply_alignment(id, out["lines"])
-            (melody_times_syllables if s.get("lang") == "en" else melody_times)(out["lines"], self._melody_notes(id))
-            apply_word_times(out["lines"], self.store.word_times(id))
-            if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
-                self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
-        except Exception:
-            traceback.print_exc()
-        out["song"]["sync"] = s.get("sync") or 0
-        if id in self.vdl:
-            out["vdl"] = {k: self.vdl[id].get(k) for k in ("progress", "eta")}
-        return out
-
     def pick_words(self, s, lines):
         L = self.lang(s["lang"])
         lvl = (self.settings.get("level") or {}).get(s["lang"], "beginner")
         return scoring.pick(L, lines, self.store.vocab(s["lang"]), self.store.in_decks(s["lang"]), lvl,
                             int(self.settings.get("picks") or 12), bool(self.settings.get("include_names")))
 
-    # ------------------------------------------------------------------ review the song (after singing it)
     def _word_forms(self, s, lines, words):
         """Each word as it's written in its first line, with its kind (form, kind, how, parts)."""
         try:
@@ -1058,141 +539,7 @@ class Api(*features.MIXINS):
                     pass
         return True
 
-    def set_view(self, id, view):
-        """Study a song with its video or with the sound only."""
-        self.store.save_song(id, view=view if view in ("audio", "karaoke") else "video")
-        return True
 
-    def save_position(self, id, t):
-        """Where you were in the song or clip, to pick up from there next time."""
-        self.store.x("UPDATE songs SET position = ? WHERE id = ?", (round(float(t or 0), 2), id))
-        return True
-
-    def set_language(self, id, lang):
-        self.store.save_song(id, lang=lang)
-        self.analyze(id)
-        return self.song(id)
-
-    def update_song(self, id, title=None, artist=None, genre=None, title_native=None, artist_native=None):
-        fields = {k: v.strip() for k, v in (("title", title), ("artist", artist), ("genre", genre),
-                                            ("title_native", title_native), ("artist_native", artist_native)) if v is not None}
-        if fields.get("title") == "":
-            fields.pop("title")  # a song always keeps a main title
-        self.store.save_song(id, **fields)
-        self.events.emit("songs")
-        return True
-
-    def romanize_names(self, id, title="", artist=""):
-        """The title and artist written in the alphabet, from how they're written in the song's native script."""
-        s = self.store.song(id) or {}
-        code = s.get("lang") or ""
-        if code not in languages.LANGUAGES:
-            return {"title": "", "artist": ""}
-        L = self.lang(code)
-
-        def rom(t):
-            t = (t or "").strip()
-            if not t or not re.search(r"[^\x00-\u024f]", t):
-                return t  # already in the alphabet
-            try:
-                r = L.romanize(t) or ""
-            except Exception:
-                return ""
-            r = re.sub(r"\s+", " ", r).strip()
-            r = re.sub(r"\s+([,.!?)\]」』])", r"\1", re.sub(r"([(\[「『])\s+", r"\1", r))
-            if code == "zh":  # names are usually written without tone marks
-                r = "".join(c for c in unicodedata.normalize("NFD", r) if unicodedata.category(c) != "Mn").replace("u\u0308", "ü")
-            small = {"no", "wa", "ga", "wo", "o", "ni", "de", "to", "e", "mo", "ka", "ya", "he"} if code == "ja" else set()
-            return " ".join(w if i and w in small else w[:1].upper() + w[1:] for i, w in enumerate(r.split(" ")))
-        return {"title": rom(title), "artist": rom(artist)}
-
-    # ------------------------------------------------------------------ genre
-    def find_genre(self, id, title=None, artist=None):
-        """The song's genre from Apple's music catalog (the iTunes Search API, no account needed): the store of the
-        song's language first (K-Pop, J-Pop…), then the US one. None when nothing matches."""
-        s = self.store.song(id) or {}
-        names = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (title or s.get("title"), artist or s.get("artist"))]
-        for t, a in dict.fromkeys(((t or "").strip(), (a or "").strip()) for t, a in names):
-            if t and not t.startswith("http"):
-                g = self._itunes_genre(t, a, s.get("lang") or "")
-                if g:
-                    return g
-        return None
-
-    def _itunes_genre(self, title, artist, lang):
-        term = urllib.parse.quote_plus(f"{artist} {title}".strip())
-        for country in dict.fromkeys([{"ko": "kr", "ja": "jp", "zh": "tw"}.get(lang, "us"), "us"]):
-            try:
-                req = urllib.request.Request(f"https://itunes.apple.com/search?term={term}&entity=song&limit=5&country={country}",
-                                             headers={"User-Agent": "Kashimochi"})
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    res = json.loads(r.read().decode("utf-8")).get("results") or []
-            except Exception as e:
-                print("genre lookup:", e)
-                continue
-            def score(x):  # the result whose title and artist look most like the song's
-                a = difflib.SequenceMatcher(None, (x.get("trackName") or "").lower(), title.lower()).ratio()
-                b = difflib.SequenceMatcher(None, (x.get("artistName") or "").lower(), artist.lower()).ratio() if artist else 0.5
-                return a + b
-            res = [x for x in res if x.get("primaryGenreName")]
-            if res:
-                best = max(res, key=score)
-                if score(best) >= 0.9:
-                    return best["primaryGenreName"]
-        return None
-
-    def _set_genre(self, sid, g):
-        """A genre found for a song: kept, and added to its tags."""
-        self.store.save_song(sid, genre=g, genre_tagged=1)
-        self._add_tags(sid, [g])
-
-    def find_missing_genres(self):
-        """Looks up the genre of every song that has none, and adds it to the song's tags (in the background)."""
-        ids = [r["id"] for r in self.store.q("SELECT id FROM songs WHERE COALESCE(kind, 'song') = 'song' AND status = 'ready' "
-                                              "AND COALESCE(genre, '') = ''")]
-
-        def work():
-            found = 0
-            for sid in ids:
-                g = self.find_genre(sid)
-                if g:
-                    self._set_genre(sid, g)
-                    found += 1
-            self.events.emit("songs")
-            self.events.emit("genres", done=True, found=found, total=len(ids))
-        threading.Thread(target=work, daemon=True).start()
-        return len(ids)
-
-    # ------------------------------------------------------------------ playlists
-    def playlists(self):
-        out = []
-        for r in self.store.q("SELECT * FROM playlists ORDER BY created DESC"):
-            out.append({"id": r["id"], "name": r["name"], "songs": json.loads(r["songs"] or "[]"), "created": r["created"]})
-        return out
-
-    def playlist_save(self, name, songs=None, id=None):
-        name = (name or "").strip() or "Playlist"
-        songs = [x for x in dict.fromkeys(songs or [])]
-        if id:
-            self.store.x("UPDATE playlists SET name = ?, songs = ? WHERE id = ?", (name, json.dumps(songs), id))
-            return id
-        self.store.x("INSERT INTO playlists(name, songs, created) VALUES(?, ?, ?)", (name, json.dumps(songs), time.time()))
-        return self.store.one("SELECT MAX(id) id FROM playlists")["id"]
-
-    def playlist_add(self, id, song):
-        p = next((x for x in self.playlists() if x["id"] == id), None)
-        if not p:
-            raise UserError("This playlist is gone.")
-        if song not in p["songs"]:
-            p["songs"].append(song)
-            self.playlist_save(p["name"], p["songs"], id)
-        return True
-
-    def playlist_delete(self, id):
-        self.store.x("DELETE FROM playlists WHERE id = ?", (id,))
-        return True
-
-    # ------------------------------------------------------------------ jobs
     def _worker(self):
         while True:
             kind, sid, opts = self.jobs.get()
@@ -1545,7 +892,6 @@ class Api(*features.MIXINS):
             self._queue_align(id)  # a song made into karaoke before precise timing existed
         return False
 
-    # ---------- precise lyric timing (forced alignment on the clean voice)
     def _queue_align(self, sid, force=False):
         """Precise timing for a song, in the background (one song at a time); the model downloads first if needed."""
         if not self.settings.get("precise_timing"):
@@ -1909,7 +1255,6 @@ class Api(*features.MIXINS):
         self._queue_keys(id, [semi] + near, first=True)
         return {"ready": False, "key": semi}
 
-    # ------------------------------------------------------------------ saving: the instrumental, a karaoke video
     def _export_folder(self):
         folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")
         folder.mkdir(parents=True, exist_ok=True)
@@ -2093,7 +1438,6 @@ class Api(*features.MIXINS):
         shutil.copyfile(f, out)
         return {"path": str(out)}
 
-    # ------------------------------------------------------------------ the app's own microphone (audio_engine)
     def _engine(self):
         if getattr(self, "_eng", None) is None:
             if self.settings.get("mic_asio") and os.name == "nt":
@@ -2145,7 +1489,6 @@ class Api(*features.MIXINS):
         finally:
             Path(got["path"]).unlink(missing_ok=True)
 
-    # ------------------------------------------------------------------ takes (your singing, recorded)
     def save_take(self, id, token=None, start=0.0, offset=0.0, duration=0.0, src_path=None):
         """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
         offset: how late the voice reached the recording (sound out + microphone in), cut from its start."""
@@ -2240,7 +1583,6 @@ class Api(*features.MIXINS):
             f.unlink(missing_ok=True)
         return True
 
-    # ------------------------------------------------------------------ studio: takes as layers over the music
     def _studio_music(self, id, s, key):
         if self._karaoke_ready(id, s):
             return KARAOKE_DIR / (f"{id}{self._key_tag(key)}.m4a" if key and self._key_ready(id, key) else f"{id}.m4a")
@@ -2392,7 +1734,6 @@ class Api(*features.MIXINS):
         (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         return {"path": str(out), "url": f"/media/takes/{out.name}"}
 
-    # ------------------------------------------------------------------ pitch: how well you sing the melody
     def pitch(self, id):
         """The singer's melody (from the separated voice), one MIDI note per 20 ms (x10, 0 = none). Made once."""
         voice = KARAOKE_DIR / f"{id}.voice.m4a"
@@ -2447,7 +1788,6 @@ class Api(*features.MIXINS):
         out["key"] = key
         return out
 
-    # ------------------------------------------------------------------ studio: grid, sections, outro, lyric timing
     def analyze_song(self, id, force=False):
         """The song's tempo, first beat and key (worked out once; the person can change them in the Studio)."""
         s = self.store.song(id)
@@ -2479,37 +1819,6 @@ class Api(*features.MIXINS):
             self.analyze_song(id)
         except Exception:
             traceback.print_exc()
-
-    def song_meta(self, id, values):
-        """The Studio's notes on a song: tempo, first beat (bar 1), key, outro (seconds, or None), sections [{t, name}],
-        meter ("4/4"), grid division ("1/16", "1/8T"…), swing (0-1), tempo changes [{t, bpm}], melody tidying {…}."""
-        s = self.store.song(id)
-        if not s:
-            raise UserError("This song is no longer in the library.")
-        out = {}
-        for k in ("bpm", "beat0", "outro"):
-            if k in values:
-                out[k] = None if values[k] is None else round(float(values[k]), 3)
-        if "key" in values:
-            out["song_key"] = values["key"] or None
-        if "meter" in values:
-            out["meter"] = str(values["meter"] or "4/4")[:6]
-        if "division" in values:
-            out["grid_div"] = str(values["division"] or "1/16")[:6]
-        if "swing" in values:
-            out["swing"] = max(0.0, min(1.0, float(values["swing"] or 0)))
-        if "tempos" in values:
-            out["tempos"] = json.dumps(sorted(({"t": round(float(x["t"]), 3), "bpm": round(max(20.0, min(300.0, float(x["bpm"]))), 2)}
-                                               for x in values["tempos"] or []), key=lambda x: x["t"]))
-        if "tidy" in values:
-            out["tidy"] = json.dumps(values["tidy"] or {})
-        if "sections" in values:
-            secs = sorted(({"t": round(float(x["t"]), 2), "name": str(x.get("name") or "")[:40]} for x in values["sections"] or []),
-                          key=lambda x: x["t"])
-            out["sections"] = json.dumps(secs, ensure_ascii=False)
-        if out:
-            self.store.save_song(id, **out)
-        return True
 
     def set_line_times(self, id, changes):
         """Lines moved or stretched in the Studio: [{idx, start, end}]. The karaoke fill follows (it's worked out
@@ -2734,7 +2043,6 @@ class Api(*features.MIXINS):
             except Exception:
                 pass
 
-    # ------------------------------------------------------------------ other lyrics sources
     def _lrclib_names(self, s):
         """LRCLIB, with the song's native-script names first when it has them, then its names in the alphabet."""
         tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist"))]
@@ -2777,7 +2085,6 @@ class Api(*features.MIXINS):
                             ". Copy them from the page and paste them instead.")
         return {"text": text}
 
-    # ------------------------------------------------------------------ lyrics sites
     def lyric_sites(self):
         mine = self.settings.get("lyric_sites")
         return mine if isinstance(mine, list) else [dict(x) for x in lyr.DEFAULT_SITES]
@@ -2911,7 +2218,6 @@ class Api(*features.MIXINS):
         path.write_text(body, encoding="utf-8")
         return {"path": str(path)}
 
-    # ---------- lyrics burnt into the video
 
     def _video_file(self, s):
         if s and s.get("video"):
@@ -2967,7 +2273,6 @@ class Api(*features.MIXINS):
                              else l["text"] for l in lines)
         return "\n".join(l["text"] for l in lines)
 
-    # ------------------------------------------------------------------ words
     # ---------- meanings in the language learnt from (Settings › Your languages)
     def _pair_db(self, lang, base):
         """A dictionary with meanings of `lang` words written in `base` (downloaded or built), or None."""
@@ -3143,7 +2448,6 @@ class Api(*features.MIXINS):
         return self.store.q("SELECT lemma, status, updated FROM vocab WHERE lang = ? AND status = ? ORDER BY updated DESC",
                             (lang, status))
 
-    # ------------------------------------------------------------------ decks and cards
     def decks(self):
         now = srs.iso(srs.now())
         rows = self.store.q("SELECT * FROM decks ORDER BY name COLLATE NOCASE")
@@ -3409,7 +2713,6 @@ class Api(*features.MIXINS):
         self.events.emit("decks")
         return True
 
-    # ------------------------------------------------------------------ review
     def _new_today(self):
         start = srs.iso(srs.today_start_utc())
         return self.store.one("SELECT COUNT(*) n FROM cards WHERE first_review >= ?", (start,))["n"]
@@ -3423,7 +2726,6 @@ class Api(*features.MIXINS):
         form, pos, how, parts = self.lang(s["lang"]).word_forms(line["text"]).get(lemma) or (lemma, "", "", "")
         return {"form": form, "pos": pos, "how": how, "parts": parts}
 
-    # ------------------------------------------------------------------ the card format: word as in the lyrics + dictionary form + type
     def format_status(self):
         old = self.store.one("SELECT COUNT(*) n FROM notes WHERE kind = 'word' AND COALESCE(fmt, 1) < 2 AND COALESCE(example, '') != '' "
                              "AND lang IN ('ko', 'ja')")["n"]
@@ -3608,7 +2910,6 @@ class Api(*features.MIXINS):
     def card_state(self, card_id):
         return self.store.one("SELECT fsrs, due, state, reps, first_review FROM cards WHERE id = ?", (card_id,))
 
-    # ------------------------------------------------------------------ stats
     def summary(self):
         counts = self.queue_counts()
         return {**counts, "songs": self.store.one("SELECT COUNT(*) n FROM songs")["n"],
@@ -3695,7 +2996,6 @@ class Api(*features.MIXINS):
             out.append({"day": a.astimezone().date().isoformat(), "due": n})
         return out
 
-    # ------------------------------------------------------------------ Anki files
     def export_deck(self, id, folder="", with_progress=True):
         deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
         notes = self.deck_notes(id)
@@ -3774,7 +3074,6 @@ class Api(*features.MIXINS):
         self.events.emit("decks")
         return {"added": added, "deck_id": deck_id}
 
-    # ------------------------------------------------------------------ AnkiConnect
     def anki(self):
         return AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
 
@@ -3941,7 +3240,6 @@ class Api(*features.MIXINS):
         self.events.emit("vocab", lang=lang)
         return {"words": len(words), "added": added}
 
-    # ------------------------------------------------------------------ extra dictionaries
     def dict_download(self, lang):
         """Downloads the Wiktionary dictionary for a language (kaikki-to-yomitan) and builds it."""
         import yomitan
@@ -3995,7 +3293,6 @@ class Api(*features.MIXINS):
         p.unlink(missing_ok=True)
         return True
 
-    # ------------------------------------------------------------------ video clips
     def _source(self, sid):
         r = self.store.one("SELECT * FROM sources WHERE id = ?", (sid,))
         if not r:
@@ -4556,7 +3853,6 @@ class Api(*features.MIXINS):
         except UserError:
             traceback.print_exc()
 
-    # ------------------------------------------------------------------ graphics card
     def gpu_status(self):
         ready = any(GPU_LIBS.glob("nvidia/cublas/bin/*.dll")) and any(GPU_LIBS.glob("nvidia/cudnn/bin/*.dll"))
         vocals = ready and (GPU_LIBS / "ort" / "onnxruntime").exists() and any(GPU_LIBS.glob("nvidia/cufft/bin/*.dll"))
@@ -4597,7 +3893,6 @@ class Api(*features.MIXINS):
         finally:
             self._gpu_busy = False
 
-    # ------------------------------------------------------------------ first run, updates, problem reports
     def _first_run(self):
         """Choices made in the installer (app language, speech model) arrive in data/install.json."""
         f = DATA / "install.json"
@@ -4850,7 +4145,6 @@ class Api(*features.MIXINS):
             f(bool(on))
         return True
 
-    # ------------------------------------------------------------------ misc
     def models_on_disk(self):
         out = []
         for d in MODELS.glob("*"):
@@ -5058,8 +4352,6 @@ class LocalServer(ThreadingHTTPServer):
         import socketserver
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
-
-
 
 
 def apply_restore():
