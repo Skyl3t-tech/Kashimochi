@@ -139,6 +139,38 @@ export(DiT(est), (torch.randn(2, 128, T), torch.randn(2, 128, T), torch.LongTens
        ["x", "prompt_x", "x_lens", "t", "style", "mu"], ["dphi"],
        {"x": {0: "B", 2: "T"}, "prompt_x": {0: "B", 2: "T"}, "x_lens": {0: "B"}, "t": {0: "B"}, "style": {0: "B"},
         "mu": {0: "B", 1: "T"}, "dphi": {0: "B", 2: "T"}})
+# BigVGAN's anti-aliasing filters are expanded to the channel count at run time, which ONNX can't take as a kernel:
+# each one gets its expanded filter fixed once, from a trial run
+from modules.bigvgan.alias_free_activation.torch.filter import LowPassFilter1d  # noqa: E402
+from modules.bigvgan.alias_free_activation.torch.resample import UpSample1d  # noqa: E402
+chans = {}
+hooks = [m.register_forward_pre_hook(lambda m, a: chans.__setitem__(m, a[0].shape[1])) for m in vocoder.modules()
+         if isinstance(m, (LowPassFilter1d, UpSample1d))]
+vocoder(torch.randn(1, 128, 20))
+for h in hooks:
+    h.remove()
+for m, C in chans.items():
+    m.register_buffer("filter_c", m.filter.expand(C, -1, -1).clone())
+    m.groups_c = C
+
+
+def lp_forward(self, x):
+    if self.padding:
+        x = torch.nn.functional.pad(x, (self.pad_left, self.pad_right), mode=self.padding_mode)
+    return torch.nn.functional.conv1d(x, self.filter_c, stride=self.stride, groups=self.groups_c)
+
+
+def up_forward(self, x):
+    x = torch.nn.functional.pad(x, (self.pad, self.pad), mode="replicate")
+    x = self.ratio * torch.nn.functional.conv_transpose1d(x, self.filter_c, stride=self.stride, groups=self.groups_c)
+    return x[..., self.pad_left:-self.pad_right]
+
+
+w_before = vocoder(torch.randn(1, 128, 50, generator=torch.Generator().manual_seed(0)))
+LowPassFilter1d.forward, UpSample1d.forward = lp_forward, up_forward
+w_after = vocoder(torch.randn(1, 128, 50, generator=torch.Generator().manual_seed(0)))
+report["checks"]["bigvgan_fixed_filters_maxdiff"] = float((w_before - w_after).abs().max())
+log("bigvgan fixed filters", report["checks"]["bigvgan_fixed_filters_maxdiff"])
 export(Vocoder(vocoder), (torch.randn(1, 128, 100),), "bigvgan", ["mel"], ["wav"], {"mel": {2: "T"}, "wav": {2: "N"}})
 
 

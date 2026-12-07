@@ -28,7 +28,14 @@ jobs:
           pip install --quiet torch==2.4.0 torchaudio==2.4.0 --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet "numpy<2" scipy==1.13.1 librosa==0.10.2 "huggingface-hub>=0.28.1" munch==4.0.0 einops==0.8.0 \
             transformers==4.46.3 soundfile pydub hydra-core pyyaml descript-audio-codec==1.0.0 onnx onnxruntime
+      - name: VocalSet (kept between runs)
+        id: vs
+        uses: actions/cache@v4
+        with:
+          path: vocalset
+          key: vocalset11
       - name: VocalSet (CC BY 4.0)
+        if: steps.vs.outputs.cache-hit != 'true'
         run: |
           curl -sSL -o vocalset.zip "https://zenodo.org/records/1442513/files/VocalSet11.zip?download=1"
           unzip -q vocalset.zip -d vocalset && rm vocalset.zip
