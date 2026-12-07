@@ -1,0 +1,49 @@
+# Lyric timing (1.8): the current aligner (MMS, non-commercial licence) against Qwen3-ForcedAligner-0.6B
+# (Apache-2.0) on singing with human timings (build/aligner_eval/eval.py). Results in the job summary. Run by hand.
+name: Lyric timing comparison
+on:
+  workflow_dispatch:
+    inputs:
+      songs:
+        description: songs per language
+        default: "8"
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip > /dev/null
+          pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet qwen-asr onnxruntime numpy huggingface_hub
+      - name: The current aligner (MMS, from the app's "models" release)
+        run: |
+          mkdir mms && cd mms
+          for f in mms-fa-int8.onnx mms-fa-labels.json; do curl -sSL -o $f "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/$f"; done
+          ls -la
+      - name: CSD (Korean singing, Zenodo; evaluation only)
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          r = json.load(urllib.request.urlopen("https://zenodo.org/api/records/4916302"))
+          for f in r["files"]:
+              print(f["key"], f["size"])
+              urllib.request.urlretrieve(f["links"]["self"], f["key"])
+          PY
+          mkdir csd && for z in *.zip; do unzip -q "$z" -d csd; done
+          find csd -maxdepth 3 -type d | head -20
+          head -3 $(find csd -path "*korean*csv*" -name "*.csv" | head -1)
+      - name: JamendoLyrics (Hugging Face; evaluation only)
+        run: |
+          python -c "from huggingface_hub import snapshot_download; snapshot_download('jamendolyrics/jamendolyrics', repo_type='dataset', local_dir='jamendo')"
+          head -3 jamendo/JamendoLyrics.csv; ls jamendo/annotations/words | head -3
+          head -3 "$(ls jamendo/annotations/words/*.csv | head -1)"
+      - name: Compare
+        run: |
+          python build/aligner_eval/eval.py csd jamendo mms out ${{ inputs.songs || '8' }}
+          echo '```json' >> $GITHUB_STEP_SUMMARY; cat out/aligner-eval.json >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
