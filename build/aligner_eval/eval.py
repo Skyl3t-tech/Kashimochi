@@ -42,7 +42,10 @@ def log(*a):
 
 def load16(path):
     p = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
-                       capture_output=True, check=True)
+                       capture_output=True)
+    if p.returncode or not p.stdout:
+        log(f"can't read {Path(path).name} ({Path(path).stat().st_size} bytes): {p.stderr.decode(errors='replace')[-200:]}")
+        return None
     return np.frombuffer(p.stdout, np.float32)
 
 
@@ -140,7 +143,9 @@ def csd_songs():
         if k != len(syl):
             log(f"CSD {name}: {k} of {len(syl)} syllables matched to the lyrics; skipped")
             continue
-        yield "ko", name, load16(wav), lines
+        w = load16(wav)
+        if w is not None:
+            yield "ko", name, w, lines
 
 
 def jamendo_songs():
@@ -179,13 +184,17 @@ def jamendo_songs():
         if k != len(wstarts):
             log(f"Jamendo {name}: {k} of {len(wstarts)} words matched to the lines; skipped")
             continue
+        w = load16(mp3)
+        if w is None:
+            continue
         count[lang] = count.get(lang, 0) + 1
-        yield lang, name, load16(mp3), lines
+        yield lang, name, w, lines
 
 
 # ---------------------------------------------------------------- run
 results = {}
-for lang, name, wave, lines in [*csd_songs(), *jamendo_songs()]:
+import itertools  # noqa: E402
+for lang, name, wave, lines in itertools.chain(csd_songs(), jamendo_songs()):
     for model, fn in (("mms", mms_words), ("qwen", qwen_words)):
         errs, miss, t0 = [], 0, time.time()
         for words, truth, a, b in lines:

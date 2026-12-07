@@ -26,7 +26,16 @@ jobs:
           mkdir mms && cd mms
           for f in mms-fa-int8.onnx mms-fa-labels.json; do curl -sSL -o $f "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/$f"; done
           ls -la
+      - name: Datasets (kept between runs)
+        id: data
+        uses: actions/cache@v4
+        with:
+          path: |
+            csd
+            jamendo
+          key: aligner-eval-data-1
       - name: CSD (Korean singing, Zenodo; evaluation only)
+        if: steps.data.outputs.cache-hit != 'true'
         run: |
           python - <<'PY'
           import json, urllib.request
@@ -35,14 +44,16 @@ jobs:
               print(f["key"], f["size"])
               urllib.request.urlretrieve(f["links"]["self"], f["key"])
           PY
-          mkdir csd && for z in *.zip; do unzip -q "$z" -d csd; done
+          mkdir csd && for z in *.zip; do unzip -q "$z" -d csd && rm "$z"; done
+          find csd -path "*english*" -prune -exec rm -rf {} + 2>/dev/null || true
           find csd -maxdepth 3 -type d | head -20
           head -3 $(find csd -path "*korean*csv*" -name "*.csv" | head -1)
       - name: JamendoLyrics (Hugging Face; evaluation only)
+        if: steps.data.outputs.cache-hit != 'true'
         run: |
           python -c "from huggingface_hub import snapshot_download; snapshot_download('jamendolyrics/jamendolyrics', repo_type='dataset', local_dir='jamendo')"
           head -3 jamendo/JamendoLyrics.csv; ls jamendo/annotations/words | head -3
-          head -3 "$(ls jamendo/annotations/words/*.csv | head -1)"
+          head -3 "$(ls jamendo/annotations/words/*.csv | head -1)"; ls -la jamendo/mp3 | head -5; file jamendo/mp3/Avercage_-_Embers.mp3
       - name: Compare
         run: |
           python build/aligner_eval/eval.py csd jamendo mms out ${{ inputs.songs || '8' }}
