@@ -7,10 +7,12 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 ## Unreleased
 
 **Fixed**
+- Deleting a song, starting a song over or deleting a deck no longer stays half-done if Kashimochi closes or the PC turns off midway: it's finished the next time the app starts. Files Windows still holds are deleted at the next start (a song downloaded again under the same name is kept).
 - In dark mode, notices at the bottom of the window (like "Translating…") were white text on a light background.
 - Review the song: the "local AI is reading the song" note sat at the bottom of the window instead of in the page.
 
 **Internal**
+- Phase D: every file delete, move and rename goes through app/infra/fs.py (retries, a queue for the next start); song and deck deletes and starting over are journalled (app/infra/ops.py). build/checks/test_infra.py and imports.py added to the checks.
 - Phase C started: settings, backup, storage and support moved out of server.py into app/features/ (each with a manifest); events and user errors in app/infra/; the version in app/version.py; lyrics fonts in app/lyric_fonts.py.
 - The library (songs, tags, playlists, open, edit, delete, reset) moved to app/features/library; line and word timing helpers to app/core/timing.py.
 - Decks and cards (with .apkg files) moved to app/features/decks, AnkiConnect to app/features/anki.

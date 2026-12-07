@@ -89,8 +89,16 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 
 ## Files and safe operations
 
-- `Api._remove_files` deletes a song's files, retrying files Windows still holds for about 20 s in the background.
-- Other code deletes, moves or renames files directly (73 places, counted by `build/checks/ratchet.py`). The count may only go down. Phase D brings one helper (`app/fs.py`) with atomic writes, retries, a queue for the next start, and a journal for multi-step operations.
+- `app/infra/fs.py` is the only code that deletes, moves or renames files (the ratchet allows none elsewhere):
+  - `atomic_write` / `atomic_write_json`: a temp file in the same folder, then one replace;
+  - `move`: retried while Windows holds the file; across drives, copy then delete;
+  - `delete`: files or folders, retried for ~3 s, then queued in `data/pending-deletes.json` and tried at the next start (never raises);
+  - `delete_soon`: for files the window may still hold (a song's video): retried in the background for ~20 s, then queued.
+  - The queue keeps each file's modification time: a file made again since (same name) is left alone.
+- `app/infra/ops.py` journals operations that must not stay half-done (`data/ops/`): deleting a song, starting a song over, deleting a deck. A stop midway is finished at the next start (`ops.resume()` in `Api.__init__`); after three failed starts an entry goes to `data/ops/failed/`. Handlers are safe to run twice.
+- Start-up order: `fs.init` (pending deletes) → `ops.init` → backup restore → `Api` (registers the handlers, `ops.resume()`) → job queues.
+- The window releases a song's player before deleting or resetting it (`releaseSong`).
+- Tests: `build/checks/test_infra.py` (run by `run.sh`).
 
 ## Guard rails (build/checks/)
 
@@ -99,7 +107,9 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 - eslint on the joined window scripts
 - translation placeholders
 - the `settings.get` default rule
-- `ratchet.py`: no new file over 600 lines; the six files already over it may only shrink; no new direct file operations, raw colours in the CSS or colours set from JS
+- `ratchet.py`: no file over 600 lines; no direct file operations outside `app/infra/`; no new raw colours in the CSS or colours set from JS
+- `imports.py`: every import of the app's own modules points to a file
+- `test_infra.py`: safe file operations and the journal
 
 After a cleanup, `python build/checks/ratchet.py --update` locks in the lower numbers.
 
@@ -110,7 +120,7 @@ After a cleanup, `python build/checks/ratchet.py --update` locks in the lower nu
 | A | guard rails, this document, decision records, changelog section for unreleased changes | done |
 | B | palettes and sizes in one tokens file (`app/web/tokens/tokens.json` → `build/tokens.py`), product rules check, component gallery with CI screenshots, list of pages (`docs/DESIGN.md`) | done |
 | C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | done: no file over 600 lines; features are mixins on `Api` (no `service.py` yet), scripts are classic scripts in one global scope (not ES modules yet) |
-| D | `app/fs.py` and an operation journal in place of direct file operations | |
+| D | `app/infra/fs.py` and an operation journal (`app/infra/ops.py`) in place of direct file operations | done |
 | E | dead code and unused translation keys removed | |
 | F | microphone on its own real-time tier | before 2.0 |
 
