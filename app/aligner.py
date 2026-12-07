@@ -107,7 +107,7 @@ def viterbi(em, seq, blank):
     s = end
     for t in range(T - 1, -1, -1):
         states[t] = s
-        s -= back[t, s]
+        s -= int(back[t, s])  # a plain int: with NumPy 2, int8 arithmetic would overflow past state 127
     out = []
     for k in range(L):
         frames = np.nonzero(states == 2 * k + 1)[0]
