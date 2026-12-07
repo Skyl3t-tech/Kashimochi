@@ -271,14 +271,24 @@ class Worker:
             self.stream = None
             if extra and c.get("exclusive"):
                 # the microphone for this app alone (no Windows mixer, no rate conversion): much less delay on USB
-                # microphones; the speakers stay shared, since the window plays the music through them
-                try:
-                    self.stream = sd.Stream(device=(dev_in, dev_out), samplerate=sr, blocksize=BLOCK, latency="low",
-                                            channels=(nin, nout), dtype="float32", callback=cb,
-                                            extra_settings=(sd.WasapiSettings(exclusive=True), extra[1]))
-                    exclusive = True
-                except Exception as e:
-                    print("audio worker: exclusive microphone refused, shared instead:", e, file=sys.stderr)
+                # microphones; the speakers stay shared, since the window plays the music through them. The stream
+                # runs at one rate for both, so the speakers' rate is tried first (a microphone often has both)
+                out_sr = int(sd.query_devices(dev_out)["default_samplerate"] or sr)
+                for rate in dict.fromkeys((out_sr, sr)):
+                    try:
+                        sr, fx = rate, Effects(rate)
+                        click = np.sin(2 * np.pi * 1000 * np.arange(int(rate * 0.012)) / rate).astype(np.float32)
+                        self.stream = sd.Stream(device=(dev_in, dev_out), samplerate=rate, blocksize=BLOCK, latency="low",
+                                                channels=(nin, nout), dtype="float32", callback=cb,
+                                                extra_settings=(sd.WasapiSettings(exclusive=True), extra[1]))
+                        exclusive = True
+                        break
+                    except Exception as e:
+                        print(f"audio worker: exclusive microphone refused at {rate} Hz:", e, file=sys.stderr)
+                if not exclusive:
+                    sr = int(din["default_samplerate"] or 48000)
+                    fx = Effects(sr)
+                    click = np.sin(2 * np.pi * 1000 * np.arange(int(sr * 0.012)) / sr).astype(np.float32)
             if self.stream is None:
                 self.stream = sd.Stream(device=(dev_in, dev_out), samplerate=sr, blocksize=BLOCK, latency="low",
                                         channels=(nin, nout), dtype="float32", callback=cb,
