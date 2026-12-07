@@ -17,5 +17,7 @@ from .storage.api import StorageApi
 from .studio.api import StudioApi
 from .study.api import StudyApi
 from .support.api import SupportApi
+from .translation.api import TranslationApi
+from .video.api import VideoApi
 
-MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi, SingApi, StudioApi, LyricsApi)
+MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi, SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi)
