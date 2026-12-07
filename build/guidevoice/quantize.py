@@ -41,5 +41,16 @@ for name, M in (("fp32", G), ("int8", Q)):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "44100", "-ac", "1", "-i", str(w), "-b:a", "160k",
                     str(out / f"2-onnx-{name}-male-+0-10steps.mp3")], check=True)
     print(name, rep["seconds"][f"convert_15s_male_+0_10steps_{name}_ortnew"], "s", flush=True)
+# the app's own way: guidevoice.py run as a program on raw files, as server.py does
+src.astype(np.float32).tofile(work / "in44.f32")
+s16.astype(np.float32).tofile(work / "in16.f32")
+t0 = time.time()
+r = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[2] / "app" / "guidevoice.py"), str(out),
+                    str(work / "in44.f32"), str(work / "in16.f32"), str(work / "cli.f32"), "2", "cpu"], capture_output=True, text=True)
+rep["checks"]["app_cli_ok"] = r.returncode == 0 and (work / "cli.f32").exists()
+rep["checks"]["app_cli_progress_lines"] = r.stdout.count("progress ")
+rep["seconds"]["app_cli_15s_+2"] = round(time.time() - t0, 1)
+if r.returncode:
+    rep["app_cli_error"] = r.stderr[-800:]
 rep_path.write_text(json.dumps(rep, indent=1))
 print(json.dumps(rep, indent=1))
