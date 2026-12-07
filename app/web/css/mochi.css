@@ -60,10 +60,12 @@
 .mochi-cheer .m-txt { display: block; transition: opacity .3s ease; }
 .mochi-cheer .m-txt.swap { opacity: 0; }
 /* his words in a manga speech balloon: an oval with an ink outline and a pointed tail towards him */
-.mochi-cheer .m-say { position: absolute; left: 68px; bottom: 68px; width: 148px; box-sizing: border-box; background: var(--surface); color: var(--text);
-  border: 2.5px solid var(--mochi-ink); border-radius: 50%; padding: 14px 18px; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: center;
-  opacity: 0; transform: translateY(8px) scale(.75); transform-origin: 30% 100%; pointer-events: none; transition: opacity .3s ease, transform .3s cubic-bezier(.3, 1.4, .6, 1); }
-.mochi-cheer.saying .m-say { opacity: 1; transform: none; pointer-events: auto; }
+/* the wrapper moves and fades; the balloon inside stays flat so its tail (drawn under it) never shows through */
+.mochi-cheer .m-say-wrap { position: absolute; left: 68px; bottom: 68px; width: 148px; opacity: 0; transform: translateY(8px) scale(.75); transform-origin: 30% 100%;
+  pointer-events: none; transition: opacity .3s ease, transform .3s cubic-bezier(.3, 1.4, .6, 1); }
+.mochi-cheer.saying .m-say-wrap { opacity: 1; transform: none; pointer-events: auto; }
+.mochi-cheer .m-say { position: relative; box-sizing: border-box; background: var(--surface); color: var(--text);
+  border: 2.5px solid var(--mochi-ink); border-radius: 50%; padding: 14px 18px; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: center; }
 .mochi-cheer .m-say::before, .mochi-cheer .m-say::after { content: ""; position: absolute; clip-path: polygon(0 0, 100% 0, 0 100%); }
 .mochi-cheer .m-say::before { z-index: -1; left: 46px; bottom: -24px; width: 30px; height: 34px; background: var(--mochi-ink); transform: skewX(-34deg); }
 .mochi-cheer .m-say::after { left: 50px; bottom: -17px; width: 21px; height: 26px; background: var(--surface); transform: skewX(-34deg); }

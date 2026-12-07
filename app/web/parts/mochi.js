@@ -188,7 +188,7 @@ function mochiCheer(force = false) {
   const el = document.createElement('div');
   el.className = 'mochi-cheer'; el.title = tr('Next');
   el.innerHTML = `<div class="mochi-stage"><div class="m-sign"><div class="m-board"><span class="m-txt"></span></div></div>${mochiFigure('idle')}</div>
-    <div class="m-say"><span class="m-txt"></span></div>`;
+    <div class="m-say-wrap"><div class="m-say"><span class="m-txt"></span></div></div>`;
   document.body.appendChild(el);
   const fig = $('.mochi-fig', el), sayTxt = $('.m-say .m-txt', el), signTxt = $('.m-sign .m-txt', el);
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -198,10 +198,11 @@ function mochiCheer(force = false) {
   // moves under the balloon.
   let signing = null;
   const show = async (m, first) => {
-    const mood = mochiPickMood(), sign = mood === 'sign', text = tr(m);
-    if (first) {
-      el.classList.toggle('at-say', !sign); el.classList.add(sign ? 'signing' : 'saying');
+    const mood = first || mochiPickMood(), sign = mood === 'sign', text = tr(m);
+    if (first) {  // he's already in place (see below): the sign goes up, or the balloon opens
+      await wait(650);
       (sign ? signTxt : sayTxt).textContent = text; mochiMood(fig, mood);
+      el.classList.add(sign ? 'signing' : 'saying');
     } else if (sign && signing) await swapText(signTxt, text);
     else if (!sign && !signing) await swapText(sayTxt, text, () => mochiMood(fig, mood));
     else if (sign) {
@@ -215,10 +216,13 @@ function mochiCheer(force = false) {
     }
     signing = sign;
   };
-  show(msgs[0], true);
+  // he shows up first, already where his first message needs him, then starts talking a moment later
+  let i = 0, t = null, busy = true;
+  const firstMood = mochiPickMood();
+  el.classList.toggle('at-say', firstMood !== 'sign');
   requestAnimationFrame(() => el.classList.add('in'));
+  show(msgs[0], firstMood).then(() => { busy = false; t = setTimeout(next, 5000); });
   // one message, then the other; a click moves on to the next one; then he puts the sign down and hops off to his spot
-  let i = 0, t = null, busy = false;
   const bye = async () => {
     el.onclick = null;
     if (signing) { el.classList.remove('signing'); mochiMood(fig, 'idle'); await wait(400); }
@@ -233,7 +237,6 @@ function mochiCheer(force = false) {
     t = setTimeout(next, 5000);
   };
   el.onclick = next;
-  t = setTimeout(next, 5000);
 }
 
 // after his greeting, Mochi slides in from the left to where the logo is (top left) and idles there; a click makes him
