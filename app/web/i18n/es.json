@@ -1410,5 +1410,10 @@
  "The window's clicks weren't heard: takes keep the delay the sound card reports.": "No se oyeron los clics de la ventana: las tomas usan el retardo que indica la tarjeta de sonido.",
  "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO está activado, pero no se encontró ningún controlador ASIO. Instala el controlador de tu interfaz (Focusrite: Focusrite Control 2 o el controlador Focusrite USB ASIO) y vuelve a abrir Kashimochi.",
  "Microphone for Kashimochi alone": "Micrófono solo para Kashimochi",
- "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "Para micrófonos USB sin ASIO: mucho menos retardo al oírte. Otras apps no pueden usar el micrófono mientras está encendido aquí."
+ "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "Para micrófonos USB sin ASIO: mucho menos retardo al oírte. Otras apps no pueden usar el micrófono mientras está encendido aquí.",
+ "Open the project": "Abrir el proyecto",
+ "Delete the project": "Eliminar el proyecto",
+ "Delete this project?": "¿Eliminar este proyecto?",
+ "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "Se eliminan sus capas, secciones y ajustes de mezcla. Tus tomas y mezclas guardadas siguen en Mis tomas.",
+ "Project deleted.": "Proyecto eliminado."
 }

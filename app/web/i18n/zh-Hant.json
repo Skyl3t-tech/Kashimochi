@@ -1410,5 +1410,10 @@
  "The window's clicks weren't heard: takes keep the delay the sound card reports.": "沒有聽到視窗的喀噠聲：錄音仍使用音效卡回報的延遲。",
  "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO 已開啟，但找不到 ASIO 驅動程式。請安裝音訊介面的驅動程式（Focusrite：Focusrite Control 2 或 Focusrite USB ASIO 驅動程式），然後重新啟動 Kashimochi。",
  "Microphone for Kashimochi alone": "麥克風僅供 Kashimochi 使用",
- "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "適用於沒有 ASIO 的 USB 麥克風：聽到自己時延遲大幅減少。在這裡開啟麥克風時，其他應用程式無法使用麥克風。"
+ "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "適用於沒有 ASIO 的 USB 麥克風：聽到自己時延遲大幅減少。在這裡開啟麥克風時，其他應用程式無法使用麥克風。",
+ "Open the project": "開啟專案",
+ "Delete the project": "刪除專案",
+ "Delete this project?": "刪除這個專案？",
+ "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "它的音軌層、段落和混音設定會被刪除。你的錄音和已儲存的混音仍在「我的錄音」中。",
+ "Project deleted.": "專案已刪除。"
 }

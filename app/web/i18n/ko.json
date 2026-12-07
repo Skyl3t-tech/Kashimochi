@@ -1410,5 +1410,10 @@
  "The window's clicks weren't heard: takes keep the delay the sound card reports.": "창의 클릭 소리가 들리지 않았습니다. 테이크는 사운드 카드가 알려 주는 지연을 그대로 씁니다.",
  "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO가 켜져 있지만 ASIO 드라이버를 찾지 못했습니다. 오디오 인터페이스 드라이버(Focusrite: Focusrite Control 2 또는 Focusrite USB ASIO 드라이버)를 설치한 뒤 Kashimochi를 다시 시작하세요.",
  "Microphone for Kashimochi alone": "마이크를 Kashimochi 전용으로",
- "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "ASIO가 없는 USB 마이크용: 내 목소리를 들을 때 지연이 크게 줄어듭니다. 여기서 마이크가 켜져 있는 동안 다른 앱은 마이크를 쓸 수 없습니다."
+ "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "ASIO가 없는 USB 마이크용: 내 목소리를 들을 때 지연이 크게 줄어듭니다. 여기서 마이크가 켜져 있는 동안 다른 앱은 마이크를 쓸 수 없습니다.",
+ "Open the project": "프로젝트 열기",
+ "Delete the project": "프로젝트 삭제",
+ "Delete this project?": "이 프로젝트를 삭제할까요?",
+ "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "레이어, 섹션, 믹스 설정이 삭제됩니다. 테이크와 저장한 믹스는 내 테이크에 남습니다.",
+ "Project deleted.": "프로젝트를 삭제했습니다."
 }

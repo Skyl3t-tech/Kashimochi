@@ -91,6 +91,11 @@ class StudioApi:
             out.append({"id": f.name[:-len(".studio.json")], "layers": len(proj.get("layers") or []), "updated": f.stat().st_mtime})
         return sorted(out, key=lambda x: -x["updated"])
 
+    def studio_delete(self, id):
+        """Removes a song's Studio project (its layers, sections, mix settings); the takes and mixes stay."""
+        fs.delete(TAKES_DIR / f"{id}.studio.json")
+        return True
+
     def studio_save(self, id, project):
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         tmp = TAKES_DIR / f"{id}.studio.tmp"

@@ -7,6 +7,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 ## Unreleased
 
 **Improved**
+- Studio projects have a ⋯ menu and a right-click menu: open the project, sing, study the song, or delete the project (your takes and mixes stay).
 - The app's own microphone runs on its own, at a higher priority, so the rest of the app (downloads, translations) can't make you hear yourself late or crackle.
 - Microphone menu: Measure the delay. Half a second after pressing it (with hearing yourself paused, so the speakers don't feed back), three loud clicks go out of the speakers and the microphone times each one coming back; you get their average. The delays are written to the log too.
 - Takes recorded with the app's microphone sit on the music: Measure the delay also plays three clicks the way the music is played and times them through the microphone; takes are moved earlier by that, per microphone, plus the moment Studio waits before playing (before, only the sound card's own estimate was used, and takes came out late).
