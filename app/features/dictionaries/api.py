@@ -6,6 +6,7 @@ from pathlib import Path
 
 import lang as languages
 from core.fmt import eta_words
+from infra import fs
 from infra.errors import UserError
 from paths import DICTS, EXTRA_DICTS
 
@@ -34,7 +35,7 @@ class DictionariesApi:
             except Exception as e:
                 self.events.emit("dict", lang=lang, error=True, step=f"Couldn't set up the dictionary: {e}")
             finally:
-                zpath.unlink(missing_ok=True)
+                fs.delete(zpath)
                 self._dict_busy = False
         threading.Thread(target=work, daemon=True).start()
         return True
@@ -61,5 +62,5 @@ class DictionariesApi:
             ex.close()
             L._local.extra = None
             L._local.extra_stamp = None
-        p.unlink(missing_ok=True)
+        fs.delete(p)
         return True

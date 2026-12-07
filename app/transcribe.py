@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import GPU_LIBS, MODELS, NO_WINDOW, env, tool  # noqa: E402
+from infra import fs
 
 REPOS = {"turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "small": "Systran/faster-whisper-small",
          "medium": "Systran/faster-whisper-medium", "large-v3": "Systran/faster-whisper-large-v3"}
@@ -190,7 +191,7 @@ def main():
             tmp = partial.with_suffix(".tmp")
             tmp.write_text(json.dumps({"model": model_name, "lang": lang, "upto": round(seg.end, 2), "words": words},
                                       ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp, partial)
+            fs.move(tmp, partial)
         f = min(seg.end / total, 1.0)
         spent = time.time() - t_listen
         done_now = (seg.end - offset) / max(total - offset, 1)  # progress made in this run

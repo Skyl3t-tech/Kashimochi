@@ -6,6 +6,7 @@ import subprocess
 import time
 import urllib.request
 
+from infra import fs
 from paths import AUDIO, CLIPS, COVERS, NO_WINDOW, env, tool
 
 NOISE = re.compile(r"\s*[\(\[【「](?:[^\)\]】」]*(?:official|mv|m/v|music video|lyric|lyrics|audio|video|teaser|performance|"
@@ -118,7 +119,7 @@ def save_cover(url, sid):
     if ext != ".jpg":
         code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(dest), str(jpg)], timeout=60)
         if code == 0:
-            dest.unlink(missing_ok=True)
+            fs.delete(dest)
             return jpg.name
     return dest.name
 

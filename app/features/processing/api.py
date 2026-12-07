@@ -12,6 +12,7 @@ import lang as languages
 import lyrics as lyr
 import media
 import video as vid
+from infra import fs
 from infra.errors import UserError
 from paths import APP, AUDIO, COVERS, KARAOKE_DIR, NO_WINDOW, PARTIAL, VOCALS_DIR, VOCAL_MODEL, env, python
 
@@ -32,7 +33,7 @@ class ProcessingApi:
 
     def retranscribe(self, id, model=None):
         self.stopped.discard(id)
-        (PARTIAL / f"{id}.json").unlink(missing_ok=True)  # asked to do it again: start from the beginning
+        fs.delete(PARTIAL / f"{id}.json")  # asked to do it again: start from the beginning
         s = self.store.song(id)
         if not s or not s.get("audio"):
             raise UserError("The song's audio isn't downloaded yet.")
@@ -61,9 +62,9 @@ class ProcessingApi:
         if "karaoke" in parts:
             if not s.get("audio"):
                 raise UserError("This song has no sound yet.")
-            (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
+            fs.delete(VOCALS_DIR / f"{id}.flac")
             for f in KARAOKE_DIR.glob(f"{id}.*") if KARAOKE_DIR.exists() else []:
-                f.unlink(missing_ok=True)
+                fs.delete(f)
             self.make_karaoke(id)  # the melody, tempo and timing are worked out again after it
         if "timing" in parts:
             for idx in list(self.store.word_times(id)):
@@ -360,7 +361,7 @@ class ProcessingApi:
             return False
         finally:
             for f in vid.SOURCES.glob(f"{sid}.*"):
-                f.unlink(missing_ok=True)
+                fs.delete(f)
 
     def _check_lrclib(self, sid):
         s = self.store.song(sid)
@@ -501,8 +502,8 @@ class ProcessingApi:
             err = next((l[3:] for l in reversed(tail) if l.startswith("!! ")), tail[-1] if tail else "unknown error")
             raise UserError(f"Couldn't write down the lyrics: {err}")
         result = json.loads(out.read_text(encoding="utf-8"))
-        out.unlink(missing_ok=True)
-        partial.unlink(missing_ok=True)
+        fs.delete(out)
+        fs.delete(partial)
         return result
 
     def analyze(self, sid):
@@ -523,7 +524,7 @@ class ProcessingApi:
     def cancel(self, id):
         """Stop button: ends a running job at once, or takes a waiting song out of the queue."""
         self.stopped.add(id)
-        threading.Timer(2, lambda: (PARTIAL / f"{id}.json").unlink(missing_ok=True)).start()  # Stop means start over
+        threading.Timer(2, lambda: fs.delete(PARTIAL / f"{id}.json")).start()  # Stop means start over
         with self.tcond:
             self.tq = [x for x in self.tq if x[0] != id]
             self._announce_queue()

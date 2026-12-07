@@ -1,7 +1,6 @@
 """Studying a song's words: picking them, looking them up, known words, meanings in the language learnt from, and Review the song. The window's API methods (/api/<name>), mixed into server.Api."""
 import difflib
 import json
-import os
 import re
 import shutil
 import threading
@@ -15,6 +14,7 @@ import lang as languages
 import ollama_engine as oe
 import scoring
 from deepl import DeepL
+from infra import fs
 from infra.errors import UserError
 from paths import MEANINGS_DIR
 from store import pos_kind
@@ -272,12 +272,12 @@ class StudyApi:
                         with zipfile.ZipFile(part) as z:
                             tmp = MEANINGS_DIR / f"{pair}.db.tmp"
                             tmp.write_bytes(z.read(f"{pair}.db"))
-                        os.replace(tmp, MEANINGS_DIR / f"{pair}.db")
+                        fs.move(tmp, MEANINGS_DIR / f"{pair}.db")
                         self.events.emit("meanings", pair=pair, done=True)
                     except Exception as e:
                         print(f"meaning dictionary {pair}:", e)
                     finally:
-                        part.unlink(missing_ok=True)
+                        fs.delete(part)
             finally:
                 busy.difference_update(want)
                 self.events.emit("meanings", finished=True)

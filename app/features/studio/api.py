@@ -1,6 +1,5 @@
 """Studio: takes as layers over the music, projects, mixing and exporting, and the melody. The window's API methods (/api/<name>), mixed into server.Api."""
 import json
-import os
 import secrets
 import subprocess
 import time
@@ -8,6 +7,7 @@ import urllib.request
 from pathlib import Path
 
 import media
+from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
@@ -68,7 +68,7 @@ class StudioApi:
         out = TAKES_DIR / f"{tname}.m4a"
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(src), "-vn", "-ac", "2", "-c:a", "aac",
                                   "-b:a", "256k", str(out)], timeout=900)
-        src.unlink(missing_ok=True)
+        fs.delete(src)
         if code != 0 or not out.exists():
             print("import failed:", err[-300:])
             raise UserError("Couldn't read that file as audio.")
@@ -95,7 +95,7 @@ class StudioApi:
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         tmp = TAKES_DIR / f"{id}.studio.tmp"
         tmp.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, TAKES_DIR / f"{id}.studio.json")
+        fs.move(tmp, TAKES_DIR / f"{id}.studio.json")
         return True
 
     def studio_layer(self, id, take, name="Layer"):
@@ -169,8 +169,8 @@ class StudioApi:
     def redetect_melody(self, id):
         """The melody heard again in the separated voice (the cache dropped, the hand-made changes too), and the key
         worked out again from it."""
-        (KARAOKE_DIR / f"{id}.pitch.json").unlink(missing_ok=True)
-        (KARAOKE_DIR / f"{id}.notes.json").unlink(missing_ok=True)
+        fs.delete(KARAOKE_DIR / f"{id}.pitch.json")
+        fs.delete(KARAOKE_DIR / f"{id}.notes.json")
         pt = self.pitch(id)
         if not pt:
             raise UserError("The melody shows once the song has a karaoke version.")

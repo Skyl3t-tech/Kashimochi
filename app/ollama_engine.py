@@ -3,7 +3,6 @@ into the models folder after setup, started in the background when translations 
 closes. It listens on its own port (11435) and keeps its models apart, so an Ollama installed separately on this
 computer isn't touched (and is used instead when there's no built-in one)."""
 import os
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -12,6 +11,7 @@ import time
 import urllib.request
 import zipfile
 
+from infra import fs
 from paths import MODELS, NO_WINDOW
 
 DIR = MODELS / "ollama"
@@ -96,7 +96,7 @@ class Engine:
         if progress:
             progress(0.92, "Unpacking the local AI…", -1)
         tmp = DIR / "unpack"
-        shutil.rmtree(tmp, ignore_errors=True)
+        fs.delete(tmp)
         try:
             if part.suffix == ".zip":
                 with zipfile.ZipFile(part) as z:
@@ -108,18 +108,18 @@ class Engine:
                     except TypeError:  # an older Python without filters
                         t.extractall(tmp)
         except Exception as e:
-            part.unlink(missing_ok=True)
-            shutil.rmtree(tmp, ignore_errors=True)
+            fs.delete(part)
+            fs.delete(tmp)
             raise EngineError(f"The download was damaged ({e}); try again.")
         for p in tmp.iterdir():  # into place, next to the models folder
             dest = DIR / p.name
             if dest.is_dir():
-                shutil.rmtree(dest)
+                fs.delete(dest)
             elif dest.exists():
-                dest.unlink()
-            shutil.move(str(p), str(dest))
-        shutil.rmtree(tmp, ignore_errors=True)
-        part.unlink(missing_ok=True)
+                fs.delete(dest)
+            fs.move(p, dest)
+        fs.delete(tmp)
+        fs.delete(part)
         if sys.platform != "win32":
             os.chmod(binary(), 0o755)
         if progress:
@@ -162,4 +162,4 @@ class Engine:
 
     def remove(self):
         self.stop()
-        shutil.rmtree(DIR, ignore_errors=True)
+        fs.delete(DIR)

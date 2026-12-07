@@ -12,6 +12,7 @@ from pathlib import Path
 
 import media
 import video as vid
+from infra import fs
 from infra.errors import UserError
 from paths import APP, AUDIO, COVERS, KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR, VOCAL_MODEL, env, python
 
@@ -86,12 +87,12 @@ class KaraokeApi:
         if hung:
             print("separation stopped responding:", sid, "\n".join(tail[-5:]))
             for f in (voice, music, sing):
-                f.unlink(missing_ok=True)
+                fs.delete(f)
             raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart Kashimochi")
         if code != 0 or not voice.exists():
             print("separation failed:", "\n".join(tail[-5:]))
             for f in (voice, music, sing):
-                f.unlink(missing_ok=True)
+                fs.delete(f)
             raise RuntimeError(next((x[3:] for x in reversed(tail) if x.startswith("!! ")), "the separation didn't finish"))
         return music.exists() and sing.exists()
 
@@ -142,7 +143,7 @@ class KaraokeApi:
                 self.store.save_song(id, auto_kara=0)
                 print("karaoke:", id, e)
                 for f in KARAOKE_DIR.glob(f"{id}.*"):
-                    f.unlink(missing_ok=True)
+                    fs.delete(f)
                 self.events.emit("kara", id=id, stopped=True) if stopped else self.events.emit("kara", id=id, error=f"Couldn't make the karaoke version: {e}")
         threading.Thread(target=work, daemon=True).start()
         return True
@@ -168,7 +169,7 @@ class KaraokeApi:
             if code == 0 and out.exists():
                 return
             print("key change:", af.split("=")[0], err[-200:])
-        out.unlink(missing_ok=True)
+        fs.delete(out)
         raise RuntimeError("ffmpeg couldn't change the key")
 
     def _make_key(self, sid, semi):
@@ -179,9 +180,9 @@ class KaraokeApi:
             tmp = KARAOKE_DIR / f"{sid}{tag}{x}.part.m4a"
             try:
                 self._shift(KARAOKE_DIR / f"{sid}{x}.m4a", tmp, semi)
-                os.replace(tmp, KARAOKE_DIR / f"{sid}{tag}{x}.m4a")
+                fs.move(tmp, KARAOKE_DIR / f"{sid}{tag}{x}.m4a")
             except Exception as e:
-                tmp.unlink(missing_ok=True)
+                fs.delete(tmp)
                 errs.append(e)
         base = KARAOKE_DIR / f"{sid}.m4a"
         todo = [x for x in ("", ".voice") if not ((f := KARAOKE_DIR / f"{sid}{tag}{x}.m4a").exists() and f.stat().st_mtime >= base.stat().st_mtime)]
@@ -190,7 +191,7 @@ class KaraokeApi:
         [t.join() for t in ts]
         if errs:
             for f in KARAOKE_DIR.glob(f"{sid}{tag}*"):
-                f.unlink(missing_ok=True)
+                fs.delete(f)
             raise errs[0]
 
     def _queue_keys(self, sid, keys, first=False):
@@ -236,12 +237,12 @@ class KaraokeApi:
     def _cleanup_voice_tries(self):
         """The singer's voice in other keys is the pitch shift alone: what the earlier tries left behind (OpenVPI's
         vocoder and the guide voice models, and the keys they sang) is removed."""
-        shutil.rmtree(MODELS / "vocoder", ignore_errors=True)
-        shutil.rmtree(MODELS / "guidevoice", ignore_errors=True)
+        fs.delete(MODELS / "vocoder")
+        fs.delete(MODELS / "guidevoice")
         if KARAOKE_DIR.exists():
             for m in KARAOKE_DIR.glob("*.voice.natural"):
-                m.with_suffix(".m4a").unlink(missing_ok=True)  # <id>.k+N.voice.m4a, made again by the pitch shift
-                m.unlink(missing_ok=True)
+                fs.delete(m.with_suffix(".m4a"))  # <id>.k+N.voice.m4a, made again by the pitch shift
+                fs.delete(m)
 
     def set_key(self, id, semi):
         """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept."""
@@ -398,11 +399,11 @@ class KaraokeApi:
                 code = p.wait()
                 self.active.pop(job, None)
                 if self.kara.get(job, {}).get("stopped"):
-                    out.unlink(missing_ok=True)
+                    fs.delete(out)
                     self.events.emit("kvid", id=id, stopped=True)
                 elif code != 0 or not out.exists():
                     print("karaoke video failed:", err[-500:])
-                    out.unlink(missing_ok=True)
+                    fs.delete(out)
                     self.events.emit("kvid", id=id, error="Couldn't make the karaoke video.")
                 else:
                     self.events.emit("kvid", id=id, done=True, path=str(out))
@@ -411,7 +412,7 @@ class KaraokeApi:
                 self.events.emit("kvid", id=id, error=f"Couldn't make the karaoke video: {e}")
             finally:
                 self.kara.pop(job, None)
-                shutil.rmtree(tmp, ignore_errors=True)
+                fs.delete(tmp)
         threading.Thread(target=work, daemon=True).start()
         return True
 

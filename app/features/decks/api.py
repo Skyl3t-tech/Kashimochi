@@ -13,6 +13,7 @@ import srs
 import video as vid
 from ankifiles import export_apkg, guess_mapping, read_apkg, sound_of, strip_html
 from core.cards import surface_tag, tag_surface
+from infra import ops
 from infra.errors import UserError
 from paths import AUDIO, CLIPS
 from store import pos_kind
@@ -116,6 +117,7 @@ class DecksApi:
         if id in self.deleting:
             return True
         self.deleting[id] = 0.0
+        token = ops.begin("decks.delete", id=id)  # a stop midway: the deck is deleted again at the next start
 
         def work():
             try:
@@ -129,6 +131,7 @@ class DecksApi:
                 self.store.delete_notes([r["id"] for r in self.store.q("SELECT id FROM notes WHERE deck_id = ?", (id,))])  # any added meanwhile
                 self.store.x("DELETE FROM decks WHERE id = ?", (id,))
                 self.events.emit("deck_delete", id=id, done=True, name=deck["name"])
+                ops.end(token)
             except Exception as e:
                 traceback.print_exc()
                 self.events.emit("deck_delete", id=id, error=f"Couldn't delete the deck: {e}")

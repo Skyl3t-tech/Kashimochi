@@ -3,6 +3,7 @@ import re
 import time
 
 import video as vid
+from infra import fs
 from paths import AUDIO, DATA, DICTS, KARAOKE_DIR, MODELS, TAKES_DIR, VOCALS_DIR
 
 
@@ -40,7 +41,7 @@ class StorageApi:
             nonlocal freed
             try:
                 freed += f.stat().st_size
-                f.unlink()
+                fs.delete(f)
             except OSError:
                 pass
         if what == "keys" and KARAOKE_DIR.exists():

@@ -11,6 +11,7 @@ import urllib.request
 from pathlib import Path
 
 import media
+from infra import fs
 from infra.errors import UserError
 from lyric_fonts import LYRIC_FONTS
 from paths import DATA, FONTS_DIR, GPU_LIBS, MODELS, NO_WINDOW, ROOT, VOCAL_MODEL, env, python
@@ -96,7 +97,7 @@ class ModelsApi:
                 for r in self.store.q("SELECT id FROM songs WHERE auto_kara = 1 AND status = 'ready'"):
                     self._auto_karaoke(r["id"])  # songs added from Karaoke that were waiting for the model
             except Exception as e:
-                part.unlink(missing_ok=True)
+                fs.delete(part)
                 self.events.emit("vocals", error=True, step=f"Couldn't download the vocals model: {e}")
             finally:
                 self._vocals_busy = False
@@ -168,7 +169,7 @@ class ModelsApi:
 
         def work():
             try:
-                shutil.rmtree(folder, ignore_errors=True)
+                fs.delete(folder)
                 folder.mkdir(parents=True, exist_ok=True)
                 part, done_path = folder / (f["name"] + ".part"), folder / f["name"]
                 req = urllib.request.Request(f["url"], headers={"User-Agent": "Kashimochi"})
@@ -230,7 +231,7 @@ class ModelsApi:
     def font_ensure(self, key):
         """A lyrics font ready to use: downloaded once from Google Fonts' repository (OFL) into the fonts folder.
         -> {"url": "/media/fonts/<key>.ttf"} (None for the computer's own fonts)."""
-        f = next((x for fs in LYRIC_FONTS.values() for x in fs if x["key"] == key), None)
+        f = next((x for fl in LYRIC_FONTS.values() for x in fl if x["key"] == key), None)
         if not f:
             raise UserError("That font isn't in the list.")
         if not f.get("file"):
@@ -245,7 +246,7 @@ class ModelsApi:
                     shutil.copyfileobj(r, out)
                 tmp.replace(dest)
             except Exception as e:
-                tmp.unlink(missing_ok=True)
+                fs.delete(tmp)
                 raise UserError(f"Couldn't download the font ({e}).")
         return {"url": f"/media/fonts/{key}.ttf"}
 
