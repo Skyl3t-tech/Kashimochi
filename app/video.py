@@ -17,7 +17,6 @@ FRAMES = DATA / "frames"
 LANG3 = {"kor": "ko", "jpn": "ja", "chi": "zh", "zho": "zh", "cmn": "zh", "eng": "en", "ko": "ko", "ja": "ja",
          "zh": "zh", "en": "en", "yue": "zh"}
 PLAYABLE = {".mp4", ".m4v", ".webm", ".mov"}
-VIDEO_EXT = {".mp4", ".m4v", ".webm", ".mov", ".mkv", ".avi", ".ts", ".m2ts", ".wmv", ".flv"}
 
 
 def norm_lang(code):

@@ -121,7 +121,7 @@ After a cleanup, `python build/checks/ratchet.py --update` locks in the lower nu
 | B | palettes and sizes in one tokens file (`app/web/tokens/tokens.json` → `build/tokens.py`), product rules check, component gallery with CI screenshots, list of pages (`docs/DESIGN.md`) | done |
 | C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | done: no file over 600 lines; features are mixins on `Api` (no `service.py` yet), scripts are classic scripts in one global scope (not ES modules yet) |
 | D | `app/infra/fs.py` and an operation journal (`app/infra/ops.py`) in place of direct file operations | done |
-| E | dead code and unused translation keys removed | |
+| E | dead code and unused translation keys removed | done: vulture (60 %) reports only dynamic uses (API methods called by name, attributes set for libraries); `build/checks/i18n_unused.py` lists 108 keys built at run time (plurals, numbers, joined strings), kept |
 | F | microphone on its own real-time tier | before 2.0 |
 
 ## Decisions

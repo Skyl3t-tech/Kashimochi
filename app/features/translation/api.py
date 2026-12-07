@@ -151,14 +151,6 @@ class TranslationApi:
             return choice, self._choice_label(choice), [got.get(l["text"], "") for l in lines]
         return "off", "", ["" for _ in lines]
 
-    def set_translation(self, id, choice):
-        """Picks the song's translation; lines not translated yet are translated now."""
-        s = self.store.song(id)
-        if choice not in ("subs", "off"):
-            self._fill(s, choice)
-        self.store.save_song(id, tr_choice=choice, tr_shown=json.dumps([] if choice == "off" else [choice]))
-        return self.song(id)
-
     def _fill(self, s, choice):
         lines = [l["text"] for l in self.store.lines(s["id"])]
         key = self._mt_key(choice)

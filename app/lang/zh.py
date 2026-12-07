@@ -23,7 +23,6 @@ class Chinese(Language):
     native = "中文"
     script = re.compile(r"[一-鿿㐀-䶿]")
     reading_name = "Pinyin"
-    romanization_name = "Pinyin"
 
     def __init__(self, dict_dir, extra_dir=None):
         super().__init__(dict_dir, extra_dir)

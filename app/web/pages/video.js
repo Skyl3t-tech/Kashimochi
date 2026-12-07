@@ -361,7 +361,6 @@ function videoFull(on = !S.vid?.full) {
 }
 
 // size of the lyrics over the video, in steps of 10 %, remembered for every video
-let subSizeT;
 function subSize(dir) {
   const val = Math.round(Math.max(0.5, Math.min(2, (lk('sub_scale') || 1) + dir * 0.1)) * 10) / 10;
   $('#subsz-v') && ($('#subsz-v').textContent = Math.round(val * 100) + '%');

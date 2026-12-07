@@ -11,7 +11,6 @@ DICTS = ROOT / "dicts"
 MODELS = Path(os.environ.get("LYRICARDS_MODELS") or ROOT / "models")
 # on a Mac the app bundle isn't written to: tools that update themselves (yt-dlp) are kept here instead
 USER_TOOLS = Path(os.environ["LYRICARDS_USER_TOOLS"]) if os.environ.get("LYRICARDS_USER_TOOLS") else None
-MAC = sys.platform == "darwin"
 GPU_LIBS = ROOT / "gpu"
 AUDIO = DATA / "audio"
 CLIPS = DATA / "clips"

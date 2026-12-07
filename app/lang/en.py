@@ -32,7 +32,6 @@ class English(Language):
     native = "English"
     script = re.compile(r"[A-Za-z]")
     reading_name = "Pronunciation"
-    romanization_name = ""
 
     def _has(self, form):
         db = self.db()
@@ -168,7 +167,3 @@ class English(Language):
 
     def lookup(self, word, limit=4, reading=None):
         return super().lookup(word, limit, reading) or (super().lookup(word.lower(), limit, reading) if word != word.lower() else [])
-
-    def share_in_script(self, text):
-        chars = [c for c in text if c.isalpha()]
-        return sum(1 for c in chars if c.isascii()) / len(chars) if chars else 0.0
