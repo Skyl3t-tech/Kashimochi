@@ -1518,5 +1518,21 @@
  "Downloading the music video. It plays under the song once it's lined up.": "正在下载 MV。对准后就会在歌曲下方播放。",
  "Watch it on YouTube": "在 YouTube 上观看",
  "This video's sound doesn't match the song, so it wasn't used. Try another one.": "这个视频的声音和歌曲对不上，所以没有使用。换一个试试。",
- "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "视频里有歌曲没有的片段，画面会跳过它们以跟上音乐。"
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "视频里有歌曲没有的片段，画面会跳过它们以跟上音乐。",
+ "Not recognised": "未识别",
+ "Studied: words, cards and lyrics": "学习语言：单词、卡片和歌词",
+ "Lyrics and karaoke only (not studied yet)": "仅歌词和卡拉 OK（暂不支持学习）",
+ "If the lyrics were written down in the wrong language, use Transcribe again after changing it.": "如果歌词是用错误的语言写下的，改好后请用“重新转写”。",
+ "Spanish": "西班牙语",
+ "Portuguese": "葡萄牙语",
+ "Italian": "意大利语",
+ "German": "德语",
+ "Russian": "俄语",
+ "Thai": "泰语",
+ "Vietnamese": "越南语",
+ "Indonesian": "印尼语",
+ "Tagalog": "他加禄语",
+ "Hindi": "印地语",
+ "Arabic": "阿拉伯语",
+ "Turkish": "土耳其语"
 }

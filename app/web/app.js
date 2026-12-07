@@ -21,6 +21,8 @@ const nm = (s, k = 'title') => nameParts(s, k)[0];
 const nmH = (s, k = 'title') => { const [a, b] = nameParts(s, k); return esc(a) + (b ? ` <span class="nm-alt">${esc(b)}</span>` : ''); };
 const nmAll = s => [s.title, s.title_native, s.artist, s.artist_native].filter(Boolean).join(' ');
 const LANG_LABEL = { ko: '한국어', ja: '日本語', zh: '中文', en: 'English', auto: 'Auto' };
+// languages not studied yet (Spanish…) get their names once the app has started (S.boot.other_languages)
+const langLabels = () => (S.boot?.other_languages || []).forEach(l => { LANG_LABEL[l.code] ||= l.native; });
 const LANG_NAME = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese', en: 'English' };
 // readings are set per language: ruby = furigana/pinyin above the words, ro = romanization under the line
 // The lyrics' look, kept apart for Study and Karaoke (Settings › Lyrics look, or the lyrics button by the player):
@@ -81,6 +83,7 @@ const langSpeed = lang => +(S.boot?.settings.lang_speed?.[lang]) || 1;
 const SPEEDS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
 const rubyGlyph = lang => lang === 'zh' ? '<span style="font-weight:700;font-size:12px">pīn</span>' : '<span style="font-weight:700;font-size:13px" lang="ja">あ</span>';
 function segsHtml(l, lang) {
+  if (!l.segs?.length) return esc(l.text || '');  // a line with no pieces yet: its words as they are
   const kt = (S.boot.settings.karaoke || S.song?.karaoke_view) && l.kt;
   if (!kt) return l.segs.map(sg => segHtml(sg, lang)).join('');
   // each piece carries when each of its characters is sung ("start-end,start-end"); spaces and punctuation

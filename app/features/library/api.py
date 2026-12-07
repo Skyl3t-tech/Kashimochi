@@ -309,7 +309,12 @@ class LibraryApi:
         if not s:
             raise UserError("This song isn't in the library anymore.")
         self.store.x("UPDATE songs SET opened = ? WHERE id = ?", (time.time(), id))
-        out = {"song": self.song_summary(s), "lines": self.store.lines(id), "words": [],
+        lines = self.store.lines(id)
+        if any(l["text"].strip() and not l["segs"] for l in lines) and s.get("lang") not in languages.LANGUAGES:
+            for l in lines:  # lyrics of a language not studied yet, made before they got their plain pieces
+                l["segs"] = l["segs"] or languages.plain(l["text"])
+            self.store.save_lines(id, lines)
+        out = {"song": self.song_summary(s), "lines": lines, "words": [],
                "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
                "video": f"/media/videos/{urllib.parse.quote(s['video'])}" if s.get("video") else "",
                "has_transcript": self.store.transcript(id) is not None, "translation": ""}
@@ -378,6 +383,8 @@ class LibraryApi:
         return True
 
     def set_language(self, id, lang):
+        if lang not in languages.LANGUAGES and lang not in languages.OTHER and lang != "auto":
+            raise UserError("Pick a language from the list.")
         self.store.save_song(id, lang=lang)
         self.analyze(id)
         return self.song(id)

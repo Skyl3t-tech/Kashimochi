@@ -11,7 +11,7 @@ from version import VERSION
 
 class SettingsApi:
     def boot(self):
-        return {"settings": self.settings.data, "languages": languages.choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
+        return {"settings": self.settings.data, "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
                 "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "platform": sys.platform,
                 "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
                           for c in languages.LANGUAGES},

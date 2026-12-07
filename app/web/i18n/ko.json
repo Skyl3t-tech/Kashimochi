@@ -1518,5 +1518,21 @@
  "Downloading the music video. It plays under the song once it's lined up.": "뮤직비디오를 내려받는 중이에요. 맞춰지면 노래 아래에서 재생돼요.",
  "Watch it on YouTube": "YouTube에서 보기",
  "This video's sound doesn't match the song, so it wasn't used. Try another one.": "이 영상의 소리가 노래와 맞지 않아서 쓰지 않았어요. 다른 영상을 골라 보세요.",
- "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "영상에 노래에 없는 장면이 있어요. 음악에 맞추려고 그 부분은 건너뛰어요."
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "영상에 노래에 없는 장면이 있어요. 음악에 맞추려고 그 부분은 건너뛰어요.",
+ "Not recognised": "인식 안 됨",
+ "Studied: words, cards and lyrics": "학습 언어: 단어, 카드, 가사",
+ "Lyrics and karaoke only (not studied yet)": "가사와 노래방만 (아직 학습 안 됨)",
+ "If the lyrics were written down in the wrong language, use Transcribe again after changing it.": "가사가 다른 언어로 받아 적혔다면, 바꾼 뒤 '다시 받아 적기'를 쓰세요.",
+ "Spanish": "스페인어",
+ "Portuguese": "포르투갈어",
+ "Italian": "이탈리아어",
+ "German": "독일어",
+ "Russian": "러시아어",
+ "Thai": "태국어",
+ "Vietnamese": "베트남어",
+ "Indonesian": "인도네시아어",
+ "Tagalog": "타갈로그어",
+ "Hindi": "힌디어",
+ "Arabic": "아랍어",
+ "Turkish": "튀르키예어"
 }

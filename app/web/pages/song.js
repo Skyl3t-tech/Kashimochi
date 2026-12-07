@@ -534,6 +534,11 @@ function editSongInfo(song, after) {
     <div class="field"><label>Title</label><input class="input notr" id="tn" lang="${esc(s.lang)}" value="${esc(tn)}"></div>
     <div class="field"><label>Artist</label><div class="row" style="gap:8px"><input class="input notr" id="an" lang="${esc(s.lang)}" value="${esc(an)}" style="flex:1">
       <button class="btn tonal" id="nm-fill" title="${tr('Write the native names in the alphabet, in the fields above')}">${icon('sparkle', 16)} ${tr('Write in the alphabet')}</button></div></div>` : ''}
+    <div class="field"><label>${tr('Language')}</label><select class="input" id="lg">
+      <option value="auto" ${!s.lang || s.lang === 'auto' ? 'selected' : ''}>${tr('Not recognised')}</option>
+      <optgroup label="${tr('Studied: words, cards and lyrics')}">${(S.boot.languages || []).map(l => `<option value="${l.code}" ${s.lang === l.code ? 'selected' : ''}>${esc(l.native)} · ${tr(l.name)}</option>`).join('')}</optgroup>
+      <optgroup label="${tr('Lyrics and karaoke only (not studied yet)')}">${(S.boot.other_languages || []).map(l => `<option value="${l.code}" ${s.lang === l.code ? 'selected' : ''}>${esc(l.native)} · ${tr(l.name)}</option>`).join('')}</optgroup>
+    </select><div class="faint" style="font-size:13px;margin-top:4px">${tr('If the lyrics were written down in the wrong language, use Transcribe again after changing it.')}</div></div>
     <div class="field"><label>Tags</label><div class="chips" id="tg" style="margin:2px 0 8px"></div>
       <div class="row" style="gap:8px"><input class="input" id="tgn" placeholder="${tr('Add a tag: a genre, an album, a drama, a mood…')}" autocomplete="off" style="flex:1">
       <button class="btn tonal" id="g-find" title="${tr('Look up the genre and add it as a tag')}">${icon('search', 16)} ${tr('Genre')}</button></div></div></div>
@@ -572,6 +577,8 @@ function editSongInfo(song, after) {
     await call('update_song', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value,
       ...(native ? { title_native: $('#tn', sh.el).value, artist_native: $('#an', sh.el).value } : {}) });
     await call('set_tags', { id: s.id, tags });
+    const lg = $('#lg', sh.el).value;
+    if (lg !== (s.lang || 'auto')) { await call('set_language', { id: s.id, lang: lg }); s.lang = lg; await loadSongs(); }
     sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id });
   };
 }

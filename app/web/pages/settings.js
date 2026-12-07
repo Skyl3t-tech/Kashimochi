@@ -1,6 +1,6 @@
 // Settings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SETTINGS
-async function reloadBoot() { S.boot = await api('boot'); applyTheme(); }
+async function reloadBoot() { S.boot = await api('boot'); applyTheme(); langLabels(); }
 async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
   const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;

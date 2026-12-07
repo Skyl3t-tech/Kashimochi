@@ -392,8 +392,9 @@ class ProcessingApi:
         words = result["words"]
         self.store.save_transcript(sid, words, model)
         lang = s.get("lang")
-        if lang not in languages.LANGUAGES and result.get("language") in languages.LANGUAGES:
-            self.store.save_song(sid, lang=result["language"])
+        heard = result.get("language")
+        if lang not in languages.LANGUAGES and lang not in languages.OTHER and (heard in languages.LANGUAGES or heard in languages.OTHER):
+            self.store.save_song(sid, lang=heard)  # a language not studied yet is kept too (Spanish...)
         lines = lyr.lines_from_transcript(words)
         if not lines:
             raise UserError("No singing was found in this song. You can paste the lyrics instead.")
@@ -518,8 +519,12 @@ class ProcessingApi:
         s = self.store.song(sid)
         if s.get("lang") not in languages.LANGUAGES:
             text = " ".join(l["text"] for l in self.store.lines(sid))
-            guess = languages.detect(text)
-            if not guess:
+            guess = "" if s.get("lang") in languages.OTHER else languages.detect(text)  # a language set by hand stays
+            if not guess:  # a language that isn't studied yet: the lyrics still show, word by word
+                lines = self.store.lines(sid)
+                for l in lines:
+                    l["segs"] = languages.plain(l["text"])
+                self.store.save_lines(sid, lines)
                 return
             self.store.save_song(sid, lang=guess)
             s["lang"] = guess

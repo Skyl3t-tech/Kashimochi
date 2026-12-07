@@ -1518,5 +1518,21 @@
  "Downloading the music video. It plays under the song once it's lined up.": "Téléchargement du clip. Il passera sous la chanson une fois calé.",
  "Watch it on YouTube": "Le voir sur YouTube",
  "This video's sound doesn't match the song, so it wasn't used. Try another one.": "Le son de cette vidéo ne correspond pas à la chanson, elle n'a donc pas été utilisée. Essayez-en une autre.",
- "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "La vidéo ajoute des scènes absentes de la chanson ; l'image les saute pour rester avec la musique."
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "La vidéo ajoute des scènes absentes de la chanson ; l'image les saute pour rester avec la musique.",
+ "Not recognised": "Non reconnue",
+ "Studied: words, cards and lyrics": "Étudiées : mots, cartes et paroles",
+ "Lyrics and karaoke only (not studied yet)": "Paroles et karaoké seulement (pas encore étudiées)",
+ "If the lyrics were written down in the wrong language, use Transcribe again after changing it.": "Si les paroles ont été écrites dans la mauvaise langue, utilisez « Transcrire à nouveau » après l'avoir changée.",
+ "Spanish": "Espagnol",
+ "Portuguese": "Portugais",
+ "Italian": "Italien",
+ "German": "Allemand",
+ "Russian": "Russe",
+ "Thai": "Thaï",
+ "Vietnamese": "Vietnamien",
+ "Indonesian": "Indonésien",
+ "Tagalog": "Tagalog",
+ "Hindi": "Hindi",
+ "Arabic": "Arabe",
+ "Turkish": "Turc"
 }

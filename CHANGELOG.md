@@ -15,6 +15,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - The Processing box (songs being made) shows on the Sing page too, and folds with the − in its corner (+ to open it again); it stays the way you left it.
 - Find the music video (right-click a song, or its ⋯ menu): for a song whose video is only its cover art, a lyric video or nothing, pick its music video from YouTube. It plays under the song, lined up with the song's sound by Kashimochi; when the video adds scenes or pauses, the picture skips them to stay with the music. A video whose sound doesn't match the song isn't used.
 - Scroll bars stay inside their box everywhere (popups, lists, pages), clear of the rounded corners.
+- Song details has the song's language, to fix it when it wasn't recognised. Besides the studied languages, a song can be in Spanish, Portuguese, French, Italian, German, Russian, Thai, Vietnamese, Indonesian, Tagalog, Hindi, Arabic or Turkish: lyrics and karaoke only for now (no word cards), transcribed in that language.
 - The practice tools (Practise a part, the A–B loop on the singing screen) are now in the Practice tab only: a song opened from Sing is just for singing. The Practice tab lists every tool under "What can you do here?" (a + in its corner opens it, − closes it).
 - Practice: Line drill (each line a few times, 2, 3 or 5, then the next one).
 - Practice: Fade the singer out (the singer gets quieter each time round, until you sing alone).
@@ -23,6 +24,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 **Fixed**
 - An English song (or video clip) no longer gets its own English subtitles as a "translation" (English into English): English subtitles are only kept as the translation of a song in another language, and nothing is translated into a song's own language. English songs translated that way before no longer show it.
+- Lyrics of a song in a language the app doesn't study yet (a Spanish song) didn't show at all; they show now, and light up word by word in karaoke.
 
 ## 1.8.1
 

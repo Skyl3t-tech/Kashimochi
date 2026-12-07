@@ -21,6 +21,12 @@ def get(code, dict_dir):
         return _cache[code]
 
 
+def plain(text):
+    """A line in a language the app doesn't study yet (Spanish...): its words, spaces and punctuation as pieces
+    with nothing to look up, so the lyrics still show and light up as they're sung."""
+    return [{"t": t} for t in re.findall(r"\w+(?:['’]\w+)*|\s+|[^\w\s]+", text or "")]
+
+
 def detect(text):
     """Best guess of the lyrics' language from the characters used."""
     ko = sum(1 for c in text if "가" <= c <= "힣")
@@ -46,5 +52,17 @@ def is_english(text):
     return sum(1 for w in words if w in EN_COMMON) / len(words) >= 0.18
 
 
+# languages a song can be in without being studied yet: its lyrics are transcribed in it, shown and sung, with no
+# word lookups or cards (codes are Whisper's, so the transcription hears the right language)
+OTHER = {"es": ("Spanish", "Español"), "pt": ("Portuguese", "Português"), "fr": ("French", "Français"),
+         "it": ("Italian", "Italiano"), "de": ("German", "Deutsch"), "ru": ("Russian", "Русский"), "th": ("Thai", "ไทย"),
+         "vi": ("Vietnamese", "Tiếng Việt"), "id": ("Indonesian", "Bahasa Indonesia"), "tl": ("Tagalog", "Tagalog"),
+         "hi": ("Hindi", "हिन्दी"), "ar": ("Arabic", "العربية"), "tr": ("Turkish", "Türkçe")}
+
+
 def choices():
     return [{"code": c, "name": L.name, "native": L.native} for c, L in LANGUAGES.items()]
+
+
+def other_choices():
+    return [{"code": c, "name": n, "native": nat} for c, (n, nat) in OTHER.items()]

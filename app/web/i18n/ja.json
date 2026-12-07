@@ -1518,5 +1518,21 @@
  "Downloading the music video. It plays under the song once it's lined up.": "MVをダウンロード中。合わせ終わると曲の下に流れます。",
  "Watch it on YouTube": "YouTubeで見る",
  "This video's sound doesn't match the song, so it wasn't used. Try another one.": "この動画の音は曲と合わないので使いませんでした。別の動画を試してください。",
- "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "動画には曲にない場面があります。音楽に合わせるため、その部分は飛ばします。"
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "動画には曲にない場面があります。音楽に合わせるため、その部分は飛ばします。",
+ "Not recognised": "不明",
+ "Studied: words, cards and lyrics": "学習対象：単語・カード・歌詞",
+ "Lyrics and karaoke only (not studied yet)": "歌詞とカラオケのみ（まだ学習対象外）",
+ "If the lyrics were written down in the wrong language, use Transcribe again after changing it.": "歌詞が違う言語で書き起こされていたら、変更後に「もう一度書き起こす」を使ってください。",
+ "Spanish": "スペイン語",
+ "Portuguese": "ポルトガル語",
+ "Italian": "イタリア語",
+ "German": "ドイツ語",
+ "Russian": "ロシア語",
+ "Thai": "タイ語",
+ "Vietnamese": "ベトナム語",
+ "Indonesian": "インドネシア語",
+ "Tagalog": "タガログ語",
+ "Hindi": "ヒンディー語",
+ "Arabic": "アラビア語",
+ "Turkish": "トルコ語"
 }

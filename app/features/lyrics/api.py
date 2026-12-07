@@ -225,7 +225,7 @@ class LyricsApi:
     def edit_line(self, id, idx, text):
         s = self.store.song(id)
         line = self.store.one("SELECT * FROM lines WHERE song_id = ? AND idx = ?", (id, idx))
-        segs = self.lang(s["lang"]).analyze(text)
+        segs = self.lang(s["lang"]).analyze(text) if s.get("lang") in languages.LANGUAGES else languages.plain(text)
         self.store.x("UPDATE lines SET text = ?, segs = ? WHERE song_id = ? AND idx = ?",
                      (text, json.dumps(segs, ensure_ascii=False), id, idx))
         return {"idx": idx, "text": text, "segs": segs, "start": line["start"], "end": line["end"]}
