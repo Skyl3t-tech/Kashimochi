@@ -702,22 +702,64 @@ class Api:
         self._queue_transcription(id, model)
         return True
 
+    @staticmethod
+    def _remove_files(paths):
+        """Deletes a song's files. A file still open (Windows: the video the window was playing) is tried again for a
+        few seconds, then left in a background retry, so the rest of the work never stops half-way."""
+        left = []
+        for f in paths:
+            try:
+                Path(f).unlink(missing_ok=True)
+            except OSError:
+                try:
+                    left.append((Path(f), Path(f).stat().st_mtime))
+                except OSError:
+                    pass
+
+        def later():
+            for _ in range(40):
+                time.sleep(0.5)
+                for f, mt in list(left):
+                    try:
+                        if not f.exists() or f.stat().st_mtime != mt:  # gone, or already made again: leave it
+                            left.remove((f, mt))
+                            continue
+                        f.unlink()
+                        left.remove((f, mt))
+                    except OSError:
+                        pass
+                if not left:
+                    return
+            print("couldn't delete (still in use):", ", ".join(str(f) for f, _ in left))
+        if left:
+            threading.Thread(target=later, daemon=True).start()
+
+    def _song_files(self, id, s):
+        files = [VOCALS_DIR / f"{id}.flac"] + (list(KARAOKE_DIR.glob(f"{id}.*")) if KARAOKE_DIR.exists() else [])
+        if s.get("audio"):
+            files.append(AUDIO / s["audio"])
+        if s.get("video"):
+            files.append(vid.VIDEOS / s["video"])
+        return files
+
     def delete_song(self, id, keep_cards=True):
         s = self.store.song(id)
         if not s:
             return True
-        if s.get("audio"):
-            (AUDIO / s["audio"]).unlink(missing_ok=True)
-        if s.get("video"):
-            (vid.VIDEOS / s["video"]).unlink(missing_ok=True)
-        if s.get("thumb"):
-            (COVERS / s["thumb"]).unlink(missing_ok=True)
-        (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
-        for f in KARAOKE_DIR.glob(f"{id}.*") if KARAOKE_DIR.exists() else []:
-            f.unlink(missing_ok=True)
+        self._remove_files(self._song_files(id, s) + ([COVERS / s["thumb"]] if s.get("thumb") else []))
         self.store.delete_song(id)
         self.events.emit("songs")
         return True
+
+    def _repair_missing(self):
+        """A song whose sound file is gone (e.g. a start-over cut short in an older version) is started over."""
+        for s in self.store.q("SELECT id, audio, url, kind, status FROM songs WHERE status = 'ready'"):
+            if (s.get("kind") or "song") == "song" and s.get("url") and s.get("audio") and not (AUDIO / s["audio"]).exists():
+                print("sound missing, starting over:", s["id"])
+                try:
+                    self.reset_song(s["id"])
+                except UserError as e:
+                    print("  couldn't:", e)
 
     def reset_song(self, id):
         """Starts a song over, as if it had just been added: its sound, video, lyrics, timings, translations and
@@ -729,13 +771,7 @@ class Api:
             raise UserError("Wait until it's done, then start over.")
         if (s.get("kind") or "song") != "song" or not s.get("url"):
             raise UserError("Only songs added from a link can start over.")
-        if s.get("audio"):
-            (AUDIO / s["audio"]).unlink(missing_ok=True)
-        if s.get("video"):
-            (vid.VIDEOS / s["video"]).unlink(missing_ok=True)
-        (VOCALS_DIR / f"{id}.flac").unlink(missing_ok=True)
-        for f in KARAOKE_DIR.glob(f"{id}.*") if KARAOKE_DIR.exists() else []:
-            f.unlink(missing_ok=True)
+        self._remove_files(self._song_files(id, s))
         self.store.clear_song_text(id)
         self.store.save_song(id, status="queued", step="Waiting to download...", error="", audio=None, video=None, lyrics_source=None,
                              sync=0, kara_key=0, view=None, position=0, auto_kara=0)
@@ -5520,6 +5556,7 @@ def start(port=0, hooks=None, token=None):
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=api._natural_undo, daemon=True).start()
+    threading.Thread(target=api._repair_missing, daemon=True).start()
     t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from
     t.daemon = True
     t.start()

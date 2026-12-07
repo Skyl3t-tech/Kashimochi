@@ -20,6 +20,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 **Fixed**
 - The karaoke sync no longer changes by itself: it stays at 0.0 s unless you move it (the automatic sync is removed, and songs it had shifted are back to 0.0 s).
 - The experimental natural guide voice of 1.7 (hidden, off) is removed with its model; the guide voice comes back in 1.8 with a new engine.
+- Starting a song over (Re-analyze › Everything) while its video was open could stop half-way on Windows, leaving the song without its sound (it then vanished from Karaoke). The player now lets go of the song first, files still in use are deleted a moment later, and songs left without their sound start over by themselves.
 - Back from a song opened from its review goes to where you came from (the Library…), not to the review again.
 
 **Look**

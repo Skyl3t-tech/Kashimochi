@@ -461,7 +461,7 @@ function tileMenu(anchor, s) {
     ...(isSong && (s.url || s.status === 'ready') && !busy ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, refresh) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
     { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => {
-      if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); refresh(); } } },
+      if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); refresh(); } } },
   ]);
 }
 async function pageLibrary() {
@@ -613,7 +613,7 @@ function notSongSheet(s) {
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ns-go">${icon('film', 16)} Make clips</button></div>`);
   $('#ns-go', sh.el).onclick = async () => {
     const del = $('#ns-del', sh.el).checked; sh.close();
-    if (del) await call('delete_song', { id: s.id });
+    if (del) { releaseSong(s.id); await call('delete_song', { id: s.id }); }
     openAsVideo(s.url);
   };
 }
@@ -723,6 +723,16 @@ function renameTagSheet(name) {
 const player = () => $('#player');
 const voiceEl = () => $('#voice');
 function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePosition(true); }
+// lets go of a song's files (Windows keeps a playing file locked): before it's deleted or started over
+function releaseSong(id) {
+  savePosition(true);
+  const mine = !player().dataset.song || player().dataset.song === id;
+  for (const el of [...(mine ? [player(), voiceEl()] : []), $('#vv')]) {
+    if (!el) continue;
+    el.pause(); el.removeAttribute('src'); el.load(); delete el.dataset.key; delete el.dataset.src; delete el.dataset.song;
+  }
+  if (mine) miniClose();
+}
 // ---------- the song's sound ----------
 // A song plays from #player: its original sound, or once the karaoke version exists, the music without the voice,
 // with the voice alone on #voice following it. The voice's volume makes it the original song (Video, Audio) or
@@ -932,7 +942,7 @@ async function pageSong({ id, preload }) {
     '-',
     ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
-    { icon: 'trash', label: 'Delete song', danger: true, run: async () => { if (await confirmSheet('Delete this song?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
+    { icon: 'trash', label: 'Delete song', danger: true, run: async () => { if (await confirmSheet('Delete this song?', 'Its audio and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); go('library'); } } },
   ]);
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
@@ -2222,6 +2232,7 @@ function resetSong(s, after) {
   $('#ra-go', sh.el).onclick = async () => {
     sh.close();
     if (all.checked) {
+      releaseSong(s.id);
       await call('reset_song', { id: s.id });
       toast('Starting over…');
       return after ? after() : go(S.sec === 'karaoke' ? 'karaoke' : 'library');

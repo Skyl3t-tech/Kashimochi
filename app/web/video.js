@@ -262,7 +262,7 @@ function pageVideo(data) {
     '-',
     ...(isSong && s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },
-    { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => { if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'The video, sound and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { await call('delete_song', { id }); go('library'); } } },
+    { icon: 'trash', label: isSong ? 'Delete song' : 'Delete clip', danger: true, run: async () => { if (await confirmSheet(isSong ? 'Delete this song?' : 'Delete this clip?', 'The video, sound and lyrics are removed. Cards you made from it stay in your decks.', 'Delete', true)) { releaseSong(id); await call('delete_song', { id }); go('library'); } } },
   ]);
   bindTrChip(data);
   bindViewSwitch(id); bindKara();
