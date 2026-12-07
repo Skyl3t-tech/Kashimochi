@@ -14,7 +14,7 @@ ROOT="$PWD"
 DL="$ROOT/build/downloads"
 APP="$ROOT/build/Kashimochi.app"
 C="$APP/Contents"
-VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' app/server.py)
+VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' app/version.py)
 FLAVOUR="${1:-main}"
 case "$FLAVOUR" in
   main)   ARCH=arm64;  MIN=14.0; DMG="Kashimochi-mac.dmg" ;;

@@ -11,6 +11,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Review the song: the "local AI is reading the song" note sat at the bottom of the window instead of in the page.
 
 **Internal**
+- Phase C started: settings, backup, storage and support moved out of server.py into app/features/ (each with a manifest); events and user errors in app/infra/; the version in app/version.py; lyrics fonts in app/lyric_fonts.py.
 - The colours, shapes and fonts come from one file, app/web/tokens/tokens.json (build/tokens.py writes what the window loads).
 - A component gallery (app/web/gallery.html), screenshotted by CI in every flavour, light and dark; docs/DESIGN.md.
 - A product rules check (no tracking; features released free stay free: docs/released-free.txt).
