@@ -46,7 +46,7 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Pitch, melody | `app/pitch.py` | |
 | OCR of burnt-in lyrics | `app/ocr.py` | |
 | Microphone | `app/audio_engine.py` | PortAudio via sounddevice, ~5 ms blocks |
-| Interface | `app/web/app.js` (2,930), `sing.js` (1,417), `studio.js` (1,533), `video.js` (843), `app.css` (1,007); design tokens in `app/web/tokens/` (docs/DESIGN.md) | pages via `go(page, params)` |
+| Interface | `app/web/app.js` (core: state, API calls, helpers, theme, navigation, events; 354 lines), `pages/` (one file per page), `parts/` (pieces used by several pages), `start.js` (loaded last), `sing.js` (1,417), `studio.js` (1,533), `video.js` (843), `app.css`; design tokens in `app/web/tokens/` (docs/DESIGN.md) | pages via `go(page, params)`; `index.html` loads the scripts in order, one global scope |
 | Interface text | `app/web/i18n/<lang>.json`, `i18n.js` | key = the English text |
 | Build, dictionaries, models | `build/`, `.github/workflows/` | see README |
 
@@ -109,7 +109,7 @@ After a cleanup, `python build/checks/ratchet.py --update` locks in the lower nu
 |---|---|---|
 | A | guard rails, this document, decision records, changelog section for unreleased changes | done |
 | B | palettes and sizes in one tokens file (`app/web/tokens/tokens.json` → `build/tokens.py`), product rules check, component gallery with CI screenshots, list of pages (`docs/DESIGN.md`) | done |
-| C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | server split done (all API groups in `app/features/`); window scripts next |
+| C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | done for `server.py` and `app.js`; `sing.js`, `studio.js`, `video.js` still over 600 lines (held by the ratchet) |
 | D | `app/fs.py` and an operation journal in place of direct file operations | |
 | E | dead code and unused translation keys removed | |
 | F | microphone on its own real-time tier | before 2.0 |

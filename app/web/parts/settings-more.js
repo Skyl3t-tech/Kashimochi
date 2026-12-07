@@ -1,0 +1,227 @@
+// Settings parts (storage, languages, the side menu), Re-analyze song, deleting a deck, updates. Part of the window's scripts (index.html loads them in order; they share one global scope).
+// Settings › Storage: what the app keeps, and ways to free space
+const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.round(b / 1e3) + ' KB';
+async function drawStorage() {
+  const box = $('#storage-set'); if (!box) return;
+  let st; try { st = await api('storage'); } catch (e) { box.innerHTML = `<div class="muted">${esc(e.message)}</div>`; return; }
+  const by = Object.fromEntries(st.map(x => [x.key, x])), folder = by.folder?.path;
+  const label = { audio: ['Songs\' sound', ''], videos: ['Videos', ''], karaoke: ['Karaoke versions', 'The music without the singer, the separated voice, the melody'],
+    keys: ['Prepared keys', 'Other keys of the karaoke versions, made ahead so changing key is instant'], vocals: ['Separated voices', 'Used to transcribe and time the lyrics; made again when needed'],
+    takes: ['Takes and mixes', 'Your recordings'], models: ['Speech and voice models', ''], dicts: ['Dictionaries', ''] };
+  const total = st.filter(x => x.bytes).reduce((a, x) => a + x.bytes, 0);
+  box.innerHTML = `<div class="setting"><div><div class="t">${tr('In all: {x}').replace('{x}', fmtBytes(total))}</div><div class="d notr">${esc(folder || '')}</div></div>
+      <div class="c"><button class="btn small" id="sto-open">${icon('folder', 15)} Open the folder</button></div></div>
+    ${Object.keys(label).map(k => `<div class="setting"><div><div class="t">${tr(label[k][0])}</div>${label[k][1] ? `<div class="d">${tr(label[k][1])}</div>` : ''}</div>
+      <div class="c"><span class="mono faint">${fmtBytes(by[k]?.bytes || 0)}</span>
+        ${k === 'keys' && by.keys?.bytes ? `<button class="btn small" data-clean="keys">Remove</button>` : ''}
+        ${k === 'vocals' && by.vocals?.bytes ? `<button class="btn small" data-clean="vocals">Remove</button>` : ''}
+        ${k === 'karaoke' && by.karaoke?.bytes ? `<button class="btn small" data-clean="old" title="Karaoke versions of songs not sung in 60 days (made again when you sing them)">Remove unsung</button>` : ''}</div></div>`).join('')}
+    <div class="d" style="margin-top:10px">To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.</div>`;
+  hydrate(box);
+  $('#sto-open').onclick = () => folder && api('show_in_folder', { path: folder + (folder.includes('\\') ? '\\library.db' : '/library.db') });
+  $$('[data-clean]', box).forEach(b => b.onclick = async () => {
+    const what = b.dataset.clean;
+    const msg = { keys: ['Remove the prepared keys?', 'Each song keeps the key you sing it in; the others are made again when you change key.'],
+      vocals: ['Remove the separated voices?', 'They are made again when a song is transcribed or timed again.'],
+      old: ['Remove the karaoke versions of songs not sung in 60 days?', 'They are made again when you sing those songs.'] }[what];
+    if (!(await confirmSheet(msg[0], msg[1], 'Remove', true))) return;
+    const r = await call('cleanup', { what });
+    toast(tr('{x} freed.').replace('{x}', fmtBytes(r.freed)));
+    drawStorage();
+  });
+}
+S.listeners.backup = [m => {
+  const el = $('#bk-step');
+  if (m.done) { toast('The backup is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: m.path }) }); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
+  else if (m.error) { toast(m.error, 'bad'); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
+  else if (el) el.textContent = `${tr('Making the backup…')} ${Math.round((m.progress || 0) * 100)}%`;
+}];
+// Re-analyze song: choose what to make again; "Everything" is the former Start over
+const REANALYZE = [
+  ['timing', 'Lyric timing', 'Listens to the singing again and moves each line and word to where it\'s sung. Timings you set by hand and the sync are replaced.'],
+  ['melody', 'Melody, tempo and key', 'Hears the melody again from the voice, with the tempo and key. Notes you edited are replaced.'],
+  ['words', 'Words', 'Splits the lines into words again and picks the stand-out words.'],
+  ['translation', 'Translation', 'Translates the lyrics again.'],
+  ['karaoke', 'Karaoke version', 'Takes the voice out again; the melody and timing follow.'],
+];
+function resetSong(s, after) {
+  const ready = s.status === 'ready';
+  const row = (k, t, d, on, off) => `<label class="setting" style="cursor:pointer"><div><div class="t">${esc(tr(t))}</div><div class="d">${esc(tr(d))}</div></div>
+    <div class="c"><label class="switch"><input type="checkbox" data-ra="${k}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span></span></label></div></label>`;
+  const sh = sheet(`<h2>${esc(tr('Re-analyze song'))}</h2><p class="muted">${esc(tr('Choose what to make again. Your cards, takes and playlists stay.'))}</p>
+    ${REANALYZE.map(([k, t, d]) => row(k, t, d, ready && k === 'timing', !ready || (k === 'melody' && !s.kara))).join('')}
+    ${row('all', 'Everything (start over)', 'Downloads the song again and makes its sound, video, lyrics, timings, translations and karaoke version as if it had just been added. Lyrics you pasted or edited are replaced.', !ready, !s.url)}
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ra-go">${esc(tr('Re-analyze'))}</button></div>`);
+  const boxes = $$('[data-ra]', sh.el), all = boxes.find(b => b.dataset.ra === 'all');
+  const sync = () => {
+    boxes.forEach(b => { if (b !== all) b.closest('.setting').style.opacity = all.checked ? .45 : ''; });
+    $('#ra-go', sh.el).className = 'btn ' + (all.checked ? 'danger' : 'primary');
+    $('#ra-go', sh.el).disabled = !boxes.some(b => b.checked && !b.disabled);
+  };
+  boxes.forEach(b => b.onchange = () => { if (b !== all && b.checked) all.checked = false; if (b === all && b.checked) boxes.forEach(x => x !== all && (x.checked = false)); sync(); });
+  sync();
+  $('#ra-go', sh.el).onclick = async () => {
+    sh.close();
+    if (all.checked) {
+      releaseSong(s.id);
+      await call('reset_song', { id: s.id });
+      toast('Starting over…');
+      return after ? after() : go(S.sec === 'karaoke' ? 'karaoke' : 'library');
+    }
+    const parts = boxes.filter(b => b.checked && b !== all).map(b => b.dataset.ra);
+    const r = await call('reanalyze_song', { id: s.id, parts });
+    if (!r) return;
+    toast(parts.includes('words') && parts.length === 1 ? 'The words are split again.' : 'Analyzing it again…');
+    if (parts.includes('words') && S.page === 'song' && S.song?.song?.id === s.id) go('song', { id: s.id });
+  };
+}
+// a deck being deleted: its card on the Decks page fills up, then goes
+S.listeners.deck_delete = [m => {
+  if (m.error) return toast(m.error, 'bad');
+  if (m.done) { toast(tr('“{n}” is deleted.').replace('{n}', m.name || '')); if (S.page === 'decks') pageDecks(); return; }
+  const c = $(`[data-del="${m.id}"]`); if (!c) return;
+  $('[data-delbar]', c).style.width = (m.progress * 100) + '%';
+  $('[data-delv]', c).textContent = Math.round(m.progress * 100) + '%';
+}];
+S.listeners.align = [m => {
+  const el = $('#align-step');
+  if (el) el.textContent = m.done ? m.step : `${m.step} · ${Math.round((m.progress || 0) * 100)}%`;
+  if (m.done) toast(tr('The lyric timing model is ready.'));
+}];
+S.listeners.reanalyze = [m => {
+  if (m.error) return toast(m.error, 'bad');
+  const done = { timing: 'The lyric timing is done.', melody: 'The melody, tempo and key are done.', translation: 'The translation is done.' }[m.part];
+  if (done) toast(done);
+  if (m.part === 'translation' && S.page === 'song' && S.song?.song?.id === m.id) go('song', { id: m.id });
+}];
+
+// the settings as a side menu: one part at a time
+// Settings: a few groups in the side menu, each opening into the sections it holds
+// Settings › Your languages: where the word meanings in the language learnt from come from
+async function drawMeanings() {
+  const el = $('#mean-step'); if (!el) return;
+  const m = await api('meanings_status').catch(() => null);
+  if (!m || !m.pairs.length) { el.textContent = ''; return; }
+  const name = UI_LANGS.find(([c]) => c === m.base)[1];
+  const parts = m.pairs.map(p => `${LANG_LABEL[p.lang]}: ${p.busy ? tr('downloading…') : p.words ? tr('{n} words').replace('{n}', p.words.toLocaleString()) : tr('translated from English')}`);
+  el.textContent = tr('Word meanings in {x}').replace('{x}', name) + ' — ' + parts.join(' · ');
+}
+S.listeners.meanings = [() => drawMeanings()];
+// copies of decks with the meanings in the language learnt from; the decks themselves stay as they are
+function copyDecksSheet(decks) {
+  const name = UI_LANGS.find(([c]) => c === baseLang())[1];
+  const sh = sheet(`<h2>${tr('Copy your decks into {x}?').replace('{x}', esc(name))}</h2>
+    <p class="muted">${tr('Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.').replace('{x}', esc(name))}</p>
+    <div class="stack" style="margin-top:12px">${decks.map(d => `<label class="setting" style="cursor:pointer"><div><div class="t notr">${esc(d.name)}</div></div><div class="c"><input type="checkbox" data-cd="${d.id}" checked></div></label>`).join('')}</div>
+    <div class="actions"><button class="btn" data-close>${tr('Not now')}</button><button class="btn primary" id="cd-go">${tr('Make copies')}</button></div>`);
+  $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
+  $('#cd-go', sh.el).onclick = async () => {
+    const ids = $$('[data-cd]', sh.el).filter(c => c.checked).map(c => +c.dataset.cd);
+    if (!ids.length) return sh.close();
+    try { await api('copy_decks_to_base', { ids }); toast(tr('Copying the decks… You can keep using the app meanwhile.')); sh.close(); } catch (e) { toast(e.message, 'bad'); }
+  };
+}
+S.listeners.deck_copy = [m => {
+  if (m.error) toast(m.error, 'bad');
+  else if (m.done) { toast(tr('The copies of your decks are ready.')); if (S.page === 'decks') go('decks'); }
+}];
+// the language learnt from changed: new meanings, translations and cards follow it
+async function baseChanged() {
+  setTimeout(drawMeanings, 300);
+  if (baseLang() === 'en') return;
+  const decks = (await api('decks').catch(() => [])).filter(d => d.notes > 0);
+  if (decks.length) copyDecksSheet(decks);
+  const name = UI_LANGS.find(([c]) => c === baseLang())[1];
+  toast(tr('From now on, meanings, translations and new cards are in {x}.').replace('{x}', name));
+}
+const SET_GROUPS = [
+  ['appearance', 'Appearance', 'palette', ['look', 'lyricslook']],
+  ['lyrics', 'Lyrics & languages', 'translate', ['languages', 'lyrics', 'sites', 'translations', 'standout', 'dicts']],
+  ['media', 'Audio and video', 'mic', ['karaoke', 'video', 'transcription']],
+  ['study', 'Study', 'decks', ['review', 'anki']],
+  ['app', 'App', 'settings', ['storage', 'backup', 'about']],
+];
+function settingsTabs() {
+  const page = $('#main .page'); if (!page) return;
+  const kids = [...page.children], secs = {}, order = [];
+  let cur = null;
+  kids.slice(1).forEach(el => {
+    if (el.classList.contains('section-title')) { cur = el.dataset.sec || ('s' + order.length); secs[cur] = { title: el, els: [] }; order.push(cur); }
+    else if (cur) secs[cur].els.push(el);
+  });
+  // any section not in a group (added later) goes to the last group
+  const groups = SET_GROUPS.map(([k, label, ic, list]) => ({ k, label, ic, list: list.filter(x => secs[x]) }));
+  order.filter(x => !groups.some(g => g.list.includes(x))).forEach(x => groups[groups.length - 1].list.push(x));
+  const lay = document.createElement('div'); lay.className = 'set-layout';
+  lay.innerHTML = `<nav class="set-nav">${groups.filter(g => g.list.length).map(g => `<div class="set-grp" data-g="${g.k}">
+      <button class="set-g" data-g="${g.k}">${icon(g.ic, 18)}<span>${tr(g.label)}</span>${icon('chevron', 16)}</button>
+      <div class="set-subs">${g.list.map(x => `<button class="set-sub" data-s="${x}">${secs[x].title.innerHTML}</button>`).join('')}</div></div>`).join('')}</nav><div class="set-body"></div>`;
+  const body = $('.set-body', lay);
+  order.forEach(x => { const p = document.createElement('div'); p.className = 'set-panel'; p.dataset.s = x; p.append(secs[x].title, ...secs[x].els); body.append(p); });
+  page.append(lay);
+  const groupOf = x => groups.find(g => g.list.includes(x));
+  const show = x => {
+    if (!secs[x]) x = order[0];
+    S.setTab = x;
+    const g = groupOf(x);
+    $$('.set-grp', lay).forEach(e => e.classList.toggle('open', e.dataset.g === g?.k));
+    $$('.set-sub', lay).forEach(b => b.classList.toggle('on', b.dataset.s === x));
+    $$('.set-panel', lay).forEach(p => p.hidden = p.dataset.s !== x);
+  };
+  $$('.set-g', lay).forEach(b => b.onclick = () => { const g = groups.find(y => y.k === b.dataset.g); show(g.list.includes(S.setTab) ? S.setTab : g.list[0]); $('#main').scrollTop = 0; });
+  $$('.set-sub', lay).forEach(b => b.onclick = () => { show(b.dataset.s); $('#main').scrollTop = 0; });
+  show(typeof S.setTab === 'string' ? S.setTab : order[0]);
+}
+
+// once: sing or study first? (the other is one click away, at the top of the side bar)
+function askSection() {
+  if (S.boot.settings.section_asked || $('.scrim')) return;
+  api('settings_update', { values: { section_asked: true } }).then(x => S.boot.settings = x).catch(() => { });
+  const sh = sheet(`<h2>What would you like to do first?</h2><p class="muted">You can switch any time with Study and Karaoke at the top of the side bar.</p>
+    <div class="ask-sec"><button class="ask-card" data-s="karaoke"><span class="big">🎤</span><b>Sing</b><span class="faint">Karaoke: the singer's voice taken out, the lyrics lighting up, your takes and playlists</span></button>
+      <button class="ask-card" data-s="study"><span class="big">📚</span><b>Study</b><span class="faint">Learn the language of your songs: the words, their meaning and review cards</span></button></div>`);
+  $$('.ask-card', sh.el).forEach(b => b.onclick = () => { sh.close(); go(b.dataset.s === 'karaoke' ? 'karaoke' : 'home'); api('settings_update', { values: { section: b.dataset.s } }).catch(() => { }); });
+}
+
+async function checkUpdate(manual) {
+  if (!manual) { const last = +localStorage.getItem('lyricards-upd') || 0; if (Date.now() - last < 86400000) return; localStorage.setItem('lyricards-upd', Date.now()); }
+  try {
+    const r = await api('check_update');
+    if (r.newer && manual) updateSheet(r);
+    else if (r.newer) toast(`Kashimochi ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
+    else if (manual) { toast(r.url ? 'You have the latest version.' : 'Update checks start once the app is published.'); }
+  } catch (e) { if (manual) toast(e.message, 'bad'); }
+}
+// a new version: what's in it, then download and install without leaving the app
+function updateSheet(r) {
+  const mb = r.file ? Math.round(r.file.size / 1e6) : 0;
+  const how = isMac() ? 'Kashimochi closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
+    : 'Kashimochi closes, installs the new version and opens again. Your songs, decks and settings stay.';
+  const sh = sheet(`<h2>Kashimochi ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
+    ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
+    <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:13px">${how}</div>` : `<div class="faint" style="font-size:13px">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
+    <div class="actions"><button class="btn" data-close>Not now</button>${r.can_install
+      ? `<button class="btn primary" id="upd-go">${icon('download', 18)} Download and install${mb ? ` (${mb} MB)` : ''}</button>`
+      : `<button class="btn primary" id="upd-page">${icon('globe', 18)} Open the release page</button>`}</div>`, { wide: true });
+  $('#upd-page', sh.el) && ($('#upd-page', sh.el).onclick = () => { api('open_url', { url: r.url }); sh.close(); });
+  const go = $('#upd-go', sh.el);
+  if (!go) return;
+  const box = $('#upd-box', sh.el);
+  const ready = () => {
+    box.innerHTML = `<div class="ask-box"><b>Ready to install</b><div class="muted" style="margin-top:4px">${how}</div></div>`;
+    go.disabled = false; go.innerHTML = `${icon('sync', 18)} Install and restart`;
+    go.onclick = async () => { go.disabled = true; go.textContent = 'Closing…'; await call('install_update'); };
+  };
+  S.listeners.upd = [m => {
+    if (!$('#upd-bar', sh.el)) return;
+    if (m.error) { box.innerHTML = `<div class="ask-box bad">${esc(m.step)}</div>`; go.disabled = false; go.innerHTML = `${icon('download', 18)} Try again`; return; }
+    if (m.done) return ready();
+    $('#upd-bar div', sh.el).style.width = (m.progress * 100).toFixed(1) + '%';
+    $('#upd-step', sh.el).textContent = m.step + (m.eta > 0 ? ' · ' + etaWords(m.eta) : '');
+  }];
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = 'Downloading…';
+    box.innerHTML = `<div class="progress" id="upd-bar"><div style="width:0"></div></div><div class="faint" id="upd-step" style="font-size:13px;margin-top:8px">Starting…</div>`;
+    if (!(await call('download_update'))) { go.disabled = false; go.innerHTML = `${icon('download', 18)} Download and install`; }
+  };
+}

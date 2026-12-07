@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 python -m pyflakes app/*.py app/lang/*.py app/infra app/features build/*.py build/checks/*.py
 # the app's Settings.get takes the key only (the defaults are in store.py)
 ! grep -rn 'settings\.get("[a-z_]*", ' app/*.py app/infra app/features
-mkdir -p /tmp/kcheck && cat app/web/icons.js app/web/i18n.js app/web/tokens/palettes.js app/web/app.js app/web/video.js app/web/sing.js app/web/studio.js > /tmp/kcheck/all.js
+mkdir -p /tmp/kcheck && (cd app/web && cat $(grep -o 'src="[^"]*\.js"' index.html | cut -d'"' -f2)) > /tmp/kcheck/all.js
 cp build/checks/.eslintrc.json /tmp/kcheck/
 (cd /tmp/kcheck && npx --yes eslint@8 --no-eslintrc -c .eslintrc.json all.js)
 cat app/web/icons.js app/web/tokens/palettes.js app/web/gallery.js > /tmp/kcheck/gallery.js

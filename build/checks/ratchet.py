@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "build/checks/baseline.json"
 LIMIT = 600  # lines per file
-SIZE_FILES = ["app/*.py", "app/*.pyw", "app/lang/*.py", "app/infra/*.py", "app/features/**/*.py", "app/web/*.js", "app/web/*.css"]
+SIZE_FILES = ["app/*.py", "app/*.pyw", "app/lang/*.py", "app/infra/*.py", "app/features/**/*.py", "app/web/*.js", "app/web/pages/*.js", "app/web/parts/*.js", "app/web/*.css"]
 
 PATTERNS = {
     # Deleting, moving or renaming files directly: Windows may still hold them open, and the operation stops
@@ -29,7 +29,7 @@ PATTERNS = {
     "raw-colour": (["app/web/*.css"],
                    r"[:\s,(]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\brgba?\("),
     # Colours set from JavaScript (style.color = '#…'): same reason.
-    "js-colour": (["app/web/*.js"], r"['\"`]#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})['\"`]|['\"`]rgba?\("),
+    "js-colour": (["app/web/*.js", "app/web/pages/*.js", "app/web/parts/*.js"], r"['\"`]#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})['\"`]|['\"`]rgba?\("),
 }
 
 

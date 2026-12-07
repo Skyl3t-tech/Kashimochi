@@ -18,7 +18,7 @@ The interface is written in English. Each language is a file in `app/web/i18n/` 
 - The left side is the English text exactly as it appears in the app. Only change the right side.
 - `{n}`, `{m}`, `{k}` stand for numbers. `{x}`, `{t}` and others stand for names or times. Keep them in the translation.
 - Text missing from a file stays in English, so partial translations are fine.
-- To add a language, copy `fr.json`, translate it, and add the language to `UI_LANGS` in `app/web/app.js` and to the installer's list in `build/installer/setup.nsi`.
+- To add a language, copy `fr.json`, translate it, and add the language to `UI_LANGS` in `app/web/parts/labels.js` and to the installer's list in `build/installer/setup.nsi`.
 
 The current translations were machine-assisted, so fixes from native speakers are especially useful.
 
