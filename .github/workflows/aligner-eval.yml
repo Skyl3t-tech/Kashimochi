@@ -1,5 +1,5 @@
-# Lyric timing (1.8): the current aligner (MMS, non-commercial licence) against Qwen3-ForcedAligner-0.6B
-# (Apache-2.0) on singing with human timings (build/aligner_eval/eval.py). Results in the job summary. Run by hand.
+# Lyric timing (1.8): the current aligner (MMS, non-commercial licence) against candidates with commercial-friendly
+# licences: OWSM-CTC v4 (CC BY 4.0) and Qwen3-ForcedAligner-0.6B (Apache-2.0) on singing with human timings (build/aligner_eval/eval.py). Results in the job summary. Run by hand.
 name: Lyric timing comparison
 on:
   workflow_dispatch:
@@ -7,6 +7,9 @@ on:
       songs:
         description: songs per language
         default: "8"
+      models:
+        description: aligners to compare (mms, owsm, qwen)
+        default: "mms,owsm"
 jobs:
   eval:
     runs-on: ubuntu-latest
@@ -20,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip > /dev/null
           pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet qwen-asr onnxruntime numpy huggingface_hub
+          pip install --quiet qwen-asr espnet espnet_model_zoo ctc-segmentation onnxruntime numpy huggingface_hub soundfile
       - name: The current aligner (MMS, from the app's "models" release)
         run: |
           mkdir mms && cd mms
@@ -55,6 +58,8 @@ jobs:
           head -3 jamendo/JamendoLyrics.csv; ls jamendo/annotations/words | head -3
           head -3 "$(ls jamendo/annotations/words/*.csv | head -1)"; ls -la jamendo/mp3 | head -5; file jamendo/mp3/Avercage_-_Embers.mp3
       - name: Compare
+        env:
+          MODELS: ${{ inputs.models || 'mms,owsm' }}
         run: |
           python build/aligner_eval/eval.py csd jamendo mms out ${{ inputs.songs || '8' }}
           echo '```json' >> $GITHUB_STEP_SUMMARY; cat out/aligner-eval.json >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY

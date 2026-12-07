@@ -11,6 +11,7 @@ usage: python eval.py CSD_DIR JAMENDO_DIR MMS_DIR OUT_DIR [songs per language]""
 import csv
 import glob
 import json
+import os
 import re
 import subprocess
 import sys
@@ -134,6 +135,28 @@ def qwen_words(wave, words, lang, offset):
     return starts, 1.0
 
 
+OWSM = {}
+OLANG = {"ko": "<kor>", "en": "<eng>", "fr": "<fra>", "es": "<spa>", "de": "<deu>", "ja": "<jpn>", "zh": "<zho>"}
+
+
+def owsm_words(wave, words, lang, offset):
+    """OWSM-CTC v4 (CMU, CC BY 4.0) with CTC segmentation: each word as its own piece of text."""
+    if lang not in OWSM:
+        OWSM.clear()  # one language's aligner at a time (the model is large)
+        from espnet2.bin.s2t_ctc_align import CTCSegmentation
+        from espnet_model_zoo.downloader import ModelDownloader
+        d = ModelDownloader()
+        OWSM[lang] = CTCSegmentation(**d.download_and_unpack("espnet/owsm_ctc_v4_1B"), fs=SR, ngpu=0, batch_size=4,
+                                     kaldi_style_text=True, time_stamps="auto", lang_sym=OLANG[lang], task_sym="<asr>",
+                                     context_len_in_secs=2)
+    text = "\n".join(f"w{i:03d} {w}" for i, w in enumerate(words))
+    seg = OWSM[lang](wave.astype(np.float32), text)
+    if not getattr(owsm_words, "shown", False):
+        owsm_words.shown = True
+        log("owsm result:", str(seg)[:500])
+    return [offset + float(x[0]) for x in seg.segments], 1.0
+
+
 # ---------------------------------------------------------------- the songs: (lang, name, wave, [(line words, true word starts, t0, t1)])
 def csd_songs():
     root = next((Path(p) for p in glob.glob(str(csd / "**" / "korean"), recursive=True)), None)
@@ -214,7 +237,8 @@ def jamendo_songs():
 results = {}
 import itertools  # noqa: E402
 for lang, name, wave, lines in itertools.chain(csd_songs(), jamendo_songs()):
-    for model, fn in (("mms", mms_words), ("qwen", qwen_words)):
+    for model, fn in [(m, {"mms": mms_words, "qwen": qwen_words, "owsm": owsm_words}[m])
+                      for m in os.environ.get("MODELS", "mms,owsm").split(",")]:
         errs, miss, t0 = [], 0, time.time()
         for words, truth, a, b in lines:
             lo, hi = max(0.0, a - 1.0), min(len(wave) / SR, b + 1.0)
