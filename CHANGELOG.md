@@ -6,6 +6,11 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+**New**
+- Practice: Line drill (each line a few times, 2, 3 or 5, then the next one).
+- Practice: Fade the singer out (the singer gets quieter each time round, until you sing alone).
+- Practice: Start slow, speed up (from 70 % speed, 10 % faster each time round, up to normal speed; the pitch stays).
+
 ## 1.8.1
 
 **Improved**

@@ -1415,5 +1415,13 @@
  "Delete the project": "プロジェクトを削除",
  "Delete this project?": "このプロジェクトを削除しますか？",
  "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "レイヤー、セクション、ミックスの設定が削除されます。テイクと保存したミックスは「マイテイク」に残ります。",
- "Project deleted.": "プロジェクトを削除しました。"
+ "Project deleted.": "プロジェクトを削除しました。",
+ "Line drill": "1行ずつ練習",
+ "Times per line": "1行の回数",
+ "Each line plays a few times, then the next one.": "各行を数回流してから次の行へ進みます。",
+ "Fade the singer out": "歌手の声をだんだん消す",
+ "Quieter each time round, until you sing alone.": "回を重ねるごとに小さくなり、最後はあなただけで歌います。",
+ "Start slow, speed up": "ゆっくり始めて速くする",
+ "From 70% speed, 10% faster each time round, up to normal speed.": "速度 70% から始めて、1回ごとに 10% ずつ速くし、通常の速さまで上げます。",
+ "singer": "歌手"
 }

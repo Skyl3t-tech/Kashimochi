@@ -1415,5 +1415,13 @@
  "Delete the project": "프로젝트 삭제",
  "Delete this project?": "이 프로젝트를 삭제할까요?",
  "Its layers, sections and mix settings are removed. Your takes and saved mixes stay in My takes.": "레이어, 섹션, 믹스 설정이 삭제됩니다. 테이크와 저장한 믹스는 내 테이크에 남습니다.",
- "Project deleted.": "프로젝트를 삭제했습니다."
+ "Project deleted.": "프로젝트를 삭제했습니다.",
+ "Line drill": "한 줄씩 연습",
+ "Times per line": "한 줄당 횟수",
+ "Each line plays a few times, then the next one.": "각 줄을 몇 번 반복한 뒤 다음 줄로 넘어갑니다.",
+ "Fade the singer out": "가수 목소리 점점 줄이기",
+ "Quieter each time round, until you sing alone.": "반복할 때마다 작아져서 결국 혼자 부르게 됩니다.",
+ "Start slow, speed up": "천천히 시작해서 빠르게",
+ "From 70% speed, 10% faster each time round, up to normal speed.": "70% 속도에서 시작해 반복할 때마다 10%씩 빨라져 보통 속도까지 올라갑니다.",
+ "singer": "가수"
 }
