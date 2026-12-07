@@ -217,10 +217,11 @@ async function windowClicks() {
     await ctx.resume();
     const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(sr * 2.2), sr), d = buf.getChannelData(0);
     for (const t of [0.5, 1.0, 1.5]) for (let i = 0; i < sr * 0.012; i++) d[Math.round(t * sr) + i] = Math.sin(2 * Math.PI * 1000 * i / sr);
+    const lead = 0.05;  // like Studio's playback; taken out of the result, and each take adds its own (mic_record_start)
     await api('mic_sync', { step: 'begin' });
-    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start();
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(ctx.currentTime + lead);
     await new Promise(r => setTimeout(r, 2400));
-    return await api('mic_sync', { step: 'end' });
+    return await api('mic_sync', { step: 'end', lead });
   } finally { ctx.close(); }
 }
 // how late you hear yourself: the microphone coming in, plus the sound going out (in ms)

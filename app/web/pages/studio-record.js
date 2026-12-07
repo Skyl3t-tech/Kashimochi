@@ -12,13 +12,13 @@ async function studioRecStart(opts = {}) {
   const markOn = () => { $('#s-rec').classList.add('on'); };
   if (S.mic.native) {
     rec.native = true;
-    rec.begin = async (start = Math.max(0, studioNow())) => {
+    rec.begin = async (start = Math.max(0, studioNow()), lead = 0) => {  // lead: playback starts this much after
       rec.started = true; rec.t0 = performance.now(); rec.recFrom = start;
       const ctx = studioCtx();
-      try { await api('mic_record_start', { id: ST.id, start, out_latency: (ctx.baseLatency || 0) + (ctx.outputLatency || 0) }); }
+      try { await api('mic_record_start', { id: ST.id, start, lead, out_latency: (ctx.baseLatency || 0) + (ctx.outputLatency || 0) + lead }); }
       catch (e) { ST.rec = null; studioPause(); toast(e.message, 'bad'); }
     };
-    if (playFrom >= 0) { await rec.begin(recFrom); if (!ST.rec) return; studioPlay(playFrom, pre); }
+    if (playFrom >= 0) { await rec.begin(recFrom, STUDIO_LEAD); if (!ST.rec) return; studioPlay(playFrom, pre); }
     else { rec.startAt = 0; studioPlay(playFrom, pre); }
     markOn();
     return;

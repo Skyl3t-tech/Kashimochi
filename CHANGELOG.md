@@ -9,7 +9,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Improved**
 - The app's own microphone runs on its own, at a higher priority, so the rest of the app (downloads, translations) can't make you hear yourself late or crackle.
 - Microphone menu: Measure the delay. Half a second after pressing it, three loud clicks go out of the speakers and the microphone times each one coming back; you get their average. The delays are written to the log too.
-- Takes recorded with the app's microphone sit on the music: Measure the delay also plays three clicks the way the music is played and times them through the microphone; takes are moved earlier by that, per microphone (before, only the sound card's own estimate was used, and takes came out late).
+- Takes recorded with the app's microphone sit on the music: Measure the delay also plays three clicks the way the music is played and times them through the microphone; takes are moved earlier by that, per microphone, plus the moment Studio waits before playing (before, only the sound card's own estimate was used, and takes came out late).
 - Settings › Karaoke and microphone: a note when ASIO is on but no ASIO driver is installed.
 
 **Fixed**
