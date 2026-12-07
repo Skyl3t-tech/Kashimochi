@@ -745,7 +745,7 @@ function loadSong(d, scrollFn) {
   const st = (d.karaoke_view && d.stems_key) || d.stems;
   const music = st ? st.music : d.audio, voice = st ? st.voice : '';
   const key = `${d.song.id}|${music}`;
-  if (p.dataset.key === key) {  // same music: only the voice may have changed (the natural one in another key)
+  if (p.dataset.key === key) {  // same music: only the voice may have changed
     if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
     applyMix(); return false;
   }
@@ -2251,15 +2251,6 @@ S.listeners.deck_delete = [m => {
   const c = $(`[data-del="${m.id}"]`); if (!c) return;
   $('[data-delbar]', c).style.width = (m.progress * 100) + '%';
   $('[data-delv]', c).textContent = Math.round(m.progress * 100) + '%';
-}];
-S.listeners.natural = [m => {
-  const el = $('#nk-step');
-  if (el && m.step) el.textContent = m.done || m.error ? m.step : `${m.step} · ${Math.round((m.progress || 0) * 100)}%`;
-  // a song's key being sung by the guide voice: said when it starts and when it's in
-  if (m.id && S.song?.song?.id === m.id) {
-    if (m.busy && !m.progress) toast(tr('The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.'), '', null, 6000);
-    if (m.done) toast(tr('The guide voice is ready in this key.'));
-  }
 }];
 S.listeners.align = [m => {
   const el = $('#align-step');

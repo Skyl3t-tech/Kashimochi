@@ -161,8 +161,6 @@ TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice al
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
 MEANINGS_DIR = DATA / "meanings"  # dictionaries with meanings in other languages than English (<lang>-<base>.db)
 MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/meanings/"
-GUIDE_DIR = MODELS / "guidevoice"  # the guide voice (guidevoice.py): its models, downloaded the first time it's used
-GUIDE_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/guide-voice-models/"
 ALIGN_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/"
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
 KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
@@ -443,7 +441,6 @@ class Api:
         self.vdl = {}  # songs whose video is being downloaded: progress, time left
         self.kara = {}  # songs whose karaoke version is being made: progress, time left
         self.key_q, self.key_worker, self.key_want, self.key_lock = {}, {}, {}, threading.Lock()  # karaoke keys being made
-        self.nat_q, self.nat_busy = [], False  # guide vocals waiting to be sung again in their key by the vocoder
         self.closing = False
         self._meaning_busy = set()  # songs whose meaning the local AI is working out
         if not self.settings.get("sync_reset"):  # 1.7.1: the karaoke sync is never set automatically anymore
@@ -521,8 +518,6 @@ class Api:
 
     def settings_update(self, values):
         out = self.settings.update(values)
-        if "natural_voice" in values and not values["natural_voice"]:
-            threading.Thread(target=self._natural_undo, daemon=True).start()
         if {"base_lang", "learn_langs", "ui_lang"} & set(values):
             self.meanings_get()  # the meaning dictionaries for the language learnt from, in the background
         if "parallel" in values:
@@ -974,8 +969,8 @@ class Api:
                 pass
         if what == "keys" and KARAOKE_DIR.exists():
             keep = {r["id"]: int(r["kara_key"] or 0) for r in self.store.q("SELECT id, kara_key FROM songs")}
-            for f in [*KARAOKE_DIR.glob("*.k*.m4a"), *KARAOKE_DIR.glob("*.k*.voice.natural")]:
-                m = re.match(r"^(.*)\.k([+-]\d+)(\.voice)?\.(m4a|natural)$", f.name)
+            for f in KARAOKE_DIR.glob("*.k*.m4a"):
+                m = re.match(r"^(.*)\.k([+-]\d+)(\.voice)?\.m4a$", f.name)
                 if m and keep.get(m.group(1)) != int(m.group(2)):
                     rm(f)
         elif what == "vocals" and VOCALS_DIR.exists():
@@ -1032,7 +1027,6 @@ class Api:
                 vf = KARAOKE_DIR / f"{id}{tag}.voice.m4a"
                 out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a",
                                     "voice": f"/media/karaoke/{id}{tag}.voice.m4a?v={int(vf.stat().st_mtime)}"}
-                out["karaoke"]["natural"] = self._natural_ready(id, key)
         out["karaoke"]["key"] = int(s.get("kara_key") or 0) if kara else 0
         out["karaoke_view"] = bool(kara) and s.get("view") == "karaoke"
         if out["karaoke_view"] and id not in self.kara:
@@ -1040,8 +1034,6 @@ class Api:
             if k and not self._key_ready(id, k):  # its key isn't made (yet, or anymore): make it first, it loads when ready
                 self.key_want[id] = k
                 self._queue_keys(id, [k], first=True)
-            elif k:
-                self._queue_natural(id, k)
             self._queue_keys(id, [k + 1, k - 1] + ([1, -1, 2, -2] if k == 0 else []))
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
@@ -2135,135 +2127,18 @@ class Api:
                 else:
                     self.store.save_song(sid, kara_key=semi)
                     self.events.emit("key", id=sid, key=semi, done=True)
-                    self._queue_natural(sid, semi)
             elif err:
                 print(err)
 
-    # the guide vocal in another key, sung again by the guide voice (1.8): the key is made at once with the usual pitch
-    # shift (quick, a bit metallic), then the guide voice's version replaces the voice in the background, for the key
-    # the singer picked (the ones around it, made ahead, stay as they are until picked)
-    def _natural_mark(self, sid, semi):
-        return KARAOKE_DIR / f"{sid}{self._key_tag(semi)}.voice.natural"
-
-    def _natural_ready(self, sid, semi):
-        m, v = self._natural_mark(sid, semi), KARAOKE_DIR / f"{sid}{self._key_tag(semi)}.voice.m4a"
-        return m.exists() and v.exists() and m.stat().st_mtime >= v.stat().st_mtime - 1
-
-    def _natural_undo(self):
-        """With the natural guide voice off, the keys it sang go back to the usual pitch shift (made again when sung)."""
-        # 1.7.2: the first try (OpenVPI's vocoder, non-commercial licence) is gone: its model and the keys it sang too
-        first_try = (MODELS / "vocoder").exists()
+    def _cleanup_voice_tries(self):
+        """The singer's voice in other keys is the pitch shift alone: what the earlier tries left behind (OpenVPI's
+        vocoder and the guide voice models, and the keys they sang) is removed."""
         shutil.rmtree(MODELS / "vocoder", ignore_errors=True)
-        if (self.settings.get("natural_voice") and not first_try) or not KARAOKE_DIR.exists():
-            return
-        for m in KARAOKE_DIR.glob("*.voice.natural"):
-            m.with_suffix(".m4a").unlink(missing_ok=True)  # <id>.k+N.voice.m4a
-            m.unlink(missing_ok=True)
-
-    def _queue_natural(self, sid, semi):
-        if not semi or not self.settings.get("natural_voice") or self._natural_ready(sid, semi):
-            return
-        with self.key_lock:
-            if (sid, semi) in self.nat_q:
-                return
-            self.nat_q.append((sid, semi))
-            if self.nat_busy:
-                return
-            self.nat_busy = True
-        threading.Thread(target=self._natural_work, daemon=True).start()
-
-    def _natural_work(self):
-        while True:
-            with self.key_lock:
-                if not self.nat_q:
-                    self.nat_busy = False
-                    return
-                sid, semi = self.nat_q.pop(0)
-            try:
-                if self._key_ready(sid, semi) and not self._natural_ready(sid, semi):
-                    self._make_natural(sid, semi)
-            except Exception as e:
-                print("natural guide vocal:", e)
-
-    def _guide_voice(self):
-        """True once the guide voice's models are here; downloads them the first time (about 2 GB)."""
-        import guidevoice
-        if all((GUIDE_DIR / f).exists() for f in guidevoice.FILES):
-            return True
-        GUIDE_DIR.mkdir(parents=True, exist_ok=True)
-        for i, name in enumerate(guidevoice.FILES):
-            dest = GUIDE_DIR / name
-            if dest.exists():
-                continue
-            part = dest.with_suffix(dest.suffix + ".part")
-            try:
-                req = urllib.request.Request(GUIDE_URL + name, headers={"User-Agent": "Kashimochi"})
-                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
-                    total, done, last = int(r.headers.get("Content-Length") or 0), 0, 0.0
-                    while True:
-                        chunk = r.read(1 << 20)
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                        done += len(chunk)
-                        if total and time.time() - last > 1:
-                            last = time.time()
-                            self.events.emit("natural", progress=done / total, step=f"Getting the guide voice ({i + 1} of {len(guidevoice.FILES)}): {done / 1e6:.0f} of {total / 1e6:.0f} MB")
-                part.replace(dest)
-            except Exception as e:
-                part.unlink(missing_ok=True)
-                print("guide voice model:", e)
-                self.events.emit("natural", error=True, step="Couldn't download the guide voice. It will try again next time.")
-                return False
-        self.events.emit("natural", done=True, step="The guide voice is ready.")
-        return True
-
-    def _read_mono(self, path, sr, dest):
-        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(path), "-ac", "1", "-ar", str(sr),
-                            "-f", "f32le", str(dest)], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-        return p.returncode == 0 and Path(dest).exists() and Path(dest).stat().st_size > 0
-
-    def _make_natural(self, sid, semi):
-        """The guide vocal in another key, sung again by the guide voice (guidevoice.py, run apart: it takes a while
-        on the processor, much less on a graphics card)."""
-        if not self._guide_voice():
-            return
-        tag = self._key_tag(semi)
-        src, dest = KARAOKE_DIR / f"{sid}.voice.m4a", KARAOKE_DIR / f"{sid}{tag}.voice.m4a"
-        t0 = time.time()
-        self.events.emit("natural", id=sid, key=semi, busy=True, progress=0)
-        tmpd = Path(tempfile.mkdtemp(prefix="lyricards-gv-"))
-        try:
-            a44, a16, out = tmpd / "in44.f32", tmpd / "in16.f32", tmpd / "out.f32"
-            if not (self._read_mono(src, 44100, a44) and self._read_mono(src, 16000, a16)):
-                raise RuntimeError("couldn't read the voice")
-            device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
-            proc = subprocess.Popen([python(), str(APP / "guidevoice.py"), str(GUIDE_DIR), str(a44), str(a16), str(out),
-                                     str(semi), device], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env(),
-                                    creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-            for line in proc.stdout:
-                if line.startswith("progress "):
-                    self.events.emit("natural", id=sid, key=semi, busy=True, progress=float(line.split()[1]))
-            err = proc.stderr.read()
-            if proc.wait() != 0 or not out.exists():
-                raise RuntimeError((err or "the guide voice stopped")[-300:])
-            part = KARAOKE_DIR / f"{sid}{tag}.voice.natural.part.m4a"
-            q = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", "44100", "-ac", "1",
-                                "-i", str(out), "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(part)], capture_output=True,
-                               timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-            if q.returncode != 0 or not part.exists():
-                part.unlink(missing_ok=True)
-                raise RuntimeError(q.stderr.decode(errors="replace")[-200:])
-            if not self._key_ready(sid, semi):  # the karaoke version was made again meanwhile
-                part.unlink(missing_ok=True)
-                return
-            os.replace(part, dest)
-        finally:
-            shutil.rmtree(tmpd, ignore_errors=True)
-        self._natural_mark(sid, semi).write_text("")
-        print(f"guide voice {sid}{tag}: {time.time() - t0:.0f} s")
-        self.events.emit("natural", id=sid, key=semi, done=True)
-        self.events.emit("key", id=sid, key=semi, done=True)  # the player picks up the new voice
+        shutil.rmtree(MODELS / "guidevoice", ignore_errors=True)
+        if KARAOKE_DIR.exists():
+            for m in KARAOKE_DIR.glob("*.voice.natural"):
+                m.with_suffix(".m4a").unlink(missing_ok=True)  # <id>.k+N.voice.m4a, made again by the pitch shift
+                m.unlink(missing_ok=True)
 
     def set_key(self, id, semi):
         """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept."""
@@ -2276,8 +2151,6 @@ class Api:
             self.key_want.pop(id, None)
             self.store.save_song(id, kara_key=semi)
             self._queue_keys(id, near)  # ready for the next click
-            if semi:
-                self._queue_natural(id, semi)
             return {"ready": True, "key": semi}
         self.key_want[id] = semi
         self._queue_keys(id, [semi] + near, first=True)
@@ -5555,7 +5428,7 @@ def start(port=0, hooks=None, token=None):
     server = LocalServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    threading.Thread(target=api._natural_undo, daemon=True).start()
+    threading.Thread(target=api._cleanup_voice_tries, daemon=True).start()
     threading.Thread(target=api._repair_missing, daemon=True).start()
     t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from
     t.daemon = True

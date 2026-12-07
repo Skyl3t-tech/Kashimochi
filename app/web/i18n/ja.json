@@ -1360,8 +1360,6 @@
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "曲のカラオケ版ができると、歌詞の各音節を歌声の中で実際に歌われている位置に合わせます（強制アライメントモデル、約355 MB、初回にダウンロード）。確信のない行は通常のタイミングのままです。",
  "The lyric timing model is ready.": "歌詞タイミングのモデルの準備ができました。",
  "Text": "文字",
- "Natural guide voice in other keys": "別のキーでも自然なガイドボーカル",
- "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "キーを変えると、歌声モデルがガイドボーカルを歌い直し、早回しやスロー再生のテープではなく歌手本人のように聞こえます。キーはすぐに変わり、自然な声は少し後で置き換わります（約53 MBのモデル、初回にダウンロード）。",
  "The singing voice model is ready.": "歌声モデルの準備ができました。",
  "Your languages": "学習する言語",
  "Learning from": "学ぶときの言語",
@@ -1428,9 +1426,5 @@
  "Into the languages you pick: each line is translated once and kept.": "選んだ言語に翻訳します。各行は一度翻訳されたら保存されます。",
  "With": "使用：",
  "Translated": "翻訳済み",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "翻訳サービスがまだ設定されていません（ローカルAI、DeepL、Microsoft）。",
- "Guide voice in other keys": "他のキーでのガイドボーカル",
- "When you change the key, the guide vocal is sung again by a guide voice (a male or a female singer, picked to match the song) in that key, instead of the singer sped up or slowed down. The key changes at once; the guide voice takes its place later: several minutes per song with a graphics card, much longer on the processor alone. About 2 GB, downloaded the first time.": "キーを変えると、歌手の声を速めたり遅くしたりする代わりに、ガイドボイス（曲に合わせて男性か女性を選びます）がそのキーで歌い直します。キーはすぐに変わり、ガイドボイスは後から入れ替わります。グラフィックカードがあれば1曲数分、プロセッサーだけだとかなり時間がかかります。初回に約2GBをダウンロードします。",
- "The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.": "ガイドボイスがこのキーで歌っています。時間がかかるので、その間はいつもの声が流れます。",
- "The guide voice is ready in this key.": "このキーのガイドボイスができました。"
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "翻訳サービスがまだ設定されていません（ローカルAI、DeepL、Microsoft）。"
 }

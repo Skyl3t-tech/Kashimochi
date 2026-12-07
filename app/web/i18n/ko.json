@@ -1360,8 +1360,6 @@
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "곡의 노래방 버전이 만들어지면 가사의 각 음절을 가수 목소리에서 실제로 불리는 위치에 맞춥니다(강제 정렬 모델, 약 355MB, 처음에 다운로드). 확실하지 않은 줄은 평소 타이밍을 유지합니다.",
  "The lyric timing model is ready.": "가사 타이밍 모델이 준비되었습니다.",
  "Text": "글자",
- "Natural guide voice in other keys": "다른 키에서도 자연스러운 가이드 보컬",
- "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "키를 바꾸면 노래 음성 모델이 가이드 보컬을 다시 불러, 빨리 감거나 느리게 튼 테이프가 아니라 가수처럼 들립니다. 키는 바로 바뀌고, 자연스러운 목소리는 조금 뒤에 바뀝니다(약 53MB 모델, 처음 한 번 다운로드).",
  "The singing voice model is ready.": "노래 음성 모델이 준비되었습니다.",
  "Your languages": "내 언어",
  "Learning from": "배우는 기준 언어",
@@ -1428,9 +1426,5 @@
  "Into the languages you pick: each line is translated once and kept.": "고른 언어로 번역해요. 각 줄은 한 번 번역되면 저장돼요.",
  "With": "사용:",
  "Translated": "번역됨",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "아직 설정된 번역 서비스가 없어요: 로컬 AI, DeepL 또는 Microsoft.",
- "Guide voice in other keys": "다른 키의 가이드 보컬",
- "When you change the key, the guide vocal is sung again by a guide voice (a male or a female singer, picked to match the song) in that key, instead of the singer sped up or slowed down. The key changes at once; the guide voice takes its place later: several minutes per song with a graphics card, much longer on the processor alone. About 2 GB, downloaded the first time.": "키를 바꾸면 가수의 목소리를 빠르게 하거나 느리게 하는 대신, 가이드 보이스(노래에 맞춰 남성 또는 여성 목소리를 골라요)가 그 키로 다시 불러요. 키는 바로 바뀌고, 가이드 보이스는 나중에 바뀌어 들어가요. 그래픽카드가 있으면 곡당 몇 분, 프로세서만으로는 훨씬 오래 걸려요. 처음에 약 2GB를 다운로드해요.",
- "The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.": "가이드 보이스가 이 키로 부르고 있어요. 시간이 걸리니 그동안은 원래 목소리가 나와요.",
- "The guide voice is ready in this key.": "이 키의 가이드 보이스가 준비됐어요."
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "아직 설정된 번역 서비스가 없어요: 로컬 AI, DeepL 또는 Microsoft."
 }

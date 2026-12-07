@@ -1360,8 +1360,6 @@
  "Once a song has its karaoke version, each syllable of the lyrics is placed where it's sung in the singer's voice (a forced-alignment model, about 355 MB, downloaded the first time). Lines it isn't sure about keep their usual timing.": "Cuando una canción tiene su versión karaoke, cada sílaba de la letra se coloca donde se canta en la voz del cantante (un modelo de alineación forzada, unos 355 MB, descargado la primera vez). Las líneas de las que no está seguro conservan su sincronización habitual.",
  "The lyric timing model is ready.": "El modelo de sincronización está listo.",
  "Text": "Texto",
- "Natural guide voice in other keys": "Voz guía natural en otros tonos",
- "When you change the key, the guide vocal is sung again by a singing voice model, so it sounds like the singer rather than a sped-up or slowed-down tape. The key changes at once; the natural voice takes its place a little later (a model of about 53 MB, downloaded the first time).": "Al cambiar el tono, un modelo de voz cantada vuelve a cantar la voz guía, para que suene como el cantante y no como una cinta acelerada o ralentizada. El tono cambia al instante; la voz natural la reemplaza un poco después (un modelo de unos 53 MB, descargado la primera vez).",
  "The singing voice model is ready.": "El modelo de voz cantada está listo.",
  "Your languages": "Tus idiomas",
  "Learning from": "Aprender desde",
@@ -1428,9 +1426,5 @@
  "Into the languages you pick: each line is translated once and kept.": "A los idiomas que elijas: cada línea se traduce una vez y se guarda.",
  "With": "Con",
  "Translated": "Traducido",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "Aún no hay ningún servicio de traducción configurado: la IA local, DeepL o Microsoft.",
- "Guide voice in other keys": "Voz guía en otros tonos",
- "When you change the key, the guide vocal is sung again by a guide voice (a male or a female singer, picked to match the song) in that key, instead of the singer sped up or slowed down. The key changes at once; the guide voice takes its place later: several minutes per song with a graphics card, much longer on the processor alone. About 2 GB, downloaded the first time.": "Al cambiar el tono, la voz guía la vuelve a cantar en ese tono una voz guía (un cantante o una cantante, elegida según la canción), en vez de acelerar o ralentizar la voz del cantante. El tono cambia al momento; la voz guía la sustituye después: unos minutos por canción con una tarjeta gráfica, mucho más solo con el procesador. Unos 2 GB, descargados la primera vez.",
- "The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.": "La voz guía la está cantando en este tono. Tarda un rato; mientras tanto suena la voz de siempre.",
- "The guide voice is ready in this key.": "La voz guía está lista en este tono."
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "Aún no hay ningún servicio de traducción configurado: la IA local, DeepL o Microsoft."
 }
