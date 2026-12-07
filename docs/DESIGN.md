@@ -38,7 +38,12 @@ Shared pieces (CSS classes in `app.css`, page styles in `css/`):
 | Inputs | `.input` (text, select, textarea), `.field` with label, `.switch`, `.check` (`on`), range slider |
 | Layout | `.page`, `.hero`, `.card`, `.section-title`, `.list`/`.list-row`, `.word-row`, `.setting`, `.row`, `.stack` |
 | Feedback | `.tag` (`accent`, `good`, `warn`, `bad`), `.progress` (`indet`), `.spin`, `.busy-note` (floating), `.toast` (`bad`), `.empty`, `.status-bar`, `.proc-row` |
-| Overlays | `.scrim` + `.sheet` (`wide`), `.menu` |
+| Overlays | `.scrim` + `.sheet` (`wide`), `.menu`, `.vlook-pop` (a panel opened from a button: echo, lyrics look, takes…) |
+
+- **Rule: popups and menus stay inside the window.** `fitPop()` in `app.js` fits every `.vlook-pop` and `.menu` when it
+  appears, when its content changes size and when the window is resized: a popup that would be cut off above its
+  button opens below it (or the other way), one that would go past a side moves in, and one taller than the room it
+  has scrolls inside. A new popup or menu gets one of these classes (or calls `fitPop(el)`) instead of placing itself.
 
 Not yet as the framework asks: components are CSS classes with markup repeated in each page, not functions in one
 place; hover, focus and pressed states aren't shown in the gallery (only on interaction); `.input` disabled has no

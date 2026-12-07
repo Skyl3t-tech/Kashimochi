@@ -219,6 +219,44 @@ function menu(anchor, items) {
     if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', off); }
   }), 0);
 }
+// Popups and menus stay inside the window (docs/DESIGN.md). Any .vlook-pop or .menu is fitted when it appears, when
+// its content changes size and when the window is resized: a popup opening upward that would be cut off at the top
+// opens downward instead (or the other way), one too wide is moved sideways, and one taller than the room it has
+// scrolls inside.
+const POP_SEL = '.vlook-pop, .menu', POP_GAP = 10;
+function fitPop(el) {
+  if (!el.isConnected) return;
+  const sig = `${innerWidth}x${innerHeight} ${el.scrollWidth}x${el.scrollHeight}`;
+  if (el._fit === sig) return;  // nothing changed since the last fit (its own max-height doesn't count)
+  el.style.maxHeight = ''; el.style.overflowY = ''; el.style.marginLeft = '';
+  let r = el.getBoundingClientRect();
+  if (!r.width && !r.height) return;
+  const fixed = getComputedStyle(el).position === 'fixed';
+  if (r.top < POP_GAP || r.bottom > innerHeight - POP_GAP) {
+    if (!fixed && el.offsetParent) {  // placed against its button: above or below it, whichever has room
+      const a = el.offsetParent.getBoundingClientRect();
+      const up = a.top - POP_GAP - 12, down = innerHeight - a.bottom - POP_GAP - 12;
+      const below = r.height > up && down > up;
+      Object.assign(el.style, below ? { top: 'calc(100% + 12px)', bottom: 'auto' } : { bottom: 'calc(100% + 12px)', top: 'auto' });
+      const room = below ? down : up;
+      if (r.height > room) { el.style.maxHeight = Math.max(120, room) + 'px'; el.style.overflowY = 'auto'; }
+    } else {  // placed on the page: moved up or down, scrolling if it's taller than the window
+      const h = Math.min(r.height, innerHeight - 2 * POP_GAP);
+      el.style.top = Math.max(POP_GAP, Math.min(r.top, innerHeight - POP_GAP - h)) + 'px'; el.style.bottom = 'auto';
+      if (r.height > h) { el.style.maxHeight = h + 'px'; el.style.overflowY = 'auto'; }
+    }
+    r = el.getBoundingClientRect();
+  }
+  const dx = r.left < POP_GAP ? POP_GAP - r.left : r.right > innerWidth - POP_GAP ? innerWidth - POP_GAP - r.right : 0;
+  if (dx) el.style.marginLeft = dx + 'px';
+  el._fit = `${innerWidth}x${innerHeight} ${el.scrollWidth}x${el.scrollHeight}`;
+}
+const popSizes = new ResizeObserver(es => es.forEach(e => requestAnimationFrame(() => fitPop(e.target))));
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+  if (n.nodeType !== 1) return;
+  [...(n.matches(POP_SEL) ? [n] : []), ...n.querySelectorAll(POP_SEL)].forEach(el => { popSizes.observe(el); requestAnimationFrame(() => fitPop(el)); });
+}))).observe(document.documentElement, { childList: true, subtree: true });
+addEventListener('resize', () => $$(POP_SEL).forEach(fitPop));
 function hydrate(root = document) {
   $$('[data-icon]', root).forEach(i => { i.outerHTML = icon(i.dataset.icon, +(i.dataset.size || 22)); });
   $$('input[type=range]', root).forEach(fillRange);
