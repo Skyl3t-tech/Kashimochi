@@ -20,7 +20,8 @@ import guidevoice as gv  # noqa: E402
 rep_path = out / "gv-report.json"
 rep = json.loads(rep_path.read_text())
 for k in ("whisper", "dit"):
-    quantize_dynamic(str(out / f"gv-{k}.onnx"), str(out / f"gv-{k}-int8.onnx"), weight_type=QuantType.QInt8)
+    quantize_dynamic(str(out / f"gv-{k}.onnx"), str(out / f"gv-{k}-int8.onnx"), weight_type=QuantType.QInt8,
+                     op_types_to_quantize=["MatMul", "Gemm"])  # int8 convolutions have no CPU kernel
     rep["sizes_mb"][f"gv-{k}-int8.onnx"] = round((out / f"gv-{k}-int8.onnx").stat().st_size / 1e6, 1)
 src, s16 = np.load(work / "src44.npy"), np.load(work / "src16.npy")
 G = gv.GuideVoice(out, ort)
