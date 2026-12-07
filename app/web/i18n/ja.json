@@ -1407,5 +1407,16 @@
  "Play this line": "この行を再生",
  "In the chorus": "サビに出る",
  "No key lines found in this song.": "この曲では大事な歌詞が見つかりませんでした。",
- "No key words found in this song.": "この曲では大事な単語が見つかりませんでした。"
+ "No key words found in this song.": "この曲では大事な単語が見つかりませんでした。",
+ "Review the video": "動画をふり返る",
+ "Review the video: meaning, key lines and words": "動画をふり返る：意味・大事なセリフと単語",
+ "Open the video": "動画を開く",
+ "The lines that carry the video. Click one to hear it, a word to look it up.": "動画の核になるセリフです。クリックで再生、単語をクリックで意味を表示。",
+ "The words that matter most in this video. Tick the ones you want as cards.": "この動画で特に大事な単語です。カードにしたいものにチェックを。",
+ "The local AI is reading the video… The key lines and words are below already.": "ローカルAIが動画を読んでいます… 大事なセリフと単語は下にもう出ています。",
+ "The local AI can explain what the video is about and why its key lines matter.": "ローカルAIが、動画の内容と大事なセリフの理由を説明できます。",
+ "Set up the local AI to get the video explained. The key lines and words below are found without it.": "ローカルAIを設定すると、動画の内容を説明してもらえます。下の大事なセリフと単語はAIなしで選んでいます。",
+ "No key lines found in this video.": "この動画では大事なセリフが見つかりませんでした。",
+ "No key words found in this video.": "この動画では大事な単語が見つかりませんでした。",
+ "Repeated": "くり返し"
 }

@@ -169,20 +169,23 @@ class LocalLLM:
         return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip().strip('"')
 
 
-def explain_song(llm, lines, source, target, title="", artist=""):
+def explain_song(llm, lines, source, target, title="", artist="", video=False):
     """The local AI's reading of a song for a learner, in the language learnt from:
     {"summary": str, "lines": [{"n": line number, "why": str}], "words": [{"word": as written, "why": str}]}.
     Lines and words that aren't in the lyrics are dropped."""
     src, dst = LANG_NAMES.get(source, "the original language"), LANG_NAMES.get(target, "English")
-    system = (f"You help a language learner understand a song in {src}. Write in simple, natural {dst}, briefly. "
-              "Pick the 3 to 6 lines that carry the song's meaning (the hook, the key images or feelings) and the 4 to 8 "
+    what = "a video (its spoken lines)" if video else "a song"
+    focus = "the video's meaning (what is said, the key moments)" if video else "the song's meaning (the hook, the key images or feelings)"
+    system = (f"You help a language learner understand {what} in {src}. Write in simple, natural {dst}, briefly. "
+              f"Pick the 3 to 6 lines that carry {focus} and the 4 to 8 "
               "words that matter most to its meaning, written exactly as they appear in the lyrics. Don't invent lines or "
               "words that aren't in the lyrics. Answer only with JSON: "
-              '{"summary": "2 or 3 sentences: what the song is about, and its feeling", '
+              '{"summary": "2 or 3 sentences: what it is about, and its feeling", '
               '"lines": [{"n": 1, "why": "one short sentence: what it says and why it matters"}], '
               '"words": [{"word": "...", "why": "one short sentence: what it means here"}]}')
     text = "\n".join(f"{i + 1}: {l}" for i, l in enumerate(lines))
-    user = (f"Song: {title}" + (f" — {artist}" if artist else "") + "\n\nLyrics (numbered lines):\n" + text[:6000])
+    user = (("Video: " if video else "Song: ") + title + (f" — {artist}" if artist and not video else "") +
+            ("\n\nLines (numbered):\n" if video else "\n\nLyrics (numbered lines):\n") + text[:6000])
     try:
         res = _post(llm.url + "/api/chat", {
             "model": llm.model, "stream": False, "format": "json", "think": False,

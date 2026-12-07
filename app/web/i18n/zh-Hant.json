@@ -1407,5 +1407,16 @@
  "Play this line": "播放這一句",
  "In the chorus": "在副歌裡",
  "No key lines found in this song.": "這首歌裡沒找到關鍵歌詞。",
- "No key words found in this song.": "這首歌裡沒找到關鍵詞語。"
+ "No key words found in this song.": "這首歌裡沒找到關鍵詞語。",
+ "Review the video": "回顧這部影片",
+ "Review the video: meaning, key lines and words": "回顧這部影片：意思、關鍵台詞和詞語",
+ "Open the video": "打開這部影片",
+ "The lines that carry the video. Click one to hear it, a word to look it up.": "撐起這部影片的台詞。點一句可以聽，點詞語可以查。",
+ "The words that matter most in this video. Tick the ones you want as cards.": "這部影片裡最重要的詞語。勾選想做成卡片的詞。",
+ "The local AI is reading the video… The key lines and words are below already.": "本機 AI 正在讀這部影片… 關鍵台詞和詞語已經在下面了。",
+ "The local AI can explain what the video is about and why its key lines matter.": "本機 AI 可以解釋這部影片講什麼，以及關鍵台詞為什麼重要。",
+ "Set up the local AI to get the video explained. The key lines and words below are found without it.": "設定本機 AI 後，就能解釋這部影片。下面的關鍵台詞和詞語不用 AI 也能找出。",
+ "No key lines found in this video.": "這部影片裡沒找到關鍵台詞。",
+ "No key words found in this video.": "這部影片裡沒找到關鍵詞語。",
+ "Repeated": "重複"
 }

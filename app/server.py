@@ -1172,7 +1172,8 @@ class Api:
         def work():
             try:
                 lines = [l["text"] for l in self.store.lines(id)]
-                data = explain_song(self._llm(), lines, s.get("lang"), base, s.get("title") or "", s.get("artist") or "")
+                data = explain_song(self._llm(), lines, s.get("lang"), base, s.get("title") or "", s.get("artist") or "",
+                                    video=s.get("kind") == "video")
                 self.store.x("INSERT OR REPLACE INTO song_meaning VALUES(?,?,?,?)",
                              (id, base, json.dumps(data, ensure_ascii=False), time.time()))
                 self.events.emit("meaning", id=id, done=True)

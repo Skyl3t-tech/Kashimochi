@@ -1407,5 +1407,16 @@
  "Play this line": "이 줄 듣기",
  "In the chorus": "후렴에 나옴",
  "No key lines found in this song.": "이 노래에서 핵심 가사를 찾지 못했어요.",
- "No key words found in this song.": "이 노래에서 핵심 단어를 찾지 못했어요."
+ "No key words found in this song.": "이 노래에서 핵심 단어를 찾지 못했어요.",
+ "Review the video": "영상 복습",
+ "Review the video: meaning, key lines and words": "영상 복습: 의미, 핵심 대사와 단어",
+ "Open the video": "영상 열기",
+ "The lines that carry the video. Click one to hear it, a word to look it up.": "영상의 중심이 되는 대사예요. 줄을 누르면 들을 수 있고, 단어를 누르면 뜻을 볼 수 있어요.",
+ "The words that matter most in this video. Tick the ones you want as cards.": "이 영상에서 가장 중요한 단어예요. 카드로 만들 단어를 체크하세요.",
+ "The local AI is reading the video… The key lines and words are below already.": "로컬 AI가 영상을 읽고 있어요… 핵심 대사와 단어는 아래에 먼저 나와 있어요.",
+ "The local AI can explain what the video is about and why its key lines matter.": "로컬 AI가 영상의 내용과 핵심 대사가 중요한 이유를 설명해 줄 수 있어요.",
+ "Set up the local AI to get the video explained. The key lines and words below are found without it.": "로컬 AI를 설정하면 영상 내용을 설명받을 수 있어요. 아래 핵심 대사와 단어는 AI 없이 찾은 거예요.",
+ "No key lines found in this video.": "이 영상에서 핵심 대사를 찾지 못했어요.",
+ "No key words found in this video.": "이 영상에서 핵심 단어를 찾지 못했어요.",
+ "Repeated": "반복"
 }

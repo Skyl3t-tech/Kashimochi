@@ -1407,5 +1407,16 @@
  "Play this line": "Écouter cette phrase",
  "In the chorus": "Dans le refrain",
  "No key lines found in this song.": "Aucune phrase clé trouvée dans cette chanson.",
- "No key words found in this song.": "Aucun mot clé trouvé dans cette chanson."
+ "No key words found in this song.": "Aucun mot clé trouvé dans cette chanson.",
+ "Review the video": "Revoir la vidéo",
+ "Review the video: meaning, key lines and words": "Revoir la vidéo : sens, phrases et mots clés",
+ "Open the video": "Ouvrir la vidéo",
+ "The lines that carry the video. Click one to hear it, a word to look it up.": "Les phrases qui portent la vidéo. Cliquez sur une phrase pour l'écouter, sur un mot pour le chercher.",
+ "The words that matter most in this video. Tick the ones you want as cards.": "Les mots les plus importants de cette vidéo. Cochez ceux que vous voulez en cartes.",
+ "The local AI is reading the video… The key lines and words are below already.": "L'IA locale lit la vidéo… Les phrases et mots clés sont déjà là, plus bas.",
+ "The local AI can explain what the video is about and why its key lines matter.": "L'IA locale peut expliquer de quoi parle la vidéo et pourquoi ses phrases clés comptent.",
+ "Set up the local AI to get the video explained. The key lines and words below are found without it.": "Installez l'IA locale pour avoir la vidéo expliquée. Les phrases et mots clés ci-dessous sont trouvés sans elle.",
+ "No key lines found in this video.": "Aucune phrase clé trouvée dans cette vidéo.",
+ "No key words found in this video.": "Aucun mot clé trouvé dans cette vidéo.",
+ "Repeated": "Répété"
 }
