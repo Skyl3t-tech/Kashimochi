@@ -1423,5 +1423,7 @@
  "Quieter each time round, until you sing alone.": "每一遍都更小聲，直到你獨自演唱。",
  "Start slow, speed up": "先慢後快",
  "From 70% speed, 10% faster each time round, up to normal speed.": "從 70% 的速度開始，每一遍快 10%，直到正常速度。",
- "singer": "歌手"
+ "singer": "歌手",
+ "Loop from A to B: press for A, again for B, again to stop": "從 A 到 B 循環：按一下設 A，再按設 B，再按停止",
+ "Play a little further, then press again for B.": "再往後播放一點，然後再按一次設 B。"
 }

@@ -205,7 +205,7 @@ async function pageSing({ id, practice }) {
         <button class="icon-btn filled" id="v-pp" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
         <button class="icon-btn" id="s-restart" title="From the start">${icon('replay')}</button>
         <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
-        <input type="range" id="v-seek" min="0" max="1000" value="0">
+        <input type="range" id="v-seek" min="0" max="1000" value="0">${ready ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
           <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
@@ -269,6 +269,7 @@ async function pageSing({ id, practice }) {
     else afterSong();
   };
   seek.oninput = () => { p.currentTime = seek.value / 1000 * (p.duration || s.duration); };
+  abBind($('#ab'), seek, id);
   setIcon();
   singLyrics(true);
 }

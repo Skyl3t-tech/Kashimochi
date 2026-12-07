@@ -1423,5 +1423,7 @@
  "Quieter each time round, until you sing alone.": "Más bajo en cada vuelta, hasta que cantes solo.",
  "Start slow, speed up": "Empezar lento y acelerar",
  "From 70% speed, 10% faster each time round, up to normal speed.": "Desde el 70 % de velocidad, un 10 % más rápido en cada vuelta, hasta la velocidad normal.",
- "singer": "cantante"
+ "singer": "cantante",
+ "Loop from A to B: press for A, again for B, again to stop": "Bucle de A a B: pulsa para A, otra vez para B, otra vez para parar",
+ "Play a little further, then press again for B.": "Avanza un poco más y vuelve a pulsar para B."
 }

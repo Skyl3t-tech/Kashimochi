@@ -271,3 +271,8 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .tr-lang.on { border-color: var(--accent); background: var(--accent-2); }
 .tr-lang.on .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tr-lang .tag { margin-left: auto; }
+
+/* A–B loop: the button (A… while waiting for B) and the band over the progress bar */
+.ab-btn .ab-t { font-weight: 700; font-size: 12.5px; letter-spacing: -.02em; }
+.ab-btn.half { color: var(--accent); }
+.ab-band { position: absolute; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; z-index: 1; }

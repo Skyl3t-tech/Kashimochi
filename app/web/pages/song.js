@@ -196,7 +196,7 @@ async function pageSong({ id, preload }) {
           <span class="time" id="ptime">0:00 / ${fmtTime(s.duration)}</span>
           <input type="range" id="seek" min="0" max="1000" value="0">
           <button class="chip speed" id="speed">1×</button>
-          <button class="icon-btn" id="loop" title="Repeat the current line">${icon('loop')}</button>
+          <button class="icon-btn" id="loop" title="Repeat the current line">${icon('loop')}</button>${abHtml()}
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'} above the words">${rubyGlyph(s.lang)}</button>` : ''}
           ${syncCtl()}
           ${hasRo(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="roman" title="${s.lang === 'ko' ? 'Romanization above the words' : 'Rōmaji'}"><span style="font-weight:700;font-size:13px">Aa</span></button>` : ''}
@@ -370,11 +370,13 @@ function setupPlayer(d) {
     savePosition();
   };
   seek.oninput = () => { p.currentTime = (seek.value / 1000) * (p.duration || d.song.duration); };
+  abBind($('#ab'), seek, d.song.id);
   const speeds = [1, 0.85, 0.7];
   $('#speed').textContent = p.playbackRate + '×';
   $('#speed').onclick = () => { const i = (speeds.indexOf(p.playbackRate) + 1) % speeds.length; p.playbackRate = speeds[i]; p.preservesPitch = true; $('#speed').textContent = speeds[i] + '×'; };
   $('#loop').onclick = () => {
     if (S.loopLine) { S.loopLine = null; $('#loop').classList.remove('on'); return; }
+    if (S.ab) { abClear(); abBind($('#ab'), seek, d.song.id); }  // one loop at a time
     const now = $('#lyrics .line.now') || lines[0];
     const s = parseFloat(now.dataset.start), e = parseFloat(now.dataset.end);
     if (isNaN(s)) return toast('This line has no timing.');
