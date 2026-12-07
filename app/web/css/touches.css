@@ -319,3 +319,10 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .sheet.b-grown .b-form { display: none; }
 .sheet.b-grown .b-list { max-height: calc(100vh - 260px); }
 .b-list > :first-child { padding-right: 40px !important; }  /* room for the + */
+
+/* Find the music video: the YouTube results, picture first */
+.mv-list { max-height: 56vh; overflow: auto; margin-top: 10px; }
+.mv-item { display: flex; gap: 14px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--surface-3); }
+.mv-item img { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-s); flex: none; cursor: pointer; background: var(--surface-2); }
+.mv-item .mv-txt { flex: 1; min-width: 0; }
+.mv-item .mv-txt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

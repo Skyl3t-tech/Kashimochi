@@ -1506,5 +1506,17 @@
  "Spotify shares the first 100 songs of a playlist.": "Spotify ne partage que les 100 premières chansons d'une playlist.",
  "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "Vérification des liens. Les playlists Spotify prennent une minute ou deux : chaque chanson est cherchée sur YouTube.",
  "YouTube:": "YouTube :",
- "Checking": "Vérification"
+ "Checking": "Vérification",
+ "Find the music video": "Trouver le clip",
+ "The music video plays under the song, lined up with its sound. The song itself, its lyrics and timings stay as they are.": "Le clip passe sous la chanson, calé sur son son. La chanson, ses paroles et leurs temps ne changent pas.",
+ "It replaces the video the song has now.": "Il remplace la vidéo actuelle de la chanson.",
+ "Looking on YouTube": "Recherche sur YouTube",
+ "Likely the music video": "Sans doute le clip",
+ "The song's own link": "Le lien de la chanson",
+ "Use this one": "Utiliser celui-ci",
+ "No video found for this song.": "Aucune vidéo trouvée pour cette chanson.",
+ "Downloading the music video. It plays under the song once it's lined up.": "Téléchargement du clip. Il passera sous la chanson une fois calé.",
+ "Watch it on YouTube": "Le voir sur YouTube",
+ "This video's sound doesn't match the song, so it wasn't used. Try another one.": "Le son de cette vidéo ne correspond pas à la chanson, elle n'a donc pas été utilisée. Essayez-en une autre.",
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "La vidéo ajoute des scènes absentes de la chanson ; l'image les saute pour rester avec la musique."
 }

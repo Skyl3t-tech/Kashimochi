@@ -1506,5 +1506,17 @@
  "Spotify shares the first 100 songs of a playlist.": "Spotify 只提供歌单的前 100 首歌。",
  "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "正在查看链接。Spotify 歌单需要一两分钟：每首歌都要在 YouTube 上查找。",
  "YouTube:": "YouTube：",
- "Checking": "正在检查"
+ "Checking": "正在检查",
+ "Find the music video": "查找 MV",
+ "The music video plays under the song, lined up with its sound. The song itself, its lyrics and timings stay as they are.": "MV 会对准歌曲的声音，在歌曲下方播放。歌曲本身、歌词和时间都不变。",
+ "It replaces the video the song has now.": "它会替换歌曲现在的视频。",
+ "Looking on YouTube": "正在 YouTube 上查找",
+ "Likely the music video": "很可能是 MV",
+ "The song's own link": "这首歌自己的链接",
+ "Use this one": "用这个",
+ "No video found for this song.": "没有找到这首歌的视频。",
+ "Downloading the music video. It plays under the song once it's lined up.": "正在下载 MV。对准后就会在歌曲下方播放。",
+ "Watch it on YouTube": "在 YouTube 上观看",
+ "This video's sound doesn't match the song, so it wasn't used. Try another one.": "这个视频的声音和歌曲对不上，所以没有使用。换一个试试。",
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "视频里有歌曲没有的片段，画面会跳过它们以跟上音乐。"
 }

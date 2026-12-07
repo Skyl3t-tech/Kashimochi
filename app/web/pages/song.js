@@ -100,6 +100,14 @@ function applyMix() {
   // the guide vocal follows the music's volume, so the Music slider is the song's overall level
   vo.volume = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
 }
+// a music video found for the song runs ahead of (or behind) the song's sound: video time = song time + offset, with
+// a new offset from each point where the video adds a scene or a pause (song.video_map: [[song time, offset], ...])
+function videoAt(t) {
+  const s = S.song?.song; if (!s?.video_map) return t;
+  let map = s._vmap; if (!map) try { map = s._vmap = JSON.parse(s.video_map) || []; } catch (e) { map = s._vmap = []; }
+  let off = 0; for (const [t0, o] of map) { if (t0 <= t) off = o; else break; }
+  return t + off;
+}
 // the voice and the video keep up with the music
 function followSound() {
   requestAnimationFrame(followSound);
@@ -116,8 +124,9 @@ function followSound() {
     if (vv.playbackRate !== p.playbackRate) vv.playbackRate = p.playbackRate;
     if (p.paused && !vv.paused) vv.pause();
     if (!p.paused && vv.paused && vv.readyState >= 2) vv.play().catch(() => { });
-    const dt = vv.currentTime - p.currentTime;
-    if (!vv.seeking && Math.abs(dt) > (p.paused ? 0.04 : 0.25)) vv.currentTime = p.currentTime;
+    const want = videoAt(p.currentTime), dt = vv.currentTime - want;
+    if (want < 0) { if (!vv.paused) vv.pause(); if (vv.currentTime > 0.01) vv.currentTime = 0; }  // the song starts before the video
+    else if (!vv.seeking && Math.abs(dt) > (p.paused ? 0.04 : 0.25)) vv.currentTime = want;
   }
 }
 requestAnimationFrame(followSound);
@@ -214,6 +223,7 @@ async function pageSong({ id, preload }) {
     ...(LANG_NAME[s.lang] ? [{ icon: 'eye', label: 'Review the song: meaning, key lines and words', run: () => go('sreview', { id }) }] : []),
     { icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) },
     { icon: 'mic', label: 'Transcribe again', run: () => retranscribeSheet(id) },
+    ...(s.status === 'ready' && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
     ...(!data.video && s.url && s.status === 'ready' ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); const b = $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); } } }] : []),
     ...(s.audio && s.status === 'ready' ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
     { icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) },

@@ -57,6 +57,7 @@ function tileMenu(anchor, s) {
     ...(isSong && ready && s.audio ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
     ...(!busy ? [{ icon: 'edit', label: isSong ? 'Edit title and artist' : 'Rename', run: () => editSongInfo(s, refresh) }] : []),
     ...(ready ? [{ icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) }] : []),
+    ...(isSong && ready && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
     ...(isSong && ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => { await call('add_video', { id }); toast('Downloading the video…', '', { label: 'Open', run: () => go('song', { id }) }); } }] : []),
     ...(isSong && s.url ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
     ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),

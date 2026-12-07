@@ -188,7 +188,7 @@ function setupVideo(d) {
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
   const scroll = () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
-  else if (!loadSong(d, scroll)) { vv.currentTime = player().currentTime || 0; setTimeout(scroll, 60); }
+  else if (!loadSong(d, scroll)) { vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
   vv.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();
@@ -337,8 +337,8 @@ function bindViewSwitch(id) {
   });
 }
 S.listeners.song = [m => {
-  if (m.status === 'video-ready') { toast('The video is ready.'); if (S.page === 'song' && S.params.id === m.id) pageSong({ id: m.id }); }
-  if (m.status === 'video-failed') toast('Couldn\'t download the video for this song.', 'bad');
+  if (m.status === 'video-ready') { toast(m.message ? `${tr('The video is ready.')} ${tr(m.message)}` : 'The video is ready.'); if (S.page === 'song' && S.params.id === m.id) pageSong({ id: m.id }); if (S.page === 'sing' && S.params.id === m.id) pageSing({ id: m.id }); }
+  if (m.status === 'video-failed') toast(m.message ? tr(m.message) : 'Couldn\'t download the video for this song.', 'bad');
 }];
 
 // full screen: the video fills the window (and the window fills the screen), with the subtitles and every

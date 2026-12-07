@@ -1506,5 +1506,17 @@
  "Spotify shares the first 100 songs of a playlist.": "Spotify는 플레이리스트의 처음 100곡까지만 공유해요.",
  "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "링크를 확인하는 중이에요. Spotify 플레이리스트는 1~2분 걸려요: 각 노래를 YouTube에서 찾아요.",
  "YouTube:": "YouTube:",
- "Checking": "확인하는 중"
+ "Checking": "확인하는 중",
+ "Find the music video": "뮤직비디오 찾기",
+ "The music video plays under the song, lined up with its sound. The song itself, its lyrics and timings stay as they are.": "뮤직비디오는 노래 소리에 맞춰 노래 아래에서 재생돼요. 노래와 가사, 타이밍은 그대로예요.",
+ "It replaces the video the song has now.": "지금 노래의 영상을 대신해요.",
+ "Looking on YouTube": "YouTube에서 찾는 중",
+ "Likely the music video": "뮤직비디오 같아요",
+ "The song's own link": "이 노래의 링크",
+ "Use this one": "이걸로 할게요",
+ "No video found for this song.": "이 노래의 영상을 찾지 못했어요.",
+ "Downloading the music video. It plays under the song once it's lined up.": "뮤직비디오를 내려받는 중이에요. 맞춰지면 노래 아래에서 재생돼요.",
+ "Watch it on YouTube": "YouTube에서 보기",
+ "This video's sound doesn't match the song, so it wasn't used. Try another one.": "이 영상의 소리가 노래와 맞지 않아서 쓰지 않았어요. 다른 영상을 골라 보세요.",
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "영상에 노래에 없는 장면이 있어요. 음악에 맞추려고 그 부분은 건너뛰어요."
 }

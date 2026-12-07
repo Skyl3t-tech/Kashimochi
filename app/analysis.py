@@ -205,3 +205,55 @@ def notes(frames, hop, min_len=0.09):
     if cur and (cur[1] - cur[0]) * hop >= min_len:
         out.append([round(cur[0] * hop, 2), round(cur[1] * hop, 2), round(cur[2] / cur[3], 1)])
     return out
+
+
+def _xcorr(a, b):
+    """For each lag k (in HOPs): how well b[i + k] follows a[i]. Returns (lags, scores)."""
+    n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
+    c = np.fft.irfft(np.conj(np.fft.rfft(a - a.mean(), n)) * np.fft.rfft(b - b.mean(), n), n)
+    lags = np.concatenate([np.arange(0, len(b)), np.arange(-len(a) + 1, 0)])
+    return lags, np.concatenate([c[:len(b)], c[n - len(a) + 1:]])
+
+
+def align_offset(song, other, part=10.0):
+    """Where a song sits in another recording of it (a music video's sound): other's time = song's time + offset.
+    Both mono at SR. Returns None when too short, else {"offset": s, "clear": how clear the match is, "map": [[t, offset],
+    ...]}: clear is the best match against all the others in standard deviations (above ~10 is a sure match); map gives
+    the offset from each song time t on, for a video edited differently (a scene or a pause added in the middle),
+    worked out part by part (part seconds each); a single entry when the picture follows the whole song."""
+    a, b = onsets(song), onsets(other)
+    if len(a) < 200 or len(b) < 200:
+        return None
+    for e in (a, b):  # the clicks where a file starts or ends, and any lone huge onset, mustn't decide the match
+        e[:25] = 0
+        e[-25:] = 0
+        np.minimum(e, np.percentile(e, 99), out=e)
+    lags, c = _xcorr(a, b)
+    k = int(np.argmax(c))
+    off = float(lags[k] * HOP / SR)
+    clear = float((c[k] - c.mean()) / (c.std() + 1e-9))
+    win = int(part * SR / HOP)
+    found = []  # (song time, offset) for each part that matches clearly
+    for s0 in range(0, len(a) - win + 1, win):
+        seg = a[s0:s0 + win]
+        if seg.std() < 1e-6:
+            continue
+        lo = max(0, s0 + lags[k] - 6 * win)  # around where the whole song says it is
+        hi = min(len(b), s0 + lags[k] + 7 * win)
+        if hi - lo < win:
+            continue
+        l2, c2 = _xcorr(seg, b[lo:hi])
+        j = int(np.argmax(c2))
+        at = np.nonzero(l2 == s0 + lags[k] - lo)[0]  # this part where the whole song says it is
+        here = c2[at[0]] if len(at) else -np.inf
+        # a part moves only when it clearly matches elsewhere, much better than where the whole song puts it
+        moved = (c2[j] - c2.mean()) / (c2.std() + 1e-9) > 8 and c2[j] > here + 0.5 * abs(here) + 1e-9
+        found.append((s0 * HOP / SR, (l2[j] + lo - s0) * HOP / SR if moved else off))
+    # each part's offset, steadied by its neighbours (a lone odd part is a mismatch, not an edit)
+    offs = [o for _, o in found]
+    steady = [float(np.median(offs[max(0, i - 1):i + 2])) for i in range(len(offs))]
+    out = [[0.0, round(steady[0] if steady else off, 2)]]
+    for (t, _), o in zip(found, steady):
+        if abs(o - out[-1][1]) > 0.15:
+            out.append([round(t, 2), round(o, 2)])
+    return {"offset": round(off, 3), "clear": round(clear, 1), "map": out}

@@ -158,6 +158,7 @@ function karaTileMenu(anchor, s) {
     { icon: 'next', label: 'Play next', run: () => queueAdd(s.id, true) },
     { icon: 'decks', label: 'Add to a playlist', run: () => playlistPick(anchor, s.id) },
     { icon: 'edit', label: 'Edit the details', run: () => editSongInfo(s, () => S.kdraw ? loadSongs().then(S.kdraw) : null) },
+    ...(s.status === 'ready' && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
     ...(s.status === 'ready' ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, () => loadSongs().then(() => S.kdraw && S.kdraw())) }] : []),
     { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
   ]);

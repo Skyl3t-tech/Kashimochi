@@ -1506,5 +1506,17 @@
  "Spotify shares the first 100 songs of a playlist.": "Spotifyが共有するのはプレイリストの最初の100曲までです。",
  "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "リンクを確認中。Spotifyのプレイリストは1〜2分かかります：各曲をYouTubeで探しています。",
  "YouTube:": "YouTube：",
- "Checking": "確認中"
+ "Checking": "確認中",
+ "Find the music video": "MVを探す",
+ "The music video plays under the song, lined up with its sound. The song itself, its lyrics and timings stay as they are.": "MVは曲の音に合わせて曲の下に流れます。曲そのもの、歌詞とタイミングはそのままです。",
+ "It replaces the video the song has now.": "今の動画と置き換わります。",
+ "Looking on YouTube": "YouTubeで検索中",
+ "Likely the music video": "MVのようです",
+ "The song's own link": "この曲のリンク",
+ "Use this one": "これを使う",
+ "No video found for this song.": "この曲の動画は見つかりませんでした。",
+ "Downloading the music video. It plays under the song once it's lined up.": "MVをダウンロード中。合わせ終わると曲の下に流れます。",
+ "Watch it on YouTube": "YouTubeで見る",
+ "This video's sound doesn't match the song, so it wasn't used. Try another one.": "この動画の音は曲と合わないので使いませんでした。別の動画を試してください。",
+ "The video adds scenes the song doesn't have; the picture skips them to stay with the music.": "動画には曲にない場面があります。音楽に合わせるため、その部分は飛ばします。"
 }
