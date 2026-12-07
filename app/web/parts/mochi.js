@@ -173,7 +173,7 @@ let mochiLastFocus = null;
   const now = { study: 0, karaoke: 0 };
   setInterval(() => { now[S.sec === 'karaoke' ? 'karaoke' : 'study']++; try { localStorage.setItem(FOCUS_KEY, JSON.stringify(now)); } catch (e) { } }, 20000);
 })();
-// two kind messages in the bottom-left corner, over the side bar's empty part: one about studying and one about
+// two kind messages, one after the other, in the bottom-left corner, over the side bar's empty part: one about studying and one about
 // singing, or (half the time) both about the one the last opening was mostly about. Never the last ones again.
 function mochiCheer(force = false) {
   const mode = S.boot.settings.mochi_cheer || 'always';
@@ -187,11 +187,19 @@ function mochiCheer(force = false) {
   $('.mochi-cheer')?.remove();
   const el = document.createElement('div');
   el.className = 'mochi-cheer'; el.title = tr('Close');
-  el.innerHTML = `<img src="mochi.svg" alt=""><div class="mochi-says">${msgs.map(m => `<span>${esc(tr(m))}</span>`).join('')}</div>`;
+  el.innerHTML = `<img src="mochi.svg" alt=""><span>${esc(tr(msgs[0]))}</span>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('in'));
-  setTimeout(() => el.querySelector('span:nth-child(2)')?.classList.add('in'), 1400);  // the second one a moment later
-  const bye = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 400); };
-  el.onclick = bye;
-  setTimeout(bye, 9000);
+  // one message, then the other in its place; a click moves on to the next one, or closes after the last
+  let i = 0, t = null;
+  const bye = () => { clearTimeout(t); el.classList.remove('in'); setTimeout(() => el.remove(), 400); };
+  const next = () => {
+    clearTimeout(t);
+    if (++i >= msgs.length) return bye();
+    const sp = el.querySelector('span'); sp.classList.add('swap');
+    setTimeout(() => { sp.textContent = tr(msgs[i]); sp.classList.remove('swap'); }, 300);
+    t = setTimeout(next, 5000);
+  };
+  el.onclick = next;
+  t = setTimeout(next, 5000);
 }

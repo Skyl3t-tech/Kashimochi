@@ -306,8 +306,7 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
   opacity: 0; transform: translateY(10px); transition: opacity .35s ease, transform .35s ease; }
 .mochi-cheer.in { opacity: 1; transform: none; }
 .mochi-cheer img { width: 40px; flex: none; }
-.mochi-says { display: grid; gap: 6px; }
-.mochi-says span:nth-child(2) { opacity: 0; transform: translateY(6px); transition: opacity .35s ease, transform .35s ease; }
-.mochi-says span:nth-child(2).in { opacity: 1; transform: none; }
+.mochi-cheer span { transition: opacity .3s ease; }
+.mochi-cheer span.swap { opacity: 0; }
 .mochi-cheer span { background: var(--surface); border: 1px solid var(--surface-3); border-radius: var(--radius-s) var(--radius-s) var(--radius-s) 4px;
   padding: 8px 11px; font-size: 12.5px; line-height: 1.4; box-shadow: var(--shadow); }
