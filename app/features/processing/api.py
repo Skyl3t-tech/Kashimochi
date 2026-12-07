@@ -271,11 +271,17 @@ class ProcessingApi:
                     self.events.emit("song", id=sid, status="duplicate", replaced_by=real)
                     return
                 self.store.delete_song(sid)
-                self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working",
+                self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working", hint=s.get("hint"),
                                      tags=json.dumps(tags, ensure_ascii=False), auto_kara=s.get("auto_kara") or 0)
                 self.events.emit("song", id=sid, status="renamed", replaced_by=real)
                 self.live[real] = self.live.pop(sid, {"started": time.time()})
                 sid = real
+            try:  # the song's own names, when it came from a Spotify list
+                hint = json.loads(s.get("hint") or "null") or {}
+            except ValueError:
+                hint = {}
+            if hint.get("title"):
+                info = {**info, "title": hint["title"], "artist": hint.get("artist") or info["artist"]}
             lang = s.get("lang") or "auto"
             if lang == "auto":
                 site_lang = info["language"][:2] if info["language"][:2] in languages.LANGUAGES else ""

@@ -584,7 +584,6 @@
  "Reset": "重設",
  "Serif": "襯線",
  "Top": "頂部",
- "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "貼上連結（YouTube、YouTube Music、SoundCloud、嗶哩嗶哩、Niconico…）。歌單連結會開啟批次連結。",
  "What is it?": "這是什麼？",
  "Find out": "自動判斷",
  "Song": "歌曲",
@@ -1499,5 +1498,12 @@
  "Try a new song today, or your old favourite.": "今天試試新歌，或者你的老最愛。",
  "Your voice grows a little every time you sing.": "每唱一次，你的聲音都會成長一點。",
  "The chorus is waiting for you.": "副歌在等你。",
- "Have fun: that's the whole point!": "玩得開心：這才是重點！"
+ "Have fun: that's the whole point!": "玩得開心：這才是重點！",
+ "Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "貼上連結（YouTube、YouTube Music, Spotify、SoundCloud、嗶哩嗶哩、Niconico…）。歌單連結會開啟批次連結。",
+ "No YouTube video looked like this song": "沒有找到與這首歌相符的 YouTube 影片",
+ "Not found": "未找到",
+ "From Spotify: each song is matched to a YouTube video, shown under it. Untick any that look wrong.": "來自 Spotify：每首歌都配對了一個 YouTube 影片，顯示在下方。看起來不對的請取消勾選。",
+ "Spotify shares the first 100 songs of a playlist.": "Spotify 只提供播放清單的前 100 首歌。",
+ "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "正在查看連結。Spotify 播放清單需要一兩分鐘：每首歌都要在 YouTube 上尋找。",
+ "YouTube:": "YouTube："
 }

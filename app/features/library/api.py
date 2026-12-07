@@ -8,6 +8,7 @@ import threading
 import time
 import traceback
 import unicodedata
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -21,6 +22,7 @@ from infra import fs, ops
 from infra.errors import UserError
 from paths import AUDIO, COVERS, KARAOKE_DIR, VOCALS_DIR
 
+from . import spotify
 from .links import link_key, looks_like_song
 
 
@@ -59,10 +61,16 @@ class LibraryApi:
         cache = {}
         return [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
 
-    def add_song(self, url, lang="auto", tags=None, karaoke=False):
+    def add_song(self, url, lang="auto", tags=None, karaoke=False, title="", artist=""):
+        """title and artist: the song's own names when they're known better than the video's (from a Spotify list)."""
         url = (url or "").strip()
         if not re.match(r"^https?://", url):
             raise UserError("Paste a link that starts with http:// or https://")
+        if spotify.parse(url):  # a Spotify song: the YouTube video that matches it
+            it = self._check_spotify(url, *spotify.parse(url))
+            if it["kind"] != "song":
+                raise UserError(it.get("error") or "Paste a Spotify playlist or album link in Batch links.")
+            url, title, artist = it["url"], title or it["title"], artist or it["artist"]
         have = self._library_keys()
         key = link_key(url)
         if key in have:
@@ -73,7 +81,9 @@ class LibraryApi:
                 self._auto_karaoke(sid, force=True)
             return {"id": sid, "existing": True}
         tmp_id = "pending-" + secrets.token_hex(4)
-        self.store.save_song(tmp_id, url=url, title=url, lang=lang, status="queued", tags=json.dumps(tags or [], ensure_ascii=False),
+        hint = json.dumps({"title": title, "artist": artist}, ensure_ascii=False) if title else None
+        self.store.save_song(tmp_id, url=url, title=title or url, artist=artist or None, hint=hint, lang=lang, status="queued",
+                             tags=json.dumps(tags or [], ensure_ascii=False),
                              auto_kara=1 if karaoke else 0,
                              step="Waiting to download..." if self.active else "Starting...")
         self.events.emit("songs")
@@ -109,6 +119,9 @@ class LibraryApi:
         return {"items": items}
 
     def _check_link(self, url):
+        sp = spotify.parse(url)
+        if sp:
+            return self._check_spotify(url, *sp)
         mix = re.search(r"[?&]list=(RD|UL|LL|WL)", url)  # radio mixes and personal lists: just the one song
         plist = re.search(r"[?&]list=", url) and not mix
         args = [media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings",
@@ -146,13 +159,43 @@ class LibraryApi:
                 "artist": artist, "duration": info.get("duration") or 0, "lang": info.get("language") or "",
                 "music": looks_like_song(info, url), "category": ((info.get("categories") or [""])[0] or "")}
 
+    def _check_spotify(self, url, kind, sid):
+        """A Spotify playlist, album or song: its songs, each matched to a YouTube video (Spotify's own audio can't be
+        downloaded). Songs with no good match are listed as not found."""
+        try:
+            info = spotify.read(kind, sid)
+        except urllib.error.HTTPError:
+            return {"url": url, "kind": "error", "error": "Spotify didn't share this link. Only public playlists, albums and songs can be read."}
+        except (urllib.error.URLError, OSError):
+            return {"url": url, "kind": "error", "error": "Couldn't reach Spotify. Check the internet connection and try again."}
+        except (ValueError, KeyError, TypeError):
+            return {"url": url, "kind": "error", "error": "Spotify's page has changed and can't be read. Please report it on GitHub."}
+        if not info["tracks"]:
+            return {"url": url, "kind": "error", "error": "This Spotify link has no songs."}
+        with ThreadPoolExecutor(6) as ex:
+            found = list(ex.map(spotify.match, info["tracks"]))
+        entries = []
+        for t, m in zip(info["tracks"], found):
+            entries.append({"url": m["url"] if m else "", "id": media.song_id({"extractor_key": "Youtube", "id": m["id"]}) if m else "",
+                            "title": t["title"], "artist": t["artist"], "duration": t["duration"], "unavailable": not m,
+                            "not_found": not m, "match": f"{m['title']} · {m['channel']}" if m else "",
+                            "hint": {"title": t["title"], "artist": t["artist"]}})
+        if kind == "track":
+            e = entries[0]
+            if e["not_found"]:
+                return {"url": url, "kind": "error", "error": f"Couldn't find \"{e['title']}\" on YouTube."}
+            return {**e, "kind": "song", "music": True, "source": "spotify"}
+        return {"url": url, "kind": "playlist", "title": info["title"], "uploader": info["owner"], "entries": entries,
+                "single": None, "source": "spotify", "capped": kind == "playlist" and len(info["tracks"]) >= spotify.EMBED_MAX}
+
     def add_batch(self, urls, lang="auto", collection="", collection_url=""):
         collection = (collection or "").strip()[:80]
         if collection:
             self.store.x("INSERT OR IGNORE INTO collections VALUES(?,?,?)", (collection, collection_url or "", time.time()))
         added, existing = 0, 0
-        for u in urls:
-            r = self.add_song(u, lang, [collection] if collection else None)
+        for u in urls:  # a link, or {url, title, artist} for a song matched from Spotify
+            u = u if isinstance(u, dict) else {"url": u}
+            r = self.add_song(u["url"], lang, [collection] if collection else None, title=u.get("title") or "", artist=u.get("artist") or "")
             existing += bool(r.get("existing"))
             added += not r.get("existing")
         self.events.emit("songs")

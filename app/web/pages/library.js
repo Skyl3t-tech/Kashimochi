@@ -153,7 +153,7 @@ function drawSongGrid() {
   bindTiles(g);
 }
 // the "Add a song or video" form, shared by the Home card and the Library sheet
-const ADD_DESC = 'Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.';
+const ADD_DESC = 'Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.';
 function addFormHtml() {
   return `<div class="stack af" style="margin-top:16px"><input class="input af-url" placeholder="https://…" autocomplete="off">
     <div class="field"><label>What is it?</label><div class="seg af-kind">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
@@ -170,8 +170,8 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
   $$('.af-kind button', root).forEach(b => b.onclick = () => setKind(b.dataset.k));
   setKind(kind);
   bindChips(root, '.sl .chip', b => lang = b.dataset.lang);
-  const asSong = async url => {
-    const r = await call('add_song', { url, lang, ...extra }); if (!r) return;
+  const asSong = async (url, hint) => {  // hint: the song's own names, when it was matched from Spotify
+    const r = await call('add_song', { url, lang, ...extra, ...(hint || {}) }); if (!r) return;
     if (r.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
     else toast('Added. It will be ready in a few minutes.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
     url_.value = ''; q('.af-ask').innerHTML = '';
@@ -188,7 +188,7 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
     goBtn.disabled = false; goBtn.innerHTML = label;
     if (it.kind === 'error') { q('.af-ask').innerHTML = `<div class="ask-box bad">${esc(it.error)}</div>`; return; }
     if (it.kind === 'playlist') { leave(); return batchSheet(url, lang); }
-    if (it.in_library || it.music !== false) return asSong(url);
+    if (it.in_library || it.music !== false) return asSong(it.url || url, it.hint);
     q('.af-ask').innerHTML = `<div class="ask-box"><b>This looks like a regular video, not a song</b>${it.category ? ` <span class="faint">(${esc(it.category)})</span>` : ''}
       <div class="muted" style="margin:6px 0 12px">Videos become study clips: you mark the parts you want to keep.</div>
       <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn af-song">It's a song</button><button class="btn primary af-video">${icon('film', 16)} Make clips</button></div></div>`;
@@ -223,7 +223,7 @@ function notSongSheet(s) {
 }
 function batchSheet(text = '', lang = 'auto') {
   const s = sheet(`<h2>Batch links</h2><p class="muted">Paste song or playlist links — one per line, or any text that has links in it. They're checked before anything is added.</p>
-    <div class="stack" style="margin-top:16px"><textarea class="input" id="bt" style="min-height:180px" placeholder="https://youtu.be/…&#10;https://www.youtube.com/playlist?list=…">${esc(text)}</textarea>
+    <div class="stack" style="margin-top:16px"><textarea class="input" id="bt" style="min-height:180px" placeholder="https://youtu.be/…&#10;https://www.youtube.com/playlist?list=…&#10;https://open.spotify.com/playlist/…">${esc(text)}</textarea>
     <div class="field"><label>Language</label>${langChips(lang, true, 'bl')}</div></div>
     <div id="bres"></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn tonal" id="bcheck">${icon('search', 18)} Check links</button><button class="btn primary" id="badd" disabled>Add</button></div>`, { wide: true });
@@ -232,11 +232,11 @@ function batchSheet(text = '', lang = 'auto') {
   const picked = () => {
     const out = []; let col = null;
     (res?.items || []).forEach((it, i) => {
-      if (it.kind === 'song') { if ($(`#bi-${i}`, s.el)?.classList.contains('on')) out.push({ url: it.url }); }
+      if (it.kind === 'song') { if ($(`#bi-${i}`, s.el)?.classList.contains('on')) out.push({ url: it.url, hint: it.hint }); }
       else if (it.kind === 'playlist') {
         const mode = $(`#bm-${i} .on`, s.el)?.dataset.m || 'all';
         if (mode === 'one' && it.single) out.push({ url: it.single.url });
-        else it.entries.forEach((e, k) => { if ($(`#be-${i}-${k}`, s.el)?.classList.contains('on')) out.push({ url: e.url, col: i }); else if (e.in_library && !e.unavailable) out.push({ url: e.url, col: i, have: true }); });
+        else it.entries.forEach((e, k) => { if ($(`#be-${i}-${k}`, s.el)?.classList.contains('on')) out.push({ url: e.url, col: i, hint: e.hint }); else if (e.in_library && !e.unavailable) out.push({ url: e.url, col: i, have: true }); });
       }
     });
     return out;
@@ -244,9 +244,9 @@ function batchSheet(text = '', lang = 'auto') {
   const count = () => { const n = picked().filter(o => !o.have).length; const b = $('#badd', s.el); b.disabled = !n; b.textContent = n ? `Add ${plural(n, 'song')}` : 'Add'; };
   const row = (id, e, extra = '') => {
     const bad = e.unavailable || e.repeat, vid = e.music === false && !e.in_library;
-    const state = e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : vid ? `<span class="tag" title="Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips">${icon('film', 12)} Video</span>` : '';
+    const state = e.not_found ? `<span class="tag bad" title="${esc(tr('No YouTube video looked like this song'))}">${tr('Not found')}</span>` : e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : vid ? `<span class="tag" title="Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips">${icon('film', 12)} Video</span>` : '';
     return `<div class="list-row ${bad ? '' : 'click'}" data-row="${id}"><span class="check ${!bad && !e.in_library && !vid ? 'on' : ''}" id="${id}" ${bad ? 'style="opacity:.3"' : ''}>${icon('check', 14)}</span>
-      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${[esc(e.artist || ''), e.duration ? fmtTime(e.duration) : ''].filter(Boolean).join(' · ')}${extra}</div></div>${state}</div>`;
+      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${[esc(e.artist || ''), e.duration ? fmtTime(e.duration) : ''].filter(Boolean).join(' · ')}${extra}</div>${e.match ? `<div class="faint ellipsis" style="font-size:12px">${tr('YouTube:')} ${esc(e.match)}</div>` : ''}</div>${state}</div>`;
   };
   const draw = () => {
     const items = res.items;
@@ -257,6 +257,7 @@ function batchSheet(text = '', lang = 'auto') {
         `<div class="list-row"><span class="tag bad">Won't work</span><div style="flex:1;min-width:0"><div class="ellipsis">${esc(it.url)}</div><div class="faint">${esc(it.error)}</div></div></div>` :
         it.kind === 'song' ? row(`bi-${i}`, it) :
         `<div style="padding:12px 6px 4px"><div class="row">${icon('folder', 18)}<b class="ellipsis" style="flex:1">${esc(it.title)}</b><span class="faint">${plural(it.entries.length, 'song')}</span></div>
+          ${it.source === 'spotify' ? `<div class="faint" style="font-size:13px;margin-top:6px">${tr('From Spotify: each song is matched to a YouTube video, shown under it. Untick any that look wrong.')}${it.capped ? ' ' + tr('Spotify shares the first 100 songs of a playlist.') : ''}</div>` : ''}
           ${it.single ? `<div class="seg" id="bm-${i}" style="margin:10px 0"><button data-m="one">Just this video</button><button data-m="all" class="on">Whole playlist</button></div>` : ''}
           <div class="row" style="margin:8px 0"><label class="row faint" style="gap:8px"><input type="checkbox" id="bc-${i}" checked> Keep together as a collection named</label>
             <input class="input" id="bn-${i}" value="${esc(it.title)}" style="flex:1;padding:8px 14px"></div>
@@ -271,7 +272,7 @@ function batchSheet(text = '', lang = 'auto') {
   $('#bcheck', s.el).onclick = async () => {
     const t = $('#bt', s.el).value; if (!t.trim()) return;
     const b = $('#bcheck', s.el); b.disabled = true; b.innerHTML = `${icon('search', 18)} Checking…`;
-    $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px">Looking up the links — playlists can take a little while.</div>`;
+    $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px">${/spotify\.com/.test(t) ? tr('Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.') : 'Looking up the links — playlists can take a little while.'}</div>`;
     try { res = await api('check_links', { text: t }); draw(); } catch (e) { $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px;color:var(--bad)">${esc(e.message)}</div>`; }
     b.disabled = false; b.innerHTML = `${icon('search', 18)} Check again`;
   };
@@ -279,7 +280,7 @@ function batchSheet(text = '', lang = 'auto') {
     const out = picked(); if (!out.some(o => !o.have)) return;
     let added = 0, existing = 0;
     const groups = {};
-    out.forEach(o => (groups[o.col ?? ''] = groups[o.col ?? ''] || []).push(o.url));
+    out.forEach(o => (groups[o.col ?? ''] = groups[o.col ?? ''] || []).push(o.hint ? { url: o.url, ...o.hint } : o.url));
     for (const [col, urls] of Object.entries(groups)) {
       const it = col !== '' ? res.items[+col] : null;
       const named = it && $(`#bc-${col}`, s.el)?.checked ? $(`#bn-${col}`, s.el).value.trim() : '';

@@ -584,7 +584,6 @@
  "Reset": "重置",
  "Serif": "衬线",
  "Top": "顶部",
- "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "粘贴链接（YouTube、YouTube Music、SoundCloud、哔哩哔哩、Niconico…）。歌单链接会打开“批量链接”。",
  "What is it?": "这是什么？",
  "Find out": "自动判断",
  "Song": "歌曲",
@@ -1499,5 +1498,12 @@
  "Try a new song today, or your old favourite.": "今天试试新歌，或者你的老最爱。",
  "Your voice grows a little every time you sing.": "每唱一次，你的声音都会成长一点。",
  "The chorus is waiting for you.": "副歌在等你。",
- "Have fun: that's the whole point!": "玩得开心：这才是重点！"
+ "Have fun: that's the whole point!": "玩得开心：这才是重点！",
+ "Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "粘贴链接（YouTube、YouTube Music, Spotify、SoundCloud、哔哩哔哩、Niconico…）。歌单链接会打开“批量链接”。",
+ "No YouTube video looked like this song": "没有找到与这首歌相符的 YouTube 视频",
+ "Not found": "未找到",
+ "From Spotify: each song is matched to a YouTube video, shown under it. Untick any that look wrong.": "来自 Spotify：每首歌都匹配了一个 YouTube 视频，显示在下方。看起来不对的请取消勾选。",
+ "Spotify shares the first 100 songs of a playlist.": "Spotify 只提供歌单的前 100 首歌。",
+ "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "正在查看链接。Spotify 歌单需要一两分钟：每首歌都要在 YouTube 上查找。",
+ "YouTube:": "YouTube："
 }

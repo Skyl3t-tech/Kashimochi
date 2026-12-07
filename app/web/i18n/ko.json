@@ -584,7 +584,6 @@
  "Reset": "초기화",
  "Serif": "명조",
  "Top": "위",
- "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "링크를 붙여넣으세요 (YouTube, YouTube Music, SoundCloud, Bilibili, 니코니코…). 플레이리스트 링크는 '링크 일괄 추가'로 열립니다.",
  "What is it?": "무엇인가요?",
  "Find out": "자동 확인",
  "Song": "노래",
@@ -1499,5 +1498,12 @@
  "Try a new song today, or your old favourite.": "오늘은 새 노래나 오래된 최애곡을 불러 봐요.",
  "Your voice grows a little every time you sing.": "노래할 때마다 목소리가 조금씩 자라요.",
  "The chorus is waiting for you.": "후렴이 당신을 기다려요.",
- "Have fun: that's the whole point!": "즐기세요, 그게 제일 중요해요!"
+ "Have fun: that's the whole point!": "즐기세요, 그게 제일 중요해요!",
+ "Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "링크를 붙여넣으세요 (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, 니코니코…). 플레이리스트 링크는 '링크 일괄 추가'로 열립니다.",
+ "No YouTube video looked like this song": "이 노래와 맞는 YouTube 영상을 찾지 못했어요",
+ "Not found": "찾지 못함",
+ "From Spotify: each song is matched to a YouTube video, shown under it. Untick any that look wrong.": "Spotify에서: 각 노래를 YouTube 영상과 맞췄고, 그 아래에 보여요. 틀려 보이는 건 체크를 해제하세요.",
+ "Spotify shares the first 100 songs of a playlist.": "Spotify는 플레이리스트의 처음 100곡까지만 공유해요.",
+ "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "링크를 확인하는 중이에요. Spotify 플레이리스트는 1~2분 걸려요: 각 노래를 YouTube에서 찾아요.",
+ "YouTube:": "YouTube:"
 }

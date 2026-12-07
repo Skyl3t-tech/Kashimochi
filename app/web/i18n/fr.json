@@ -584,7 +584,6 @@
  "Reset": "Réinitialiser",
  "Serif": "Serif",
  "Top": "En haut",
- "Paste the link (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "Collez le lien (YouTube, YouTube Music, SoundCloud, Bilibili, Niconico…). Un lien de playlist ouvre Liens en lot.",
  "What is it?": "Qu'est-ce que c'est ?",
  "Find out": "Détecter",
  "Song": "Chanson",
@@ -1499,5 +1498,12 @@
  "Try a new song today, or your old favourite.": "Essayez une nouvelle chanson aujourd'hui, ou votre vieille préférée.",
  "Your voice grows a little every time you sing.": "Votre voix grandit un peu chaque fois que vous chantez.",
  "The chorus is waiting for you.": "Le refrain vous attend.",
- "Have fun: that's the whole point!": "Amusez-vous : c'est tout l'intérêt !"
+ "Have fun: that's the whole point!": "Amusez-vous : c'est tout l'intérêt !",
+ "Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.": "Collez le lien (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). Un lien de playlist ouvre Liens en lot.",
+ "No YouTube video looked like this song": "Aucune vidéo YouTube ne ressemblait à cette chanson",
+ "Not found": "Introuvable",
+ "From Spotify: each song is matched to a YouTube video, shown under it. Untick any that look wrong.": "Depuis Spotify : chaque chanson est associée à une vidéo YouTube, indiquée en dessous. Décochez celles qui semblent fausses.",
+ "Spotify shares the first 100 songs of a playlist.": "Spotify ne partage que les 100 premières chansons d'une playlist.",
+ "Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.": "Vérification des liens. Les playlists Spotify prennent une minute ou deux : chaque chanson est cherchée sur YouTube.",
+ "YouTube:": "YouTube :"
 }
