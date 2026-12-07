@@ -14,6 +14,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Phase C started: settings, backup, storage and support moved out of server.py into app/features/ (each with a manifest); events and user errors in app/infra/; the version in app/version.py; lyrics fonts in app/lyric_fonts.py.
 - The library (songs, tags, playlists, open, edit, delete, reset) moved to app/features/library; line and word timing helpers to app/core/timing.py.
 - Decks and cards (with .apkg files) moved to app/features/decks, AnkiConnect to app/features/anki.
+- Card review and stats moved to app/features/review; words, meanings and Review the song to app/features/study.
 - The colours, shapes and fonts come from one file, app/web/tokens/tokens.json (build/tokens.py writes what the window loads).
 - A component gallery (app/web/gallery.html), screenshotted by CI in every flavour, light and dark; docs/DESIGN.md.
 - A product rules check (no tracking; features released free stay free: docs/released-free.txt).
