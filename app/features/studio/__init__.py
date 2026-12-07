@@ -1,0 +1,9 @@
+"""Studio: takes as layers over the music, projects, mixing and exporting, and the melody."""
+FEATURE = dict(
+    name="studio",
+    routes=["studio", "import_take", "studio_projects", "studio_save", "studio_layer", "studio_export",
+            "redetect_melody"],
+    data=["takes/ (*.studio.json projects)"],
+    emits=[],
+    tier="core",
+)
