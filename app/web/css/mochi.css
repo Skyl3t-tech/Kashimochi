@@ -56,7 +56,7 @@
 .mochi-cheer .mochi-fig { width: 62px; }
 /* his words in a manga speech balloon: an oval with an ink outline and a pointed tail towards him */
 .mochi-cheer .m-say { position: relative; background: var(--surface); color: var(--text); border: 2.5px solid var(--mochi-ink); border-radius: 50%;
-  padding: 14px 18px; margin-bottom: 30px; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: center; transition: opacity .3s ease; }
+  padding: 14px 18px; margin-bottom: 68px; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: center; transition: opacity .3s ease; }
 .mochi-cheer .m-say::before, .mochi-cheer .m-say::after { content: ""; position: absolute; clip-path: polygon(0 0, 100% 0, 0 100%); }
 .mochi-cheer .m-say::before { z-index: -1; left: 46px; bottom: -24px; width: 30px; height: 34px; background: var(--mochi-ink); transform: skewX(-34deg); }
 .mochi-cheer .m-say::after { left: 50px; bottom: -17px; width: 21px; height: 26px; background: var(--surface); transform: skewX(-34deg); }
