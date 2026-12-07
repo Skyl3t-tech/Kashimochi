@@ -1428,5 +1428,9 @@
  "Into the languages you pick: each line is translated once and kept.": "翻译成你选的语言：每行只翻译一次并保存。",
  "With": "使用",
  "Translated": "已翻译",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "还没有设置翻译服务：本地 AI、DeepL 或 Microsoft。"
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "还没有设置翻译服务：本地 AI、DeepL 或 Microsoft。",
+ "Guide voice in other keys": "其他调的引导人声",
+ "When you change the key, the guide vocal is sung again by a guide voice (a male or a female singer, picked to match the song) in that key, instead of the singer sped up or slowed down. The key changes at once; the guide voice takes its place later: several minutes per song with a graphics card, much longer on the processor alone. About 2 GB, downloaded the first time.": "换调时，由引导人声（根据歌曲选男声或女声）用这个调重新演唱，而不是把歌手的声音加快或放慢。调会马上换好，引导人声稍后替换：有显卡时每首几分钟，只用处理器会久得多。首次下载约 2 GB。",
+ "The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.": "引导人声正在用这个调演唱，需要一些时间，期间先播放原来的声音。",
+ "The guide voice is ready in this key.": "这个调的引导人声好了。"
 }

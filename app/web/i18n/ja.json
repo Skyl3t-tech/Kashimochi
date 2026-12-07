@@ -1428,5 +1428,9 @@
  "Into the languages you pick: each line is translated once and kept.": "選んだ言語に翻訳します。各行は一度翻訳されたら保存されます。",
  "With": "使用：",
  "Translated": "翻訳済み",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "翻訳サービスがまだ設定されていません（ローカルAI、DeepL、Microsoft）。"
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "翻訳サービスがまだ設定されていません（ローカルAI、DeepL、Microsoft）。",
+ "Guide voice in other keys": "他のキーでのガイドボーカル",
+ "When you change the key, the guide vocal is sung again by a guide voice (a male or a female singer, picked to match the song) in that key, instead of the singer sped up or slowed down. The key changes at once; the guide voice takes its place later: several minutes per song with a graphics card, much longer on the processor alone. About 2 GB, downloaded the first time.": "キーを変えると、歌手の声を速めたり遅くしたりする代わりに、ガイドボイス（曲に合わせて男性か女性を選びます）がそのキーで歌い直します。キーはすぐに変わり、ガイドボイスは後から入れ替わります。グラフィックカードがあれば1曲数分、プロセッサーだけだとかなり時間がかかります。初回に約2GBをダウンロードします。",
+ "The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.": "ガイドボイスがこのキーで歌っています。時間がかかるので、その間はいつもの声が流れます。",
+ "The guide voice is ready in this key.": "このキーのガイドボイスができました。"
 }

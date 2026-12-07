@@ -1428,5 +1428,9 @@
  "Into the languages you pick: each line is translated once and kept.": "Dans les langues choisies : chaque ligne est traduite une fois, puis gardée.",
  "With": "Avec",
  "Translated": "Traduit",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "Aucun service de traduction n'est encore configuré : l'IA locale, DeepL ou Microsoft."
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "Aucun service de traduction n'est encore configuré : l'IA locale, DeepL ou Microsoft.",
+ "Guide voice in other keys": "Voix guide dans d'autres tonalités",
+ "When you change the key, the guide vocal is sung again by a guide voice (a male or a female singer, picked to match the song) in that key, instead of the singer sped up or slowed down. The key changes at once; the guide voice takes its place later: several minutes per song with a graphics card, much longer on the processor alone. About 2 GB, downloaded the first time.": "Quand vous changez de tonalité, la voix guide est rechantée dans cette tonalité par une voix guide (un chanteur ou une chanteuse, choisi selon la chanson), au lieu d'accélérer ou ralentir la voix du chanteur. La tonalité change tout de suite ; la voix guide prend le relais plus tard : quelques minutes par chanson avec une carte graphique, bien plus avec le processeur seul. Environ 2 Go, téléchargés la première fois.",
+ "The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.": "La voix guide la chante dans cette tonalité. Cela prend du temps ; la voix habituelle joue en attendant.",
+ "The guide voice is ready in this key.": "La voix guide est prête dans cette tonalité."
 }

@@ -1428,5 +1428,9 @@
  "Into the languages you pick: each line is translated once and kept.": "고른 언어로 번역해요. 각 줄은 한 번 번역되면 저장돼요.",
  "With": "사용:",
  "Translated": "번역됨",
- "No translation service is set up yet: the local AI, DeepL or Microsoft.": "아직 설정된 번역 서비스가 없어요: 로컬 AI, DeepL 또는 Microsoft."
+ "No translation service is set up yet: the local AI, DeepL or Microsoft.": "아직 설정된 번역 서비스가 없어요: 로컬 AI, DeepL 또는 Microsoft.",
+ "Guide voice in other keys": "다른 키의 가이드 보컬",
+ "When you change the key, the guide vocal is sung again by a guide voice (a male or a female singer, picked to match the song) in that key, instead of the singer sped up or slowed down. The key changes at once; the guide voice takes its place later: several minutes per song with a graphics card, much longer on the processor alone. About 2 GB, downloaded the first time.": "키를 바꾸면 가수의 목소리를 빠르게 하거나 느리게 하는 대신, 가이드 보이스(노래에 맞춰 남성 또는 여성 목소리를 골라요)가 그 키로 다시 불러요. 키는 바로 바뀌고, 가이드 보이스는 나중에 바뀌어 들어가요. 그래픽카드가 있으면 곡당 몇 분, 프로세서만으로는 훨씬 오래 걸려요. 처음에 약 2GB를 다운로드해요.",
+ "The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.": "가이드 보이스가 이 키로 부르고 있어요. 시간이 걸리니 그동안은 원래 목소리가 나와요.",
+ "The guide voice is ready in this key.": "이 키의 가이드 보이스가 준비됐어요."
 }
