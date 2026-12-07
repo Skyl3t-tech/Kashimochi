@@ -4673,8 +4673,13 @@ class Api:
                 out = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(todo, s.get("lang"), target)
             elif prov == "llm":
                 self.events.emit("song", id=s["id"], status="translating", step="The local AI is translating...")
-                out = self._llm().translate(
-                    todo, s.get("lang"), target, context="\n".join(lines), kind="video" if s.get("kind") == "video" else "song")
+                # every line in order (not only the new ones): sentences run over lines, and the AI needs them whole
+                full = self._llm().translate(
+                    lines, s.get("lang"), target, context="\n".join(lines), kind="video" if s.get("kind") == "video" else "song")
+                first = {}
+                for a, b in zip(lines, full):
+                    first.setdefault(a, b)
+                out = [first.get(t, "") for t in todo]
             else:
                 raise UserError("Unknown translation service.")
         except (DeepLError, TranslateError) as e:

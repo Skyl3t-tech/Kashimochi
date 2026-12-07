@@ -9,6 +9,9 @@ The text under each version is what goes in the GitHub release notes, and what t
 - The key lines and words are found from the song itself: its chorus, its title, its stand-out words. With the local AI set up, it also explains the song's meaning and why each line matters (in the language you learn from).
 - For videos and clips it's "Review the video", with their spoken lines.
 
+**Translations with the local AI**
+- The AI now works out where each sentence starts and ends before translating: a sentence sung over several lines, cut short or inverted reads as one natural sentence across its lines. The whole song is sent at once, in order. To redo a song's translation: ⋯ › Re-analyze song › Translation.
+
 **Fixed**
 - The karaoke sync no longer changes by itself: it stays at 0.0 s unless you move it (the automatic sync is removed, and songs it had shifted are back to 0.0 s).
 - Back from a song opened from its review goes to where you came from (the Library…), not to the review again.

@@ -112,8 +112,9 @@ class LocalLLM:
 
     def translate(self, lines, source, target, context="", kind="song"):
         out = []
-        for i in range(0, len(lines), 30):
-            out += self._chunk(lines[i:i + 30], source, target, context, kind)
+        n = 60 if kind != "gloss" else 30  # most songs in one go: a sentence isn't split between two requests
+        for i in range(0, len(lines), n):
+            out += self._chunk(lines[i:i + n], source, target, context, kind)
         return out
 
     def _chunk(self, lines, source, target, context, kind):
@@ -126,12 +127,24 @@ class LocalLLM:
                       'Answer only with JSON: {"lines": ["...", "..."]}')
         else:
             system = None
-        system = system or (f"You translate {what} from {src} into natural, idiomatic {dst} for a language learner. "
-                  "Keep the meaning and tone of each line; don't add explanations, romanization or notes. "
-                  "Translate every line on its own, keeping the same number of lines and the same order. "
-                  'Answer only with JSON: {"lines": ["...", "..."]}')
+        # lyrics (and subtitles) often split one sentence over several lines, cut it short or invert its parts:
+        # the model first works out where each sentence starts and ends and what it says as a whole, then gives the
+        # lines a translation that reads as one natural sentence across them
+        system = system or (
+            f"You translate {what} from {src} into natural, idiomatic {dst} for a language learner.\n"
+            "Lines are not sentences: one sentence often runs over several lines, is cut short, or has its parts in an "
+            "unusual (inverted) order, and a line can end one sentence and start the next. First work out where each "
+            "sentence begins and ends, and what it means as a whole. Then translate.\n"
+            f"Give one translation per line, keeping the same number of lines and the same order. When a sentence runs "
+            f"over several lines, write it so that its lines, read one after the other, make one natural {dst} "
+            f"sentence: put each part of the meaning on the line where it's {'sung' if kind == 'song' else 'said'}, as closely as {dst} word order allows, "
+            "without repeating words from one line to the next. Keep the meaning and tone; don't add explanations, "
+            "romanization or notes.\n"
+            'Answer only with JSON: {"sentences": [{"lines": [first line number, last line number], '
+            f'"meaning": "the whole sentence in {dst}"}}], "lines": ["...", "..."]}}')
         user = (f"The whole text, for context:\n{context[:3000]}\n\n" if context else "") + \
-            "Translate these lines:\n" + json.dumps({"lines": lines}, ensure_ascii=False)
+            "Translate these lines (numbered from 1):\n" + "\n".join(f"{i + 1}: {l}" for i, l in enumerate(lines)) + \
+            f"\n\nThere are {len(lines)} lines: answer with exactly {len(lines)} translations in \"lines\"."
         for attempt in range(2):
             try:
                 res = _post(self.url + "/api/chat", {
