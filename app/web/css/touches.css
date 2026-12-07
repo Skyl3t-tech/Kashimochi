@@ -332,3 +332,7 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .st-fx-pop .st-fx-row { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 12px; cursor: pointer; }
 .st-fx-pop .st-fx-row input { margin-top: 3px; }
 .st-fx-pop .st-fx-sub { display: block; font-size: 12px; }
+
+/* Studio: the loop on the ruler */
+.st-ruler .st-loopband { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--text-3) 22%, transparent); border-left: 2px solid var(--text-3); border-right: 2px solid var(--text-3); pointer-events: none; }
+.st-ruler .st-loopband.on { background: color-mix(in srgb, var(--accent) 28%, transparent); border-color: var(--accent); }

@@ -69,6 +69,7 @@ function studioTick() {
   if (!ST.playing || S.page !== 'studio') return;
   const t = studioNow();
   if (t >= ST.dur) { studioPause(); ST.t = 0; drawHead(); return; }
+  if (ST.loop?.on && !ST.rec && t >= ST.loop.b && ST.start.t < ST.loop.b) { studioPlay(ST.loop.a); return; }  // the loop: back to its start
   if (ST.rec?.stopAt != null && t >= ST.rec.stopAt) studioRecStop();
   if (ST.rec?.startAt != null && !ST.rec.started && t >= ST.rec.startAt) ST.rec.begin();
   ST.t = Math.max(0, t); drawHead(); followHead(); drawMeter();
@@ -174,7 +175,7 @@ function drawStudio() {
     ${notesHead()}`
     + trackHead(ST.proj.music, -1) + (ST.d.singer_url ? trackHead(ST.proj.singer, -2) : '') + LN.map(ln => trackHead(ln.lane, ln.clips[0] ?? -3, ln)).join('');
   $('#st-canvas').style.width = W + 'px';
-  $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${rulerHtml()}</div>
+  $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${rulerHtml()}${loopBandHtml()}</div>
     ${gridHtml(W)}
     <div class="st-secs" data-row="sec" style="height:${hRow('sec')}px">${ST.meta.sections.map((x, i) => `<div class="st-sec" data-i="${i}" style="left:${x.t * ST.pps}px">${esc(x.name)}</div>`).join('')}${ST.meta.outro != null ? `<div class="st-sec outro" style="left:${ST.meta.outro * ST.pps}px">${tr('Outro')}</div>` : ''}${ST.meta.tempos.map((x, i) => `<div class="st-tempo" data-i="${i}" style="left:${x.t * ST.pps}px" title="${tr('Tempo change')}">♩ ${Math.round(x.bpm * 10) / 10}</div>`).join('')}</div>
     <div class="st-lyr" data-row="lyr" style="height:${hRow('lyr')}px">${lines.map(l => `<div class="st-line" data-idx="${l.idx}" style="left:${l.start * ST.pps}px;width:${Math.max(8, (l.end - l.start) * ST.pps)}px" title="${esc(l.text)}"><span lang="${ST.song.song.lang}">${esc(l.text)}</span><i class="edge l"></i><i class="edge r"></i></div>`).join('')}</div>
@@ -362,7 +363,8 @@ function bindStudio() {
   });
   // the ruler and the lyrics: jump there
   const seekAt = e => { const r = $('#st-canvas').getBoundingClientRect(); studioSeek((e.clientX - r.left) / ST.pps, true); };
-  $('#st-ruler').onclick = seekAt;
+  $('#st-ruler').onclick = e => { if (!ST.loopDrag) seekAt(e); ST.loopDrag = false; };
+  bindLoopDrag();
   $('.st-lyr').onclick = seekAt;
   $$('#st-canvas .st-lane[data-lane]').forEach(ln => ln.onclick = e => { if (e.target === ln) { ST.selClip = null; $$('.st-clip.sel').forEach(c => c.classList.remove('sel')); seekAt(e); } });
   // clips: drag to move, an edge to trim, a top corner to fade; click selects; right-click for more
@@ -414,6 +416,7 @@ function clipMenu(i, e) {
     { icon: 'speaker', label: tr('Clip volume…'), run: () => clipGainPop(i, e) },
     { icon: 'sparkle', label: tr('Even the clip\'s level (peak at −3 dB)'), run: () => clipNormalize(i) },
     { icon: 'copy', label: tr('Copy (Ctrl+C)'), run: () => clipCopy(i) },
+    { icon: 'loop', label: tr('Loop over this clip'), run: () => { const b = ST.bufs[l.voice]; setLoop(l.at, l.at + (l.trim_end ?? b.duration) - (l.trim_start || 0)); } },
     { icon: 'sliders', label: tr('Effects…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), laneObj(l.lane), v => setLane(l.lane, v)) },
     '-',
     { icon: 'trash', label: tr('Delete this clip'), danger: true, run: () => deleteClip(i) }]);

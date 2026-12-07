@@ -59,6 +59,7 @@ async function pageStudio({ id }) {
         <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('headphones')}</button></span>
         <button class="icon-btn rec" id="s-rec" title="Record a new layer from here (R)">${icon('record')}</button></span>
       <button class="st-tog ${ST.click ? 'on' : ''}" id="st-click" title="${tr('A click on every beat (K)')}">${icon('metronome', 17)} ${tr('Click')}</button>
+      <button class="st-tog ${ST.loop?.on ? 'on' : ''}" id="st-loop" title="${tr('Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip')}">${icon('loop', 17)} ${tr('Loop')}</button>
       <button class="st-tog ${ST.countin ? 'on' : ''}" id="st-countin" title="${tr('One bar of clicks before recording starts')}">${tr('Count-in')}</button>
       <span class="st-sep"></span>
       <button class="icon-btn" id="st-undo" title="${tr('Undo')} (Ctrl+Z)">${icon('undo', 20)}</button>
@@ -144,6 +145,7 @@ async function pageStudio({ id }) {
     snapshot(); ST.meta.tempos = ST.meta.tempos.filter(x => Math.abs(x.t - t) > 0.05).concat({ t, bpm: +v }).sort((a, b) => a.t - b.t);
     saveMeta({ tempos: ST.meta.tempos }); gridChanged();
   };
+  $('#st-loop').onclick = loopToggle;
   $('#st-ruler-mode').onclick = () => { ST.ruler = ST.ruler === 'bars' ? 'time' : 'bars'; stPref('ruler', ST.ruler); $('#st-ruler-mode').classList.toggle('on', ST.ruler === 'bars'); drawStudio(); };
   $('#st-tap').onclick = tapTempo;
   $('#st-detect').onclick = () => detectGrid(true);

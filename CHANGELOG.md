@@ -11,6 +11,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Studio: Export the mix asks how: M4A, MP3 or WAV; loudness as mixed, at streaming level (-14 LUFS) or louder, measured over the whole mix with its peaks kept safe; or each track as its own file (stems, all the same length and starting together, for another music app).
 - Studio clips: each clip has its own volume (right-click › Clip volume, shown in its waveform), Even the clip's level (its loudest moment at −3 dB), and Copy / Paste / Duplicate with Ctrl+C, Ctrl+V (at the playhead, on the armed track or the clip's own) and Ctrl+D.
 - Studio: save the melody as a MIDI file (the ⬇ in the Notes row), with the song's tempo and time signature, bar 1 on its first downbeat, to carry on in another music app.
+- Studio: a loop, to play a part again and again (Loop button or L): Shift-drag on the ruler, or right-click a section or a clip › Loop. It shows on the ruler.
 
 ## 1.9.0
 

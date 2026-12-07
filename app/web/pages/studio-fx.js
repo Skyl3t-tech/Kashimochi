@@ -161,3 +161,37 @@ function clipPaste(after) {
   ST.selClip = ST.proj.layers.length - 1;
   drawStudio(); studioRefresh();
 }
+
+// ---------- the loop: a part played again and again (ST.loop {a, b, on}, kept in the project) ----------
+function loopBandHtml() {
+  const lp = ST.loop = ST.loop || ST.proj.loop || null;
+  return lp && lp.b > lp.a ? `<i class="st-loopband ${lp.on ? 'on' : ''}" style="left:${lp.a * ST.pps}px;width:${(lp.b - lp.a) * ST.pps}px" title="${tr('The loop: L turns it on or off')}"></i>` : '';
+}
+function setLoop(a, b, on = true) {
+  if (!(b - a > 0.2)) return;
+  ST.loop = ST.proj.loop = { a: Math.max(0, a), b: Math.min(ST.dur, b), on };
+  drawStudio(); saveProject();
+  $('#st-loop')?.classList.toggle('on', on);
+  if (on && ST.playing && !ST.rec && (studioNow() < ST.loop.a || studioNow() > ST.loop.b)) studioPlay(ST.loop.a);
+}
+function loopToggle() {
+  if (!ST.loop || !(ST.loop.b > ST.loop.a)) {  // no loop yet: the current section, or 4 bars from here
+    const i = (ST.meta.sections || []).map((s, k) => s.t <= ST.t ? k : -1).filter(k => k >= 0).pop();
+    if (i != null) return setLoop(ST.meta.sections[i].t, sectionEnd(i));
+    const bar = ST.meta.bpm > 0 ? 60 / ST.meta.bpm * (meter().bpb || 4) : 2;
+    return setLoop(snap(ST.t, 1), snap(ST.t, 1) + 4 * bar);
+  }
+  setLoop(ST.loop.a, ST.loop.b, !ST.loop.on);
+}
+// Shift-drag on the ruler: a new loop
+function bindLoopDrag() {
+  const r = $('#st-ruler'); if (!r) return;
+  r.onpointerdown = e => {
+    if (!e.shiftKey) return;
+    e.preventDefault();
+    const box = $('#st-canvas').getBoundingClientRect(), t0 = snap((e.clientX - box.left) / ST.pps, 1);
+    const mv = ev => { ST.loopDrag = true; const t1 = snap((ev.clientX - box.left) / ST.pps, 1); const band = $('.st-loopband') || r.appendChild(Object.assign(document.createElement('i'), { className: 'st-loopband on' })); Object.assign(band.style, { left: Math.min(t0, t1) * ST.pps + 'px', width: Math.abs(t1 - t0) * ST.pps + 'px' }); };
+    const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t1 = snap((ev.clientX - box.left) / ST.pps, 1); if (ST.loopDrag) setLoop(Math.min(t0, t1), Math.max(t0, t1)); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+}

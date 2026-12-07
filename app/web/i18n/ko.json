@@ -1584,5 +1584,9 @@
  "Clip copied. Ctrl+V puts it at the playhead.": "클립을 복사했어요. Ctrl+V로 재생 위치에 놓아요.",
  "Save the melody as a MIDI file, for another music app": "멜로디를 MIDI 파일로 저장 (다른 음악 앱용)",
  "The melody is saved as MIDI.": "멜로디를 MIDI로 저장했어요.",
- "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "1마디는 노래의 첫 강박이에요. 그 앞 {n}마디에 못갖춘마디가 들어가요."
+ "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "1마디는 노래의 첫 강박이에요. 그 앞 {n}마디에 못갖춘마디가 들어가요.",
+ "Loop over this clip": "이 클립 반복",
+ "Loop this section": "이 구간 반복",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip": "한 부분을 계속 반복 (L). 눈금자에서 Shift+드래그로 정하거나, 구간이나 클립을 우클릭",
+ "The loop: L turns it on or off": "반복: L로 켜고 꺼요"
 }

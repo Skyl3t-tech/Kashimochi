@@ -1584,5 +1584,9 @@
  "Clip copied. Ctrl+V puts it at the playhead.": "Clip copiado. Ctrl+V lo pone en el cursor de reproducción.",
  "Save the melody as a MIDI file, for another music app": "Guardar la melodía como archivo MIDI, para otra aplicación de música",
  "The melody is saved as MIDI.": "La melodía se guardó en MIDI.",
- "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "El compás 1 es el primer tiempo fuerte de la canción; {n} compás(es) antes contienen la anacrusa."
+ "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "El compás 1 es el primer tiempo fuerte de la canción; {n} compás(es) antes contienen la anacrusa.",
+ "Loop over this clip": "Repetir este clip en bucle",
+ "Loop this section": "Repetir esta sección en bucle",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip": "Reproducir una parte una y otra vez (L). Mayús+arrastrar en la regla para elegirla, o clic derecho en una sección o un clip",
+ "The loop: L turns it on or off": "El bucle: L lo activa o desactiva"
 }

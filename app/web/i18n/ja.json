@@ -1584,5 +1584,9 @@
  "Clip copied. Ctrl+V puts it at the playhead.": "クリップをコピーしました。Ctrl+V で再生位置に置きます。",
  "Save the melody as a MIDI file, for another music app": "メロディーをMIDIファイルで保存（別の音楽アプリ用）",
  "The melody is saved as MIDI.": "メロディーをMIDIで保存しました。",
- "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "1小節目は曲の最初の強拍です。その前の{n}小節に弱起が入ります。"
+ "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "1小節目は曲の最初の強拍です。その前の{n}小節に弱起が入ります。",
+ "Loop over this clip": "このクリップをループ",
+ "Loop this section": "このセクションをループ",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip": "一部分を繰り返し再生 (L)。ルーラー上でShift+ドラッグで範囲を選ぶか、セクションやクリップを右クリック",
+ "The loop: L turns it on or off": "ループ：L でオン／オフ"
 }

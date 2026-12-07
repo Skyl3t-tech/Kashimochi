@@ -86,6 +86,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'r') $('#s-rec').click();
   else if (k === 'm') $('#s-mic').click();
   else if (k === 'k') $('#st-click').click();
+  else if (k === 'l') loopToggle();
   else if (k === 'f') $('#st-fs').click();
   else if (k === 'v') previewToggle();
   else if (k === 's') splitAt(ST.t);
@@ -118,6 +119,7 @@ function bindTimeline() {
         menu({ x: ev.clientX, y: ev.clientY }, outro ? [{ label: tr('Jump here'), icon: 'play', run: () => studioSeek(ST.meta.outro, true) }, { label: tr('No outro mark'), icon: 'close', danger: true, run: () => { snapshot(); ST.meta.outro = null; saveMeta({ outro: null }); drawStudio(); } }]
           : [{ label: tr('Jump here'), icon: 'play', run: () => studioSeek(ST.meta.sections[i].t, true) },
             { label: tr('Record this section'), icon: 'record', run: () => { ST.t = ST.meta.sections[i].t; studioRecStart({ from: ST.meta.sections[i].t, to: sectionEnd(i) }); } },
+            { label: tr('Loop this section'), icon: 'loop', run: () => setLoop(ST.meta.sections[i].t, sectionEnd(i)) },
             { label: tr('Rename'), icon: 'edit', run: async () => { const n = await askText(tr('Section name'), ST.meta.sections[i].name); if (n) { snapshot(); ST.meta.sections[i].name = n; saveMeta({ sections: ST.meta.sections }); drawStudio(); } } },
             { label: tr('Delete'), icon: 'trash', danger: true, run: () => { snapshot(); ST.meta.sections.splice(i, 1); saveMeta({ sections: ST.meta.sections }); drawStudio(); } }]);
       };
