@@ -2090,7 +2090,7 @@ async function pageSettings() {
   try { await reloadBoot(); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); } catch (e) { document.body.innerHTML = `<div class="empty">Couldn't start: ${esc(e.message)}</div>`; return; }
   connectEvents();
   const origGo = go;
-  window.go = (p, params) => { S.prevPage = S.page !== 'song' ? S.page : S.prevPage; origGo(p, params); };
+  window.go = (p, params) => { S.prevPage = !['song', 'sreview'].includes(S.page) ? S.page : S.prevPage; origGo(p, params); };  // a song's own pages don't count as where you came from
   go(S.boot.settings.section === 'karaoke' ? 'karaoke' : 'home');
   refreshBadge();
   if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
