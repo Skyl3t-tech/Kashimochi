@@ -27,7 +27,8 @@ except Exception as e:  # reported by the first command
 BLOCK = 256
 MAXF = 4096  # the most frames a callback may bring (BLOCK is asked for; some drivers send more)
 # shared memory layout (audio_engine.py reads it the same way)
-HDR = 8      # int64: 0 frames written, 1 input overflows, 2 output underflows, 3 callbacks, 4 ping state, 5 ping frames
+HDR = 8      # int64: 0 frames written, 1 input overflows, 2 output underflows, 3 callbacks, 4 ping state, 5 ping frames,
+             # 6 ping: ms of listening to the room before the click
 STATS = 4    # float64: 0 slowest callback (s), 1 total callback time (s)
 
 
@@ -179,7 +180,9 @@ class Worker:
         cfg = self.cfg
         xb, yb = np.zeros(MAXF, np.float32), np.zeros(MAXF, np.float32)
         c0, rest, inv = chans[0], chans[1:], 1.0 / len(chans)
-        ping = {"noise": 0.0, "count": 0, "at": 0}
+        ping = {"noise": 0.0, "count": 0, "at": 0, "sent": 0}
+        # the click: 12 ms of a 1 kHz tone at full level (easier for a microphone to pick up from the speakers than a tick)
+        click = np.sin(2 * np.pi * 1000 * np.arange(int(sr * 0.012)) / sr).astype(np.float32)
         perf = time.perf_counter
         first = [True]
 
@@ -216,26 +219,36 @@ class Worker:
             else:
                 outdata.fill(0)
             w = int(hdr[0])
-            # the round-trip measure (ping): 0.3 s of listening to the room, a click out, then wait for it to come in
+            # the round-trip measure (ping): listen to the room (hdr[6] ms), a click out, then wait for it to come in
             s = hdr[4]
             if s == 1:
-                ping["noise"] = max(ping["noise"], float(np.abs(x).max()))
+                listen = sr * max(300, int(hdr[6])) / 1000
+                if ping["count"] == 0:
+                    ping["noise"] = 0.0
+                if ping["count"] >= listen - sr * 0.2:  # the room's level over the last 0.2 s (the last click has died out)
+                    ping["noise"] = max(ping["noise"], float(np.abs(x).max()))
                 ping["count"] += frames
-                if ping["count"] >= sr * 0.3:
-                    outdata[:min(frames, 48), :] = 0.7
-                    ping["at"], ping["count"] = w, 0
-                    hdr[4] = 2
-            elif s == 2:
-                thr = max(0.02, ping["noise"] * 4)
+                if ping["count"] >= listen:
+                    ping["at"], ping["count"], ping["sent"] = w, 0, 0
+                    hdr[4] = s = 2
+            if s == 2:
+                if ping["sent"] < len(click):  # the click, over as many blocks as it takes
+                    k = min(frames, len(click) - ping["sent"])
+                    for c in range(outdata.shape[1]):
+                        outdata[:k, c] = click[ping["sent"]:ping["sent"] + k]
+                    ping["sent"] += k
+                thr = max(0.01, ping["noise"] * 3)
                 hit = np.flatnonzero(np.abs(x) > thr)
-                if len(hit):
+                if len(hit) and w + int(hit[0]) > ping["at"]:
                     hdr[5] = w + int(hit[0]) - ping["at"]
                     hdr[4] = 3
+                    ping["count"] = 0
                 else:
                     ping["count"] += frames
                     if ping["count"] > sr:  # nothing heard within a second
                         hdr[5] = -1
                         hdr[4] = 3
+                        ping["count"] = 0
             put(raw, x, w)
             put(wet, y, w)
             hdr[0] = w + frames

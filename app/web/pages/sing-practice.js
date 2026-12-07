@@ -280,7 +280,7 @@ async function micPop(refresh) {
     meas.disabled = true; $('#mp-mres', pop).textContent = tr('Measuring…');
     try {
       const r = await api('mic_latency', { measure: true });
-      $('#mp-mres', pop).textContent = r.ms ? tr('Measured round trip: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.");
+      $('#mp-mres', pop).textContent = r.ms ? tr('Measured round trip: {n} ms (average of {k} clicks)').replace('{n}', r.ms).replace('{k}', r.heard) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.");
     } catch (e) { $('#mp-mres', pop).textContent = e.message; }
     meas.disabled = false;
   };

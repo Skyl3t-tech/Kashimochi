@@ -1403,7 +1403,7 @@
  "Translated": "已翻譯",
  "No translation service is set up yet: the local AI, DeepL or Microsoft.": "還沒有設定翻譯服務：本機 AI、DeepL 或 Microsoft。",
  "Measure the delay": "測量延遲",
- "Measured round trip: {n} ms": "測得的往返延遲：{n} 毫秒",
  "The click wasn't heard back. Measuring needs the microphone to hear the speakers.": "沒有聽到喀噠聲。測量需要麥克風能聽到喇叭。",
- "Turn the app's microphone on first.": "請先開啟應用程式的麥克風。"
+ "Turn the app's microphone on first.": "請先開啟應用程式的麥克風。",
+ "Measured round trip: {n} ms (average of {k} clicks)": "測得的往返延遲：{n} 毫秒（{k} 次喀噠聲的平均值）"
 }

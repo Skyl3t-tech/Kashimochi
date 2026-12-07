@@ -240,21 +240,28 @@ class Engine:
                      f"lost blocks in {r['input_lost']} out {r['output_lost']}")
         return r
 
-    def measure(self):
-        """The real round trip: a click goes out, the microphone listens for it. Needs the microphone to hear the
-        speakers (or a cable from the output to the input); with headphones nothing comes back."""
+    def measure(self, clicks=3):
+        """The real round trip: half a second after asking, three clicks go out of the speakers one after the other, and
+        the microphone times each coming back; the answer is their average. Needs the microphone to hear the speakers
+        (or a cable from the output to the input); with headphones nothing comes back."""
         if not self.running:
             raise RuntimeError("the microphone isn't on")
-        self.hdr[5] = 0
-        self.hdr[4] = 1
-        t = time.monotonic()
-        while self.hdr[4] != 3 and time.monotonic() - t < 3:
-            time.sleep(0.02)
-        frames = int(self.hdr[5]) if self.hdr[4] == 3 else -1
-        self.hdr[4] = 0
-        ms = round(frames / self.sr * 1000, 1) if frames > 0 else None
-        print(f"audio: measured round trip {ms} ms" if ms else "audio: round trip not measured (the click wasn't heard)")
-        return {"ms": ms, "target_ms": TARGET_MS, **{k: v for k, v in self.latency_report().items() if k != "text"}}
+        got = []
+        for i in range(clicks):
+            self.hdr[5] = 0
+            self.hdr[6] = 500 if i == 0 else 300  # the first click half a second after the button, then every ~0.3 s
+            self.hdr[4] = 1
+            t = time.monotonic()
+            while self.hdr[4] != 3 and time.monotonic() - t < 3:
+                time.sleep(0.01)
+            frames = int(self.hdr[5]) if self.hdr[4] == 3 else -1
+            self.hdr[4] = 0
+            got.append(round(frames / self.sr * 1000, 1) if frames > 0 else None)
+        heard = [m for m in got if m]
+        ms = round(sum(heard) / len(heard), 1) if heard else None
+        print(f"audio: measured round trip {ms} ms (clicks: {got})" if ms else f"audio: round trip not measured (clicks: {got})")
+        return {"ms": ms, "clicks": got, "heard": len(heard), "target_ms": TARGET_MS,
+                **{k: v for k, v in self.latency_report().items() if k != "text"}}
 
     # ---------- takes ----------
     def record_start(self, path):
