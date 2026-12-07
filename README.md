@@ -23,10 +23,11 @@ Paste a link, and Kashimochi downloads the song, writes down its lyrics on your 
 - **Readings**: furigana or rōmaji above Japanese words, romanization above Korean, pinyin above Chinese, switched on or off per language.
 - **Stand-out words**: picked for your level from word-frequency data, with offline dictionaries (JMdict, CC-CEDICT, Kengdic, Open English WordNet, plus optional Wiktionary).
 - **Learn from any language**: meanings, translations and cards in English, French, Spanish, Japanese, Korean or Chinese (from JMdict and Wiktionary, or translated), apart from the app's language.
+- **Review the song**: after singing, what the song is about (explained by the local AI), the lines that carry it and the words that matter most, ready to hear and turn into cards.
 - **Review**: spaced repetition with FSRS, with word, listening, fill-in-the-lyric, sentence and scene cards. Cards of the same word are spaced out.
 - **Anki**: export and import `.apkg` files, and sync through AnkiConnect.
 - **Video clips**: cut clips from links or local files, with shadowing practice. When you add a link, the app checks whether it's a song or a regular video.
-- **Translations**: a local AI built in (Ollama, free and private, set up in one click), DeepL or Microsoft Translator, switchable per song.
+- **Translations**: a local AI built in (Ollama, free and private, set up in one click), DeepL or Microsoft Translator. Translate a song into several languages at once and show two under each line.
 - **App languages**: English, Français, 日本語, 한국어, 简体中文, 繁體中文, Español.
 
 ## Install
