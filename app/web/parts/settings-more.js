@@ -188,16 +188,16 @@ async function checkUpdate(manual) {
   try {
     const r = await api('check_update');
     if (r.newer && manual) updateSheet(r);
-    else if (r.newer) toast(`Kashimochi ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
+    else if (r.newer) toast(`かしもち ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
     else if (manual) { toast(r.url ? 'You have the latest version.' : 'Update checks start once the app is published.'); }
   } catch (e) { if (manual) toast(e.message, 'bad'); }
 }
 // a new version: what's in it, then download and install without leaving the app
 function updateSheet(r) {
   const mb = r.file ? Math.round(r.file.size / 1e6) : 0;
-  const how = isMac() ? 'Kashimochi closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
-    : 'Kashimochi closes, installs the new version and opens again. Your songs, decks and settings stay.';
-  const sh = sheet(`<h2>Kashimochi ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
+  const how = isMac() ? 'かしもち closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
+    : 'かしもち closes, installs the new version and opens again. Your songs, decks and settings stay.';
+  const sh = sheet(`<h2>かしもち ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
     ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
     <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:13px">${how}</div>` : `<div class="faint" style="font-size:13px">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
     <div class="actions"><button class="btn" data-close>Not now</button>${r.can_install

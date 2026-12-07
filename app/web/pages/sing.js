@@ -202,7 +202,7 @@ async function pageSing({ id, practice }) {
         <div class="prac-chip" id="s-pracind" hidden></div>
         <div class="sing-rec" id="s-recind" hidden><b>●</b> REC <span class="mono" id="s-rect">0:00</span></div>
         ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">
-          <h2>Make the karaoke version</h2><p class="muted">Kashimochi takes the singer's voice out and keeps the music. It's made once for this song.</p>
+          <h2>Make the karaoke version</h2><p class="muted">かしもち takes the singer's voice out and keeps the music. It's made once for this song.</p>
           <button class="btn primary" id="sing-make">${icon('mic', 18)} Make it</button></div></div>`}
       </div>
       <div class="vcontrols">

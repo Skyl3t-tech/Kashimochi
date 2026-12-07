@@ -65,8 +65,8 @@ const MOCHI_CHEERS = {
   ],
 };
 const MOCHI_TOUR = [
-  { text: "Hi, I'm Mochi! Let me show you around Kashimochi. It only takes a minute." },
-  { el: '#sec-sw', sec: 'study', text: 'Kashimochi has two sides: Study, to learn the words of your songs, and Karaoke, to sing them. Switch here any time.' },
+  { text: "Hi, I'm Mochi! Let me show you around かしもち. It only takes a minute." },
+  { el: '#sec-sw', sec: 'study', text: 'かしもち has two sides: Study, to learn the words of your songs, and Karaoke, to sing them. Switch here any time.' },
   { el: '[data-page=library]', sec: 'study', text: 'Your songs and videos live in the Library. Add one with its link: the lyrics are written down and timed for you.' },
   { el: '[data-page=review]', sec: 'study', text: 'Words you keep from your songs become cards. Review them here a few minutes a day.' },
   { el: '[data-page=decks]', sec: 'study', text: 'Your cards are sorted into decks, one per language. You can bring Anki decks in, or send yours to Anki.' },

@@ -176,7 +176,7 @@ def single_instance(log):
             if p.value == pid and u.IsWindowVisible(hwnd) and u.GetWindowTextLengthW(hwnd):
                 t = ctypes.create_unicode_buffer(256)
                 u.GetWindowTextW(hwnd, t, 256)
-                if t.value == "Kashimochi":
+                if t.value in ("かしもち", "Kashimochi"):
                     found.append(hwnd)
             return True
         u.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(each), 0)
@@ -238,16 +238,16 @@ def main():
 
 def couldnt_open(why):
     """The window couldn't open: say so on screen instead of quitting silently (otherwise nothing shows)."""
-    msg = f"Kashimochi couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
+    msg = f"かしもち couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
     if sys.platform == "darwin":
         import subprocess
         q = msg.replace("\\", "\\\\").replace('"', '\\"')
-        subprocess.run(["osascript", "-e", f'display alert "Kashimochi" message "{q}" as critical'], capture_output=True)
+        subprocess.run(["osascript", "-e", f'display alert "かしもち" message "{q}" as critical'], capture_output=True)
     elif sys.platform == "win32":
         import ctypes
         if "webview2" in why.lower() or "edgechromium" in why.lower():
-            msg += "\n\nWindows' WebView2 Runtime seems missing: install it from Microsoft (go.microsoft.com/fwlink/p/?LinkId=2124703), then open Kashimochi again."
-        ctypes.windll.user32.MessageBoxW(None, msg, "Kashimochi", 0x10)
+            msg += "\n\nWindows' WebView2 Runtime seems missing: install it from Microsoft (go.microsoft.com/fwlink/p/?LinkId=2124703), then open かしもち again."
+        ctypes.windll.user32.MessageBoxW(None, msg, "かしもち", 0x10)
     else:
         print(msg)
 
@@ -267,7 +267,7 @@ def run(log):
     srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit,
                                                  "pick_file": win.pick_file})
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
-    win.main = webview.create_window("Kashimochi", url, width=1360, height=880, min_size=(980, 640),
+    win.main = webview.create_window("かしもち", url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
     loaded = threading.Event()
 

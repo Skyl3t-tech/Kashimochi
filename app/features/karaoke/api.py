@@ -88,7 +88,7 @@ class KaraokeApi:
             print("separation stopped responding:", sid, "\n".join(tail[-5:]))
             for f in (voice, music, sing):
                 fs.delete(f)
-            raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart Kashimochi")
+            raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart かしもち")
         if code != 0 or not voice.exists():
             print("separation failed:", "\n".join(tail[-5:]))
             for f in (voice, music, sing):

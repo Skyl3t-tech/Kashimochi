@@ -423,7 +423,7 @@ async function drawLlm() {
   if (!r.running) {
     if (r.can_builtin) {
       $('#llm-state').textContent = r.builtin ? tr("The local AI is installed but didn't start.") + (r.error ? ' ' + r.error : '')
-        : tr('Not set up yet. One button: Kashimochi downloads the local AI (Ollama{size}) and the translation model into its own folder. Nothing else to install.').replace('{size}', size);
+        : tr('Not set up yet. One button: かしもち downloads the local AI (Ollama{size}) and the translation model into its own folder. Nothing else to install.').replace('{size}', size);
       box.innerHTML = `<button class="btn primary" id="llm-install">${icon('download', 18)} ${tr(r.builtin ? 'Try again' : 'Set up the local AI')}</button>`;
       $('#llm-install').onclick = async () => { await call('llm_install'); if ($('#llm-step')) $('#llm-step').textContent = tr('Starting…'); drawLlm(); };
     } else {
@@ -440,7 +440,7 @@ async function drawLlm() {
     (r.builtin ? `<button class="btn small" id="llm-rm" title="${tr('Removes the built-in local AI and its models')}">${icon('trash', 16)}</button>` : '');
   if ($('#llm-pull')) $('#llm-pull').onclick = async () => { await call(r.builtin ? 'llm_install' : 'llm_pull'); if ($('#llm-pull')) $('#llm-pull').disabled = true; if ($('#llm-step')) $('#llm-step').textContent = tr('Starting…'); };
   if ($('#llm-rm')) $('#llm-rm').onclick = async () => {
-    if (!(await confirmSheet(tr('Remove the local AI?'), tr('Its engine and models are deleted from Kashimochi\'s folder. Translations with the local AI stop until you set it up again.'), tr('Remove'), true))) return;
+    if (!(await confirmSheet(tr('Remove the local AI?'), tr('Its engine and models are deleted from かしもち\'s folder. Translations with the local AI stop until you set it up again.'), tr('Remove'), true))) return;
     await call('llm_remove'); toast(tr('The local AI is removed.')); drawLlm();
   };
 }
