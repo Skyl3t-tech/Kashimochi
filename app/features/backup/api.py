@@ -8,6 +8,7 @@ import traceback
 from pathlib import Path
 
 import video as vid
+from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, CLIPS, COVERS, DATA, RESTORE, TAKES_DIR
 from version import VERSION
@@ -47,10 +48,10 @@ class BackupApi:
                 self.events.emit("backup", done=True, path=str(out))
             except Exception as e:
                 traceback.print_exc()
-                out.unlink(missing_ok=True)
+                fs.delete(out)
                 self.events.emit("backup", error=f"Couldn't make the backup: {e}")
             finally:
-                shutil.rmtree(tmp, ignore_errors=True)
+                fs.delete(tmp)
         threading.Thread(target=work, daemon=True).start()
         return {"path": str(out)}
 
@@ -67,7 +68,7 @@ class BackupApi:
                 if "library.db" not in names or "manifest.json" not in names:
                     raise UserError("This isn't a Kashimochi backup.")
                 man = json.loads(z.read("manifest.json"))
-                shutil.rmtree(RESTORE, ignore_errors=True)
+                fs.delete(RESTORE)
                 RESTORE.mkdir(parents=True)
                 for n in names:
                     p = (RESTORE / n).resolve()
@@ -81,9 +82,9 @@ class BackupApi:
         except zipfile.BadZipFile:
             raise UserError("This isn't a Kashimochi backup.")
         finally:
-            f.unlink(missing_ok=True)
+            fs.delete(f)
         return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version")}
 
     def cancel_restore(self):
-        shutil.rmtree(RESTORE, ignore_errors=True)
+        fs.delete(RESTORE)
         return True

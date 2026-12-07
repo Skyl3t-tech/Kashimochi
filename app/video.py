@@ -7,6 +7,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from infra import fs
 from media import MediaError, friendly, run
 from paths import DATA, NO_WINDOW, env, tool
 
@@ -217,7 +218,7 @@ def cut_link(url, a, b, dest, height=720, progress=None, on_start=None):
     if p.suffix.lower() != ".mp4" or not _is_h264(p):
         fixed = Path(dest).with_name(Path(dest).stem + "-h264.mp4")
         _ffmpeg_cut(p, 0, None, fixed, height, progress, on_start)
-        p.unlink(missing_ok=True)
+        fs.delete(p)
         fixed.replace(dest)
         return str(dest)
     if str(p) != str(dest):

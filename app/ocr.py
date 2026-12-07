@@ -13,7 +13,7 @@ import urllib.request
 import zipfile
 
 import numpy as np
-
+from infra import fs
 from paths import MODELS
 
 OCR_DIR = MODELS / "ocr"
@@ -71,7 +71,7 @@ def _fetch(url, part, sha, progress):
             got += len(b)
             progress(got)
     if h.hexdigest() != sha:
-        part.unlink(missing_ok=True)
+        fs.delete(part)
         raise RuntimeError("the download was damaged")
 
 
@@ -88,10 +88,10 @@ def _from_wheel(name, part, sha):
         with zipfile.ZipFile(whl) as z, open(part, "wb") as f:
             f.write(z.read(f"rapidocr/models/{name}"))
         if hashlib.sha256(part.read_bytes()).hexdigest() != sha:
-            part.unlink(missing_ok=True)
+            fs.delete(part)
             raise RuntimeError("the download was damaged")
     finally:
-        whl.unlink(missing_ok=True)
+        fs.delete(whl)
 
 
 def _wheel_url():

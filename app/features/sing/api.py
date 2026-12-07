@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import media
+from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
@@ -73,12 +74,12 @@ class SingApi:
         if not r or not got:
             return None
         if not save or got["duration"] < 1.5:
-            Path(got["path"]).unlink(missing_ok=True)
+            fs.delete(Path(got["path"]))
             return None
         try:
             return self.save_take(r["id"], start=r["start"], offset=r["offset"], duration=got["duration"], src_path=got["path"])
         finally:
-            Path(got["path"]).unlink(missing_ok=True)
+            fs.delete(Path(got["path"]))
 
     def save_take(self, id, token=None, start=0.0, offset=0.0, duration=0.0, src_path=None):
         """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
@@ -106,7 +107,7 @@ class SingApi:
                 shutil.copyfile(src, voice)
         else:
             shutil.copyfile(src, voice)
-        src.unlink(missing_ok=True)
+        fs.delete(src)
         start, offset = max(0.0, float(start or 0)), max(0.0, min(1.0, float(offset or 0)))
         graph = (f"[0:a]aformat=channel_layouts=stereo,volume=0.85[m];[1:a]atrim=start={offset:.3f},asetpts=PTS-STARTPTS,"
                  "aformat=channel_layouts=mono,aformat=channel_layouts=stereo,volume=1.6[v];"
@@ -171,7 +172,7 @@ class SingApi:
         if not re.fullmatch(r"[\w.\-]+", name or "") or name.endswith(".studio"):
             raise UserError("Not a take.")
         for f in TAKES_DIR.glob(f"{name}.*"):
-            f.unlink(missing_ok=True)
+            fs.delete(f)
         return True
 
     def pitch(self, id):
@@ -231,7 +232,7 @@ class SingApi:
         """The melody fixed by hand ([[start, end, midi]]), or None to go back to the detected one."""
         f = KARAOKE_DIR / f"{id}.notes.json"
         if notes is None:
-            f.unlink(missing_ok=True)
+            fs.delete(f)
             return self.notes_of(id)
         clean = sorted([[round(max(0.0, float(a)), 3), round(max(float(a) + 0.03, float(b)), 3), int(round(float(m)))]
                         for a, b, m in notes if 20 <= float(m) <= 108], key=lambda n: n[0])

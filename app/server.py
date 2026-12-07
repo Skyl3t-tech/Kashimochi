@@ -11,7 +11,6 @@ import os
 import queue
 import re
 import secrets
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +26,7 @@ import features
 import lang as languages
 import ollama_engine as oe
 import video as vid
+from infra import fs, ops
 from infra.errors import UserError
 from infra.events import Events
 from paths import (AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, KARAOKE_DIR, NO_WINDOW, RESTORE, ROOT,
@@ -73,6 +73,11 @@ class Api(*features.MIXINS):
         self.key_q, self.key_worker, self.key_want, self.key_lock = {}, {}, {}, threading.Lock()  # karaoke keys being made
         self.closing = False
         self._meaning_busy = set()  # songs whose meaning the local AI is working out
+        # operations a stop interrupted (infra/ops.py) are finished before the queues start again
+        ops.register("library.delete_song", self._delete_song_op)
+        ops.register("library.reset_song", self._reset_song_op)
+        ops.register("decks.delete", self.delete_deck)
+        ops.resume()
         if not self.settings.get("sync_reset"):  # 1.7.1: the karaoke sync is never set automatically anymore
             self.store.x("UPDATE songs SET sync = 0 WHERE sync IS NOT NULL AND sync != 0")
             self.settings.update({"sync_reset": True})
@@ -138,7 +143,7 @@ class Api(*features.MIXINS):
                 self.settings.update({k: v for k, v in got.items() if k in ("ui_lang", "model") and v})
             except Exception:
                 traceback.print_exc()
-            f.unlink(missing_ok=True)
+            fs.delete(f)
         if sys.platform == "darwin" and not self.settings.get("setup_done") and not self.settings.get("ui_lang_set"):
             self.settings.update({"ui_lang": mac_ui_lang(), "ui_lang_set": True})  # there's no installer to ask on a Mac
         def fill_parts():  # cards already in the new format: note contractions (날 = 나 + 를, 忘れちゃう = 忘れてしまう) once
@@ -353,13 +358,13 @@ def apply_restore():
     aside.mkdir(parents=True, exist_ok=True)
     for name in ("library.db", "library.db-wal", "library.db-shm", "settings.json"):
         if (DATA / name).exists():
-            shutil.move(str(DATA / name), str(aside / name))
+            fs.move(DATA / name, aside / name)
     for src in RESTORE.rglob("*"):
         if src.is_file() and src.name != "manifest.json":
             dst = DATA / src.relative_to(RESTORE)
             dst.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(src, dst)
-    shutil.rmtree(RESTORE, ignore_errors=True)
+            fs.move(src, dst)
+    fs.delete(RESTORE)
     print("restored a backup; the previous library is in", aside)
 
 
@@ -420,6 +425,9 @@ foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFo
 
 
 def start(port=0, hooks=None, token=None):
+    DATA.mkdir(parents=True, exist_ok=True)
+    fs.init(DATA)  # deletes what couldn't be deleted last time (files still in use)
+    ops.init(DATA)
     try:
         apply_restore()
     except Exception:

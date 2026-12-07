@@ -12,6 +12,7 @@ import lang as languages
 import media
 import video as vid
 from core.fmt import fmt_clock
+from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, COVERS
 
@@ -65,7 +66,7 @@ class VideoApi:
             finally:
                 stopped = self.vdl.pop(id, {}).get("stopped")
             if stopped:
-                (vid.VIDEOS / f"{id}.mp4").unlink(missing_ok=True)
+                fs.delete(vid.VIDEOS / f"{id}.mp4")
                 self.events.emit("vdl", id=id, stopped=True)
                 return
             if name:
@@ -266,7 +267,7 @@ class VideoApi:
             traceback.print_exc()
             return []
         finally:
-            tmp.unlink(missing_ok=True)
+            fs.delete(tmp)
         return []
 
     def _job_clip(self, cid, opts):

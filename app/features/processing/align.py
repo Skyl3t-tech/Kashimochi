@@ -9,6 +9,7 @@ import urllib.request
 import lang as languages
 import media
 from core.timing import KEEP
+from infra import fs
 from paths import KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR
 
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
@@ -81,7 +82,7 @@ class AlignApi:
                             self.events.emit("align", progress=done / total, step=f"Getting the lyric timing model: {done / 1e6:.0f} of {total / 1e6:.0f} MB")
                 part.replace(dest)
             except Exception as e:
-                part.unlink(missing_ok=True)
+                fs.delete(part)
                 print("lyric timing model:", e)
                 return None
         self.events.emit("align", done=True, step="The lyric timing model is ready.")

@@ -10,7 +10,6 @@ import traceback
 import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import bases
 import lang as languages
@@ -18,6 +17,7 @@ import media
 import scoring
 import video as vid
 from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables
+from infra import fs, ops
 from infra.errors import UserError
 from paths import AUDIO, COVERS, KARAOKE_DIR, VOCALS_DIR
 
@@ -200,38 +200,6 @@ class LibraryApi:
         self.events.emit("songs")
         return True
 
-    @staticmethod
-    def _remove_files(paths):
-        """Deletes a song's files. A file still open (Windows: the video the window was playing) is tried again for a
-        few seconds, then left in a background retry, so the rest of the work never stops half-way."""
-        left = []
-        for f in paths:
-            try:
-                Path(f).unlink(missing_ok=True)
-            except OSError:
-                try:
-                    left.append((Path(f), Path(f).stat().st_mtime))
-                except OSError:
-                    pass
-
-        def later():
-            for _ in range(40):
-                time.sleep(0.5)
-                for f, mt in list(left):
-                    try:
-                        if not f.exists() or f.stat().st_mtime != mt:  # gone, or already made again: leave it
-                            left.remove((f, mt))
-                            continue
-                        f.unlink()
-                        left.remove((f, mt))
-                    except OSError:
-                        pass
-                if not left:
-                    return
-            print("couldn't delete (still in use):", ", ".join(str(f) for f, _ in left))
-        if left:
-            threading.Thread(target=later, daemon=True).start()
-
     def _song_files(self, id, s):
         files = [VOCALS_DIR / f"{id}.flac"] + (list(KARAOKE_DIR.glob(f"{id}.*")) if KARAOKE_DIR.exists() else [])
         if s.get("audio"):
@@ -244,10 +212,16 @@ class LibraryApi:
         s = self.store.song(id)
         if not s:
             return True
-        self._remove_files(self._song_files(id, s) + ([COVERS / s["thumb"]] if s.get("thumb") else []))
+        files = self._song_files(id, s) + ([COVERS / s["thumb"]] if s.get("thumb") else [])
+        ops.run("library.delete_song", id=id, files=[str(f) for f in files])
+        return True
+
+    def _delete_song_op(self, id, files):
+        """Journalled (infra/ops.py): safe to run again after a stop midway. Files still open (Windows: the video the
+        window was playing) are retried in the background, then at the next start."""
+        fs.delete_soon(files)
         self.store.delete_song(id)
         self.events.emit("songs")
-        return True
 
     def _repair_missing(self):
         """A song whose sound file is gone (e.g. a start-over cut short in an older version) is started over."""
@@ -269,7 +243,15 @@ class LibraryApi:
             raise UserError("Wait until it's done, then start over.")
         if (s.get("kind") or "song") != "song" or not s.get("url"):
             raise UserError("Only songs added from a link can start over.")
-        self._remove_files(self._song_files(id, s))
+        ops.run("library.reset_song", id=id, files=[str(f) for f in self._song_files(id, s)])
+        return True
+
+    def _reset_song_op(self, id, files):
+        """Journalled: the files go, the text is cleared and the song is queued again, also after a stop midway."""
+        fs.delete_soon(files)
+        s = self.store.song(id)
+        if not s or s.get("status") == "queued":  # deleted since, or already queued again (the start-up queues it)
+            return True
         self.store.clear_song_text(id)
         self.store.save_song(id, status="queued", step="Waiting to download...", error="", audio=None, video=None, lyrics_source=None,
                              sync=0, kara_key=0, view=None, position=0, auto_kara=0)

@@ -10,6 +10,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from infra import fs
+
 FIELDS = ["Word", "Reading", "Meaning", "PartOfSpeech", "Example", "ExampleReading", "Cloze", "Audio", "Song",
           "LyricardsId", "CardRecognition", "CardProduction", "CardListening", "CardCloze", "Image", "Translation",
           "CardSentence", "CardScene"]
@@ -94,7 +96,7 @@ def export_apkg(deck_name, deck_id, notes, path, media_dir, kinds_of, frames_dir
         pkg.write_to_file(str(raw))
         try:
             _with_progress(raw, path, progress)
-            raw.unlink(missing_ok=True)
+            fs.delete(raw)
             return len(notes)
         except Exception as e:
             print("export with progress failed, plain deck instead:", e)
@@ -144,7 +146,7 @@ def _with_progress(src, out, progress):
     finally:
         if col:
             col.close()
-        shutil.rmtree(tmp, ignore_errors=True)
+        fs.delete(tmp)
 
 
 # ---------- .apkg import ----------
@@ -229,7 +231,7 @@ def _read_apkg_engine(path, media_out):
     finally:
         if col:
             col.close()
-        shutil.rmtree(tmp, ignore_errors=True)
+        fs.delete(tmp)
 
 
 def read_apkg(path, media_out=None):
@@ -292,7 +294,7 @@ def _read_apkg_by_hand(path, media_out=None):
                              "'Support older Anki versions' ticked.")
         return {"models": models, "notes": notes, "media": saved}
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        fs.delete(tmp)
 
 
 def strip_html(s):

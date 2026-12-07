@@ -8,6 +8,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from infra import fs
+
 WIKTIONARY = "https://pub-c3d38cca4dc2403b88934c56748f5144.r2.dev/releases/latest/kty-{code}-en.zip"
 SKIP_DATA = re.compile(r"example|extra|backlink|preamble|attribution|forms|info|etymology|tag|summary", re.I)
 
@@ -78,7 +80,7 @@ def build(zip_path, out_db, report=None):
     out_db = Path(out_db)
     tmp = out_db.with_suffix(".building")
     if tmp.exists():
-        tmp.unlink()
+        fs.delete(tmp)
     db = sqlite3.connect(tmp)
     db.executescript("CREATE TABLE entries(id INTEGER PRIMARY KEY, head TEXT, reading TEXT, pos TEXT, glosses TEXT, rank INTEGER);"
                      "CREATE TABLE forms(form TEXT, id INTEGER); CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);")
@@ -117,7 +119,7 @@ def build(zip_path, out_db, report=None):
     db.commit()
     db.close()
     if n == 0:
-        tmp.unlink()
+        fs.delete(tmp)
         raise ValueError("No dictionary entries were found in this file.")
     tmp.replace(out_db)
     return n
