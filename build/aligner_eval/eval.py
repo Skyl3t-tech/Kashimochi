@@ -40,7 +40,19 @@ def log(*a):
     print(*a, flush=True)
 
 
+def real_path(path):
+    """Jamendo's mp3 folder holds little text files with the path of the real file (links saved as text)."""
+    path = Path(path)
+    for _ in range(3):
+        if path.stat().st_size > 1000:
+            return path
+        target = path.read_text(encoding="utf-8", errors="replace").strip()
+        path = (path.parent / target).resolve()
+    return path
+
+
 def load16(path):
+    path = real_path(path)
     p = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
                        capture_output=True)
     if p.returncode or not p.stdout:
@@ -91,7 +103,14 @@ def qwen_words(wave, words, lang, offset):
         from qwen_asr import Qwen3ForcedAligner
         QWEN = Qwen3ForcedAligner.from_pretrained("Qwen/Qwen3-ForcedAligner-0.6B", dtype=torch.float32, device_map="cpu")
     res = QWEN.align(audio=(wave.astype(np.float32), SR), text=" ".join(words), language=QLANG[lang])
+    if not getattr(qwen_words, "shown", False):
+        qwen_words.shown = True
+        log("qwen result:", type(res), repr(res)[:600])
     segs = res[0] if res and isinstance(res[0], (list, tuple)) else res
+    if hasattr(segs, "items") and not isinstance(segs, dict):
+        segs = segs.items
+    if segs and not hasattr(segs[0], "start_time") and hasattr(segs[0], "__iter__"):
+        segs = [x for part in segs for x in part]
     # its units are words (or characters for some languages): matched back to our words in order
     starts, k = [None] * len(words), 0
     flat = "".join(words)
