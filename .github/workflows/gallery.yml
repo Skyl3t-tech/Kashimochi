@@ -1,0 +1,24 @@
+# Component gallery screenshots (App Framework phase B): app/web/gallery.html in every flavour, light and dark,
+# kept as the run's "gallery" artifact. Runs when the interface's look changes, and by hand.
+name: Gallery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [app/web/app.css, app/web/tokens/**, app/web/gallery.*, app/web/icons.js, build/gallery_shots.py, .github/workflows/gallery.yml]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Playwright
+        run: pip install --quiet playwright && python -m playwright install --with-deps chromium > /dev/null
+      - name: Screenshots
+        run: python build/gallery_shots.py gallery-shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gallery
+          path: gallery-shots/

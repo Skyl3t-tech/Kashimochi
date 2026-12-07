@@ -3,45 +3,8 @@
 @font-face { font-family: "M PLUS Rounded 1c"; src: url(fonts/mplus-rounded-500.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
 @font-face { font-family: "M PLUS Rounded 1c"; src: url(fonts/mplus-rounded-700.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "M PLUS Rounded 1c"; src: url(fonts/mplus-rounded-800.woff2) format("woff2"); font-weight: 800 900; font-display: swap; }
-:root {
-  /* sakura (the default flavour) */
-  --accent: #e2587a; --accent-2: #ffe3ea; --on-accent: #fff; --accent-ink: var(--accent);
-  --bg: #fff5f7; --surface: #ffffff; --surface-2: #fff0f3; --surface-3: #fbe2e8;
-  --text: #3b2a2e; --text-2: #7a6066; --text-3: #a8909a; --line: #f5dbe2;
-  --good: #2aa56c; --good-2: #e0f5ea; --warn: #e3920e; --warn-2: #fdf0d9; --bad: #e0485a; --bad-2: #fde4e7;
-  --round: 1.2;
-  --radius: calc(24px * var(--round)); --radius-m: calc(17px * var(--round)); --radius-s: calc(11px * var(--round));
-  --tint: color-mix(in srgb, var(--accent) 22%, transparent);
-  --shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 2px 4px rgba(90, 50, 40, .04), 0 10px 28px -14px var(--tint);
-  --font: "M PLUS Rounded 1c", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "M PLUS Rounded 1c", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --ko: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  --ja: "M PLUS Rounded 1c", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --zh: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
-  --scale: 1;
-}
-:root[data-palette="matcha"] { --accent: #4e9a58; --accent-2: #e2f2df; --bg: #f4f9f0; --surface-2: #eef6e9; --surface-3: #e0edd9;
-  --text: #26332a; --text-2: #5e6f62; --text-3: #93a296; --line: #dbe9d3; }
-:root[data-palette="yuzu"] { --accent: #e0a100; --on-accent: #3a2a00; --accent-ink: #966800; --accent-2: #fff0bd; --bg: #fffbea; --surface-2: #fff6d5;
-  --surface-3: #faecbb; --text: #3a321c; --text-2: #74684a; --text-3: #a89c7c; --line: #f2e4b2; }
-:root[data-palette="ube"] { --accent: #8a63d2; --accent-2: #eee5ff; --bg: #f8f4ff; --surface-2: #f3ecff; --surface-3: #e8ddfb;
-  --text: #2e2639; --text-2: #685d78; --text-3: #9d92ad; --line: #e3d8f5; }
-:root[data-palette="sora"] { --accent: #3a8ce0; --accent-2: #e0efff; --bg: #f2f8ff; --surface-2: #eaf4ff; --surface-3: #dbeafb;
-  --text: #1f2a36; --text-2: #586a7c; --text-3: #8ea0b2; --line: #d5e5f5; }
-:root[data-palette="kinako"] { --accent: #b3773b; --accent-ink: #94602d; --accent-2: #f6e7d5; --bg: #fbf6ef; --surface-2: #f6eee2; --surface-3: #ede1cf;
-  --text: #3a2e24; --text-2: #75665a; --text-3: #a7998c; --line: #e7dbc9; }
-/* kurogoma: dark, the flavour's colour kept a little brighter */
-:root[data-theme="dark"] { --accent-ink: var(--accent); --bg: #161416; --surface: #221f22; --surface-2: #2a262a; --surface-3: #342f34; --line: #3b353b;
-  --text: #f4eef0; --text-2: #b9aeb3; --text-3: #867a80; --good-2: #12301f; --warn-2: #33260d; --bad-2: #3a1519;
-  --accent: #ff7d99; --accent-2: color-mix(in srgb, var(--accent) 20%, var(--surface));
-  --shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 10px 28px -16px rgba(0, 0, 0, .6); }
-:root[data-theme="dark"][data-palette="matcha"] { --accent: #6cc27a; }
-:root[data-theme="dark"][data-palette="yuzu"] { --accent: #f5c033; }
-:root[data-theme="dark"][data-palette="ube"] { --accent: #ac8cf2; }
-:root[data-theme="dark"][data-palette="sora"] { --accent: #64a9f5; }
-:root[data-theme="dark"][data-palette="kinako"] { --accent: #d59a5c; }
-:root[data-custom] { --accent-ink: color-mix(in srgb, var(--custom) 82%, black); --accent: var(--custom); --accent-2: color-mix(in srgb, var(--custom) 16%, white); }
-:root[data-theme="dark"][data-custom] { --accent-2: color-mix(in srgb, var(--custom) 22%, var(--surface)); }
+/* The colours, shapes and fonts (--accent, --surface, --radius…) for each flavour, light and dark: tokens/tokens.css,
+   generated from tokens/tokens.json by build/tokens.py. */
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-weight: 500;
@@ -328,10 +291,10 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 /* ---------- toasts ---------- */
 #toasts { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px;
   z-index: 100; align-items: center; pointer-events: none; }
-.toast { background: color-mix(in srgb, var(--text) 92%, var(--accent)); color: #fff; padding: 13px 22px; border-radius: 999px; box-shadow: 0 8px 30px rgba(0,0,0,.25);
+.toast { background: color-mix(in srgb, var(--text) 92%, var(--accent)); color: var(--surface); padding: 13px 22px; border-radius: 999px; box-shadow: 0 8px 30px rgba(0,0,0,.25);
   display: flex; align-items: center; gap: 14px; pointer-events: auto; animation: pop .18s ease; max-width: 640px; }
-.toast.bad { background: #b73636; }
-.toast button { border: 0; background: none; color: color-mix(in srgb, var(--accent) 45%, white); font-weight: 700; cursor: pointer; padding: 0; }
+.toast.bad { background: #b73636; color: var(--on-status); }
+.toast button { border: 0; background: none; color: color-mix(in srgb, var(--accent) 60%, var(--surface)); font-weight: 700; cursor: pointer; padding: 0; }
 
 .tabs { display: flex; gap: 6px; margin: 14px 0 16px; }
 .hint { background: var(--surface-2); border-radius: var(--radius-m); padding: 14px 18px; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }

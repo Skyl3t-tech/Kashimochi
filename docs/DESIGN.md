@@ -1,0 +1,81 @@
+# Design
+
+How KM's interface is built, for designers and developers. It follows the App Framework's UI/UX skeleton
+(framework/app-framework.md §2, framework/ui-ux.md); this page says where KM stands against it.
+
+## Look
+
+Soft, round and bright, like mochi. Six flavours (Sakura, the default, Matcha, Yuzu, Ube, Sora, Kinako), each light
+or dark (Kurogoma, black sesame), plus a custom accent colour, roundness and text size, all in Settings › Look.
+
+## Design tokens
+
+- **Source:** `app/web/tokens/tokens.json`. Edit only this file, then run `python build/tokens.py`.
+- **Generated:** `app/web/tokens/tokens.css` (the CSS variables, loaded before `app.css`) and
+  `app/web/tokens/palettes.js` (the flavours for the Settings swatches). The checks fail when they're out of date.
+- **Primitives:** named colours by family and lightness (`sakura-62`, `kurogoma-8`, `status-41`, `white-100`).
+- **Semantic names** (what components use): `accent`, `accent-2` (tint), `accent-ink` (accent text on light),
+  `on-accent`, `on-status`, `bg`, `surface`, `surface-2`, `surface-3`, `text`, `text-2`, `text-3`, `line`, `good`/`good-2`,
+  `warn`/`warn-2`, `bad`/`bad-2`; shapes `round`, `radius`, `radius-m`, `radius-s`, `shadow`; fonts `font`,
+  `font-display`, `ko`, `ja`, `zh`; `scale` (text size).
+- **Themes:** `light` holds the default values (Sakura); each flavour overrides some of them; `dark` and each flavour's
+  dark accent; `custom` for a chosen accent colour. Applied with `data-palette`, `data-theme` and `data-custom` on
+  `<html>` (`applyTheme()` in app.js).
+- **Rule:** no raw colours in `app.css` or the scripts. 169 remain in `app.css` and 43 in the scripts (counted by
+  `build/checks/ratchet.py`, which only lets the counts go down); each one moved to a semantic token lowers them.
+
+## Component gallery
+
+`app/web/gallery.html`: every shared piece in its states, with the flavour, light/dark and roundness switchable.
+Open it at `/gallery.html` while KM runs, or straight from the file. `.github/workflows/gallery.yml` screenshots it in
+all 12 flavour × light/dark combinations when the look changes (artifact "gallery").
+
+Shared pieces (CSS classes in `app.css`):
+
+| Kind | Classes |
+|---|---|
+| Actions | `.btn` (`primary`, `tonal`, `danger`, `small`, `big`, disabled), `.icon-btn` (`on`, disabled), `.chip` (`on`), `.seg` |
+| Inputs | `.input` (text, select, textarea), `.field` with label, `.switch`, `.check` (`on`), range slider |
+| Layout | `.page`, `.hero`, `.card`, `.section-title`, `.list`/`.list-row`, `.word-row`, `.setting`, `.row`, `.stack` |
+| Feedback | `.tag` (`accent`, `good`, `warn`, `bad`), `.progress` (`indet`), `.spin`, `.busy-note` (floating), `.toast` (`bad`), `.empty`, `.status-bar`, `.proc-row` |
+| Overlays | `.scrim` + `.sheet` (`wide`), `.menu` |
+
+Not yet as the framework asks: components are CSS classes with markup repeated in each page, not functions in one
+place; hover, focus and pressed states aren't shown in the gallery (only on interaction); `.input` disabled has no
+distinct look.
+
+## Shell
+
+KM's shell differs from the framework's: a left navigation with two sections (Study, Karaoke) switched at the top of it,
+the page in the middle, side panels inside some pages, and the player at the bottom (a mini player on other pages).
+There's no top bar; search lives in the Library. The window has a minimum size (980 × 640) and **no narrow
+layout** yet: the phone layout is groundwork for 2.0.
+
+Pages open with `go(page, params)`; there are no routes in the address yet (`#/library`), so a page can't be linked
+to or opened directly in tests.
+
+## Pages against the screen templates
+
+A first pass, read from the code: "yes" where the page has that state, "?" where it needs checking on screen. Common to
+all: a page draws once its data has arrived (the previous page stays until then), and API errors show as toasts.
+
+| Page (`go(…)`) | Template | Empty | Error | Loading | Notes |
+|---|---|---|---|---|---|
+| `home` | List | yes | toast | – | Working on, Continue |
+| `library` | List | yes | toast | – | Processing panel, filters, tags |
+| `song` (audio) / video page | Detail + Workspace | yes | yes (status bar) | yes (status bar) | the largest page |
+| `sreview` | Detail | yes | toast | yes (AI line) | Review the song / video |
+| `review` | Workspace | ? | toast | – | card review |
+| `decks`, `deck` | List, Detail | yes | toast | ? | |
+| `stats` | Detail | yes | ? | – | Progress |
+| `settings` | Settings | – | toast | step lines | hand-written, not generated from a schema |
+| `clipper` | Workspace | yes | toast | ? | video clips |
+| `karaoke` | List | yes | toast | yes | Karaoke home |
+| `sing` | Workspace | ? | toast | ? | the karaoke player |
+| `studio` | Workspace | ? | toast | ? | |
+| `kqueue`, `kplaylists`, `kplaylist` | List | yes | toast/? | – | queue and playlists |
+| `ktakes`, `kstudio`, `kpractice` | List | yes | toast | – | takes, studio home, practice home |
+| setup tour | Setup | – | – | – | to become Mochi's first-run guide (1.9) |
+
+To do as pages move into modules (phase C): give each page its four states explicitly, a route, and the shared
+components.

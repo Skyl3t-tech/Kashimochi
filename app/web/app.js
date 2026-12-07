@@ -247,10 +247,7 @@ function bindChips(root, sel, cb) {
 }
 
 // ---------------------------------------------------------------- theme
-// mochi flavours: [name, label, light colour, dark colour, colour of the mochi in the swatch]
-const PALETTES = [['sakura', 'Sakura', '#e2587a', '#ff7d99', '#ffd3de'], ['matcha', 'Matcha', '#4e9a58', '#6cc27a', '#cfe8c6'],
-  ['yuzu', 'Yuzu', '#e0a100', '#f5c033', '#ffe9a3'], ['ube', 'Ube', '#8a63d2', '#ac8cf2', '#e2d3fb'],
-  ['sora', 'Sora', '#3a8ce0', '#64a9f5', '#cfe4fb'], ['kinako', 'Kinako', '#b3773b', '#d59a5c', '#ecd9bf']];
+// mochi flavours (PALETTES): tokens/palettes.js, generated from tokens/tokens.json
 function applyTheme() {
   const st = S.boot.settings;
   const dark = st.theme === 'dark' || (st.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -2864,7 +2861,7 @@ function srMeaning() {
   box.innerHTML = `<div class="row"><h2>${tr('What it\'s about')}</h2><span class="spacer"></span>
       ${m && d.ai && !d.meaning_busy ? `<button class="btn small" id="sr-again">${icon('sparkle', 15)} ${tr('Explain again')}</button>` : ''}</div>
     ${m ? `<p class="sr-summary notr">${esc(m.summary)}</p><div class="faint" style="font-size:12.5px">${tr('Explained by the local AI: it can be wrong.')}</div>` :
-      d.meaning_busy ? `<div class="busy-note"><span class="spin"></span>${tr(S.song.song.kind === 'video' ? 'The local AI is reading the video… The key lines and words are below already.' : 'The local AI is reading the song… The key lines and words are below already.')}</div>` :
+      d.meaning_busy ? `<div class="row muted" style="gap:10px;margin-top:8px"><span class="spin"></span>${tr(S.song.song.kind === 'video' ? 'The local AI is reading the video… The key lines and words are below already.' : 'The local AI is reading the song… The key lines and words are below already.')}</div>` :
       d.ai ? `<p class="muted">${tr(S.song.song.kind === 'video' ? 'The local AI can explain what the video is about and why its key lines matter.' : 'The local AI can explain what the song means and why its key lines matter.')}</p><button class="btn tonal" id="sr-go">${icon('sparkle', 18)} ${tr('Explain the meaning')}</button>` :
       `<p class="muted">${tr(S.song.song.kind === 'video' ? 'Set up the local AI to get the video explained. The key lines and words below are found without it.' : 'Set up the local AI to get the song\'s meaning explained. The key lines and words below are found without it.')}</p><button class="btn" id="sr-set">${icon('settings', 18)} ${tr('Settings › Translations')}</button>`}`;
   hydrate(box);

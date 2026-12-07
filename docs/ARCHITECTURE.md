@@ -1,6 +1,6 @@
 # Architecture
 
-How Kashimochi is put together today, and where it's heading. It follows the App Framework that all of V's apps share. Phase A, this document and the guard rails, is done. The later phases are listed at the end.
+How Kashimochi is put together today, and where it's heading. It follows the App Framework that all of V's apps share. Phases A (this document and the guard rails) and B (design tokens, gallery, design notes in docs/DESIGN.md) are done. The later phases are listed at the end.
 
 ## Overview
 
@@ -42,7 +42,7 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Pitch, melody | `app/pitch.py` | |
 | OCR of burnt-in lyrics | `app/ocr.py` | |
 | Microphone | `app/audio_engine.py` | PortAudio via sounddevice, ~5 ms blocks |
-| Interface | `app/web/app.js` (2,933), `sing.js` (1,417), `studio.js` (1,533), `video.js` (843), `app.css` (1,044) | pages via `go(page, params)` |
+| Interface | `app/web/app.js` (2,930), `sing.js` (1,417), `studio.js` (1,533), `video.js` (843), `app.css` (1,007); design tokens in `app/web/tokens/` (docs/DESIGN.md) | pages via `go(page, params)` |
 | Interface text | `app/web/i18n/<lang>.json`, `i18n.js` | key = the English text |
 | Build, dictionaries, models | `build/`, `.github/workflows/` | see README |
 
@@ -104,8 +104,8 @@ After a cleanup, `python build/checks/ratchet.py --update` locks in the lower nu
 | Phase | Work | Status |
 |---|---|---|
 | A | guard rails, this document, decision records, changelog section for unreleased changes | done |
-| B | palettes and sizes in one tokens file (today they are in both `app.css` and the `PALETTES` list in `app.js`), component gallery, list of pages | next |
-| C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | |
+| B | palettes and sizes in one tokens file (`app/web/tokens/tokens.json` → `build/tokens.py`), product rules check, component gallery with CI screenshots, list of pages (`docs/DESIGN.md`) | done |
+| C | split `server.py` into `app/features/<name>/` by the groups above; split the window scripts into modules per page | next |
 | D | `app/fs.py` and an operation journal in place of direct file operations | |
 | E | dead code and unused translation keys removed | |
 | F | microphone on its own real-time tier | before 2.0 |
