@@ -24,5 +24,6 @@ print("translations ok")
 PY
 python build/tokens.py --check
 python build/checks/product.py
+python build/checks/imports.py
 python build/checks/ratchet.py
 echo "checks ok"
