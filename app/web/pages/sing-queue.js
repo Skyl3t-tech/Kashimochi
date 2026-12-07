@@ -189,16 +189,16 @@ async function pagePractice() {
   if (navAt !== S.nav) return;
   const hist = pracHist();
   $('#main').innerHTML = `<div class="page">
-    <div class="hero"><div><h1>${tr('Practice')}</h1><div class="sub">${tr('Learn a song part by part: loop a verse or the chorus, hear a line then sing it back, hide the words bit by bit, slow it down.')} ${tr('Pick a song below: the practice tools are on its singing screen.')}</div></div></div>
-    <div class="prac-how">
-      <div class="card"><b>${icon('loop', 18)} ${tr('Loop a part')}</b><div class="faint">${tr('A section from the Studio, a few lines, or the line you are on, again and again, with a score for each pass.')}</div></div>
-      <div class="card"><b>${icon('headphones', 18)} ${tr('Listen, then sing')}</b><div class="faint">${tr('Each line plays with the singer, then again for you to sing.')}</div></div>
-      <div class="card"><b>${icon('eye', 18)} ${tr('Learn the words')}</b><div class="faint">${tr('Hints, gaps, then from memory: each word shows as it is sung.')}</div></div>
-      <div class="card"><b>${icon('next', 18)} ${tr('Line drill')}</b><div class="faint">${tr('Each line plays a few times, then the next one.')}</div></div>
-      <div class="card"><b>${icon('speaker', 18)} ${tr('Fade the singer out')}</b><div class="faint">${tr('Quieter each time round, until you sing alone.')}</div></div>
-      <div class="card"><b>${icon('replay', 18)} ${tr('Start slow, speed up')}</b><div class="faint">${tr('From 70% speed, 10% faster each time round, up to normal speed.')}</div></div>
-      <div class="card"><b><span style="font-weight:800;font-size:13px">A–B</span> ${tr('A–B loop')}</b><div class="faint">${tr('Any part you choose, again and again: press for A, again for B.')}</div></div>
-    </div>
+    <div class="hero"><div><h1>${tr('Practice')}</h1><div class="sub">${tr('Learn a song part by part: loop a verse or the chorus, hear a line then sing it back, hide the words bit by bit, slow it down.')}</div></div></div>
+    ${xbanner('practice-how', tr('What can you do here?'), `<div class="xb-list">${[
+      ['loop', 'Loop a part', 'A section, a few lines or the line you are on, again and again.'],
+      ['headphones', 'Listen, then sing', 'Each line plays with the singer, then again for you to sing.'],
+      ['next', 'Line drill', 'Each line plays a few times, then the next one.'],
+      ['eye', 'Learn the words', 'Hints, gaps, then from memory: each word shows as it is sung.'],
+      ['speaker', 'Fade the singer out', 'Quieter each time round, until you sing alone.'],
+      ['replay', 'Start slow, speed up', 'From 70% speed, 10% faster each time round, up to normal speed.'],
+      ['', 'A–B loop', 'Any part you choose, again and again: press for A, again for B.'],
+    ].map(([ic, t, d]) => `<div class="xb-item">${ic ? icon(ic, 18) : '<span class="xb-ab">A–B</span>'}<b>${tr(t)}</b><span class="faint">${tr(d)}</span></div>`).join('')}</div>`)}
     <div class="row" style="margin:22px 0 14px;gap:10px"><input class="input" id="pr-q" placeholder="${tr('Search your songs')}" style="max-width:280px"></div>
     <div id="pr-body"></div></div>`;
   const draw = () => {
