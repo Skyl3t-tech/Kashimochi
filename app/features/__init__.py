@@ -12,6 +12,8 @@ from .karaoke.api import KaraokeApi
 from .library.api import LibraryApi
 from .lyrics.api import LyricsApi
 from .models.api import ModelsApi
+from .processing.align import AlignApi
+from .processing.api import ProcessingApi
 from .review.api import ReviewApi
 from .settings.api import SettingsApi
 from .sing.api import SingApi
@@ -22,4 +24,7 @@ from .support.api import SupportApi
 from .translation.api import TranslationApi
 from .video.api import VideoApi
 
-MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi, SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi)
+MIXINS = (
+    SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
+    SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi,
+)

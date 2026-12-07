@@ -1,0 +1,9 @@
+"""Processing songs: the job queue and workers (download, subtitles, transcription, timing, precise alignment), retrying, re-analysing and cancelling."""
+FEATURE = dict(
+    name="processing",
+    routes=["retry_song", "retranscribe", "reanalyze_song", "reanalyze", "retime_check", "analyze_song", "analyze",
+            "cancel"],
+    data=["audio/", "partial/", "models/aligner/"],
+    emits=["align", "lrclib", "reanalyze", "song", "songs", "timing"],
+    tier="core",
+)

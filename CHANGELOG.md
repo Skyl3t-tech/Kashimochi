@@ -19,6 +19,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - The studio moved to app/features/studio; finding, editing and timing lyrics to app/features/lyrics.
 - Videos and study clips moved to app/features/video; translations and the local AI to app/features/translation; the build flavour to paths.py.
 - Models, updates and yt-dlp moved to app/features/models (download sources in models/downloads.py); extra dictionaries to app/features/dictionaries.
+- The job queue and workers moved to app/features/processing (precise timing in processing/align.py): server.py is down to the HTTP server and start-up (446 lines).
 - The colours, shapes and fonts come from one file, app/web/tokens/tokens.json (build/tokens.py writes what the window loads).
 - A component gallery (app/web/gallery.html), screenshotted by CI in every flavour, light and dark; docs/DESIGN.md.
 - A product rules check (no tracking; features released free stay free: docs/released-free.txt).
