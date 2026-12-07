@@ -28,7 +28,6 @@ jobs:
           pip install --quiet torch==2.4.0 torchaudio==2.4.0 --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet "numpy<2" scipy==1.13.1 librosa==0.10.2 "huggingface-hub>=0.28.1" munch==4.0.0 einops==0.8.0 \
             transformers==4.46.3 soundfile pydub hydra-core pyyaml descript-audio-codec==1.0.0 onnx onnxruntime==1.20.1
-          pip install --quiet --no-deps --upgrade onnx==1.16.2  # descript-audio-codec holds an older one without onnx.reference (needed to quantize)
       - name: VocalSet (kept between runs)
         id: vs
         uses: actions/cache@v4
@@ -45,6 +44,10 @@ jobs:
           STEPS: ${{ inputs.steps || '10' }}
           PROMPT_S: ${{ inputs.prompt || '10' }}
         run: python build/guidevoice/export.py vocalset seedvc out
+      - name: int8 weights (a separate Python with a recent onnx)
+        run: |
+          python -m venv q && q/bin/pip install --quiet numpy onnx onnxruntime
+          q/bin/python build/guidevoice/quantize.py out gv-export-work
       - name: Attach to the "guide-voice-models" pre-release
         if: always()
         uses: softprops/action-gh-release@v2

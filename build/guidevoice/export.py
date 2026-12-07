@@ -292,26 +292,8 @@ t0 = time.time()
 G.s["dit"].run(None, feed1)
 report["seconds"]["dit_one_step_no_cfg_%d_frames" % Tt] = round(time.time() - t0, 2)
 
-# ---------------------------------------------------------------- smaller: int8 weights for the transformer parts
-try:
-    from onnxruntime.quantization import QuantType, quantize_dynamic
-    for k in ("whisper", "dit"):
-        quantize_dynamic(str(out / f"gv-{k}.onnx"), str(out / f"gv-{k}-int8.onnx"), weight_type=QuantType.QInt8)
-        report["sizes_mb"][f"gv-{k}-int8.onnx"] = round((out / f"gv-{k}-int8.onnx").stat().st_size / 1e6, 1)
-    q = gv.GuideVoice.__new__(gv.GuideVoice)
-    q.__dict__.update(G.__dict__)
-    so = ort.SessionOptions()
-    so.log_severity_level = 3
-    q.s = dict(G.s, whisper=ort.InferenceSession(str(out / "gv-whisper-int8.onnx"), so, providers=["CPUExecutionProvider"]),
-               dit=ort.InferenceSession(str(out / "gv-dit-int8.onnx"), so, providers=["CPUExecutionProvider"]))
-    d_q = q.s["dit"].run(None, feed)[0]
-    report["checks"]["dit_int8_rel"] = float(np.abs(d_q - d_t).max() / (np.abs(d_t).max() + 1e-9))
-    t0 = time.time()
-    y = q.convert(src, s16, semi=0, voice="male", steps=STEPS)
-    report["seconds"][f"convert_15s_male_+0_{STEPS}steps_int8"] = round(time.time() - t0, 1)
-    mp3(y, f"2-onnx-int8-male-+0-{STEPS}steps.mp3")
-except Exception as e:
-    report["int8_error"] = repr(e)
+np.save(work / "src44.npy", src)  # for quantize.py (another Python, with a newer onnx)
+np.save(work / "src16.npy", s16)
 
 (out / "gv-manifest.json").write_text(json.dumps({"voices": report["voices"], "prompt_seconds": PROMPT_S,
                                                   "files": sorted(report["sizes_mb"])}, indent=1))
