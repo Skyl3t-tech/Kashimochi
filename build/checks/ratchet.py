@@ -18,12 +18,12 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "build/checks/baseline.json"
 LIMIT = 600  # lines per file
-SIZE_FILES = ["app/*.py", "app/*.pyw", "app/lang/*.py", "app/web/*.js", "app/web/*.css"]
+SIZE_FILES = ["app/*.py", "app/*.pyw", "app/lang/*.py", "app/infra/*.py", "app/features/**/*.py", "app/web/*.js", "app/web/*.css"]
 
 PATTERNS = {
     # Deleting, moving or renaming files directly: Windows may still hold them open, and the operation stops
     # half-way (the 1.8.0 start-over bug). Goes through one safe helper instead (phase D: app/fs.py).
-    "file-ops": (["app/*.py", "app/*.pyw", "app/lang/*.py"],
+    "file-ops": (["app/*.py", "app/*.pyw", "app/lang/*.py", "app/infra/*.py", "app/features/**/*.py"],
                  r"\bos\.(remove|unlink|rmdir|replace|rename)\(|\bshutil\.(rmtree|move)\(|\.unlink\(|\.rmdir\(|\.rename\("),
     # Colours written in the stylesheet instead of the palette variables (phase B moves them to tokens).
     "raw-colour": (["app/web/*.css"],

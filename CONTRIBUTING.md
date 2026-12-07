@@ -28,7 +28,8 @@ Lyrics sites are only searched when the user asks, and users can add their own i
 
 ## Code
 
-- `app/server.py`: the local server and everything the window asks for (`/api/<method>`)
+- `app/server.py`: the local server and the window's API (`/api/<method>`) not yet moved to a feature
+- `app/features/<name>/`: one folder per feature: `__init__.py` (its manifest) and `api.py` (its API methods)
 - `app/web/`: the interface (plain HTML, CSS and JavaScript, no build step)
 - `app/lang/`: one module per language (word splitting, readings, dictionary lookups)
 - `app/transcribe.py`: transcription in its own process

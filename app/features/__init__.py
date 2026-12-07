@@ -1,0 +1,12 @@
+"""KM's features (App Framework §3.1, phase C): one folder each, moved out of server.py one at a time.
+
+Each has a manifest (__init__.py, FEATURE = dict(...): what it serves, emits and stores, and its tier) and api.py, a
+class whose methods become the window's API (/api/<method>) by being mixed into server.Api. They still share the Api's
+state (store, settings, events) through self, until each gets a service of its own.
+"""
+from .backup.api import BackupApi
+from .settings.api import SettingsApi
+from .storage.api import StorageApi
+from .support.api import SupportApi
+
+MIXINS = (SettingsApi, BackupApi, StorageApi, SupportApi)

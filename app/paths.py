@@ -16,6 +16,15 @@ GPU_LIBS = ROOT / "gpu"
 AUDIO = DATA / "audio"
 CLIPS = DATA / "clips"
 COVERS = DATA / "covers"
+WEB = APP / "web"
+EXTRA_DICTS = DATA / "dicts"
+PARTIAL = DATA / "partial"
+VOCALS_DIR = DATA / "vocals"
+FONTS_DIR = DATA / "fonts"  # lyrics fonts, downloaded the first time they're picked
+TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice alone, and a .json about it
+MEANINGS_DIR = DATA / "meanings"  # dictionaries with meanings in other languages than English (<lang>-<base>.db)
+KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
+RESTORE = DATA / "restore-pending"
 EXE = ".exe" if os.name == "nt" else ""
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

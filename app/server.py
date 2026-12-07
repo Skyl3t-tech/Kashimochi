@@ -38,42 +38,17 @@ import video as vid
 from deepl import TARGETS as DEEPL_TARGETS, DeepL, DeepLError
 from translators import LANG_NAMES, LocalLLM, Microsoft, TranslateError, explain_song
 from ankifiles import AnkiConnect, anki_deck_name, export_apkg, guess_mapping, note_fields, read_apkg, sound_of, strip_html
-from paths import APP, AUDIO, CLIPS, COVERS, DATA, DICTS, GPU_LIBS, MODELS, NO_WINDOW, ROOT, env, python
+from paths import (APP, AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, GPU_LIBS, KARAOKE_DIR, MEANINGS_DIR, MODELS,
+                   NO_WINDOW, PARTIAL, RESTORE, ROOT, TAKES_DIR, VOCALS_DIR, WEB, env, python)
+from version import VERSION
+from infra.errors import UserError
+from infra.events import Events
+from lyric_fonts import LYRIC_FONTS
+import features
 from store import Settings, Store, pos_kind
 
-WEB = APP / "web"
-EXTRA_DICTS = DATA / "dicts"
-PARTIAL = DATA / "partial"
 languages.EXTRA_DIR = EXTRA_DICTS
-VERSION = "1.8.0"
 GITHUB_REPO = "Skyl3t-tech/Kashimochi"  # "owner/repo" once the project is on GitHub: the app then checks its releases for updates
-
-
-class Events:
-    def __init__(self):
-        self.subs, self.lock = [], threading.Lock()
-
-    def subscribe(self):
-        q = queue.Queue()
-        with self.lock:
-            self.subs.append(q)
-        return q
-
-    def unsubscribe(self, q):
-        with self.lock:
-            if q in self.subs:
-                self.subs.remove(q)
-
-    def emit(self, kind, **data):
-        msg = json.dumps({"type": kind, **data}, ensure_ascii=False)
-        with self.lock:
-            for q in self.subs:
-                q.put(msg)
-
-
-class UserError(Exception):
-    pass
-
 
 
 UPDATE_FILES = {"win32": ("Kashimochi-Setup.exe",), "darwin": ("Kashimochi-mac.dmg",)}
@@ -155,72 +130,13 @@ VOCAL_MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx/re
 VOCAL_MODEL_SHA256 = "0cbe651f535415c9d26a7bb614f7d322dd5a080fa0298f2e50f478030a994dce"
 VOCAL_MODEL_SIZE = 165612636
 SEP_SILENCE = int(os.environ.get("LYRICARDS_SEP_SILENCE") or 300)  # seconds without any news from a voice separation before it counts as stuck
-VOCALS_DIR = DATA / "vocals"
-FONTS_DIR = DATA / "fonts"  # lyrics fonts, downloaded the first time they're picked
-TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice alone, and a .json about it
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
-MEANINGS_DIR = DATA / "meanings"  # dictionaries with meanings in other languages than English (<lang>-<base>.db)
 MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/meanings/"
 ALIGN_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/"
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
-KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
 ORT_GPU = "onnxruntime-gpu==1.24.4"  # the last line of builds made for CUDA 12, like the transcription's libraries
 
 KEEP = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（）「」『』\[\]]")
-
-
-# Lyrics fonts, per script: the computer's own (always there), and fonts from Google Fonts (SIL Open Font License;
-# Permanent Marker: Apache 2.0) downloaded the first time they're picked. weight: how bold the lyrics are drawn.
-def _f(key, label, family, file="", weight=400, stack=""):
-    return {"key": key, "label": label, "family": family, "file": file, "weight": weight, "stack": stack}
-
-
-LYRIC_FONTS = {
-    "ja": [_f("sys", "System", "", stack='"Yu Gothic UI", "Meiryo UI", "Hiragino Sans", sans-serif'),
-           _f("sysbold", "System bold", "", weight=900, stack='"HGSoeiKakugothicUB", "HG創英角ｺﾞｼｯｸUB", "Meiryo", "Yu Gothic", sans-serif'),
-           _f("mplus", "M+ Rounded", "M PLUS Rounded 1c", weight=800),
-           _f("zenmaru", "Zen Maru Gothic", "Zen Maru Gothic", "ofl/zenmarugothic/ZenMaruGothic-Bold.ttf", 700),
-           _f("dela", "Dela Gothic", "Dela Gothic One", "ofl/delagothicone/DelaGothicOne-Regular.ttf"),
-           _f("rocknroll", "RocknRoll", "RocknRoll One", "ofl/rocknrollone/RocknRollOne-Regular.ttf"),
-           _f("mochiy", "Mochiy Pop", "Mochiy Pop One", "ofl/mochiypopone/MochiyPopOne-Regular.ttf"),
-           _f("shippori", "Shippori Mincho", "Shippori Mincho", "ofl/shipporimincho/ShipporiMincho-Regular.ttf"),
-           _f("zenold", "Zen Old Mincho", "Zen Old Mincho", "ofl/zenoldmincho/ZenOldMincho-Regular.ttf"),
-           _f("yuji", "Yuji Syuku (brush)", "Yuji Syuku", "ofl/yujisyuku/YujiSyuku-Regular.ttf"),
-           _f("klee", "Klee (handwritten)", "Klee One", "ofl/kleeone/KleeOne-Regular.ttf"),
-           _f("hachimaru", "Hachi Maru Pop", "Hachi Maru Pop", "ofl/hachimarupop/HachiMaruPop-Regular.ttf"),
-           _f("dot", "DotGothic16 (pixel)", "DotGothic16", "ofl/dotgothic16/DotGothic16-Regular.ttf")],
-    "ko": [_f("sys", "System", "", stack='"Malgun Gothic", "Apple SD Gothic Neo", sans-serif'),
-           _f("sysbold", "System bold", "", weight=900, stack='"Malgun Gothic", "Apple SD Gothic Neo", sans-serif'),
-           _f("blackhan", "Black Han Sans", "Black Han Sans", "ofl/blackhansans/BlackHanSans-Regular.ttf"),
-           _f("dohyeon", "Do Hyeon", "Do Hyeon", "ofl/dohyeon/DoHyeon-Regular.ttf"),
-           _f("jua", "Jua (rounded)", "Jua", "ofl/jua/Jua-Regular.ttf"),
-           _f("sunflower", "Sunflower", "Sunflower", "ofl/sunflower/Sunflower-Bold.ttf", 700),
-           _f("myeongjo", "Nanum Myeongjo", "Nanum Myeongjo", "ofl/nanummyeongjo/NanumMyeongjo-Regular.ttf"),
-           _f("yeonsung", "Yeon Sung (brush)", "Yeon Sung", "ofl/yeonsung/YeonSung-Regular.ttf"),
-           _f("pen", "Nanum Pen (handwritten)", "Nanum Pen Script", "ofl/nanumpenscript/NanumPenScript-Regular.ttf"),
-           _f("gamja", "Gamja Flower", "Gamja Flower", "ofl/gamjaflower/GamjaFlower-Regular.ttf"),
-           _f("gaegu", "Gaegu", "Gaegu", "ofl/gaegu/Gaegu-Regular.ttf"),
-           _f("gugi", "Gugi", "Gugi", "ofl/gugi/Gugi-Regular.ttf")],
-    "zh": [_f("sys", "System", "", stack='"Microsoft YaHei", "Microsoft JhengHei", "PingFang SC", sans-serif'),
-           _f("sysbold", "System bold", "", weight=900, stack='"Microsoft JhengHei", "Microsoft YaHei", "PingFang TC", sans-serif'),
-           _f("qingke", "ZCOOL QingKe (bold)", "ZCOOL QingKe HuangYou", "ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf"),
-           _f("kuaile", "ZCOOL KuaiLe (pop)", "ZCOOL KuaiLe", "ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf"),
-           _f("xiaowei", "ZCOOL XiaoWei (serif)", "ZCOOL XiaoWei", "ofl/zcoolxiaowei/ZCOOLXiaoWei-Regular.ttf"),
-           _f("mashan", "Ma Shan Zheng (brush)", "Ma Shan Zheng", "ofl/mashanzheng/MaShanZheng-Regular.ttf"),
-           _f("zhimang", "Zhi Mang Xing (cursive)", "Zhi Mang Xing", "ofl/zhimangxing/ZhiMangXing-Regular.ttf"),
-           _f("longcang", "Long Cang (handwritten)", "Long Cang", "ofl/longcang/LongCang-Regular.ttf"),
-           _f("liujian", "Liu Jian Mao Cao", "Liu Jian Mao Cao", "ofl/liujianmaocao/LiuJianMaoCao-Regular.ttf")],
-    "en": [_f("sys", "System", "", stack='"Segoe UI", "Helvetica Neue", Arial, sans-serif'),
-           _f("sysbold", "System bold", "", weight=900, stack='"Arial Black", "Segoe UI Black", "Helvetica Neue", sans-serif'),
-           _f("anton", "Anton", "Anton", "ofl/anton/Anton-Regular.ttf"),
-           _f("bungee", "Bungee", "Bungee", "ofl/bungee/Bungee-Regular.ttf"),
-           _f("fredoka", "Fredoka (rounded)", "Fredoka", "ofl/fredoka/Fredoka%5Bwdth,wght%5D.ttf", 600),
-           _f("playfair", "Playfair (serif)", "Playfair Display", "ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf", 700),
-           _f("pacifico", "Pacifico (script)", "Pacifico", "ofl/pacifico/Pacifico-Regular.ttf"),
-           _f("caveat", "Caveat (handwritten)", "Caveat", "ofl/caveat/Caveat%5Bwght%5D.ttf", 600),
-           _f("marker", "Permanent Marker", "Permanent Marker", "apache/permanentmarker/PermanentMarker-Regular.ttf"),
-           _f("pixel", "Press Start (pixel)", "Press Start 2P", "ofl/pressstart2p/PressStart2P-Regular.ttf")],
-}
 
 
 def karaoke_times(lines, words):
@@ -425,7 +341,7 @@ def apply_word_times(lines, by_idx):
         l["kt"], l["kx"], l["kt_hand"] = per, 1.0, True
 
 
-class Api:
+class Api(*features.MIXINS):
     def __init__(self, window_hooks=None):
         DATA.mkdir(parents=True, exist_ok=True)
         self.store = Store(DATA / "library.db")
@@ -503,27 +419,6 @@ class Api:
         out["kara"] = (s.get("kind") or "song") == "song" and bool(self._karaoke_ready(s["id"], s))
         if s["id"] in self.kara:
             out["kara_busy"] = {k: v for k, v in self.kara[s["id"]].items() if k != "stopped"}
-        return out
-
-    # ------------------------------------------------------------------ boot
-    def boot(self):
-        return {"settings": self.settings.data, "languages": languages.choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
-                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "platform": sys.platform,
-                "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
-                          for c in languages.LANGUAGES},
-                "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},
-                "gpu": self.gpu_status(), "models": [{"id": k, "size": v} for k, v in
-                                                     __import__("transcribe").SIZES.items()],
-                "summary": self.summary()}
-
-    def settings_update(self, values):
-        out = self.settings.update(values)
-        if {"base_lang", "learn_langs", "ui_lang"} & set(values):
-            self.meanings_get()  # the meaning dictionaries for the language learnt from, in the background
-        if "parallel" in values:
-            with self.tcond:
-                self._announce_queue()
-                self.tcond.notify_all()
         return out
 
     # ------------------------------------------------------------------ songs
@@ -847,148 +742,6 @@ class Api:
             threading.Thread(target=translate, daemon=True).start()
         self.events.emit("songs")
         return {"parts": parts}
-
-    # ------------------------------------------------------------------ backup
-    def export_backup(self, media=False):
-        """One .zip in the export folder: the library (songs, lyrics, decks, cards, playlists), settings, covers and
-        takes; with media, the songs' sound and videos too. Made in the background."""
-        import sqlite3
-        import zipfile
-        out = self._unique(self._export_folder() / f"Kashimochi backup {time.strftime('%Y-%m-%d')}.zip")
-
-        def work():
-            tmp = Path(tempfile.mkdtemp(prefix="lyricards-bk-"))
-            try:
-                db = tmp / "library.db"
-                src = sqlite3.connect(str(DATA / "library.db"))
-                dst = sqlite3.connect(str(db))
-                src.backup(dst)  # a consistent copy, while the app keeps running
-                dst.close()
-                src.close()
-                folders = [COVERS, TAKES_DIR] + ([AUDIO, CLIPS, vid.VIDEOS] if media else [])
-                files = [(f, f.relative_to(DATA)) for d in folders if d.exists() for f in d.rglob("*") if f.is_file()]
-                total = sum(f.stat().st_size for f, _ in files) or 1
-                done = 0
-                with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-                    z.writestr("manifest.json", json.dumps({"app": "Kashimochi", "version": VERSION, "created": time.time(), "media": bool(media)}))
-                    z.write(db, "library.db")
-                    if (DATA / "settings.json").exists():
-                        z.write(DATA / "settings.json", "settings.json")
-                    for f, rel in files:
-                        packed = f.suffix.lower() in (".m4a", ".mp4", ".webm", ".jpg", ".png", ".opus", ".mp3")
-                        z.write(f, rel.as_posix(), compress_type=zipfile.ZIP_STORED if packed else zipfile.ZIP_DEFLATED)
-                        done += f.stat().st_size
-                        self.events.emit("backup", progress=done / total)
-                self.events.emit("backup", done=True, path=str(out))
-            except Exception as e:
-                traceback.print_exc()
-                out.unlink(missing_ok=True)
-                self.events.emit("backup", error=f"Couldn't make the backup: {e}")
-            finally:
-                shutil.rmtree(tmp, ignore_errors=True)
-        threading.Thread(target=work, daemon=True).start()
-        return {"path": str(out)}
-
-    def restore_backup(self, token):
-        """Checks a backup and gets it ready: it's put in place the next time Kashimochi starts."""
-        import zipfile
-        up = self.uploads.pop(token, None)
-        if not up:
-            raise UserError("The file didn't arrive.")
-        f = Path(up["path"])
-        try:
-            with zipfile.ZipFile(f) as z:
-                names = z.namelist()
-                if "library.db" not in names or "manifest.json" not in names:
-                    raise UserError("This isn't a Kashimochi backup.")
-                man = json.loads(z.read("manifest.json"))
-                shutil.rmtree(RESTORE, ignore_errors=True)
-                RESTORE.mkdir(parents=True)
-                for n in names:
-                    p = (RESTORE / n).resolve()
-                    if not str(p).startswith(str(RESTORE.resolve())):  # nothing outside the folder
-                        continue
-                    if n.endswith("/"):
-                        continue
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(n) as src, open(p, "wb") as dst:
-                        shutil.copyfileobj(src, dst)
-        except zipfile.BadZipFile:
-            raise UserError("This isn't a Kashimochi backup.")
-        finally:
-            f.unlink(missing_ok=True)
-        return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version")}
-
-    def cancel_restore(self):
-        shutil.rmtree(RESTORE, ignore_errors=True)
-        return True
-
-    def quit_now(self):
-        q = self.hooks.get("quit")
-        if q:
-            threading.Timer(0.5, q).start()
-            return True
-        return False
-
-    # ------------------------------------------------------------------ storage
-    def _size(self, files):
-        n = b = 0
-        for f in files:
-            try:
-                b += f.stat().st_size
-                n += 1
-            except OSError:
-                pass
-        return {"bytes": b, "count": n}
-
-    def storage(self):
-        """What the app keeps on disk, by kind."""
-        rec = lambda d: [f for f in d.rglob("*") if f.is_file()] if d.exists() else []
-        kar = [f for f in KARAOKE_DIR.glob("*") if f.is_file()] if KARAOKE_DIR.exists() else []
-        keys = [f for f in kar if re.search(r"\.k[+-]\d+\.", f.name)]
-        vids = [f for f in kar if f.suffix == ".mp4"]
-        return [
-            {"key": "audio", **self._size(rec(AUDIO))}, {"key": "videos", **self._size(rec(vid.VIDEOS))},
-            {"key": "karaoke", **self._size([f for f in kar if f not in keys and f not in vids])},
-            {"key": "keys", **self._size(keys)}, {"key": "vocals", **self._size(rec(VOCALS_DIR))},
-            {"key": "takes", **self._size(rec(TAKES_DIR))}, {"key": "models", **self._size(rec(MODELS))},
-            {"key": "dicts", **self._size(rec(DICTS))}, {"key": "folder", "path": str(DATA)},
-        ]
-
-    def cleanup(self, what):
-        """Frees space: 'keys' (prepared keys other than the one each song is sung in), 'vocals' (separated voices,
-        made again when needed), 'old' (karaoke versions of songs not sung in 60 days)."""
-        freed = 0
-
-        def rm(f):
-            nonlocal freed
-            try:
-                freed += f.stat().st_size
-                f.unlink()
-            except OSError:
-                pass
-        if what == "keys" and KARAOKE_DIR.exists():
-            keep = {r["id"]: int(r["kara_key"] or 0) for r in self.store.q("SELECT id, kara_key FROM songs")}
-            for f in KARAOKE_DIR.glob("*.k*.m4a"):
-                m = re.match(r"^(.*)\.k([+-]\d+)(\.voice)?\.m4a$", f.name)
-                if m and keep.get(m.group(1)) != int(m.group(2)):
-                    rm(f)
-        elif what == "vocals" and VOCALS_DIR.exists():
-            for f in VOCALS_DIR.glob("*.flac"):
-                rm(f)
-        elif what == "old":
-            limit = time.time() - 60 * 86400
-            for r in self.store.q("SELECT id, sung_at FROM songs"):
-                files = list(KARAOKE_DIR.glob(f"{r['id']}.*")) if KARAOKE_DIR.exists() else []
-                if not files or (r["sung_at"] or 0) > limit or r["id"] in self.kara:
-                    continue
-                if max(f.stat().st_mtime for f in files) > limit:  # made recently, not sung yet
-                    continue
-                for f in files:
-                    rm(f)
-                (VOCALS_DIR / f"{r['id']}.flac").exists() and rm(VOCALS_DIR / f"{r['id']}.flac")
-        self.events.emit("songs")
-        return {"freed": freed}
 
     def song(self, id):
         s = self.store.song(id)
@@ -5091,42 +4844,11 @@ class Api:
             raise UserError("Couldn't update the downloader: " + (text[-1] if text else "unknown error"))
         return {"message": text[-1] if text else "Up to date.", **self.ytdlp_version()}
 
-    def problem_report(self):
-        """Text to paste into a bug report: versions and the end of the log, without keys or personal paths."""
-        import platform
-        lines = []
-        for name in ("log.txt",):
-            f = DATA / name
-            if f.exists():
-                lines = f.read_text(encoding="utf-8", errors="replace").splitlines()[-150:]
-        home = str(Path.home())
-        safe = {k: v for k, v in self.settings.data.items() if k in (
-            "model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")}
-        body = "\n".join([f"Kashimochi {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
-                          f"yt-dlp: {self.ytdlp_version()['version']}", f"Graphics card: {self.gpu_status()}",
-                          f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
-                          "", "--- end of the log ---", *lines])
-        body = body.replace(home, "~")
-        for k in ("deepl_key", "ms_key"):
-            if self.settings.get(k):
-                body = body.replace(self.settings.get(k), "[key]")
-        return {"text": body}
-
-    def notices(self):
-        from paths import ROOT
-        for f in (ROOT / "THIRD_PARTY_NOTICES.md", APP.parent / "THIRD_PARTY_NOTICES.md"):
-            if f.exists():
-                return {"text": f.read_text(encoding="utf-8")}
-        return {"text": ""}
-
     def window_fullscreen(self, on):
         f = self.hooks.get("fullscreen")
         if f:
             f(bool(on))
         return True
-
-    def open_logs(self):
-        return self.show_in_folder(DATA / "log.txt")
 
     # ------------------------------------------------------------------ misc
     def models_on_disk(self):
@@ -5338,7 +5060,6 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-RESTORE = DATA / "restore-pending"
 
 
 def apply_restore():

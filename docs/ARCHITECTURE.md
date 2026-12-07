@@ -25,8 +25,11 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Area | Where today | Notes |
 |---|---|---|
 | Start-up, window, crash/safe mode | `app/lyricards.pyw` | redirects output to `log.txt`; start-up failures are shown in an alert |
-| Paths, tools, environment | `app/paths.py` | |
-| Server, all API methods | `app/server.py` (5,443 lines) | to be split by feature (phase C) |
+| Paths, tools, environment | `app/paths.py` | all data folders are named here |
+| Version | `app/version.py` | read by the Mac build too |
+| Events, user errors | `app/infra/` | no knowledge of features |
+| Features moved out of the server | `app/features/<name>/` | `__init__.py` = manifest (`FEATURE`), `api.py` = API methods mixed into `server.Api`; so far: settings, backup, storage, support |
+| Server, remaining API methods | `app/server.py` (5,164 lines) | being split by feature (phase C) |
 | Library data, settings | `app/store.py` | `Settings.DEFAULTS` is the one place for defaults |
 | Languages | `app/lang/{ko,ja,zh,en}.py`, `base.py`, `kana.py`, `pinyin.py` | one module per language |
 | Lyrics search, sites | `app/lyrics.py` | |
