@@ -153,6 +153,7 @@ function notesHead() {
       <button class="st-tog small" id="st-mel-tidy" title="${tr('Tidy the melody: on the grid, a note per syllable, in the key')}">${icon('sparkle', 14)} ${tr('Tidy')}</button>
       <button class="st-tog small ${ST.hearMel ? 'on' : ''}" id="st-mel-hear" title="${tr('Hear the melody on a piano while it plays')}">${icon('speaker', 14)} ${tr('Hear')}</button>
       <button class="st-tog small" id="st-mel-redo" title="${tr('Detect the melody again from the singer\'s voice')}">${icon('sync', 14)}</button>
+      <button class="st-tog small" id="st-mel-midi" title="${tr('Save the melody as a MIDI file, for another music app')}">${icon('download', 14)}</button>
       ${ST.notesEdited ? `<button class="st-tog small" id="st-mel-reset" title="${tr('Go back to the melody worked out from the singer')}">${icon('undo', 14)}</button>` : ''}</div>
     ${ST.melEdit ? `<div class="row st-mel-tools"><button class="st-tog small ${ST.midiRec ? 'rec' : ''}" id="st-midi-rec" title="${tr('Play notes on a MIDI keyboard while the song plays: they are added to the melody')}">${icon('record', 14)} ${tr('MIDI notes')}</button><span class="faint" id="st-midi-name" style="font-size:11px">${esc(ST.midiName || '')}</span></div>` : ''}`;
   let keys = '';

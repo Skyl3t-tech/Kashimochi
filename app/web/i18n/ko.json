@@ -1581,5 +1581,8 @@
  "Only this clip, on top of its track's volume": "이 클립만, 트랙 볼륨에 더해서",
  "This clip is silent.": "이 클립은 소리가 없어요.",
  "Clip volume: {v} dB": "클립 볼륨: {v} dB",
- "Clip copied. Ctrl+V puts it at the playhead.": "클립을 복사했어요. Ctrl+V로 재생 위치에 놓아요."
+ "Clip copied. Ctrl+V puts it at the playhead.": "클립을 복사했어요. Ctrl+V로 재생 위치에 놓아요.",
+ "Save the melody as a MIDI file, for another music app": "멜로디를 MIDI 파일로 저장 (다른 음악 앱용)",
+ "The melody is saved as MIDI.": "멜로디를 MIDI로 저장했어요.",
+ "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "1마디는 노래의 첫 강박이에요. 그 앞 {n}마디에 못갖춘마디가 들어가요."
 }

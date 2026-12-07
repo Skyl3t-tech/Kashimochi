@@ -1581,5 +1581,8 @@
  "Only this clip, on top of its track's volume": "このクリップだけ。トラックの音量に加えて",
  "This clip is silent.": "このクリップは無音です。",
  "Clip volume: {v} dB": "クリップの音量：{v} dB",
- "Clip copied. Ctrl+V puts it at the playhead.": "クリップをコピーしました。Ctrl+V で再生位置に置きます。"
+ "Clip copied. Ctrl+V puts it at the playhead.": "クリップをコピーしました。Ctrl+V で再生位置に置きます。",
+ "Save the melody as a MIDI file, for another music app": "メロディーをMIDIファイルで保存（別の音楽アプリ用）",
+ "The melody is saved as MIDI.": "メロディーをMIDIで保存しました。",
+ "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "1小節目は曲の最初の強拍です。その前の{n}小節に弱起が入ります。"
 }

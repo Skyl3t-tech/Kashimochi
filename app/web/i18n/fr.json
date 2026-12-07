@@ -1581,5 +1581,8 @@
  "Only this clip, on top of its track's volume": "Seulement ce clip, en plus du volume de sa piste",
  "This clip is silent.": "Ce clip est silencieux.",
  "Clip volume: {v} dB": "Volume du clip : {v} dB",
- "Clip copied. Ctrl+V puts it at the playhead.": "Clip copié. Ctrl+V le place à la tête de lecture."
+ "Clip copied. Ctrl+V puts it at the playhead.": "Clip copié. Ctrl+V le place à la tête de lecture.",
+ "Save the melody as a MIDI file, for another music app": "Enregistrer la mélodie en fichier MIDI, pour une autre application de musique",
+ "The melody is saved as MIDI.": "La mélodie est enregistrée en MIDI.",
+ "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "La mesure 1 est le premier temps fort de la chanson ; {n} mesure(s) avant contiennent l'anacrouse."
 }

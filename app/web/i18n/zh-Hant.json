@@ -1581,5 +1581,8 @@
  "Only this clip, on top of its track's volume": "僅此片段，在其音軌音量之上",
  "This clip is silent.": "這個片段沒有聲音。",
  "Clip volume: {v} dB": "片段音量：{v} dB",
- "Clip copied. Ctrl+V puts it at the playhead.": "已複製片段。Ctrl+V 放到播放位置。"
+ "Clip copied. Ctrl+V puts it at the playhead.": "已複製片段。Ctrl+V 放到播放位置。",
+ "Save the melody as a MIDI file, for another music app": "把旋律儲存為 MIDI 檔案，供其他音樂軟體使用",
+ "The melody is saved as MIDI.": "旋律已儲存為 MIDI。",
+ "Bar 1 is the song's first downbeat; {n} bar(s) before it hold the pickup.": "第 1 小節是歌曲的第一個強拍；前面 {n} 小節放弱起。"
 }
