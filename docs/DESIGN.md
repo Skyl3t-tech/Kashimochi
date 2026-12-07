@@ -94,3 +94,4 @@ components.
 - Work in progress: a label like "Checking" ends with busy()'s animated dots on the baseline, never the … character (some fonts draw it mid-line).
 - Scroll bars stay inside their box, clear of rounded corners (app.css sets it once for every scroll bar; don't restyle them per box).
 - A song's menu is the same from its card and from inside the song, in each mode (Study: library card and the song's ⋯; Karaoke: Sing-page card and the singing screen's ⋯). Both come from parts/song-menu.js: add an option there, never to one of them.
+- The hidden attribute always hides (app.css [hidden] rule): no per-class [hidden] fixes needed.

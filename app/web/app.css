@@ -12,6 +12,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 body { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+/* hidden means hidden, whatever display a class gives the element (an empty practice chip showed as a small dark
+   pill above the singing screen) */
+[hidden] { display: none !important; }
 /* scroll bars stay inside their box: clear of its rounded corners (the track's margin) and off its edges (the thumb's
    transparent border), on any background */
 ::-webkit-scrollbar { width: 14px; height: 14px; }

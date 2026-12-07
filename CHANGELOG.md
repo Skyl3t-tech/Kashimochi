@@ -26,6 +26,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Fixed**
 - An English song (or video clip) no longer gets its own English subtitles as a "translation" (English into English): English subtitles are only kept as the translation of a song in another language, and nothing is translated into a song's own language. English songs translated that way before no longer show it.
 - Lyrics of a song in a language the app doesn't study yet (a Spanish song) didn't show at all; they show now, and light up word by word in karaoke.
+- A small dark pill at the top middle of the singing screen (the practice indicator, empty and meant to be hidden) is gone.
 
 ## 1.8.1
 
