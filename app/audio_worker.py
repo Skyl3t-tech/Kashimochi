@@ -263,14 +263,26 @@ class Worker:
             if d > st[0]:
                 st[0] = d
 
-        extra = None
+        extra, exclusive = None, False
         if "WASAPI" in api["name"] and hasattr(sd, "WasapiSettings"):
             ws = sd.WasapiSettings(auto_convert=True)  # the microphone and the speakers can run at different rates
             extra = (ws, ws)
         try:
-            self.stream = sd.Stream(device=(dev_in, dev_out), samplerate=sr, blocksize=BLOCK, latency="low",
-                                    channels=(nin, nout), dtype="float32", callback=cb,
-                                    **({"extra_settings": extra} if extra else {}))
+            self.stream = None
+            if extra and c.get("exclusive"):
+                # the microphone for this app alone (no Windows mixer, no rate conversion): much less delay on USB
+                # microphones; the speakers stay shared, since the window plays the music through them
+                try:
+                    self.stream = sd.Stream(device=(dev_in, dev_out), samplerate=sr, blocksize=BLOCK, latency="low",
+                                            channels=(nin, nout), dtype="float32", callback=cb,
+                                            extra_settings=(sd.WasapiSettings(exclusive=True), extra[1]))
+                    exclusive = True
+                except Exception as e:
+                    print("audio worker: exclusive microphone refused, shared instead:", e, file=sys.stderr)
+            if self.stream is None:
+                self.stream = sd.Stream(device=(dev_in, dev_out), samplerate=sr, blocksize=BLOCK, latency="low",
+                                        channels=(nin, nout), dtype="float32", callback=cb,
+                                        **({"extra_settings": extra} if extra else {}))
             monitor_ok = True
         except Exception as e:  # the output won't open with the microphone: the microphone alone (no hearing yourself)
             print("audio worker: output with the input failed, input alone:", e, file=sys.stderr)
@@ -285,7 +297,7 @@ class Worker:
         lat = self.stream.latency
         lin, lout = (lat, 0.0) if not isinstance(lat, (tuple, list)) else lat
         return {"rate": sr, "in": lin, "out": lout, "block": BLOCK / sr, "device": din["name"], "channels": nin,
-                "monitor": monitor_ok, "pid": os.getpid()}
+                "monitor": monitor_ok, "pid": os.getpid(), "exclusive": exclusive}
 
     def stop(self):
         s, self.stream = self.stream, None

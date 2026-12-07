@@ -1408,5 +1408,7 @@
  "Hearing yourself: {n} ms": "내 목소리 모니터: {n} ms",
  "Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).": "테이크를 음악에 맞추기 위해 {n} ms 앞으로 옮깁니다 (클릭 {k}회 평균).",
  "The window's clicks weren't heard: takes keep the delay the sound card reports.": "창의 클릭 소리가 들리지 않았습니다. 테이크는 사운드 카드가 알려 주는 지연을 그대로 씁니다.",
- "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO가 켜져 있지만 ASIO 드라이버를 찾지 못했습니다. 오디오 인터페이스 드라이버(Focusrite: Focusrite Control 2 또는 Focusrite USB ASIO 드라이버)를 설치한 뒤 Kashimochi를 다시 시작하세요."
+ "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO가 켜져 있지만 ASIO 드라이버를 찾지 못했습니다. 오디오 인터페이스 드라이버(Focusrite: Focusrite Control 2 또는 Focusrite USB ASIO 드라이버)를 설치한 뒤 Kashimochi를 다시 시작하세요.",
+ "Microphone for Kashimochi alone": "마이크를 Kashimochi 전용으로",
+ "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "ASIO가 없는 USB 마이크용: 내 목소리를 들을 때 지연이 크게 줄어듭니다. 여기서 마이크가 켜져 있는 동안 다른 앱은 마이크를 쓸 수 없습니다."
 }

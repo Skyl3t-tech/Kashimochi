@@ -152,7 +152,7 @@ class Engine:
         return W.layout(self.shm.buf, RING)
 
     # ---------- running ----------
-    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
+    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False):
         if sd is None:
             raise RuntimeError(ERROR or "no audio library")
         self.stop()
@@ -161,17 +161,17 @@ class Engine:
         self.hdr, self.st, self.raw, self.wet = self._views()
         self.hdr[:] = 0
         self.st[:] = 0
-        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol,
+        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive,
                          shm=self.shm.name, ring=RING)
         self.info, self.sr, self.t0 = info, info["rate"], time.monotonic()
         ms = (info["in"] + info["out"]) * 1000
-        print(f"audio: {info['device']} at {self.sr} Hz in its own process (pid {info['pid']}), block "
+        print(f"audio: {info['device']}{' (exclusive)' if info.get('exclusive') else ''} at {self.sr} Hz in its own process (pid {info['pid']}), block "
               f"{info['block'] * 1000:.1f} ms; sound card delay in {info['in'] * 1000:.1f} ms + out {info['out'] * 1000:.1f} ms "
               f"= {ms:.1f} ms (target {TARGET_MS} ms){'' if ms <= TARGET_MS else ' - over the target'}")
         self.running = True
         self.watch = threading.Thread(target=self._report, daemon=True, name="mic-report")
         self.watch.start()
-        return {k: info[k] for k in ("rate", "in", "out", "device", "channels", "monitor")}
+        return {k: info.get(k) for k in ("rate", "in", "out", "device", "channels", "monitor", "exclusive")}
 
     def set(self, monitor=None, echo=None, vol=None):
         self._ask(cmd="set", monitor=monitor, echo=echo, vol=vol)

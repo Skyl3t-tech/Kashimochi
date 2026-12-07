@@ -1408,5 +1408,7 @@
  "Hearing yourself: {n} ms": "听到自己：{n} 毫秒",
  "Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).": "录音会提前 {n} 毫秒以对齐音乐（{k} 次咔嗒声的平均值）。",
  "The window's clicks weren't heard: takes keep the delay the sound card reports.": "没有听到窗口的咔嗒声：录音仍使用声卡报告的延迟。",
- "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO 已打开，但没有找到 ASIO 驱动。请安装音频接口的驱动（Focusrite：Focusrite Control 2 或 Focusrite USB ASIO 驱动），然后重新启动 Kashimochi。"
+ "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO 已打开，但没有找到 ASIO 驱动。请安装音频接口的驱动（Focusrite：Focusrite Control 2 或 Focusrite USB ASIO 驱动），然后重新启动 Kashimochi。",
+ "Microphone for Kashimochi alone": "麦克风仅供 Kashimochi 使用",
+ "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "适用于没有 ASIO 的 USB 麦克风：听到自己时延迟大大减少。在这里打开麦克风时，其他应用无法使用麦克风。"
 }

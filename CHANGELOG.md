@@ -10,7 +10,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - The app's own microphone runs on its own, at a higher priority, so the rest of the app (downloads, translations) can't make you hear yourself late or crackle.
 - Microphone menu: Measure the delay. Half a second after pressing it, three loud clicks go out of the speakers and the microphone times each one coming back; you get their average. The delays are written to the log too.
 - Takes recorded with the app's microphone sit on the music: Measure the delay also plays three clicks the way the music is played and times them through the microphone; takes are moved earlier by that, per microphone, plus the moment Studio waits before playing (before, only the sound card's own estimate was used, and takes came out late).
-- Settings › Karaoke and microphone: a note when ASIO is on but no ASIO driver is installed.
+- Settings › Karaoke and microphone: a note when ASIO is on but no ASIO driver is installed, and "Microphone for Kashimochi alone" (Windows exclusive mode) for less delay when hearing yourself through a USB microphone.
 
 **Fixed**
 - Popups and menus always open inside the window: Studio's Hear yourself panel opened upward and was cut off at the top. A popup without room above its button now opens below it, moves in from the sides, and scrolls if it's taller than the window.

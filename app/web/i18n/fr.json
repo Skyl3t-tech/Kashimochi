@@ -1408,5 +1408,7 @@
  "Hearing yourself: {n} ms": "Vous entendre : {n} ms",
  "Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).": "Les prises sont avancées de {n} ms pour tomber sur la musique (moyenne de {k} clics).",
  "The window's clicks weren't heard: takes keep the delay the sound card reports.": "Les clics de la fenêtre n'ont pas été entendus : les prises gardent le délai indiqué par la carte son.",
- "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO est activé, mais aucun pilote ASIO n'a été trouvé. Installez le pilote de votre interface (Focusrite : Focusrite Control 2 ou le pilote Focusrite USB ASIO), puis relancez Kashimochi."
+ "ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start Kashimochi again.": "ASIO est activé, mais aucun pilote ASIO n'a été trouvé. Installez le pilote de votre interface (Focusrite : Focusrite Control 2 ou le pilote Focusrite USB ASIO), puis relancez Kashimochi.",
+ "Microphone for Kashimochi alone": "Micro réservé à Kashimochi",
+ "For USB microphones without ASIO: much less delay when hearing yourself. Other apps can't use the microphone while it's on here.": "Pour les micros USB sans ASIO : beaucoup moins de délai pour vous entendre. Les autres apps ne peuvent pas utiliser le micro pendant qu'il est allumé ici."
 }
