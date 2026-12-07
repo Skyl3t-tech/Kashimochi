@@ -161,7 +161,8 @@ TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice al
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
 MEANINGS_DIR = DATA / "meanings"  # dictionaries with meanings in other languages than English (<lang>-<base>.db)
 MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/meanings/"
-GUIDE_DIR = MODELS / "guidevoice"  # the 1.8 guide voice (guidevoice.py): its models, once set up
+GUIDE_DIR = MODELS / "guidevoice"  # the guide voice (guidevoice.py): its models, downloaded the first time it's used
+GUIDE_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/guide-voice-models/"
 ALIGN_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/"
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
 KARAOKE_DIR = DATA / "karaoke"  # songs without the singer (.m4a), and their videos with that sound (.mp4)
@@ -2115,10 +2116,9 @@ class Api:
     def _natural_undo(self):
         """With the natural guide voice off, the keys it sang go back to the usual pitch shift (made again when sung)."""
         # 1.7.2: the first try (OpenVPI's vocoder, non-commercial licence) is gone: its model and the keys it sang too
+        first_try = (MODELS / "vocoder").exists()
         shutil.rmtree(MODELS / "vocoder", ignore_errors=True)
-        if self.settings.get("natural_voice") and self._guide_voice() is None:
-            self.settings.update({"natural_voice": False})
-        if self.settings.get("natural_voice") or not KARAOKE_DIR.exists():
+        if (self.settings.get("natural_voice") and not first_try) or not KARAOKE_DIR.exists():
             return
         for m in KARAOKE_DIR.glob("*.voice.natural"):
             m.with_suffix(".m4a").unlink(missing_ok=True)  # <id>.k+N.voice.m4a
@@ -2150,48 +2150,80 @@ class Api:
                 print("natural guide vocal:", e)
 
     def _guide_voice(self):
-        """The guide voice (guidevoice.py) when its models are set up (1.8), else None."""
+        """True once the guide voice's models are here; downloads them the first time (about 1 GB)."""
         import guidevoice
-        if not all((GUIDE_DIR / f).exists() for f in guidevoice.FILES):
-            return None
-        if getattr(self, "_gv", None) is None:
-            import onnxruntime as ort
-            self._gv = guidevoice.GuideVoice(GUIDE_DIR, ort)
-        return self._gv
+        if all((GUIDE_DIR / f).exists() for f in guidevoice.FILES):
+            return True
+        GUIDE_DIR.mkdir(parents=True, exist_ok=True)
+        for i, name in enumerate(guidevoice.FILES):
+            dest = GUIDE_DIR / name
+            if dest.exists():
+                continue
+            part = dest.with_suffix(dest.suffix + ".part")
+            try:
+                req = urllib.request.Request(GUIDE_URL + name, headers={"User-Agent": "Kashimochi"})
+                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
+                    total, done, last = int(r.headers.get("Content-Length") or 0), 0, 0.0
+                    while True:
+                        chunk = r.read(1 << 20)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        done += len(chunk)
+                        if total and time.time() - last > 1:
+                            last = time.time()
+                            self.events.emit("natural", progress=done / total, step=f"Getting the guide voice ({i + 1} of {len(guidevoice.FILES)}): {done / 1e6:.0f} of {total / 1e6:.0f} MB")
+                part.replace(dest)
+            except Exception as e:
+                part.unlink(missing_ok=True)
+                print("guide voice model:", e)
+                self.events.emit("natural", error=True, step="Couldn't download the guide voice. It will try again next time.")
+                return False
+        self.events.emit("natural", done=True, step="The guide voice is ready.")
+        return True
 
-    def _read_mono(self, path, sr):
-        import numpy as np
-        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(path), "-ac", "1", "-ar", str(sr),
-                            "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-        return np.frombuffer(p.stdout, np.float32)
+    def _read_mono(self, path, sr, dest):
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(path), "-ac", "1", "-ar", str(sr),
+                            "-f", "f32le", str(dest)], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+        return p.returncode == 0 and Path(dest).exists() and Path(dest).stat().st_size > 0
 
     def _make_natural(self, sid, semi):
-        gv = self._guide_voice()
-        if gv is None:
+        """The guide vocal in another key, sung again by the guide voice (guidevoice.py, run apart: it takes a while
+        on the processor, much less on a graphics card)."""
+        if not self._guide_voice():
             return
-        import numpy as np
         tag = self._key_tag(semi)
         src, dest = KARAOKE_DIR / f"{sid}.voice.m4a", KARAOKE_DIR / f"{sid}{tag}.voice.m4a"
         t0 = time.time()
-        self.events.emit("natural", id=sid, key=semi, busy=True)
-        y44, y16 = self._read_mono(src, 44100), self._read_mono(src, 16000)
-        if not len(y44):
-            raise RuntimeError("couldn't read the voice")
-        out = gv.convert(y44, y16, semi=semi)
-        peak = float(np.max(np.abs(out))) if len(out) else 1.0
-        if peak > 1:
-            out = out / peak
-        tmp = KARAOKE_DIR / f"{sid}{tag}.voice.natural.part.m4a"
-        q = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", "44100", "-ac", "1",
-                            "-i", "-", "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(tmp)], input=out.astype(np.float32).tobytes(),
-                           capture_output=True, timeout=600, creationflags=NO_WINDOW)
-        if q.returncode != 0 or not tmp.exists():
-            tmp.unlink(missing_ok=True)
-            raise RuntimeError(q.stderr.decode(errors="replace")[-200:])
-        if not self._key_ready(sid, semi):  # the karaoke version was made again meanwhile
-            tmp.unlink(missing_ok=True)
-            return
-        os.replace(tmp, dest)
+        self.events.emit("natural", id=sid, key=semi, busy=True, progress=0)
+        tmpd = Path(tempfile.mkdtemp(prefix="lyricards-gv-"))
+        try:
+            a44, a16, out = tmpd / "in44.f32", tmpd / "in16.f32", tmpd / "out.f32"
+            if not (self._read_mono(src, 44100, a44) and self._read_mono(src, 16000, a16)):
+                raise RuntimeError("couldn't read the voice")
+            device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
+            proc = subprocess.Popen([python(), str(APP / "guidevoice.py"), str(GUIDE_DIR), str(a44), str(a16), str(out),
+                                     str(semi), device], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env(),
+                                    creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+            for line in proc.stdout:
+                if line.startswith("progress "):
+                    self.events.emit("natural", id=sid, key=semi, busy=True, progress=float(line.split()[1]))
+            err = proc.stderr.read()
+            if proc.wait() != 0 or not out.exists():
+                raise RuntimeError((err or "the guide voice stopped")[-300:])
+            part = KARAOKE_DIR / f"{sid}{tag}.voice.natural.part.m4a"
+            q = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", "44100", "-ac", "1",
+                                "-i", str(out), "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(part)], capture_output=True,
+                               timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+            if q.returncode != 0 or not part.exists():
+                part.unlink(missing_ok=True)
+                raise RuntimeError(q.stderr.decode(errors="replace")[-200:])
+            if not self._key_ready(sid, semi):  # the karaoke version was made again meanwhile
+                part.unlink(missing_ok=True)
+                return
+            os.replace(part, dest)
+        finally:
+            shutil.rmtree(tmpd, ignore_errors=True)
         self._natural_mark(sid, semi).write_text("")
         print(f"guide voice {sid}{tag}: {time.time() - t0:.0f} s")
         self.events.emit("natural", id=sid, key=semi, done=True)

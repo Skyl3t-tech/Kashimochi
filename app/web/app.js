@@ -2243,7 +2243,12 @@ S.listeners.deck_delete = [m => {
 }];
 S.listeners.natural = [m => {
   const el = $('#nk-step');
-  if (el && m.step) el.textContent = m.done ? m.step : `${m.step} · ${Math.round((m.progress || 0) * 100)}%`;
+  if (el && m.step) el.textContent = m.done || m.error ? m.step : `${m.step} · ${Math.round((m.progress || 0) * 100)}%`;
+  // a song's key being sung by the guide voice: said when it starts and when it's in
+  if (m.id && S.song?.song?.id === m.id) {
+    if (m.busy && !m.progress) toast(tr('The guide voice is singing it in this key. It takes a while; the usual voice plays meanwhile.'), '', null, 6000);
+    if (m.done) toast(tr('The guide voice is ready in this key.'));
+  }
 }];
 S.listeners.align = [m => {
   const el = $('#align-step');

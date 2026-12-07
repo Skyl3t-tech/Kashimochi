@@ -7,6 +7,7 @@ in the guide voice's timbre (its prompt and style, computed once when the models
 into sound. The models are exported to ONNX by .github/workflows/guidevoice-export.yml (build/guidevoice/export.py),
 which also checks this file against the original PyTorch code."""
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -133,8 +134,12 @@ class GuideVoice:
         return fill_gaps(f0).astype(np.float32)
 
     def pick_voice(self, f0):
+        """The guide voice whose usual pitch is closest to the singer's (in semitones)."""
         sung = f0[f0 > 1]
-        return "male" if not len(sung) or np.median(sung) < 200 else "female"
+        if not len(sung):
+            return "male"
+        m = np.log(np.median(sung))
+        return min(self.voices, key=lambda k: abs(np.log(self.voices[k]["f0"]) - m))
 
     def convert(self, y44, y16, semi=0, voice=None, steps=10, cfg=0.7, seed=0, progress=None):
         """The voice y44 (mono, 44.1 kHz; y16 the same at 16 kHz) sung by the guide voice, semi semitones higher or
@@ -198,3 +203,22 @@ class GuideVoice:
 def manifest(folder):
     f = Path(folder) / "gv-manifest.json"
     return json.loads(f.read_text()) if f.exists() else {}
+
+
+def main():
+    """python guidevoice.py MODELS IN44.f32 IN16.f32 OUT.f32 SEMITONES DEVICE: the voice (raw float32, 44.1 kHz and
+    16 kHz) sung by the guide voice in the key asked for; prints "progress <0..1>" lines. Run apart from the app, so
+    the graphics-card build of onnxruntime can be used and a long conversion can be stopped."""
+    folder, a44, a16, dst, semi, device = sys.argv[1:7]
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from separate import onnxruntime as pick
+    ort, providers = pick(device)
+    gv = GuideVoice(folder, ort, providers)
+    y = gv.convert(np.fromfile(a44, np.float32), np.fromfile(a16, np.float32), semi=int(semi),
+                   progress=lambda f: print(f"progress {f:.3f}", flush=True))
+    peak = float(np.max(np.abs(y))) if len(y) else 1.0
+    (y / peak if peak > 1 else y).astype(np.float32).tofile(dst)
+
+
+if __name__ == "__main__":
+    main()
