@@ -8,8 +8,10 @@ from .anki.api import AnkiApi
 from .backup.api import BackupApi
 from .decks.api import DecksApi
 from .library.api import LibraryApi
+from .review.api import ReviewApi
 from .settings.api import SettingsApi
 from .storage.api import StorageApi
+from .study.api import StudyApi
 from .support.api import SupportApi
 
-MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi)
+MIXINS = (SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi)
