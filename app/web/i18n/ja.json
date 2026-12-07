@@ -1556,5 +1556,22 @@
  "Air": "空気感",
  "Even out": "均す",
  "Quiet and loud parts closer together, so the voice sits steadily over the music": "小さい所と大きい所の差を縮め、声が音楽の上で安定します",
- "A room around the voice. The exported mix has the same effects.": "声のまわりに部屋の響きを。書き出したミックスも同じ効果になります。"
+ "A room around the voice. The exported mix has the same effects.": "声のまわりに部屋の響きを。書き出したミックスも同じ効果になります。",
+ "What": "内容",
+ "The mix": "ミックス",
+ "Each track as its own file": "トラックごとに別ファイル",
+ "Each track: one file per track, all the same length and starting together, to carry on in another music app.": "トラックごと：1トラック1ファイル、長さも開始位置も揃えて、別の音楽アプリで続きができます。",
+ "Format": "形式",
+ "M4A (small)": "M4A（小さめ）",
+ "MP3": "MP3",
+ "WAV (lossless)": "WAV（無劣化）",
+ "Loudness": "音量感",
+ "As mixed": "ミックスのまま",
+ "Streaming level": "配信レベル",
+ "Louder": "もっと大きく",
+ "Streaming level is how loud music services play songs (-14 LUFS); the whole mix is measured and set to it, its peaks kept safe.": "配信レベルは音楽サービスが曲を再生する音量（-14 LUFS）です。ミックス全体を測って合わせ、ピークも安全に保ちます。",
+ "Export": "書き出す",
+ "Making the tracks": "トラックを作成中",
+ "Making the mix": "ミックスを作成中",
+ "{n} tracks saved.": "{n} トラックを保存しました。"
 }

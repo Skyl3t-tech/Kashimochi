@@ -81,3 +81,32 @@ function fxPop(anchor, x, set) {
   pop.onclick = e => e.stopPropagation();
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
+
+// Export the mix: the format, the loudness, and the whole mix or each track as its own file (choices kept in the project)
+function exportSheet(id) {
+  const ex = ST.proj.master.export ||= { fmt: 'm4a', loud: '', stems: false };
+  const seg = (k, opts) => `<div class="seg" data-k="${k}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(ex[k]) === String(v) ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>`;
+  const sh = sheet(`<h2>${tr('Export the mix')}</h2>
+    <div class="stack" style="margin-top:14px">
+      <div class="field"><label>${tr('What')}</label>${seg('stems', [[false, 'The mix'], [true, 'Each track as its own file']])}
+        <div class="faint" style="font-size:13px;margin-top:4px">${tr('Each track: one file per track, all the same length and starting together, to carry on in another music app.')}</div></div>
+      <div class="field"><label>${tr('Format')}</label>${seg('fmt', [['m4a', 'M4A (small)'], ['mp3', 'MP3'], ['wav', 'WAV (lossless)']])}</div>
+      <div class="field" id="ex-loud"><label>${tr('Loudness')}</label>${seg('loud', [['', 'As mixed'], ['stream', 'Streaming level'], ['loud', 'Louder']])}
+        <div class="faint" style="font-size:13px;margin-top:4px">${tr('Streaming level is how loud music services play songs (-14 LUFS); the whole mix is measured and set to it, its peaks kept safe.')}</div></div>
+    </div>
+    <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="ex-go">${icon('download', 18)} ${tr('Export')}</button></div>`);
+  const loudShown = () => { $('#ex-loud', sh.el).hidden = !!ex.stems; };
+  $$('.seg', sh.el).forEach(g => $$('button', g).forEach(b => b.onclick = () => {
+    const k = g.dataset.k; ex[k] = k === 'stems' ? b.dataset.v === 'true' : b.dataset.v;
+    $$('button', g).forEach(x => x.classList.toggle('on', x === b)); loudShown(); saveProject();
+  }));
+  loudShown();
+  $('#ex-go', sh.el).onclick = async () => {
+    const b = $('#ex-go', sh.el); b.disabled = true; b.innerHTML = busy(ex.stems ? 'Making the tracks…' : 'Making the mix…');
+    try {
+      const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm }, fmt: ex.fmt, loudness: ex.stems ? '' : ex.loud, stems: !!ex.stems });
+      sh.close();
+      toast(ex.stems ? tr('{n} tracks saved.').replace('{n}', r.stems) : tr('The mix is saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
+    } catch (e) { toast(e.message, 'bad'); b.disabled = false; b.innerHTML = `${icon('download', 18)} ${tr('Export')}`; }
+  };
+}

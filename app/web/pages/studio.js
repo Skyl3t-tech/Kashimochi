@@ -125,14 +125,7 @@ async function pageStudio({ id }) {
   $('#st-mvol').addEventListener('pointerdown', snapshot);
   $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };
   $('#st-limit').onclick = () => { snapshot(); ST.proj.master.limiter = !ST.proj.master.limiter; $('#st-limit').classList.toggle('on', ST.proj.master.limiter); masterWire(); saveProject(); };
-  $('#st-export').onclick = async () => {
-    const b = $('#st-export'); b.disabled = true; const old = b.innerHTML; b.textContent = tr('Making the mix…');
-    try {
-      const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm } });
-      toast('The mix is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) });
-    } catch (e) { toast(e.message, 'bad'); }
-    b.disabled = false; b.innerHTML = old;
-  };
+  $('#st-export').onclick = () => exportSheet(id);
   $('#st-bpm').onchange = e => { ST.meta.bpm = Math.max(0, +e.target.value || 0); saveMeta({ bpm: ST.meta.bpm }); gridChanged(); };
   $('#st-meter').onchange = e => { ST.meta.meter = e.target.value; saveMeta({ meter: ST.meta.meter }); gridChanged(); };
   $('#st-div').onchange = e => { ST.meta.division = e.target.value; saveMeta({ division: ST.meta.division }); gridChanged(); };

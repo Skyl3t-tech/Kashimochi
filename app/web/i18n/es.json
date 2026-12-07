@@ -1556,5 +1556,22 @@
  "Air": "Aire",
  "Even out": "Igualar",
  "Quiet and loud parts closer together, so the voice sits steadily over the music": "Las partes suaves y fuertes se acercan, y la voz se mantiene estable sobre la música",
- "A room around the voice. The exported mix has the same effects.": "Una sala alrededor de la voz. La mezcla exportada tiene los mismos efectos."
+ "A room around the voice. The exported mix has the same effects.": "Una sala alrededor de la voz. La mezcla exportada tiene los mismos efectos.",
+ "What": "Qué",
+ "The mix": "La mezcla",
+ "Each track as its own file": "Cada pista en su propio archivo",
+ "Each track: one file per track, all the same length and starting together, to carry on in another music app.": "Cada pista: un archivo por pista, todos de la misma duración y empezando juntos, para seguir en otra aplicación de música.",
+ "Format": "Formato",
+ "M4A (small)": "M4A (ligero)",
+ "MP3": "MP3",
+ "WAV (lossless)": "WAV (sin pérdida)",
+ "Loudness": "Sonoridad",
+ "As mixed": "Tal como está",
+ "Streaming level": "Nivel de streaming",
+ "Louder": "Más fuerte",
+ "Streaming level is how loud music services play songs (-14 LUFS); the whole mix is measured and set to it, its peaks kept safe.": "El nivel de streaming es el volumen al que los servicios de música reproducen las canciones (-14 LUFS): se mide toda la mezcla y se ajusta a él, sin saturar.",
+ "Export": "Exportar",
+ "Making the tracks": "Creando las pistas",
+ "Making the mix": "Creando la mezcla",
+ "{n} tracks saved.": "{n} pistas guardadas."
 }

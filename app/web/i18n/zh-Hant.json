@@ -1556,5 +1556,22 @@
  "Air": "空氣感",
  "Even out": "平衡",
  "Quiet and loud parts closer together, so the voice sits steadily over the music": "讓輕聲和響亮的部分更接近，人聲穩穩地在音樂上",
- "A room around the voice. The exported mix has the same effects.": "在人聲周圍加上房間感。匯出的混音效果相同。"
+ "A room around the voice. The exported mix has the same effects.": "在人聲周圍加上房間感。匯出的混音效果相同。",
+ "What": "內容",
+ "The mix": "混音",
+ "Each track as its own file": "每條音軌單獨一個檔案",
+ "Each track: one file per track, all the same length and starting together, to carry on in another music app.": "每條音軌：一條音軌一個檔案，長度相同、同時開始，可在其他音樂軟體中繼續製作。",
+ "Format": "格式",
+ "M4A (small)": "M4A（體積小）",
+ "MP3": "MP3",
+ "WAV (lossless)": "WAV（無損）",
+ "Loudness": "響度",
+ "As mixed": "保持原樣",
+ "Streaming level": "串流電平",
+ "Louder": "更響",
+ "Streaming level is how loud music services play songs (-14 LUFS); the whole mix is measured and set to it, its peaks kept safe.": "串流電平是音樂服務播放歌曲的響度（-14 LUFS）；會測量整個混音並調到這個電平，峰值保持安全。",
+ "Export": "匯出",
+ "Making the tracks": "正在製作音軌",
+ "Making the mix": "正在製作混音",
+ "{n} tracks saved.": "已儲存 {n} 條音軌。"
 }

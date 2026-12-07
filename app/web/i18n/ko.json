@@ -1556,5 +1556,22 @@
  "Air": "공기감",
  "Even out": "고르게",
  "Quiet and loud parts closer together, so the voice sits steadily over the music": "작은 부분과 큰 부분의 차이를 줄여, 목소리가 음악 위에 고르게 놓여요",
- "A room around the voice. The exported mix has the same effects.": "목소리 주위에 방 울림을. 내보낸 믹스에도 같은 효과가 들어가요."
+ "A room around the voice. The exported mix has the same effects.": "목소리 주위에 방 울림을. 내보낸 믹스에도 같은 효과가 들어가요.",
+ "What": "무엇을",
+ "The mix": "믹스",
+ "Each track as its own file": "트랙별로 따로",
+ "Each track: one file per track, all the same length and starting together, to carry on in another music app.": "트랙별: 트랙마다 파일 하나, 길이와 시작이 모두 같아 다른 음악 앱에서 이어서 작업할 수 있어요.",
+ "Format": "형식",
+ "M4A (small)": "M4A (작은 용량)",
+ "MP3": "MP3",
+ "WAV (lossless)": "WAV (무손실)",
+ "Loudness": "음량",
+ "As mixed": "믹스 그대로",
+ "Streaming level": "스트리밍 레벨",
+ "Louder": "더 크게",
+ "Streaming level is how loud music services play songs (-14 LUFS); the whole mix is measured and set to it, its peaks kept safe.": "스트리밍 레벨은 음악 서비스가 노래를 재생하는 음량(-14 LUFS)이에요. 믹스 전체를 재서 맞추고, 피크는 안전하게 지켜요.",
+ "Export": "내보내기",
+ "Making the tracks": "트랙을 만드는 중",
+ "Making the mix": "믹스를 만드는 중",
+ "{n} tracks saved.": "트랙 {n}개를 저장했어요."
 }
