@@ -3,6 +3,9 @@ const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// a label for work in progress (as HTML): the words, then three dots that bounce on the baseline, not the … character
+// (which some fonts draw in the middle of the line)
+const busy = text => `<span class="busy">${esc(tr(String(text).replace(/…$/, '')))}<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
 // Song names: the title and artist in the alphabet (the main ones) and, if given, in the song's native script
 // (kana and kanji, Chinese characters, hangul). Settings › Look › Song names picks which show: both (either first),
 // or only one.

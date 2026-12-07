@@ -302,3 +302,12 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .mochi-news-head .mochi-face { width: 64px; flex: none; }
 .mochi-news-head h2 { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; }
 .mochi-news p { line-height: 1.55; margin: 14px 0; }
+
+/* busy(): three dots on the baseline, one after the other, while the app works */
+.busy { white-space: nowrap; }  /* one piece, so the dots sit on the words' line even in a flex button */
+.busy-dots { display: inline-flex; gap: .16em; margin-left: .12em; align-items: flex-end; vertical-align: baseline; }
+.busy-dots i { width: .2em; height: .2em; border-radius: 50%; background: currentColor; animation: busy-dot 1.2s ease-in-out infinite; }
+.busy-dots i:nth-child(2) { animation-delay: .15s; }
+.busy-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes busy-dot { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-.25em); } }
+@media (prefers-reduced-motion: reduce) { .busy-dots i { animation: none; } }

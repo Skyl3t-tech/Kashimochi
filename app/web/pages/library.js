@@ -182,7 +182,7 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
     if (/[?&]list=(?!RD|UL|LL|WL)/.test(url) || /\/(playlist|sets|album)\b/.test(url) || /\s/.test(url)) { url_.value = ''; leave(); return batchSheet(url, lang); }
     if (kind === 'video') { leave(); return openAsVideo(url); }
     if (kind === 'song') return asSong(url);
-    const label = goBtn.innerHTML; goBtn.disabled = true; goBtn.textContent = 'Checking…';
+    const label = goBtn.innerHTML; goBtn.disabled = true; goBtn.innerHTML = busy('Checking…');
     let it;
     try { it = (await api('check_links', { text: url })).items[0]; } catch (e) { it = { kind: 'error', error: e.message }; }
     goBtn.disabled = false; goBtn.innerHTML = label;
@@ -271,7 +271,7 @@ function batchSheet(text = '', lang = 'auto') {
   };
   $('#bcheck', s.el).onclick = async () => {
     const t = $('#bt', s.el).value; if (!t.trim()) return;
-    const b = $('#bcheck', s.el); b.disabled = true; b.innerHTML = `${icon('search', 18)} Checking…`;
+    const b = $('#bcheck', s.el); b.disabled = true; b.innerHTML = `${icon('search', 18)} ${busy('Checking…')}`;
     $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px">${/spotify\.com/.test(t) ? tr('Looking up the links. Spotify playlists take a minute or two: each song is found on YouTube.') : 'Looking up the links — playlists can take a little while.'}</div>`;
     try { res = await api('check_links', { text: t }); draw(); } catch (e) { $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px;color:var(--bad)">${esc(e.message)}</div>`; }
     b.disabled = false; b.innerHTML = `${icon('search', 18)} Check again`;

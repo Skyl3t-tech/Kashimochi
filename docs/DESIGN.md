@@ -91,3 +91,4 @@ To do as pages move into modules (phase C): give each page its four states expli
 components.
 
 - Mochi's look and moves live in parts/mochi-anim.js (mochiFigure(mood): idle, joy, surprised, cheer, sign) and css/mochi.css; his colours are the --mochi-* tokens. Keep him an original character.
+- Work in progress: a label like "Checking" ends with busy()'s animated dots on the baseline, never the … character (some fonts draw it mid-line).

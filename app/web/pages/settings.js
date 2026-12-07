@@ -65,7 +65,7 @@ async function pageSettings() {
     </div>
     <div class="card">
       <h2>Local AI (Ollama)</h2><div class="muted" style="font-size:13.5px">${TR_INFO.llm.what}</div>${trInfoHtml('llm')}
-      <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">Checking…</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
+      <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">${busy('Checking…')}</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
       <div class="setting"><div><div class="t">Model</div><div class="d">${LLM_CHOICES.map(([id, l, d]) => `<b>${l}</b> <span>${d}</span>`).join('<br>')}</div></div>
         <div class="c"><input class="input" id="llm-model" value="${esc(st.llm_model || 'qwen3:8b')}" list="llm-models" style="width:200px"><datalist id="llm-models"><option value="qwen3:8b"><option value="qwen3:14b"><option value="qwen3:4b"></datalist></div></div>
     </div>
