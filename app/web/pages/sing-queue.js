@@ -340,8 +340,9 @@ function sqPanel() {
       <button class="icon-btn" id="sq-skip" title="${tr('Skip to the next song')} (N)">${icon('next', 18)}</button>
       <button class="icon-btn" id="sq-x" title="${tr('Close')} (Q)">${icon('close', 18)}</button></div>
     <div class="sq-search">${icon('search', 16)}<input class="notr" id="sq-q" placeholder="${tr('Search your songs')}" autocomplete="off"></div>
-    <div class="sq-body" id="sq-body"></div>`;
+    <div class="sq-body" id="sq-body"></div><div class="sq-party" id="sq-party" hidden></div>`;
   $('#vbox').appendChild(el); $('#vbox').classList.add('sq-open');
+  partyQr();  // a karaoke party: its QR code stays here, so others can join while singing (parts/party-host.js)
   $('#s-q')?.classList.add('on');
   ['keydown', 'keyup', 'keypress'].forEach(t => $('#sq-q', el).addEventListener(t, e => e.stopPropagation()));
   $('#sq-q', el).oninput = () => sqDraw();

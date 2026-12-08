@@ -1790,5 +1790,8 @@
  "The party has ended.": "パーティーは終了しました。",
  "Drag to change the order": "ドラッグして順番を変更",
  "It starts on the computer.": "パソコンで再生が始まります。",
- "Getting this key ready…": "このキーを準備中…"
+ "Getting this key ready…": "このキーを準備中…",
+ "The Studio and recording are off during a karaoke party.": "カラオケパーティー中はスタジオと録音を使えません。",
+ "Join the party": "パーティーに参加",
+ "Scan with a phone on the same Wi-Fi.": "同じ Wi-Fi のスマホで読み取ってください。"
 }

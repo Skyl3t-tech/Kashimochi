@@ -60,6 +60,22 @@ class PartyApi:
             self._party["skip"] = skip if skip in ("intro", "break") else None
         return True
 
+    PLAYER_KEYS = {"playing": bool, "t": float, "dur": float, "rate": float, "guide": float, "music": float, "key": int,
+                   "mic": bool, "subsz": float, "full": bool}
+
+    def party_player(self, **st):
+        """The Sing page's player as it is now (the window sends it every second or so while a party is on): shown on
+        the guests' control bar, which moves its time on by itself in between."""
+        if self._party:
+            clean = {}
+            for k, kind in self.PLAYER_KEYS.items():
+                try:
+                    clean[k] = kind(st[k]) if k in st and st[k] is not None else None
+                except (TypeError, ValueError):
+                    clean[k] = None
+            self._party["player"] = {**clean, "at": time.time()}
+        return True
+
     def _party_on(self):
         return bool(self._party)
 
@@ -88,7 +104,7 @@ class PartyApi:
         return g["name"]
 
     GUEST_CALLS = ("state", "library", "add", "remove", "move", "search", "add_link", "rename",
-                   "next", "sing", "key", "playlists", "playlist_add", "playlist_new", "skip")  # (the app's queue menu too)
+                   "next", "sing", "key", "playlists", "playlist_add", "playlist_new", "skip", "control")  # (the app's queue menu too)
 
     def party_call(self, key, call, args):
         """A guest's call: one of GUEST_CALLS, with the name tag the computer knows for its key (never one it sends)."""
@@ -98,7 +114,7 @@ class PartyApi:
         if call not in self.GUEST_CALLS:
             raise UserError("Not something a guest can do.")
         fn = getattr(self, f"_guest_{call}")
-        return fn(name, key=key, **{k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag", "semi", "pl", "plname")})
+        return fn(name, key=key, **{k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag", "semi", "pl", "plname", "what", "value")})
 
     # the queue: Settings' kara_queue (song ids, in order) and who added each (kara_queue_by: {id: name tag})
     def _queue(self):
@@ -141,7 +157,10 @@ class PartyApi:
                 rows.append({**self._song_row(s), "by": by.get(sid, "")})
         now = p and p.get("now") and self.store.song(p["now"])
         st = self.settings
-        return {"name": name, "queue": rows, "now": self._song_row(now) if now else None, "skip": p and p.get("skip"),
+        pl = p and p.get("player")
+        if pl:  # how long ago the computer said it, so the phone moves the time on from there
+            pl = {**pl, "age": round(time.time() - pl["at"], 2)}
+        return {"name": name, "queue": rows, "now": self._song_row(now) if now else None, "skip": p and p.get("skip"), "player": pl,
                 "look": {"palette": st.get("palette"), "theme": st.get("theme"), "accent": st.get("accent_custom") or ""}}
 
     def _guest_library(self, name, key=None):
@@ -263,3 +282,17 @@ class PartyApi:
         if self._party and self._party.get("skip"):
             self.events.emit("party_skip")
         return self._guest_state(name)
+
+    CONTROLS = ("pp", "restart", "seek", "guide", "music", "speed", "key", "mic", "subsz")
+
+    def _guest_control(self, name, what=None, value=None, key=None):
+        """The Sing page's control bar from a phone (play or pause, from the start, a time, the sound, the key, the
+        microphone, the lyrics' size): done by the window (parts/party-host.js)."""
+        if what not in self.CONTROLS:
+            raise UserError("Not a control.")
+        try:
+            value = float(value) if value is not None else None
+        except (TypeError, ValueError):
+            value = None
+        self.events.emit("party_ctl", what=what, value=value)
+        return True

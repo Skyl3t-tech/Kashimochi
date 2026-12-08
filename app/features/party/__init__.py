@@ -5,7 +5,7 @@ Guests only reach the remote (party.html and its calls, through server.LanHandle
 are signed out when the party ends. Started and ended on the computer (Karaoke › Queue)."""
 FEATURE = dict(
     name="party",
-    routes=["party_start", "party_stop", "party_status", "party_now"],
-    emits=["party", "queue", "party_sing", "party_skip"],
+    routes=["party_start", "party_stop", "party_status", "party_now", "party_player"],
+    emits=["party", "queue", "party_sing", "party_skip", "party_ctl"],
     tier="core",
 )

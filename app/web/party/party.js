@@ -78,17 +78,65 @@ function draw() {
     if (n && n !== s.name) { P.state = await call('rename', { tag: n }).catch(e => (toast(e.message, true), P.state)); draw(); }
   };
   bindRows();
+  document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => control(b.dataset.c, b.dataset.v != null ? +b.dataset.v : null));
+  $('#pc-sound')?.addEventListener('click', soundSheet);
+  const seek = $('#pc-seek');
+  if (seek) {
+    seek.onpointerdown = () => { P.seeking = true; };
+    seek.oninput = () => { $('#pc-t').textContent = fmt(+seek.value / 10); };
+    seek.onchange = () => { P.seeking = false; control('seek', +seek.value / 10); };
+  }
   $('#p-skip')?.addEventListener('click', async () => { try { P.state = await call('skip'); P.state.skip = null; draw(); } catch (e) { toast(e.message, true); } });
 }
 function drawQueue(s) {
   const skip = s.skip ? `<button class="btn primary pt-skip" id="p-skip">⏭ ${tr(s.skip === 'intro' ? 'Skip the intro' : 'Skip to the next line')}</button>` : '';
-  const now = s.now ? `<div class="pt-now">${cover(s.now.cover)}<div class="pt-t"><div class="k">${tr('Now singing')}</div><b>${esc(s.now.title)}</b><span class="a">${esc(s.now.artist)}</span></div></div>${skip}` : '';
+  const now = s.now ? `<div class="pt-now"><div class="pt-now-h">${cover(s.now.cover)}<div class="pt-t"><div class="k">${tr('Now singing')}</div><b>${esc(s.now.title)}</b><span class="a">${esc(s.now.artist)}</span></div></div>${controls(s.player)}</div>${skip}` : '';
   if (!s.queue.length) return now + `<div class="pt-card"><div class="pt-empty">${tr('Nothing in the queue yet. Add a song!')}<br><br><button class="btn primary" data-tab="add">${tr('Add songs')}</button></div></div>`;
   return now + `<div class="pt-card">${s.queue.map((x, i) => `<div class="pt-row" data-id="${esc(x.id)}">${cover(x.cover)}
     <div class="pt-t"><b>${i + 1}. ${esc(x.title)}</b><span class="a">${esc(x.artist)}</span>${x.by ? `<span class="pt-by">${esc(tr('added by {x}', { x: x.by }))}</span>` : ''}${status(x)}</div>
     <button class="pt-btn" data-more title="${tr('More')}">⋯</button>
     <button class="pt-btn" data-rm title="${tr('Remove')}">✕</button>
     <span class="pt-grip" data-grip title="${tr('Drag to change the order')}">⠿</span></div>`).join('')}</div>`;
+}
+const SVG = {
+  play: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>',
+  restart: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg>',
+};
+// the Sing page's control bar (but the queue, which is right here, recording, and full screen): sent to the computer, which does it
+function controls(pl) {
+  if (!pl) return '';
+  const k = pl.key || 0, on = (x, cls = 'on') => x ? cls : '';
+  return `<div class="pt-seek"><span class="mono" id="pc-t">${fmt(plTime())}</span><input type="range" id="pc-seek" min="0" max="${Math.round((pl.dur || 0) * 10)}" value="${Math.round(plTime() * 10)}"><span class="mono">${fmt(pl.dur)}</span></div>
+    <div class="pt-ctl">
+      <button class="pt-btn" data-c="restart" title="${tr('From the start')}">${SVG.restart}</button>
+      <button class="pt-btn big" data-c="pp" title="${tr('Play or pause')}">${pl.playing ? SVG.pause : SVG.play}</button>
+      <button class="pt-btn" id="pc-sound" title="${tr('Music and guide vocal volume')}">🔊</button>
+      <span class="pt-pair"><button class="pt-btn" data-c="key" data-v="-1" title="${tr('Key')} −">−</button><b class="mono" title="${tr('Key')}">${k > 0 ? '+' + k : k}</b><button class="pt-btn" data-c="key" data-v="1" title="${tr('Key')} +">+</button></span>
+      <button class="pt-btn ${on(pl.mic)}" data-c="mic" title="${tr('Microphone on or off')}">🎤</button>
+      <span class="pt-pair"><button class="pt-btn" data-c="subsz" data-v="-1" title="${tr('Smaller')}">A−</button><button class="pt-btn" data-c="subsz" data-v="1" title="${tr('Bigger')}">A+</button></span></div>`;
+}
+// the computer's time, moved on since it said it (it says it every second or so)
+function plTime() {
+  const pl = P.state?.player; if (!pl) return 0;
+  const t = pl.t + (pl.playing ? ((performance.now() - P.plAt) / 1000 + (pl.age || 0)) * (pl.rate || 1) : 0);
+  return Math.max(0, Math.min(pl.dur || t, t));
+}
+const control = (what, value) => call('control', { what, value }).then(() => setTimeout(refresh, 400)).catch(e => toast(e.message, true));
+// the sound: music, guide vocal and speed, like the computer's sound panel
+function soundSheet() {
+  const pl = P.state?.player; if (!pl) return;
+  $('.pt-scrim')?.remove();
+  const el = document.createElement('div'); el.className = 'pt-scrim';
+  const row = (id, label, v, min, max, unit) => `<div class="pt-sl"><div class="row"><b>${label}</b><span class="mono" id="${id}-v">${Math.round(v)}${unit}</span></div><input type="range" id="${id}" min="${min}" max="${max}" step="5" value="${Math.round(v)}"></div>`;
+  el.innerHTML = `<div class="pt-sheet">${row('ps-music', tr('Music'), (pl.music ?? 1) * 100, 0, 100, '%')}${row('ps-guide', tr('Guide vocal'), (pl.guide ?? 0) * 100, 0, 100, '%')}${row('ps-speed', tr('Speed'), (pl.rate || 1) * 100, 50, 125, '%')}
+    <button class="pt-item cancel" data-x>${tr('Close')}</button></div>`;
+  document.body.appendChild(el);
+  el.onclick = e => { if (e.target === el || e.target.closest('[data-x]')) el.remove(); };
+  [['ps-music', 'music'], ['ps-guide', 'guide'], ['ps-speed', 'speed']].forEach(([id, what]) => {
+    const r = $('#' + id, el); let t;
+    r.oninput = () => { $('#' + id + '-v', el).textContent = r.value + '%'; clearTimeout(t); t = setTimeout(() => control(what, +r.value / 100), 200); };
+  });
 }
 function drawAdd(s) {
   const inQ = new Set(s.queue.map(x => x.id)), q = P.q.trim().toLowerCase();
@@ -218,16 +266,20 @@ async function loadLib() {
 async function refresh() {
   try {
     const s = await call('state');
-    look(s); P.state = s; P.fails = 0;
-    if (!P.dragging && (P.tab === 'queue' || !document.activeElement || document.activeElement.id !== 'p-q')) draw();
+    look(s); P.state = s; P.fails = 0; P.plAt = performance.now();
+    if (!P.dragging && !P.seeking && (P.tab === 'queue' || !document.activeElement || document.activeElement.id !== 'p-q')) draw();
   } catch (e) {
     if (/ended|isn’t in it|isn't in it/.test(e.message)) { clearInterval(P.timer); localStorage.removeItem('km_party'); P.key = ''; drawJoin(tr('The party has ended.')); }
     else if (++P.fails === 3) toast(tr('The computer didn’t answer. Is かしもち still open?'), true);  // (it keeps trying)
   }
 }
 async function start() {
-  try { P.state = await call('state'); look(P.state); } catch (e) { localStorage.removeItem('km_party'); P.key = ''; return drawJoin(); }
+  try { P.state = await call('state'); look(P.state); P.plAt = performance.now(); } catch (e) { localStorage.removeItem('km_party'); P.key = ''; return drawJoin(); }
   draw();
   clearInterval(P.timer); P.timer = setInterval(refresh, 2000);
 }
 loadWords().then(() => P.key ? start() : drawJoin());
+setInterval(() => {
+  if (P.seeking || !$('#pc-seek') || !P.state?.player) return;
+  const t = plTime(); $('#pc-t').textContent = fmt(t); $('#pc-seek').value = Math.round(t * 10);
+}, 250);

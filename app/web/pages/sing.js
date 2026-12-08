@@ -385,12 +385,12 @@ document.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') subSize(1);
   else if (k === 's' && !$('#s-skip')?.hidden) $('#s-skip').click();
   else if (k === 'm') $('#s-mic')?.click();
-  else if (k === 'p') togglePitch();
+  else if (k === 'p' && !S.partyOn) togglePitch();
   else if (e.key === '?') shortcutsSheet();
   else if (k === 'n' && queue().length) queueNext();
   else if (k === 'q') sqToggle();
   else if (k === 't') $('#s-prac')?.click();
-  else if (k === 'r') { if (S.take) takeStop(); else if (S.song?.karaoke_view) takeStart(); }
+  else if (k === 'r' && !S.partyOn) { if (S.take) takeStop(); else if (S.song?.karaoke_view) takeStart(); }  // (no recording at a party)
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
   else return;
