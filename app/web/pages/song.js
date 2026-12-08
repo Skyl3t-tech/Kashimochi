@@ -111,7 +111,6 @@ function applyMix() {
   if (IOS && S.song && !isClip(S.song) && player().dataset.song === S.song.song.id) {
     const st0 = (S.song.karaoke_view && S.song.stems_key) || S.song.stems;
     if (st0 && player().dataset.key !== `${S.song.song.id}|${iosSource(S.song, st0.music, st0.voice)}`) { loadSong(S.song); return; }
-    iosHlsTrack();  // (the HLS test: the same stream, the other sound track)
   }
   const vo = voiceEl(), st = S.boot.settings, kara = !!S.song?.karaoke_view;
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;

@@ -343,7 +343,7 @@ function go(page, params = {}) {
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, sreview: pageSongReview, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist, dev: pageDev, hlstest: pageHlsTest }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, sreview: pageSongReview, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist, dev: pageDev }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));

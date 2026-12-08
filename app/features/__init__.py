@@ -8,7 +8,6 @@ from .anki.api import AnkiApi
 from .backup.api import BackupApi
 from .decks.api import DecksApi
 from .dev.api import DevApi
-from .dev.hls import DevHlsApi
 from .dictionaries.api import DictionariesApi
 from .karaoke.api import KaraokeApi
 from .karaoke.ios import IosMediaApi
@@ -32,5 +31,5 @@ from .video.api import VideoApi
 MIXINS = (
     SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
     SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
-    DevApi, PhoneApi, IosMediaApi, DevHlsApi,
+    DevApi, PhoneApi, IosMediaApi,
 )
