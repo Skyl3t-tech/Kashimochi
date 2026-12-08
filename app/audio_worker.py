@@ -28,7 +28,7 @@ BLOCK = 256
 MAXF = 4096  # the most frames a callback may bring (BLOCK is asked for; some drivers send more)
 # shared memory layout (audio_engine.py reads it the same way)
 HDR = 8      # int64: 0 frames written, 1 input overflows, 2 output underflows, 3 callbacks, 4 ping state, 5 ping frames,
-             # 6 ping: ms of listening to the room before the click
+             # 6 ping: ms of listening to the room before the click, 7 (two streams) frames waiting between them
 STATS = 4    # float64: 0 slowest callback (s), 1 total callback time (s)
 
 
@@ -345,6 +345,7 @@ class Worker:
                             outdata[:, k] = v
                         r += frames * step
                     pos["r"] = r
+                    hdr[7] = int(w - r)
                     click_out(outdata, frames)
 
                 exclusive = False

@@ -264,7 +264,12 @@ class Engine:
         finally:
             self._ask(cmd="set", monitor=self.cfg_monitor)
         heard = [m for m in got if m]
+        # two streams (Windows): the click goes straight out, but your voice also waits between the two streams
+        ring = round(float(self.hdr[7]) / self.sr * 1000, 1) if self.info.get("split") else 0.0
+        heard = [m + ring for m in heard]
         ms = round(sum(heard) / len(heard), 1) if heard else None
+        if ring:
+            print(f"audio: + {ring} ms between the two streams")
         print(f"audio: measured round trip {ms} ms (clicks: {got})" if ms else f"audio: round trip not measured (clicks: {got})")
         return {"ms": ms, "clicks": got, "heard": len(heard), "target_ms": TARGET_MS,
                 **{k: v for k, v in self.latency_report().items() if k != "text"}}
