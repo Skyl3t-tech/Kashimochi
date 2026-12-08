@@ -119,6 +119,5 @@ body.remote:not(.secure) .mic-ctl, body.remote:not(.secure) #s-recmenu { display
 .pg-form .input { width: 170px; text-align: center; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
 .pg-err { color: var(--bad) !important; }
 
-/* an iPhone: the lyrics on the video with one light shadow instead of three blurred ones (repainted with each step of
-   the karaoke fill, they slowed the video down) */
-body.ios #vsub .vsub-line, body.ios #vsub .vsub-tr, body.ios #vsub .vsub-ro { filter: drop-shadow(0 1px 2px color-mix(in srgb, black calc(var(--sh, .5) * 100%), transparent)); }
+/* an iPhone: #player is a <video>, shown only where a page puts it (parts/media-mix.js) */
+video#player { display: none; }

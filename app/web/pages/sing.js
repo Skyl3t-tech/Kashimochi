@@ -182,7 +182,7 @@ async function pageSing({ id, practice }) {
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
-        ${d.video ? `<video id="vv" src="${media(d.video)}" preload="auto" muted playsinline></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
+        ${d.video ? `<video id="vv" ${IOS ? '' : `src="${media(d.video)}"`} preload="auto" muted playsinline></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
         <div class="vsub kara away ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}"></div>
         <div class="sing-title" id="s-title" hidden><div class="t">${nmH(s)}</div><div class="a">${nmH(s, 'artist')}</div>${titleNext()}</div>
         <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
@@ -215,6 +215,7 @@ async function pageSing({ id, practice }) {
   $('#to-study').onclick = () => go('song', { id });
   if ($('#sing-make')) $('#sing-make').onclick = () => karaokeSheet(id);
   bindKara();
+  iosMount();  // an iPhone: the page's video is #player itself (parts/media-mix.js)
   const p = player(), seek = $('#v-seek'), pp = $('#v-pp');
   // a song is sung from the start (from Study, the same song goes on where it is)
   loadSong({ ...d, song: { ...s, position: 0 } });

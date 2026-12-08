@@ -10,6 +10,7 @@ from .decks.api import DecksApi
 from .dev.api import DevApi
 from .dictionaries.api import DictionariesApi
 from .karaoke.api import KaraokeApi
+from .karaoke.ios import IosMediaApi
 from .library.api import LibraryApi
 from .lyrics.api import LyricsApi
 from .models.api import ModelsApi
@@ -30,5 +31,5 @@ from .video.api import VideoApi
 MIXINS = (
     SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
     SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
-    DevApi, PhoneApi,
+    DevApi, PhoneApi, IosMediaApi,
 )

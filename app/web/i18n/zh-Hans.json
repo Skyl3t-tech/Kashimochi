@@ -1756,5 +1756,6 @@
  "iPhone": "iPhone",
  "Android phone": "安卓手机",
  "Phone": "手机",
- "If the camera can’t read it: open this address on the phone, then type the code.": "如果相机扫不出来：在手机上打开这个地址，然后输入代码。"
+ "If the camera can’t read it: open this address on the phone, then type the code.": "如果相机扫不出来：在手机上打开这个地址，然后输入代码。",
+ "On": "开启"
 }

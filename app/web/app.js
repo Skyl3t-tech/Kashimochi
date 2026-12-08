@@ -102,7 +102,6 @@ function roLine(l, lang) { return l.segs.map(sg => sg.ro || (sg.t.trim() ? sg.t 
 function karaokeLoop() {
   requestAnimationFrame(karaokeLoop);
   if (!(S.boot?.settings.karaoke || S.song?.karaoke_view) || !playingPage()) return;
-  if (IOS && (S.kTick = !S.kTick)) return;  // an iPhone: every other frame (each change repaints the lyrics over the video)
   const m = songClock(); if (!m) return;
   const t = m.currentTime - (S.song?.song?.sync || 0);
   for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) ksFill(k, t);

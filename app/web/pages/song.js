@@ -1,6 +1,6 @@
 // A song's page: lyrics, the sound, translations, readings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SONG
-const player = () => $('#player');
+const player = () => PLAYER?.isConnected ? PLAYER : null;  // (parts/media-mix.js: a <video> on an iPhone)
 const voiceEl = () => $('#voice');
 function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePosition(true); }
 // lets go of a song's files (Windows keeps a playing file locked): before it's deleted or started over
@@ -53,7 +53,7 @@ function loadSong(d, scrollFn) {
 // Karaoke: how much of the singer's voice to keep (0 = none), to help while learning a song
 function guideCtl(d) {
   const g = Math.round((S.boot.settings.guide_vocal ?? 0) * 100);
-  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${g}"><span class="mono faint guide-v">${g}%</span></span>`;
+  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="${guideStep()}" value="${IOS && g ? 100 : g}"><span class="mono faint guide-v">${guideText(g)}</span></span>`;
 }
 // Karaoke key: −6 to +6 semitones, each made once and kept
 const keyText = k => k > 0 ? `+${k}` : `${k}`;
@@ -97,12 +97,12 @@ let guideT;
 function bindGuide() {
   $$('.guide-range').forEach(r => r.oninput = () => {
     S.boot.settings.guide_vocal = +r.value / 100; applyMix();
-    $$('.guide-range').forEach(x => { x.value = r.value; fillRange(x); }); $$('.guide-v').forEach(x => x.textContent = r.value + '%');
+    $$('.guide-range').forEach(x => { x.value = r.value; fillRange(x); }); $$('.guide-v').forEach(x => x.textContent = guideText(r.value));
     clearTimeout(guideT); guideT = setTimeout(() => api('settings_update', { values: { guide_vocal: S.boot.settings.guide_vocal } }), 400);
   });
 }
 function applyMix() {
-  // an iPhone plays one sound: another guide vocal level is another file (loadSong switches at the same moment)
+  // an iPhone plays one file: guide vocal on or off is another file (loadSong switches at the same moment)
   if (IOS && S.song && !isClip(S.song) && player().dataset.song === S.song.song.id) {
     const st0 = (S.song.karaoke_view && S.song.stems_key) || S.song.stems;
     if (st0 && player().dataset.key !== `${S.song.song.id}|${iosSource(S.song, st0.music, st0.voice)}`) { loadSong(S.song); return; }

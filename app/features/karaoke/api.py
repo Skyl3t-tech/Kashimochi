@@ -24,37 +24,6 @@ LRC_KEEP = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（
 
 
 class KaraokeApi:
-    _mix_locks = {}
-
-    def _mix_file(self, name):
-        """For iPhones (one sound, not two kept in step): the karaoke music with the singer's voice mixed in at a level.
-        name: '<music file stem>~<level %>.m4a' (the stem: '<id>' or '<id>.k+1'; its voice: '<stem>.voice.m4a').
-        Made once (a few seconds), then kept beside them; None if it can't be."""
-        m = re.fullmatch(r"([\w\-]+(?:\.k[+-]\d+)?)~(25|50|75|100)\.m4a", name or "")
-        if not m:
-            return None
-        stem, level = m.group(1), int(m.group(2))
-        music, voice = KARAOKE_DIR / f"{stem}.m4a", KARAOKE_DIR / f"{stem}.voice.m4a"
-        out = KARAOKE_DIR / f"{stem}.mix{level}.m4a"
-        if not music.exists() or not voice.exists():
-            return None
-        lock = self._mix_locks.setdefault(out.name, threading.Lock())
-        with lock:
-            if out.exists() and out.stat().st_mtime >= max(music.stat().st_mtime, voice.stat().st_mtime):
-                return out
-            tmp = out.with_name(out.stem + ".part.m4a")
-            r = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(music), "-i", str(voice),
-                                "-filter_complex", f"[1:a]volume={level / 100:.2f}[v];[0:a][v]amix=inputs=2:normalize=0:duration=longest",
-                                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)],
-                               capture_output=True, text=True, timeout=300, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-            if r.returncode or not tmp.exists():
-                print("mix for iPhone:", name, (r.stderr or "")[-300:])
-                fs.delete(tmp)
-                return None
-            fs.move(tmp, out)
-            print(f"mix for iPhone: {out.name} made")
-            return out
-
     def set_sync(self, id, sync):
         """Shifts the karaoke fill of one song earlier (-) or later (+), in seconds."""
         v = round(max(-3.0, min(3.0, float(sync))), 2)

@@ -1756,5 +1756,6 @@
  "iPhone": "iPhone",
  "Android phone": "Android 휴대폰",
  "Phone": "휴대폰",
- "If the camera can’t read it: open this address on the phone, then type the code.": "카메라로 읽히지 않으면 휴대폰에서 이 주소를 열고 코드를 입력하세요."
+ "If the camera can’t read it: open this address on the phone, then type the code.": "카메라로 읽히지 않으면 휴대폰에서 이 주소를 열고 코드를 입력하세요.",
+ "On": "켜기"
 }

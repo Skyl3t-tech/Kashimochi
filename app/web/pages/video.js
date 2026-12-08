@@ -25,7 +25,7 @@ function pageVideo(data) {
     ${data.video ? `<div class="video-body">
       <div id="vstage">
         <div class="vbox" id="vbox">
-          <video id="vv" src="${media(data.video)}" preload="auto" playsinline ${isSong ? 'muted' : ''}></video>
+          <video id="vv" ${IOS && isSong ? '' : `src="${media(data.video)}"`} preload="auto" playsinline ${isSong ? 'muted' : ''}></video>
           <div class="vsub ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}" title="Drag to move the lyrics"></div>
         </div>
         <div class="vcontrols">
@@ -38,7 +38,7 @@ function pageVideo(data) {
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
-          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>${keyCtl(data)}
+          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="${guideStep()}" value="${IOS && st.guide_vocal ? 100 : Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${guideText(Math.round((st.guide_vocal ?? 0) * 100))}</span></span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('subtitles')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${lk('show_translation') ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
@@ -181,10 +181,11 @@ function lineInView(el, block) {
 }
 function setupVideo(d) {
   // a song's clock is its sound (#player), its video follows; a clip plays from its own video
+  iosMount();  // an iPhone: the page's video is #player itself (parts/media-mix.js)
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
   const scroll = () => { highlightVideoLine(true); lineInView($('#vlines .vline.now'), 'center'); };
   if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
-  else if (!loadSong(d, scroll)) { vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
+  else if (!loadSong(d, scroll)) { if (vv !== player()) vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
   vv.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();

@@ -50,8 +50,8 @@ function mixPop(refresh) {
   const old = $('.mix-pop'); if (old && !refresh) { old.remove(); return; } old?.remove();
   const st = S.boot.settings, mv = Math.round((st.music_vol ?? 1) * 100), gv = Math.round((st.guide_vocal ?? 0) * 100);
   const pop = document.createElement('div'); pop.className = 'vlook-pop mix-pop';
-  pop.innerHTML = `<div class="t">Music <span class="mono faint" id="mx-mv">${mv}%</span></div><input type="range" id="mx-m" min="0" max="100" step="5" value="${mv}">
-    <div class="t" style="margin-top:14px">Guide vocal <span class="mono faint" id="mx-gv">${gv}%</span></div><input type="range" id="mx-g" min="0" max="100" step="5" value="${gv}">
+  pop.innerHTML = `<div ${IOS ? 'hidden' : ''}><div class="t">Music <span class="mono faint" id="mx-mv">${mv}%</span></div><input type="range" id="mx-m" min="0" max="100" step="5" value="${mv}"></div>
+    <div class="t" style="margin-top:14px">Guide vocal <span class="mono faint" id="mx-gv">${guideText(gv)}</span></div><input type="range" id="mx-g" min="0" max="100" step="${guideStep()}" value="${IOS && gv ? 100 : gv}">
     <div class="faint" style="margin-top:4px">How much of the singer's voice to keep</div>
     <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="mx-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="mx-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
     <div class="faint" style="margin-top:4px">${tr('Slower to practise; the key stays the same')}</div>`;
@@ -60,7 +60,7 @@ function mixPop(refresh) {
   pop.onclick = e => e.stopPropagation();
   const save = v => { Object.assign(S.boot.settings, v); applyMix(); clearTimeout(S.mixT); S.mixT = setTimeout(() => api('settings_update', { values: v }).catch(() => { }), 400); };
   $('#mx-m', pop).oninput = e => { fillRange(e.target); $('#mx-mv').textContent = e.target.value + '%'; save({ music_vol: +e.target.value / 100 }); };
-  $('#mx-g', pop).oninput = e => { fillRange(e.target); $('#mx-gv').textContent = e.target.value + '%'; save({ guide_vocal: +e.target.value / 100 }); };
+  $('#mx-g', pop).oninput = e => { fillRange(e.target); $('#mx-gv').textContent = guideText(e.target.value); save({ guide_vocal: +e.target.value / 100 }); };
   $('#mx-s', pop).oninput = e => { fillRange(e.target); $('#mx-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }

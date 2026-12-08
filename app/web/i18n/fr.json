@@ -1756,5 +1756,6 @@
  "iPhone": "iPhone",
  "Android phone": "Téléphone Android",
  "Phone": "Téléphone",
- "If the camera can’t read it: open this address on the phone, then type the code.": "Si l'appareil photo n'y arrive pas : ouvre cette adresse sur le téléphone, puis tape le code."
+ "If the camera can’t read it: open this address on the phone, then type the code.": "Si l'appareil photo n'y arrive pas : ouvre cette adresse sur le téléphone, puis tape le code.",
+ "On": "Activé"
 }
