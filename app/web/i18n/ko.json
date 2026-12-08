@@ -1798,5 +1798,8 @@
  "Back {n} s (hold to change)": "{n}초 뒤로 (길게 눌러 바꾸기)",
  "Forward {n} s (hold to change)": "{n}초 앞으로 (길게 눌러 바꾸기)",
  "Back and forward": "뒤로 · 앞으로",
- "How far a tap jumps": "한 번 누를 때 이동하는 시간"
+ "How far a tap jumps": "한 번 누를 때 이동하는 시간",
+ "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "노래방 파티에 온 걸 환영해요! 이름표를 정해 주세요. 추가한 노래 옆에 모두에게 보여요.",
+ "“{x}” isn’t in the library. Let’s look for it on YouTube!": "“{x}”은(는) 라이브러리에 없어요. YouTube에서 찾아봐요!",
+ "Search YouTube": "YouTube에서 찾기"
 }

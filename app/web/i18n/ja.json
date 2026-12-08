@@ -1798,5 +1798,8 @@
  "Back {n} s (hold to change)": "{n} 秒戻る（長押しで変更）",
  "Forward {n} s (hold to change)": "{n} 秒進む（長押しで変更）",
  "Back and forward": "戻る・進む",
- "How far a tap jumps": "1 回のタップで動く秒数"
+ "How far a tap jumps": "1 回のタップで動く秒数",
+ "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "カラオケパーティーへようこそ！名前を決めてね。追加した曲の横にみんなに表示されるよ。",
+ "“{x}” isn’t in the library. Let’s look for it on YouTube!": "「{x}」はライブラリにないよ。YouTube で探してみよう！",
+ "Search YouTube": "YouTube で探す"
 }

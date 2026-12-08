@@ -1798,5 +1798,8 @@
  "Back {n} s (hold to change)": "Reculer de {n} s (maintenir pour changer)",
  "Forward {n} s (hold to change)": "Avancer de {n} s (maintenir pour changer)",
  "Back and forward": "Reculer et avancer",
- "How far a tap jumps": "De combien un appui fait sauter"
+ "How far a tap jumps": "De combien un appui fait sauter",
+ "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "Bienvenue à la soirée karaoké ! Choisis un pseudo : tout le monde le verra à côté des chansons que tu ajoutes.",
+ "“{x}” isn’t in the library. Let’s look for it on YouTube!": "« {x} » n’est pas dans la bibliothèque. Cherchons sur YouTube !",
+ "Search YouTube": "Chercher sur YouTube"
 }

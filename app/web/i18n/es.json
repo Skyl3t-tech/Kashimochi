@@ -1798,5 +1798,8 @@
  "Back {n} s (hold to change)": "Atrás {n} s (mantén pulsado para cambiar)",
  "Forward {n} s (hold to change)": "Adelante {n} s (mantén pulsado para cambiar)",
  "Back and forward": "Atrás y adelante",
- "How far a tap jumps": "Cuánto salta un toque"
+ "How far a tap jumps": "Cuánto salta un toque",
+ "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "¡Bienvenido a la fiesta de karaoke! Elige un apodo: todos lo verán junto a las canciones que añadas.",
+ "“{x}” isn’t in the library. Let’s look for it on YouTube!": "«{x}» no está en la biblioteca. ¡Busquémosla en YouTube!",
+ "Search YouTube": "Buscar en YouTube"
 }

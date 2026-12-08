@@ -16,10 +16,7 @@ async function loadWords() {
 }
 const tr = (s, x = {}) => Object.entries(x).reduce((t, [k, v]) => t.replace(`{${k}}`, v), T.dict[s] || s);
 
-function toast(msg, bad) {
-  const el = document.createElement('div'); el.className = 'pt-toast' + (bad ? ' bad' : ''); el.textContent = msg;
-  $('#toasts').appendChild(el); setTimeout(() => el.remove(), 3500);
-}
+function toast(msg, bad) { mochiSay(msg, { mood: bad ? 'sorry' : 'joy' }); }
 async function call(name, args = {}) {
   const r = await fetch(`party/api/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Party': P.key }, body: JSON.stringify(args) })
     .catch(() => { throw new Error(tr('The computer didn’t answer. Is かしもち still open?')); });
@@ -35,11 +32,47 @@ const look = s => {  // the computer's colours
   if (s.look.accent) { h.dataset.custom = '1'; h.style.setProperty('--custom', s.look.accent); }
 };
 
+// KM remote's logo: Mochi with a remote in his hand (its signal and "KM" in the flavour's colour), at the top; the
+// letters are the app's rounded font made as heavy as かしもち on the app's icon (logo.svg)
+const LOGO = `<svg class="km-logo" viewBox="0 0 264 72" role="img" aria-label="KM remote">
+  <defs><radialGradient id="kmg" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="var(--mochi-skin-1)"/><stop offset=".7" stop-color="var(--mochi-skin-2)"/><stop offset="1" stop-color="var(--mochi-skin-3)"/></radialGradient></defs>
+  <ellipse cx="34" cy="66" rx="24" ry="3.5" fill="var(--mochi-ground)" opacity=".18"/>
+  <path d="M34 16C52 16 63 29 64 46C64.5 58 55 62 34 62C13 62 3.5 58 4 46C5 29 16 16 34 16Z" fill="url(#kmg)" stroke="var(--mochi-edge)" stroke-width="1.6"/>
+  <ellipse cx="25" cy="24" rx="7" ry="3" fill="var(--mochi-skin-1)" opacity=".85" transform="rotate(-18 25 24)"/>
+  <path d="M20 37q4-4.5 8 0M40 37q4-4.5 8 0" fill="none" stroke="var(--mochi-ink)" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M29 43q5 6 10 0z" fill="var(--mochi-ink)"/>
+  <ellipse cx="15" cy="46" rx="4.5" ry="2.6" fill="var(--mochi-blush)" opacity=".6"/><ellipse cx="53" cy="46" rx="4.5" ry="2.6" fill="var(--mochi-blush)" opacity=".6"/>
+  <rect x="55" y="33" width="9" height="19" rx="3.4" transform="rotate(18 59.5 42.5)" fill="var(--accent)"/>
+  <circle cx="61.2" cy="37.6" r="1.7" fill="var(--on-accent)"/>
+  <ellipse cx="57" cy="50" rx="7" ry="4.6" fill="url(#kmg)" stroke="var(--mochi-edge)" stroke-width="1.2"/>
+  <path d="M66 26q4 3 4 8M70 20q7 5 7 14" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/>
+  <text x="87" y="49" style="font-family: 'M PLUS Rounded 1c', var(--font-display)" font-weight="800" font-size="31" letter-spacing=".3" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"><tspan fill="var(--accent)" stroke="var(--accent)">KM</tspan><tspan fill="var(--mochi-ink)" stroke="var(--mochi-ink)" dx="7">remote</tspan></text>
+</svg>`;
+
+// Mochi brings the app's messages: in a corner, with a bubble (and a button when there's something to do)
+function mochiSay(text, { mood = 'joy', action, stay } = {}) {
+  let box = $('#pm');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'pm'; box.className = 'pm';
+    box.innerHTML = `<div class="pm-bubble"><div class="pm-t"></div><div class="pm-a"></div></div><div class="pm-fig"></div>`;
+    document.body.appendChild(box);
+    box.querySelector('.pm-fig').innerHTML = mochiFigure(mood);
+    box.onclick = e => { if (!e.target.closest('button')) box.classList.remove('on'); };
+  } else mochiMood(box.querySelector('.mochi-fig'), mood);
+  box.querySelector('.pm-t').textContent = text;
+  const a = box.querySelector('.pm-a');
+  a.innerHTML = action ? `<button class="btn primary small">${esc(action.label)}</button>` : '';
+  if (action) a.firstChild.onclick = () => { box.classList.remove('on'); action.run(); };
+  box.classList.remove('on'); void box.offsetWidth; box.classList.add('on');
+  clearTimeout(P.mochiT);
+  if (!stay) P.mochiT = setTimeout(() => box.classList.remove('on'), action ? 9000 : 4500);
+}
+
 // ---------------------------------------------------------------- joining
 function drawJoin(err) {
   const code = new URLSearchParams(location.search).get('code') || '';
-  $('#pt').innerHTML = `<div class="pt-join"><div class="mic">🎤</div><h1>${tr('Karaoke party')}</h1>
-    <p class="faint">${tr('Pick a name the others will see next to the songs you add.')}</p>
+  $('#pt').innerHTML = `<div class="pt-join"><div class="pt-logo">${LOGO}</div>
+    <div class="pt-welcome"><div class="pt-wb">${tr('Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.')}</div>${mochiFigure('cheer')}</div>
     <input class="input" id="j-name" maxlength="24" placeholder="${tr('Your name tag')}" autocomplete="nickname">
     <input class="input" id="j-code" placeholder="${tr('Party code')}" value="${esc(code)}" ${code ? 'hidden' : ''} autocapitalize="characters">
     <button class="btn primary" id="j-go" style="width:100%;justify-content:center;margin-top:6px">${tr('Join')}</button>
@@ -75,7 +108,7 @@ const cover = (url, wide) => `<div class="pt-cover ${wide ? 'wide' : ''}" style=
 
 function draw() {
   const s = P.state; if (!s) return;
-  const top = `<div class="pt-top"><div><div class="logo-t">KM remote</div><div class="sub">${tr('Karaoke party')}</div></div>
+  const top = `<div class="pt-top"><div class="pt-logo">${LOGO}</div>
     <button class="pt-tag" id="p-tag" title="${tr('Change')}">🏷️ ${esc(s.name)}</button></div>
     <div class="pt-tabs"><button data-tab="queue" class="${P.tab === 'queue' ? 'on' : ''}">${tr('Queue')} (${s.queue.length})</button><button data-tab="add" class="${P.tab === 'add' ? 'on' : ''}">${tr('Add songs')}</button></div>`;
   $('#pt').innerHTML = top + (P.tab === 'queue' ? drawQueue(s) : drawAdd(s));
@@ -205,7 +238,13 @@ function bindRows() {
   });
   const box = $('#p-q');
   if (box) {
-    box.oninput = () => { P.q = box.value; const pos = box.selectionStart; draw(); const b = $('#p-q'); b.focus(); b.setSelectionRange(pos, pos); };
+    box.oninput = () => {
+      P.q = box.value; const pos = box.selectionStart; draw(); const b = $('#p-q'); b.focus(); b.setSelectionRange(pos, pos);
+      clearTimeout(P.suggestT);
+      const q = P.q.trim();
+      if (q.length >= 2 && P.lib && !P.lib.some(x => `${x.title} ${x.artist} ${x.latin}`.toLowerCase().includes(q.toLowerCase())))
+        P.suggestT = setTimeout(() => { if (P.q.trim() === q && P.suggested !== q) { P.suggested = q; mochiSay(tr('“{x}” isn’t in the library. Let’s look for it on YouTube!', { x: q }), { mood: 'surprised', action: { label: tr('Search YouTube'), run: () => $('#p-yt')?.click() } }); } }, 900);
+    };
     box.onkeydown = e => { if (e.key === 'Enter' && P.q.trim().length >= 2 && !(P.lib || []).some(x => `${x.title} ${x.artist} ${x.latin}`.toLowerCase().includes(P.q.trim().toLowerCase()))) $('#p-yt')?.click(); };
   }
   $('#p-yt')?.addEventListener('click', async () => {

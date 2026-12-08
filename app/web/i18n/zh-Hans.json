@@ -1798,5 +1798,8 @@
  "Back {n} s (hold to change)": "后退 {n} 秒（长按可更改）",
  "Forward {n} s (hold to change)": "前进 {n} 秒（长按可更改）",
  "Back and forward": "后退和前进",
- "How far a tap jumps": "点一下跳多远"
+ "How far a tap jumps": "点一下跳多远",
+ "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "欢迎来到卡拉OK派对！起个昵称吧：大家会在你添加的歌旁边看到它。",
+ "“{x}” isn’t in the library. Let’s look for it on YouTube!": "曲库里没有“{x}”。去 YouTube 上找找吧！",
+ "Search YouTube": "在 YouTube 上搜索"
 }
