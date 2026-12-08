@@ -252,10 +252,10 @@ function mochiSettle() {
   el.innerHTML = mochiFigure('idle');
   document.body.appendChild(el);
   // how far the Studio's header (no rail there) moves right to stay clear of him: set where he settles
-  const clear = () => { const r = logo.getBoundingClientRect(); if (r.width) document.documentElement.style.setProperty('--mochi-clear', Math.ceil(r.left + r.width * 1.3 + 4) + 'px'); };
+  const clear = () => { const r = mochiSpot(logo); if (r.width) document.documentElement.style.setProperty('--mochi-clear', Math.ceil(r.left + r.width * 1.3 + 4) + 'px'); };
   const place = (from) => {
-    const r = logo.getBoundingClientRect(), w = r.width * 1.3;
-    if (!r.width) return;  // the rail is hidden (the Studio): he stays where he is
+    const r = mochiSpot(logo), w = r.width * 1.3;
+    if (!r.width) return;
     Object.assign(el.style, { width: w + 'px', top: r.top + r.height / 2 - w * 200 / 240 / 2 + 'px', left: (from ?? r.left + r.width / 2 - w / 2) + 'px' });
   };
   place(-80);
@@ -265,8 +265,20 @@ function mochiSettle() {
   requestAnimationFrame(() => requestAnimationFrame(() => place()));
   setTimeout(() => el.classList.remove('look-r'), 1100);
   addEventListener('resize', () => { if (el.isConnected) { place(); clear(); } });
+  addEventListener('lyricards:page', () => { if (el.isConnected) requestAnimationFrame(() => { place(); clear(); }); });  // the rail may have come back
   const fig = $('.mochi-fig', el);
   el.onclick = () => { mochiMood(fig, 'joy'); clearTimeout(el.t); el.t = setTimeout(() => mochiMood(fig, 'idle'), 1800); };
+}
+// where the logo is, even while the rail is hidden (the Studio): measured with the rail laid out but not shown, so
+// Mochi keeps his spot on every page
+function mochiSpot(logo) {
+  const rail = $('#rail');
+  if (!rail || rail.offsetParent || getComputedStyle(rail).display !== 'none') return logo.getBoundingClientRect();
+  const s = rail.style, d = s.display, v = s.visibility;
+  s.display = 'flex'; s.visibility = 'hidden';
+  const r = logo.getBoundingClientRect();
+  s.display = d; s.visibility = v;
+  return r;
 }
 // takes Mochi off his spot (the logo comes back)
 function mochiAway() {
