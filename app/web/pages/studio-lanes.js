@@ -58,7 +58,14 @@ function studioPause() {
   if ($('#st-pp')) $('#st-pp').innerHTML = icon('play', 26);
 }
 function studioStop() { studioStopSources(); ST.playing = false; if (ST.rec) studioRecStop(); }
-window.addEventListener('lyricards:page', () => { if (S.page !== 'studio') { document.body.classList.remove('studio-full'); $('#st-pv')?.remove(); if (ST.playing) studioPause(); } });
+// full screen: the app's window fills the screen (the window engine ignores a page's own full-screen request);
+// leaving the Studio leaves it too
+function studioFull(on = !ST.full) {
+  ST.full = on;
+  api('window_fullscreen', { on }).catch(() => { });
+  const b = $('#st-fs'); if (b) { b.innerHTML = icon(on ? 'shrink' : 'expand', 20); b.title = on ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)'); }
+}
+window.addEventListener('lyricards:page', () => { if (S.page !== 'studio') { if (ST.full) studioFull(false); document.body.classList.remove('studio-full'); $('#st-pv')?.remove(); if (ST.playing) studioPause(); } });
 const studioNow = () => ST.playing ? ST.start.t + (ST.ctx.currentTime - ST.start.ctx) : ST.t;
 function studioSeek(t, keepScroll) {
   ST.t = Math.max(0, Math.min(ST.dur, t));

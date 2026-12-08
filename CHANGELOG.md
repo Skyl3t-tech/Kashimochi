@@ -22,6 +22,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Singing the speech model skipped (fast singing, a quiet first line) is listened to again: once the song has its separated voice, any stretch of singing without a line is cut out, slowed down (same pitch) and written down on its own, then added in place. For lyrics written down from the singing only, never over pasted or edited ones.
 - After a song's karaoke version was made again (Re-analyze, start over), the guide voice stayed silent until the app was restarted: the window kept the old file. The karaoke files' addresses now change when they're made again.
 - In the Studio, Mochi (sitting at the top left) covered the back button: the back button and the song's title now move right, clear of him.
+- The Studio's full-screen button (and F) did nothing: it now makes the window fill the screen; F or Esc leaves, and so does leaving the Studio.
 
 ## 1.9.0
 

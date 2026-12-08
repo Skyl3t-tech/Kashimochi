@@ -48,7 +48,7 @@ async function pageStudio({ id }) {
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
-      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${tr('Full screen')} (F)">${icon('expand', 20)}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
+      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>
     <div class="st-transport card">
@@ -121,7 +121,7 @@ async function pageStudio({ id }) {
       { icon: 'download', label: tr('Import an audio file…'), run: () => importAudio(null) },
       ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString()} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
   };
-  $('#st-fs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => { }); };
+  $('#st-fs').onclick = () => studioFull();
   fillRange($('#st-mvol'));
   $('#st-mvol').addEventListener('pointerdown', snapshot);
   $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };

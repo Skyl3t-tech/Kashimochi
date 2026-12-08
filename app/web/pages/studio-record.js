@@ -88,6 +88,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'k') $('#st-click').click();
   else if (k === 'l') loopToggle();
   else if (k === 'f') $('#st-fs').click();
+  else if (e.key === 'Escape' && ST.full && !$('.vlook-pop, .menu')) studioFull(false);
   else if (k === 'v') previewToggle();
   else if (k === 's') splitAt(ST.t);
   else if (e.key === 'Delete' || e.key === 'Backspace') {
