@@ -251,16 +251,20 @@ function mochiSettle() {
   el.className = 'mochi-idle'; el.title = 'Mochi';
   el.innerHTML = mochiFigure('idle');
   document.body.appendChild(el);
+  // how far the Studio's header (no rail there) moves right to stay clear of him: set where he settles
+  const clear = () => { const r = logo.getBoundingClientRect(); if (r.width) document.documentElement.style.setProperty('--mochi-clear', Math.ceil(r.left + r.width * 1.3 + 4) + 'px'); };
   const place = (from) => {
     const r = logo.getBoundingClientRect(), w = r.width * 1.3;
+    if (!r.width) return;  // the rail is hidden (the Studio): he stays where he is
     Object.assign(el.style, { width: w + 'px', top: r.top + r.height / 2 - w * 200 / 240 / 2 + 'px', left: (from ?? r.left + r.width / 2 - w / 2) + 'px' });
   };
   place(-80);
+  clear();
   logo.classList.add('mochi-away');
   el.classList.add('look-r');
   requestAnimationFrame(() => requestAnimationFrame(() => place()));
   setTimeout(() => el.classList.remove('look-r'), 1100);
-  addEventListener('resize', () => el.isConnected && place());
+  addEventListener('resize', () => { if (el.isConnected) { place(); clear(); } });
   const fig = $('.mochi-fig', el);
   el.onclick = () => { mochiMood(fig, 'joy'); clearTimeout(el.t); el.t = setTimeout(() => mochiMood(fig, 'idle'), 1800); };
 }
