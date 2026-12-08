@@ -1755,5 +1755,6 @@
  "Turn on Use on your phone first.": "請先開啟「在手機上用」。",
  "iPhone": "iPhone",
  "Android phone": "Android 手機",
- "Phone": "手機"
+ "Phone": "手機",
+ "If the camera can’t read it: open this address on the phone, then type the code.": "如果相機掃不出來：在手機上開啟這個網址，然後輸入代碼。"
 }

@@ -9,6 +9,18 @@ import time
 from infra.errors import UserError
 
 PAIR_SECS = 300
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L: easy to read and type
+TRIES = 10  # wrong codes before the code shown stops working (a new one has to be shown)
+
+
+def new_code():
+    c = "".join(secrets.choice(CODE_CHARS) for _ in range(8))
+    return f"{c[:4]}-{c[4:]}"
+
+
+def same_code(typed, code):
+    norm = lambda s: "".join(ch for ch in str(s or "").upper() if ch.isalnum())
+    return secrets.compare_digest(norm(typed), norm(code))
 
 
 def key_hash(token):
@@ -79,7 +91,7 @@ class PhoneApi:
         """A new pairing code (in the QR code), good for 5 minutes and for one phone."""
         if not self._lan:
             raise UserError("Turn on Use on your phone first.")
-        self._pair = {"code": secrets.token_urlsafe(9), "until": time.time() + PAIR_SECS}
+        self._pair = {"code": new_code(), "until": time.time() + PAIR_SECS, "wrong": 0}
         return self.phone_status()
 
     def phone_forget(self, id):
@@ -89,7 +101,12 @@ class PhoneApi:
     # ---- used by server.LanHandler ----
     def _phone_join(self, code, name):
         p = self._pair
-        if not p or p["until"] < time.time() or not secrets.compare_digest(str(code), p["code"]):
+        if not p or p["until"] < time.time():
+            return None
+        if not same_code(code, p["code"]):  # typed by hand (or a wrong link): a few tries, then a new code is needed
+            p["wrong"] = p.get("wrong", 0) + 1
+            if p["wrong"] >= TRIES:
+                self._pair = None
             return None
         self._pair = None  # one phone per code
         token = secrets.token_urlsafe(24)

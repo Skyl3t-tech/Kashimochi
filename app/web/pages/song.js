@@ -132,6 +132,7 @@ function followSound() {
 requestAnimationFrame(followSound);
 // remembers where you were in a song or clip (saved every few seconds, on pause and when leaving)
 function savePosition(now) {
+  if (!player()) return;  // the page isn't there (a phone's join page)
   const vvClock = $('#vv') && S.song && isClip(S.song);
   const el = vvClock ? $('#vv') : (player().dataset.song && player());
   const id = vvClock ? S.song?.song.id : player().dataset.song;
@@ -351,7 +352,8 @@ async function refreshWords() {
 }
 function setupPlayer(d) {
   const p = player(), seek = $('#seek');
-  loadSong(d, () => { highlightNow(true); $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  // a song played partly before: its line lit up; on a computer the page goes to it, on a phone it stays on the player
+  loadSong(d, () => { highlightNow(true); if (!isPhone()) $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   const lines = $$('#lyrics .line');
   const pp = $('#pp');
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);

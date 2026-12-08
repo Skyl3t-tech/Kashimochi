@@ -319,7 +319,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.bo
 
 // ---------------------------------------------------------------- navigation
 // a phone-sized window (css/phone.css uses the same sizes): the Studio isn't offered there, it's made for a computer
-const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');
+const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse), (pointer: coarse) and (max-width: 1100px)');
 const isPhone = () => PHONE_MQ.matches;
 function go(page, params = {}) {
   if (isPhone() && (page === 'studio' || page === 'kstudio')) return toast(tr('The Studio is on the computer.'));

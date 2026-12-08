@@ -3,7 +3,7 @@
    - a bar at the top: the logo and Study / Karaoke;
    - the pages' buttons in a bar at the bottom (icons, short labels), Settings last;
    - pages full width, headers that wrap, one column, sheets that rise from the bottom, buttons big enough to tap. */
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse), (pointer: coarse) and (max-width: 1100px) {
   :root { --phone-top: 56px; --phone-bottom: 64px; }
   #app { display: block; height: 100dvh; }
   #main { height: 100dvh; padding: calc(var(--phone-top) + 4px) 14px calc(var(--phone-bottom) + 24px); }
@@ -113,3 +113,8 @@
 .phone-gate p { color: var(--text-2); line-height: 1.5; }
 /* on a phone over the Wi-Fi (no https), the browser doesn't give the microphone: its buttons are hidden */
 body.remote:not(.secure) .mic-ctl, body.remote:not(.secure) #s-recmenu { display: none !important; }
+.ph-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-top: 6px; }
+.ph-code b { font-size: 26px; letter-spacing: 2px; }
+.pg-form { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
+.pg-form .input { width: 170px; text-align: center; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
+.pg-err { color: var(--bad) !important; }

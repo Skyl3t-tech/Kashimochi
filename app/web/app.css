@@ -28,7 +28,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 [lang="zh"] { font-family: var(--zh); }
 [lang="en"] { font-family: var(--en, var(--font)); }
 
-#app { display: flex; height: 100vh; }
+#app { display: flex; height: 100vh; height: 100dvh; }  /* dvh: the part a phone's browser really shows */
 
 /* ---------- navigation rail ---------- */
 #rail { width: 232px; flex: none; padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; }

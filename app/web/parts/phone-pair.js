@@ -12,8 +12,8 @@ async function phoneKeyWorks() {
 }
 // on a phone: the QR code's link (?pair=…) for a key of its own, kept in the browser (and as a cookie). Opened again
 // once joined (a reload, "desktop site", the link scanned twice): the key it has is kept and the code is dropped.
-async function phoneJoin() {
-  const code = new URLSearchParams(location.search).get('pair');
+async function phoneJoin(typed) {
+  const code = typed || new URLSearchParams(location.search).get('pair');
   if (!REMOTE || !code) return false;
   const name = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'Phone';
   try {
@@ -24,14 +24,20 @@ async function phoneJoin() {
     try { localStorage.setItem('km_key', j.token); } catch (e) { }
     location.replace('/');
   } catch (e) {
-    document.body.innerHTML = `<div class="phone-gate"><img src="logo.svg" alt=""><h1>かしもち</h1><p>${esc(e.message)}</p></div>`;
+    phoneGate(e.message === 'Pairing failed' ? '' : e.message);
   }
   return true;
 }
-// on a phone without a key: how to get one
-function phoneGate() {
+// on a phone without a key: how to get one (scan the QR code, or type the code shown under it)
+function phoneGate(error = '') {
   document.body.innerHTML = `<div class="phone-gate"><img src="logo.svg" alt=""><h1>かしもち</h1>
-    <p>On the computer, open かしもち › Settings › Your phone, then scan the QR code with this phone.</p></div>`;
+    <p>On the computer, open かしもち › Settings › Your phone, then scan the QR code with this phone.</p>
+    <p>Or type the code shown under it:</p>
+    <form class="pg-form"><input class="input" id="pg-code" placeholder="ABCD-EFGH" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12">
+      <button class="btn primary" type="submit">Join</button></form>
+    ${error ? `<p class="pg-err">${esc(error)}</p>` : ''}</div>`;
+  const f = $('.pg-form');
+  f.onsubmit = e => { e.preventDefault(); const v = $('#pg-code').value.trim(); if (v) phoneJoin(v); };
 }
 
 let qrLoad = null;
@@ -49,7 +55,9 @@ async function drawPhone() {
     ${st.error ? `<div class="setting"><div class="d" style="color:var(--bad)">${esc(st.error)}</div></div>` : ''}
     ${st.on ? `<div class="setting"><div><div class="t">${tr('Add a phone')}</div>
       <div class="d">${st.pair ? tr('Scan this with the phone’s camera. It works for one phone, for 5 minutes.') : tr('Show a QR code, then scan it with the phone’s camera.')}</div>
-      ${st.pair ? `<div class="ph-qr" id="ph-qr"></div><div class="d mono notr" style="word-break:break-all">${esc(st.pair.urls[0] || '')}</div>` : ''}
+      ${st.pair ? `<div class="ph-qr" id="ph-qr"></div>
+        <div class="d">${tr('If the camera can’t read it: open this address on the phone, then type the code.')}</div>
+        <div class="ph-code notr"><span class="mono">${esc(st.urls[0] || '')}</span><b class="mono">${esc(st.pair.code)}</b></div>` : ''}
       ${st.urls.length ? '' : `<div class="d" style="color:var(--bad)">${tr('This computer doesn’t seem to be on a network.')}</div>`}</div>
       <div class="c"><button class="btn" id="ph-pair">${st.pair ? tr('New code') : tr('Show the QR code')}</button></div></div>` : ''}
     ${st.devices.length ? `<div class="setting"><div style="flex:1"><div class="t">${tr('Phones')}</div>

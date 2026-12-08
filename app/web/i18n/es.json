@@ -1755,5 +1755,6 @@
  "Turn on Use on your phone first.": "Activa primero Usar en tu teléfono.",
  "iPhone": "iPhone",
  "Android phone": "Teléfono Android",
- "Phone": "Teléfono"
+ "Phone": "Teléfono",
+ "If the camera can’t read it: open this address on the phone, then type the code.": "Si la cámara no lo lee: abre esta dirección en el teléfono y escribe el código."
 }

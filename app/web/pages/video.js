@@ -160,7 +160,7 @@ function highlightVideoLine(force) {
     S.vid.cur = idx;
     $$('#vlines .vline').forEach(el => el.classList.toggle('now', +el.dataset.idx === idx));
     const el = $(`#vlines .vline[data-idx="${idx}"]`);
-    if (el && !v.paused) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (el && !v.paused) lineInView(el, 'nearest');
   }
 }
 function playLine(idx) {
@@ -170,10 +170,19 @@ function playLine(idx) {
   v.currentTime = Math.max(0, l.start - 0.05);
   v.play();
 }
+// a line brought into view in the list of lines; on a phone only the list moves, the page stays on the player
+function lineInView(el, block) {
+  if (!el) return;
+  const box = el.closest('.vlines');
+  if (!isPhone() || !box) return el.scrollIntoView({ block, behavior: 'smooth' });
+  const top = el.offsetTop - box.offsetTop, want = block === 'center' ? top - box.clientHeight / 2 + el.clientHeight / 2 : null;
+  if (want != null) box.scrollTo({ top: want, behavior: 'smooth' });
+  else if (top < box.scrollTop || top + el.clientHeight > box.scrollTop + box.clientHeight) box.scrollTo({ top: top - 8, behavior: 'smooth' });
+}
 function setupVideo(d) {
   // a song's clock is its sound (#player), its video follows; a clip plays from its own video
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
-  const scroll = () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const scroll = () => { highlightVideoLine(true); lineInView($('#vlines .vline.now'), 'center'); };
   if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
   else if (!loadSong(d, scroll)) { vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
@@ -337,14 +346,17 @@ function videoFull(on = !S.vid?.full) {
   st?.classList.toggle('vfull', on);
   document.body.classList.toggle('vfull-on', on);
   if ($('#v-full')) { $('#v-full').innerHTML = icon(on ? 'shrink' : 'expand'); $('#v-full').title = on ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)'); }
-  api('window_fullscreen', { on }).catch(() => {});
+  if (REMOTE) {  // a phone's browser: its own full screen hides the address bar (not on iPhones: Safari only does it for a bare video)
+    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => { });
+    if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => { });
+  } else api('window_fullscreen', { on }).catch(() => {});
   clearTimeout(S.vid.idleT);
   const wake = () => {
     st?.classList.remove('idle');
     clearTimeout(S.vid.idleT);
     S.vid.idleT = setTimeout(() => { if (S.vid.full && !songClock()?.paused && !st.querySelector('.vcontrols:hover')) st.classList.add('idle'); }, 2500);
   };
-  if (on) { st.onmousemove = wake; wake(); } else if (st) { st.onmousemove = null; st.classList.remove('idle'); }
+  if (on) { st.onmousemove = st.onpointerdown = wake; wake(); } else if (st) { st.onmousemove = st.onpointerdown = null; st.classList.remove('idle'); }  // a tap shows the controls again
   setTimeout(() => highlightVideoLine(true), 50);
 }
 
@@ -355,3 +367,6 @@ function subSize(dir) {
   saveSubLook({ sub_scale: val });
   if ($('.vlook-pop.look')) lookPop(true);
 }
+
+// the phone's own full screen left with its back gesture: the page's full screen too
+document.addEventListener('fullscreenchange', () => { if (REMOTE && !document.fullscreenElement && S.vid?.full) videoFull(false); });

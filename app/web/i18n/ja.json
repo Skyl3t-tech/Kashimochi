@@ -1755,5 +1755,6 @@
  "Turn on Use on your phone first.": "まず「スマホで使う」をオンにしてください。",
  "iPhone": "iPhone",
  "Android phone": "Android スマホ",
- "Phone": "スマホ"
+ "Phone": "スマホ",
+ "If the camera can’t read it: open this address on the phone, then type the code.": "カメラで読み取れないときは、スマホでこのアドレスを開いて、コードを入力してください。"
 }
