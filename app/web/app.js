@@ -317,7 +317,11 @@ function applyTheme() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.boot && applyTheme());
 
 // ---------------------------------------------------------------- navigation
+// a phone-sized window (css/phone.css uses the same sizes): the Studio isn't offered there, it's made for a computer
+const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');
+const isPhone = () => PHONE_MQ.matches;
 function go(page, params = {}) {
+  if (isPhone() && (page === 'studio' || page === 'kstudio')) return toast(tr('The Studio is on the computer.'));
   if (S.vid?.full) videoFull(false);
   if (playingPage() && page !== 'song' && page !== 'sing') {
     // still playing: it goes on in the mini player (not into the Studio, which plays on its own)

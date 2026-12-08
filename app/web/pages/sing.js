@@ -246,7 +246,7 @@ async function pageSing({ id, practice }) {
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
     { icon: 'subtitles', label: tr('The instrumental with timed lyrics (.m4a + .lrc)'), run: () => saveKaraokePack(id) },
     { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },
-    { icon: 'record', label: 'My takes', run: () => go('kstudio', { tab: 'takes', id }) },
+    ...(isPhone() ? [] : [{ icon: 'record', label: 'My takes', run: () => go('kstudio', { tab: 'takes', id }) }]),  // in the Studio
   ]);
   if (S.autoplay === id) { S.autoplay = null; setTimeout(() => { if (S.page === 'sing' && S.song?.song?.id === id && ready) p.play().catch(() => { }); }, 1200); }
   p.ontimeupdate = () => {

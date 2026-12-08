@@ -3,7 +3,7 @@
    - a bar at the top: the logo and Study / Karaoke;
    - the pages' buttons in a bar at the bottom (icons, short labels), Settings last;
    - pages full width, headers that wrap, one column, sheets that rise from the bottom, buttons big enough to tap. */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   :root { --phone-top: 56px; --phone-bottom: 64px; }
   #app { display: block; height: 100dvh; }
   #main { height: 100dvh; padding: calc(var(--phone-top) + 4px) 14px calc(var(--phone-bottom) + 24px); }
@@ -77,4 +77,29 @@
 
   /* Mochi's messages above the bottom bar */
   .mochi-cheer { bottom: calc(var(--phone-bottom) + 70px); }
+
+  /* the Studio is for the computer: not in the bar, nor its buttons elsewhere */
+  #rail [data-page="kstudio"], #rp-studio, #tk-studio { display: none !important; }
+
+  /* Review: the rating buttons two by two, no keyboard hints */
+  .kbd { display: none; }
+  .answer-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+  #rv-show { min-width: 0 !important; width: 100%; }
+
+  /* long-pressing a tile opens its menu, not the system's text selection */
+  .song-tile, .sq-row, .chip, .nx-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+
+/* a phone on its side while singing: the video and lyrics fill the screen, the controls in one row under them
+   (turn it back upright for the rest of the page) */
+@media (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  #vstage { position: fixed; inset: 0; z-index: 45; background: black; display: flex; flex-direction: column; }
+  #vstage .vbox { flex: 1; min-height: 0; max-height: none; border-radius: 0; aspect-ratio: auto; }
+  #vstage .vbox video { max-height: none; height: 100%; object-fit: contain; }
+  #vstage .vsub { bottom: 12px; }
+  #vstage .vsub-line { font-size: clamp(20px, 5.5vh, 34px); }
+  #vstage .vcontrols { margin: 0; border-radius: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+  #vstage .vcontrols::-webkit-scrollbar { display: none; }
+  #vstage .vcontrols #v-seek { min-width: 140px; }
 }

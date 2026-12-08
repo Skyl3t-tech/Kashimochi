@@ -1737,5 +1737,6 @@
  "Measure": "測量",
  "No sound is coming from the microphone. Turn it off and on again.": "麥克風沒有聲音傳來。請關掉再打開。",
  "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "音樂和你的聲音都從這裡播放，保持同步。有些輸出延遲更大：用「測量延遲」看看。",
- "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "要透過 ASIO 輸出聽自己(延遲最小)，請打開下面的「使用 ASIO」。"
+ "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "要透過 ASIO 輸出聽自己(延遲最小)，請打開下面的「使用 ASIO」。",
+ "The Studio is on the computer.": "Studio 在電腦上使用。"
 }

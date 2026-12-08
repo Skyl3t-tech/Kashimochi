@@ -1737,5 +1737,6 @@
  "Measure": "측정",
  "No sound is coming from the microphone. Turn it off and on again.": "마이크에서 소리가 들어오지 않아요. 껐다가 다시 켜 주세요.",
  "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "음악과 내 목소리가 모두 여기로 나와서 함께 맞춰져요. 출력마다 지연이 달라요: 지연 측정으로 확인할 수 있어요.",
- "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "ASIO 출력으로 내 목소리를 들으려면(지연이 가장 적어요) 아래의 ASIO 사용을 켜 주세요."
+ "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "ASIO 출력으로 내 목소리를 들으려면(지연이 가장 적어요) 아래의 ASIO 사용을 켜 주세요.",
+ "The Studio is on the computer.": "Studio는 컴퓨터에서 쓸 수 있어요."
 }
