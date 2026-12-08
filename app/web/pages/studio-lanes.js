@@ -177,12 +177,20 @@ function rollBind() {
   }
   r.scrollTop = ST.rollTop; if (keys) keys.scrollTop = r.scrollTop;
   r.onscroll = () => { ST.rollTop = r.scrollTop; if (keys) keys.scrollTop = r.scrollTop; };
-  if (keys) keys.onwheel = e => { e.preventDefault(); r.scrollTop += e.deltaY; };
+  if (keys) keys.onwheel = e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) { rollZoomY(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientY); drawStudio(); } else r.scrollTop += e.deltaY; };
   $$('#st-heads [data-kz]').forEach(b => b.onclick = () => {
     const mid = (r.scrollTop + r.clientHeight / 2 - 4) / kh;
     ST.hs.row = Math.max(6, Math.min(32, kh + 2 * +b.dataset.kz)); stPref('heights', ST.hs);
     ST.rollTop = mid * ST.hs.row + 4 - r.clientHeight / 2; drawStudio();
   });
+}
+// the keys bigger or smaller (Ctrl+wheel over the roll), the note under the pointer staying under it; drawn by the caller
+function rollZoomY(f, clientY) {
+  const r = $('#st-canvas .st-roll'); if (!r) return;
+  const kh = keyH(), nk = Math.max(6, Math.min(32, Math.round(kh * f) === kh ? kh + Math.sign(f - 1) : Math.round(kh * f)));
+  const py = clientY - r.getBoundingClientRect().top, at = (r.scrollTop + py - 4) / kh;
+  ST.hs.row = nk; stPref('heights', ST.hs);
+  ST.rollTop = at * nk + 4 - py;
 }
 function melRange(edit = ST.melEdit, ns = ST.notes) {
   if (edit) return { lo: KEY_LO, hi: KEY_HI };

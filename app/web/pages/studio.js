@@ -163,6 +163,7 @@ async function pageStudio({ id }) {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const sc = $('#st-scroll'), r = sc.getBoundingClientRect(), at = (sc.scrollLeft + e.clientX - r.left) / ST.pps;
+    if (e.target.closest('.st-roll')) rollZoomY(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientY);  // over a piano roll: the keys too
     zoomTo(ST.pps * (e.deltaY < 0 ? 1.2 : 1 / 1.2), at, e.clientX - r.left);
   }, { passive: false });
   undoButtons();
