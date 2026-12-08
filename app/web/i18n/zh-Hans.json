@@ -1708,5 +1708,7 @@
  "Small room": "小房间",
  "Hall": "大厅",
  "Plate": "板式",
- "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "声音所在的空间：小房间、音乐厅或明亮的板式混响。导出的混音也有同样的效果。"
+ "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "声音所在的空间：小房间、音乐厅或明亮的板式混响。导出的混音也有同样的效果。",
+ "The instrumental with timed lyrics (.m4a + .lrc)": "伴奏和同步歌词（.m4a + .lrc）",
+ "The instrumental and its timed lyrics are saved.": "伴奏和同步歌词已保存。"
 }

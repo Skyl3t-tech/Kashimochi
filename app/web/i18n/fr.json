@@ -1708,5 +1708,7 @@
  "Small room": "Petite pièce",
  "Hall": "Salle",
  "Plate": "Plaque",
- "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "La pièce où se trouve la voix : une petite pièce, une salle de concert ou une plaque brillante. Le mix exporté a les mêmes effets."
+ "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "La pièce où se trouve la voix : une petite pièce, une salle de concert ou une plaque brillante. Le mix exporté a les mêmes effets.",
+ "The instrumental with timed lyrics (.m4a + .lrc)": "L'instrumental avec les paroles synchronisées (.m4a + .lrc)",
+ "The instrumental and its timed lyrics are saved.": "L'instrumental et ses paroles synchronisées sont enregistrés."
 }

@@ -1708,5 +1708,7 @@
  "Small room": "작은 방",
  "Hall": "홀",
  "Plate": "플레이트",
- "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "목소리가 울리는 공간: 작은 방, 콘서트홀, 밝은 플레이트. 내보낸 믹스에도 같은 효과가 들어가요."
+ "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "목소리가 울리는 공간: 작은 방, 콘서트홀, 밝은 플레이트. 내보낸 믹스에도 같은 효과가 들어가요.",
+ "The instrumental with timed lyrics (.m4a + .lrc)": "반주와 싱크 가사 (.m4a + .lrc)",
+ "The instrumental and its timed lyrics are saved.": "반주와 싱크 가사를 저장했어요."
 }

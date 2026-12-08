@@ -244,6 +244,7 @@ async function pageSing({ id, practice }) {
   $('#s-more').onclick = e => karaSongMenu(e.currentTarget, S.songs.find(x => x.id === id) || s, 'page');  // the same menu as its card
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
+    { icon: 'subtitles', label: tr('The instrumental with timed lyrics (.m4a + .lrc)'), run: () => saveKaraokePack(id) },
     { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },
     { icon: 'record', label: 'My takes', run: () => go('kstudio', { tab: 'takes', id }) },
   ]);

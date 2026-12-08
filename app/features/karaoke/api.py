@@ -19,6 +19,10 @@ from paths import APP, AUDIO, COVERS, KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR
 SEP_SILENCE = int(os.environ.get("LYRICARDS_SEP_SILENCE") or 300)  # seconds without any news from a voice separation before it counts as stuck
 
 
+# the characters that get a time of their own in the karaoke fill (not spaces or punctuation)
+LRC_KEEP = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（）「」『』\[\]]")
+
+
 class KaraokeApi:
     def set_sync(self, id, sync):
         """Shifts the karaoke fill of one song earlier (-) or later (+), in seconds."""
@@ -297,6 +301,55 @@ class KaraokeApi:
         out = self._export_name(s, what, ".m4a")
         shutil.copyfile(music, out)
         return {"path": str(out)}
+
+    def export_karaoke_pack(self, id):
+        """The instrumental and its lyrics as a timed .lrc beside it, with the same name (karaoke players pick them up
+        together): each line at its time, each word (each character in Korean, Japanese, Chinese) at the moment it's
+        sung (enhanced LRC, <mm:ss.xx>)."""
+        s = self.store.song(id)
+        if not s or not self._karaoke_ready(id, s):
+            raise UserError("Make the karaoke version first.")
+        d = self.song(id)
+        lines = [l for l in d["lines"] if l.get("start") is not None]
+        if not lines:
+            raise UserError("There are no timed lines to save.")
+        music, key = self._sung_music(id, s)
+        what = "karaoke" + (f", key {'+' if key > 0 else ''}{key}" if key else "")
+        out = self._export_name(s, what, ".m4a")
+        shutil.copyfile(music, out)
+        lrc = out.with_suffix(".lrc")
+        fs.atomic_write(lrc, "\ufeff" + self._lrc(s, lines))
+        return {"path": str(out), "lrc": str(lrc)}
+
+    def _lrc(self, s, lines):
+        sync = float(s.get("sync") or 0)
+
+        def ts(t):
+            t = max(0.0, t + sync)
+            return f"{int(t // 60):02d}:{t % 60:05.2f}"
+        head = [f"[ti:{s.get('title') or ''}]"] + ([f"[ar:{s['artist']}]"] if s.get("artist") else [])
+        if s.get("duration"):
+            d = float(s["duration"])
+            head.append(f"[length:{int(d // 60):02d}:{int(d % 60):02d}]")
+        head.append("[re:Kashimochi]")
+        out = []
+        for l in lines:
+            kt, words = l.get("kt") or [], []
+            for si, sg in enumerate(l.get("segs") or [{"t": l["text"]}]):
+                times = kt[si] if si < len(kt) else []
+                text = sg.get("t", "")
+                if not times:
+                    words.append(text)
+                    continue
+                if any(ord(c) > 0x2e80 for c in text):  # each character at its own time (as the karaoke video fills them)
+                    left, chars = list(times), []
+                    for c in text:
+                        chars.append(f"<{ts(left.pop(0)[0])}>{c}" if left and LRC_KEEP.match(c) else c)
+                    words.append("".join(chars))
+                else:  # a word at the time its first sound is sung
+                    words.append(f"<{ts(times[0][0])}>{text}")
+            out.append(f"[{ts(l['start'])}]{''.join(words).strip()}")
+        return "\n".join(head + out) + "\n"
 
     def _ass(self, id, s):
         """The karaoke lyrics as an .ass subtitle file: two staggered lines that fill as they're sung."""

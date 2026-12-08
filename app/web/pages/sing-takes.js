@@ -292,6 +292,10 @@ async function saveInstrumental(id) {
   try { const r = await api('export_instrumental', { id }); toast('The instrumental is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); }
   catch (e) { toast(e.message, 'bad'); }
 }
+async function saveKaraokePack(id) {  // for other karaoke players: the music and its .lrc, side by side
+  try { const r = await api('export_karaoke_pack', { id }); toast(tr('The instrumental and its timed lyrics are saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) }); }
+  catch (e) { toast(e.message, 'bad'); }
+}
 async function saveKaraokeVideo(id) {
   try { await api('export_karaoke_video', { id }); } catch (e) { return toast(e.message, 'bad'); }
   const box = $('#kara-box');
