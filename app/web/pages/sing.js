@@ -198,7 +198,7 @@ async function pageSing({ id, practice }) {
       </div>
       <div class="vcontrols">
         <button class="icon-btn filled" id="v-pp" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
-        <button class="icon-btn" id="s-restart" title="From the start">${icon('replay')}</button>${stepBtns()}
+        <button class="icon-btn" id="s-restart" title="From the start"><svg class="ic" viewBox="0 0 24 24" width="22" height="22"><path d="M6 5h2.2v14H6zM19 5v14L9 12z" fill="currentColor"/></svg></button>${stepBtns()}
         <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
         <input type="range" id="v-seek" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
