@@ -37,7 +37,6 @@ function loadSong(d, scrollFn) {
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone
     if (p.dataset.key !== key) return;
-    phoneLog('mixed sound unavailable, the music alone instead');
     const at = p.currentTime || 0; p.src = media(plain); p.dataset.key = `${d.song.id}|${plain}`;
     p.addEventListener('loadedmetadata', () => { p.currentTime = at; }, { once: true });
   }, { once: true });

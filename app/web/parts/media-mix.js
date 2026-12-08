@@ -4,7 +4,6 @@
 // file Safari keeps together itself. The computer makes those files (features/karaoke
 // _ios_video): the video with the song (Study), or with the karaoke music, the singer's voice on or off (Karaoke has
 // two modes on an iPhone: guide vocal on, guide vocal off). Without a video: the music, or the music with the voice.
-// phoneLog: notes from a phone, for the computer's log.
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const iosGuideOn = d => d.karaoke_view && +(S.guideOverride ?? S.boot.settings.guide_vocal ?? 0) > 0;
 // the song's video is on the page (Sing, or Study with the Video or Karaoke view)
@@ -28,7 +27,7 @@ function iosAdopt() {
   vv.muted = vv.defaultMuted = false; vv.removeAttribute('muted');
   if (home.dataset.song === S.song.song.id && home.getAttribute('src')) vv._carry = { t: home.currentTime, playing: !home.paused };
   home.pause();
-  S.iosVv = vv; iosWatch(vv);
+  S.iosVv = vv;
 }
 function iosRelease() {
   const v = S.iosVv; if (!v) return;
@@ -47,23 +46,3 @@ if (IOS) {  // before a page is drawn again: the video page's sound goes on in #
 // the guide vocal control on an iPhone: a switch, on or off (Karaoke there has those two modes)
 const guideSwitch = (on, id = '') => `<label class="switch guide-sw-wrap"><input type="checkbox" class="guide-sw" ${id ? `id="${id}"` : ''} ${on ? 'checked' : ''}><span></span></label>`;
 function mediaVolume(el, v) { if (el) el.volume = v; }  // (an iPhone ignores it)
-
-// notes from a phone's browser, sent to the computer's log every few seconds (support.client_log)
-const PLOG = [];
-function phoneLog(msg) {
-  if (typeof REMOTE === 'undefined' || !REMOTE) return;
-  if (PLOG.length < 50) PLOG.push(`${new Date().toISOString().slice(11, 19)} ${IOS ? 'iOS' : ''} ${msg}`);
-}
-setInterval(() => { if (PLOG.length && typeof api === 'function' && typeof TOKEN !== 'undefined') api('client_log', { lines: PLOG.splice(0) }).catch(() => { }); }, 5000);
-// TEMPORARY (iPhone not playing, 2026-12-08): what the iPhone's player does, into the computer's log; remove once fixed
-let iosN = 0;
-function iosWatch(el) {
-  if (!IOS || el._watched) return; el._watched = true;
-  const note = m => { if (iosN++ < 80) phoneLog(`${el.id}: ${m} · t ${el.currentTime.toFixed(2)} ready ${el.readyState} net ${el.networkState} ${el.paused ? 'paused' : 'playing'} ${(el.getAttribute('src') || '').replace(/\?.*/, '').split('/').pop()}`); };
-  ['loadedmetadata', 'play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'abort'].forEach(ev => el.addEventListener(ev, () => note(ev)));
-  el.addEventListener('error', () => note(`error ${el.error?.code} ${el.error?.message || ''}`));
-  el.addEventListener('playing', () => { const t0 = el.currentTime; setTimeout(() => note(`1.5 s after playing: moved ${(el.currentTime - t0).toFixed(2)} s`), 1500); });
-  const play = el.play.bind(el);
-  el.play = () => { const r = play(); r?.catch?.(e => note(`play() refused: ${e.name} ${e.message}`)); return r; };
-}
-if (IOS) iosWatch(document.getElementById('player'));

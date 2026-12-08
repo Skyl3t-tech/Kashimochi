@@ -19,7 +19,7 @@ function followSound() {
     if (p.paused && !vo.paused) vo.pause();
     else if (!p.paused && vo.paused && now - (vo._tryAt || 0) > 1000) {
       vo._tryAt = now;
-      vo.play().catch(e => { if (!vo._told) { vo._told = true; phoneLog('singer voice refused: ' + e.name); } });
+      vo.play().catch(() => { });
     }
     if (Math.abs(vo.playbackRate - p.playbackRate) > 0.001) vo.playbackRate = p.playbackRate;
     if (!p.seeking && !vo.seeking && Math.abs(vo.currentTime - p.currentTime) > (p.paused ? 0.02 : 0.08) && now - (vo._seekAt || 0) > 300) {
