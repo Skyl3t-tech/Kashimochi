@@ -12,6 +12,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Studio clips: each clip has its own volume (right-click › Clip volume, shown in its waveform), Even the clip's level (its loudest moment at −3 dB), and Copy / Paste / Duplicate with Ctrl+C, Ctrl+V (at the playhead, on the armed track or the clip's own) and Ctrl+D.
 - Studio: save the melody as a MIDI file (the ⬇ in the Notes row), with the song's tempo and time signature, bar 1 on its first downbeat, to carry on in another music app.
 - Studio: a loop, to play a part again and again (Loop button or L): Shift-drag on the ruler, or right-click a section or a clip › Loop. It shows on the ruler.
+- Studio: tune your singing. Right-click a clip › Tune the pitch: each sung note is pulled towards the melody (or, where there's none, the nearest note of the song's key). Presets Gentle, Natural, Tight and Robot, or set the strength and the speed yourself (slow keeps your slides and vibrato). Only the pitch moves, your voice stays yours; the take itself is kept as sung, and the exported mix has the tuning too.
+- A loading screen while Kashimochi starts: Mochi holds up a sign with a little message.
 
 **Fixed**
 - Changing a song's language didn't change its lyrics: they stayed as first written down (a Japanese song sung by a Korean singer kept Korean lyrics, even after Re-analyze). Changing the language now offers to write the lyrics down again in it, and Re-analyze song has a new Lyrics choice that does the same.

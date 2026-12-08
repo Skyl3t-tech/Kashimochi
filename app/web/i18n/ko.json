@@ -1607,5 +1607,16 @@
  "Polishing the lyrics": "가사를 닦는 중",
  "Shuffling your cards": "카드를 섞는 중",
  "Fluffing the cushions": "쿠션을 푹신하게 하는 중",
- "Almost there": "거의 다 됐어"
+ "Almost there": "거의 다 됐어",
+ "Tune the pitch": "음정 보정",
+ "Tune the pitch…": "음정 보정…",
+ "Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song's key). Only the pitch moves: the voice stays yours.": "부른 음을 멜로디 쪽으로 당겨요(멜로디가 없는 곳은 곡의 조에서 가장 가까운 음으로). 음높이만 바뀌고 목소리는 그대로예요.",
+ "Gentle": "은은하게",
+ "Tight": "정확하게",
+ "Robot": "로봇",
+ "Off": "끄기",
+ "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "느리면 꺾기와 비브라토가 남고, 빠르면 매 순간 음에 딱 맞춰요(100%는 로봇 목소리처럼 들려요).",
+ "Tuning": "보정 중",
+ "Tuning: {x}": "음정 보정: {x}",
+ "Tuned": "음정 보정됨"
 }

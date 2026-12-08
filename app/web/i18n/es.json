@@ -1607,5 +1607,16 @@
  "Polishing the lyrics": "Puliendo las letras",
  "Shuffling your cards": "Barajando tus tarjetas",
  "Fluffing the cushions": "Mullendo los cojines",
- "Almost there": "Casi listo"
+ "Almost there": "Casi listo",
+ "Tune the pitch": "Afinar la voz",
+ "Tune the pitch…": "Afinar la voz…",
+ "Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song's key). Only the pitch moves: the voice stays yours.": "Cada nota cantada se acerca a la melodía (donde no la hay, a la nota más cercana de la tonalidad de la canción). Solo cambia la altura: la voz sigue siendo tuya.",
+ "Gentle": "Suave",
+ "Tight": "Preciso",
+ "Robot": "Robot",
+ "Off": "Desactivado",
+ "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "Lento conserva tus deslizamientos y tu vibrato; rápido pone cada momento justo en la nota (al 100 % suena robótico).",
+ "Tuning": "Afinando",
+ "Tuning: {x}": "Afinación: {x}",
+ "Tuned": "Afinado"
 }

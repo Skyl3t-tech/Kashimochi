@@ -1607,5 +1607,16 @@
  "Polishing the lyrics": "Je fais briller les paroles",
  "Shuffling your cards": "Je mélange tes cartes",
  "Fluffing the cushions": "Je tapote les coussins",
- "Almost there": "Presque prêt"
+ "Almost there": "Presque prêt",
+ "Tune the pitch": "Corriger la justesse",
+ "Tune the pitch…": "Corriger la justesse…",
+ "Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song's key). Only the pitch moves: the voice stays yours.": "Chaque note chantée est rapprochée de la mélodie (là où il n'y en a pas, de la note la plus proche dans la tonalité du morceau). Seule la hauteur change : la voix reste la vôtre.",
+ "Gentle": "Léger",
+ "Tight": "Précis",
+ "Robot": "Robot",
+ "Off": "Désactivé",
+ "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "Lent garde vos glissés et votre vibrato ; rapide place chaque instant pile sur la note (100 % sonne robotique).",
+ "Tuning": "Correction en cours",
+ "Tuning: {x}": "Justesse : {x}",
+ "Tuned": "Justesse corrigée"
 }

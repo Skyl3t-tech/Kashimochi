@@ -313,7 +313,8 @@ async function decode(url) {
   return await studioCtx().decodeAudioData(await r.arrayBuffer());
 }
 async function loadBuffers() {
-  const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`])];
+  const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`]),
+    ...ST.proj.layers.filter(l => l.tune?.file).map(l => [l.tune.file, `/media/takes/${l.tune.file}`])];
   await Promise.all(jobs.map(async ([k, url]) => {
     if (ST.bufs[k]) return;
     try { ST.bufs[k] = await decode(url); ST.peaks[k] = peaksOf(ST.bufs[k], PEAK); }
@@ -321,6 +322,7 @@ async function loadBuffers() {
     if (k === 'music' && ST.bufs.music) { ST.dur = ST.bufs.music.duration; buildBeats(); }
     if (S.page === 'studio') drawStudio();
   }));
+  tuneCheck();
 }
 function peaksOf(buf, per = 0.02) {
   const ch = buf.getChannelData(0), step = Math.max(1, Math.round(buf.sampleRate * per)), out = new Float32Array(Math.ceil(ch.length / step));
@@ -409,7 +411,7 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   for (const l of ST.proj.layers) {
-    const b = ST.bufs[l.voice]; if (!b || !heard(l)) continue;
+    const b = ST.bufs[voiceOf(l)]; if (!b || !heard(l)) continue;
     const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
     const late = Math.max(0, from - l.at); if (late >= len) continue;
     const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6) * Math.pow(10, (l.cgain || 0) / 20);

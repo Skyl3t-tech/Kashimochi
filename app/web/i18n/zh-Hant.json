@@ -1607,5 +1607,16 @@
  "Polishing the lyrics": "正在擦亮歌詞",
  "Shuffling your cards": "正在洗你的卡片",
  "Fluffing the cushions": "正在拍鬆靠墊",
- "Almost there": "馬上就好"
+ "Almost there": "馬上就好",
+ "Tune the pitch": "音準修正",
+ "Tune the pitch…": "音準修正…",
+ "Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song's key). Only the pitch moves: the voice stays yours.": "把唱出的每個音拉向旋律（沒有旋律的地方，拉向歌曲調式中最近的音）。只改變音高，聲音還是你自己的。",
+ "Gentle": "輕柔",
+ "Tight": "精準",
+ "Robot": "機器人",
+ "Off": "關閉",
+ "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "慢速保留你的滑音和顫音；快速讓每一刻都準確落在音上（100% 聽起來像機器人）。",
+ "Tuning": "正在修正",
+ "Tuning: {x}": "音準修正：{x}",
+ "Tuned": "已修正音準"
 }

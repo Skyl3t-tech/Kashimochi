@@ -1607,5 +1607,16 @@
  "Polishing the lyrics": "歌詞をみがいてるよ",
  "Shuffling your cards": "カードをまぜてるよ",
  "Fluffing the cushions": "クッションをふかふかにしてるよ",
- "Almost there": "もうすぐだよ"
+ "Almost there": "もうすぐだよ",
+ "Tune the pitch": "ピッチ補正",
+ "Tune the pitch…": "ピッチ補正…",
+ "Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song's key). Only the pitch moves: the voice stays yours.": "歌った音をメロディーに近づけます（メロディーがない所は曲のキーで一番近い音へ）。変わるのは音程だけで、声はあなたのままです。",
+ "Gentle": "控えめ",
+ "Tight": "しっかり",
+ "Robot": "ロボット",
+ "Off": "オフ",
+ "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "遅いとしゃくりやビブラートが残り、速いと常に音にぴったり合わせます（100％ではロボット声になります）。",
+ "Tuning": "補正中",
+ "Tuning: {x}": "ピッチ補正：{x}",
+ "Tuned": "ピッチ補正済み"
 }
