@@ -300,7 +300,7 @@ function micOff(quiet) {
 // the level of your voice, under the microphone button
 function micLoop() {
   requestAnimationFrame(micLoop);
-  if (S.mic && !['sing', 'studio', 'settings'].includes(S.page) && !S.take) return micOff();
+  if (S.mic && !['sing', 'studio', 'settings', 'dev'].includes(S.page) && !S.take) return micOff();  // only where it's used
   const el = document.getElementById('s-level'); if (!el || !S.mic) return;
   let peak = 0;
   if (S.mic.native) peak = S.mic.level || 0;
