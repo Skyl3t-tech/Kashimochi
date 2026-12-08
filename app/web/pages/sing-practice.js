@@ -263,6 +263,7 @@ async function micOn() {
 async function windowClicks() {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   try {
+    await outSinkCtx(ctx);  // the same output as hearing yourself and the music (parts/out-sink.js)
     await ctx.resume();
     const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(sr * 2.2), sr), d = buf.getChannelData(0);
     for (const t of [0.5, 1.0, 1.5]) for (let i = 0; i < sr * 0.012; i++) d[Math.round(t * sr) + i] = Math.sin(2 * Math.PI * 1000 * i / sr);
