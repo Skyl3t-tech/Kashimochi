@@ -1735,6 +1735,5 @@
  "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "오디오 인터페이스나 컴퓨터에 꽂은 헤드폰이 화면이나 TV(HDMI)보다 지연이 훨씬 적어요.",
  "Windows' default output": "Windows 기본 출력",
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "스피커에서 클릭 소리를 내고 마이크가 그 소리를 들어요: 내 목소리가 얼마나 늦게 들리는지, 테이크를 음악에 맞추려면 얼마나 옮겨야 하는지 알 수 있어요. 스피커 소리를 조금 키워 주세요.",
- "Measure": "측정",
- "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "ASIO 출력으로 내 목소리를 들으려면(지연이 가장 적어요) 아래의 ASIO 사용을 켜 주세요."
+ "Measure": "측정"
 }

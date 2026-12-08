@@ -1735,6 +1735,5 @@
  "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "オーディオインターフェースやパソコンにつないだヘッドホンなら、画面やテレビ(HDMI)よりずっと遅れが少なくなります。",
  "Windows' default output": "Windows の既定の出力",
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "スピーカーからクリック音を出し、マイクで聞き取ります。自分の声がどれだけ遅れて聞こえるか、テイクを音楽に合わせるためにどれだけずらすかがわかります。スピーカーの音量を少し上げてください。",
- "Measure": "測る",
- "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "ASIO の出力で自分の声を聞く(遅れが最も少ない)には、下の「ASIO を使う」をオンにしてください。"
+ "Measure": "測る"
 }
