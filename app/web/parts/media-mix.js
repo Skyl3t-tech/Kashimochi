@@ -1,6 +1,7 @@
 // Sound on iPhones and iPads (Safari). There a page can't set a sound's volume (it's always full), a sound only starts
 // after a tap, and jumping in a second sound kept in step with the first lands late. So there:
-// - the song's music (#player) goes through Web Audio, where its volume can be set (mediaVolume);
+// - the song's music (#player) stays a plain <audio> (put through Web Audio, an iPhone played it unevenly and slowed
+//   down): its volume is the phone's, the Music slider doesn't change it there;
 // - the singer's voice isn't a second <audio>: its file is fetched and decoded once, and played from memory by Web
 //   Audio, started at the music's exact time, again after every pause, jump or change of speed (follow-sound.js).
 //   At other speeds than normal it plays higher or lower (Web Audio can't keep the pitch); the music keeps its pitch.
@@ -15,7 +16,7 @@ function mixCtx() {
   return MIX.ctx;
 }
 function mixGain(el) {
-  if (!IOS || !el) return null;
+  if (!IOS || !el || el.id === 'player') return null;  // the music stays out of Web Audio (see above)
   try {
     let g = MIX.gains.get(el);
     if (!g) {
@@ -31,7 +32,7 @@ function mediaVolume(el, v) {
   if (!el) return;
   if (IOS && el.id === 'voice') { VB.vol = v; if (VB.gain) VB.gain.gain.value = v; return; }
   const g = mixGain(el);
-  if (g) g.gain.value = v; else el.volume = v;
+  if (g) g.gain.value = v; else el.volume = v;  // (ignored by iPhones)
 }
 function mixUnlock() { if (MIX.ctx && MIX.ctx.state !== 'running') MIX.ctx.resume().catch(() => { }); }
 if (IOS) ['touchend', 'click'].forEach(t => document.addEventListener(t, mixUnlock, true));
