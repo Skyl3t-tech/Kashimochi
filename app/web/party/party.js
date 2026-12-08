@@ -84,9 +84,8 @@ function drawQueue(s) {
   if (!s.queue.length) return now + `<div class="pt-card"><div class="pt-empty">${tr('Nothing in the queue yet. Add a song!')}<br><br><button class="btn primary" data-tab="add">${tr('Add songs')}</button></div></div>`;
   return now + `<div class="pt-card">${s.queue.map((x, i) => `<div class="pt-row" data-id="${esc(x.id)}">${cover(x.cover)}
     <div class="pt-t"><b>${i + 1}. ${esc(x.title)}</b><span class="a">${esc(x.artist)}</span>${x.by ? `<span class="pt-by">${esc(tr('added by {x}', { x: x.by }))}</span>` : ''}${status(x)}</div>
-    <button class="pt-btn" data-mv="${i - 1}" ${i ? '' : 'disabled'} title="${tr('Move up')}">↑</button>
-    <button class="pt-btn" data-mv="${i + 1}" ${i < s.queue.length - 1 ? '' : 'disabled'} title="${tr('Move down')}">↓</button>
-    <button class="pt-btn" data-rm title="${tr('Remove')}">✕</button></div>`).join('')}</div>`;
+    <button class="pt-btn" data-rm title="${tr('Remove')}">✕</button>
+    <span class="pt-grip" data-grip title="${tr('Drag to change the order')}">⠿</span></div>`).join('')}</div>`;
 }
 function drawAdd(s) {
   const inQ = new Set(s.queue.map(x => x.id)), q = P.q.trim().toLowerCase();
@@ -107,7 +106,7 @@ function bindRows() {
   };
   document.querySelectorAll('.pt-row').forEach(r => {
     const id = r.dataset.id;
-    r.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => act('move', { id, to: +b.dataset.mv }));
+    const grip = r.querySelector('[data-grip]'); if (grip) grip.onpointerdown = e => dragRow(e, r, act);
     r.querySelector('[data-rm]')?.addEventListener('click', () => act('remove', { id }));
     r.querySelector('[data-add]')?.addEventListener('click', () => act('add', { id }, tr('Added to the queue.')));
   });
@@ -126,6 +125,31 @@ function bindRows() {
     P.busy = false; draw();
   });
 }
+// the queue's order by dragging a song by its handle: it follows the finger, the others make room
+function dragRow(e, row, act) {
+  e.preventDefault();
+  const rows = [...row.parentElement.querySelectorAll('.pt-row')], from = rows.indexOf(row);
+  const tops = rows.map(r => r.getBoundingClientRect()), h = tops[from].height, y0 = e.clientY;
+  let to = from;
+  P.dragging = true; row.classList.add('drag'); row.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const dy = ev.clientY - y0, mid = tops[from].top + h / 2 + dy;
+    row.style.transform = `translateY(${dy}px)`;
+    to = rows.filter((r, i) => i !== from && tops[i].top + tops[i].height / 2 < mid).length;
+    rows.forEach((r, i) => {
+      if (r === row) return;
+      const shift = from < to && i > from && i <= to ? -h : from > to && i >= to && i < from ? h : 0;
+      r.style.transform = shift ? `translateY(${shift}px)` : '';
+    });
+  };
+  const end = () => {
+    row.removeEventListener('pointermove', move); row.removeEventListener('pointerup', end); row.removeEventListener('pointercancel', end);
+    P.dragging = false;
+    if (to !== from) act('move', { id: row.dataset.id, to });
+    else { row.classList.remove('drag'); rows.forEach(r => { r.style.transform = ''; }); }
+  };
+  row.addEventListener('pointermove', move); row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
+}
 async function loadLib() {
   try { P.lib = await call('library'); } catch (e) { toast(e.message, true); P.lib = []; }
   if (P.tab === 'add') { const pos = $('#p-q')?.selectionStart; draw(); if (pos != null) { $('#p-q').focus(); $('#p-q').setSelectionRange(pos, pos); } }
@@ -136,7 +160,7 @@ async function refresh() {
   try {
     const s = await call('state');
     look(s); P.state = s; P.fails = 0;
-    if (P.tab === 'queue' || !document.activeElement || document.activeElement.id !== 'p-q') draw();
+    if (!P.dragging && (P.tab === 'queue' || !document.activeElement || document.activeElement.id !== 'p-q')) draw();
   } catch (e) {
     if (/ended|isn’t in it|isn't in it/.test(e.message)) { clearInterval(P.timer); localStorage.removeItem('km_party'); P.key = ''; drawJoin(tr('The party has ended.')); }
     else if (++P.fails === 3) toast(tr('The computer didn’t answer. Is かしもち still open?'), true);  // (it keeps trying)
