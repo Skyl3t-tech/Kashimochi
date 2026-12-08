@@ -448,3 +448,13 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 .st-auto circle { fill: var(--surface); stroke: color-mix(in srgb, var(--c, var(--accent)) 70%, var(--text)); stroke-width: 2; cursor: grab; }
 .st-auto circle:hover { r: 7; }
 .st-btn.auto.has:not(.on) { color: var(--accent); }
+/* the Studio's takes sheet */
+.st-takes { margin-top: 12px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.st-take-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+.st-take-item:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.st-take-item.sel { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.st-take-item .grow { flex: 1; min-width: 0; }
+.st-take-ic { color: var(--text-3); display: inline-flex; }
+.st-take-use { margin-left: 6px; font-size: 11px; padding: 1px 8px; }
+.st-take-item [data-lock].on { color: var(--accent); }
+.st-takes-act { flex-wrap: wrap; }

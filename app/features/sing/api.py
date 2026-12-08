@@ -207,9 +207,29 @@ class SingApi:
     def delete_take(self, name):
         if not re.fullmatch(r"[\w.\-]+", name or "") or name.endswith(".studio"):
             raise UserError("Not a take.")
+        if self._take_meta(name).get("locked"):
+            raise UserError("This take is locked. Unlock it first to delete it.")
         for f in TAKES_DIR.glob(f"{name}.*"):
             fs.delete(f)
         return True
+
+    def _take_meta(self, name):
+        try:
+            return json.loads((TAKES_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def take_lock(self, name, on=True):
+        """Locks a take (it can't be deleted until unlocked), or unlocks it."""
+        m = self._take_meta(name)
+        if not re.fullmatch(r"[\w.\-]+", name or "") or not m:
+            raise UserError("Not a take.")
+        if on:
+            m["locked"] = True
+        else:
+            m.pop("locked", None)
+        fs.atomic_write_json(TAKES_DIR / f"{name}.json", m)
+        return self._take_out(m)
 
     def pitch(self, id):
         """The singer's melody (from the separated voice), one MIDI note per 20 ms (x10, 0 = none). Made once."""
