@@ -1659,5 +1659,18 @@
  "Everything recorded for this song: add, lock or delete takes": "這首歌的全部錄音：加入、鎖定或刪除",
  "Locked in the Studio: unlock it there to delete it": "已在錄音室鎖定：請在那裡解鎖後再刪除",
  "This take is locked. Unlock it first to delete it.": "這次錄音已鎖定。請先解鎖再刪除。",
- "Double-click to rename": "按兩下重新命名"
+ "Double-click to rename": "按兩下重新命名",
+ "Melody": "旋律",
+ "Instrument": "樂器",
+ "No notes yet: the piano button lets you draw them, or play them on a MIDI keyboard.": "還沒有音符：用鋼琴按鈕畫出來，或在 MIDI 鍵盤上彈奏。",
+ "Octave": "八度",
+ "oct.": "八度",
+ "Edit this track's notes in the piano roll (a MIDI keyboard adds notes too)": "在鋼琴捲簾中編輯這條音軌的音符（MIDI 鍵盤也能加入音符）",
+ "Piano": "鋼琴",
+ "Strings": "弦樂",
+ "Synth": "合成器",
+ "Bass": "貝斯",
+ "Instrument track: the melody on piano": "樂器音軌：用鋼琴彈旋律",
+ "Empty instrument track (draw notes or play a MIDI keyboard)": "空的樂器音軌（畫音符或用 MIDI 鍵盤彈奏）",
+ "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "正在鋼琴捲簾中顯示它的音符。音軌上的鋼琴按鈕（或編輯）回到旋律。"
 }

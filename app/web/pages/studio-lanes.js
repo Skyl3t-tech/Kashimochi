@@ -145,8 +145,8 @@ function trackHead(x, i, ln) {
       ${fixed && !isSinger ? '' : `<button class="st-btn fx ${fxOn(x) ? 'on' : ''}" data-fx title="${tr('Effects: tone, evening out, echo and reverb')}">FX</button>`}
       <button class="st-btn auto ${ST.autoOn?.has(autoKeyOf(x)) ? 'on' : ''} ${x.auto?.length ? 'has' : ''}" data-autob title="${tr('Volume line: draw how loud this track is over time')}">${icon('chart', 13)}</button>
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
-      ${ln ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button>${compsOf(ln.key).length ? `<button class="st-btn ${ST.compOpen?.has(ln.key) ? 'on' : ''}" data-takes title="${tr('Takes: pick the best parts of each time round')}">≡</button>` : ''}<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
-    <div class="row st-knobs"><span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
+      ${ln?.lane.inst ? instHead(ln.lane) + `<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}${ln && !ln.lane.inst ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button>${compsOf(ln.key).length ? `<button class="st-btn ${ST.compOpen?.has(ln.key) ? 'on' : ''}" data-takes title="${tr('Takes: pick the best parts of each time round')}">≡</button>` : ''}<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
+    <div class="row st-knobs">${ln?.lane.inst ? instKnobs(ln.lane) : ''}<span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
       ${fixed && !isSinger ? '' : `<span class="faint" title="Left / right">L</span><input type="range" data-p min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
     <i class="st-rs" data-rs="${esc(rk)}" title="${tr('Drag to resize; double-click for the usual size')}"></i>
   </div>`;
@@ -166,16 +166,16 @@ function notesHead() {
       <button class="st-tog small ${ST.melEdit ? 'on' : ''}" id="st-mel-edit" title="${tr('Fix the melody: a piano roll, with a MIDI keyboard if one is plugged in')}">${icon('piano', 15)} ${tr('Edit')}</button>
       <button class="st-tog small" id="st-mel-tidy" title="${tr('Tidy the melody: on the grid, a note per syllable, in the key')}">${icon('sparkle', 14)} ${tr('Tidy')}</button>
       <button class="st-tog small ${ST.hearMel ? 'on' : ''}" id="st-mel-hear" title="${tr('Hear the melody on a piano while it plays')}">${icon('speaker', 14)} ${tr('Hear')}</button>
-      <button class="st-tog small" id="st-mel-redo" title="${tr('Detect the melody again from the singer\'s voice')}">${icon('sync', 14)}</button>
+      ${ST.noteTarget ? '' : `<button class="st-tog small" id="st-mel-redo" title="${tr('Detect the melody again from the singer\'s voice')}">${icon('sync', 14)}</button>`}
       <button class="st-tog small" id="st-mel-midi" title="${tr('Save the melody as a MIDI file, for another music app')}">${icon('download', 14)}</button>
-      ${ST.notesEdited ? `<button class="st-tog small" id="st-mel-reset" title="${tr('Go back to the melody worked out from the singer')}">${icon('undo', 14)}</button>` : ''}</div>
+      ${ST.notesEdited && !ST.noteTarget ? `<button class="st-tog small" id="st-mel-reset" title="${tr('Go back to the melody worked out from the singer')}">${icon('undo', 14)}</button>` : ''}</div>
     ${ST.melEdit ? `<div class="row st-mel-tools"><button class="st-tog small ${ST.midiRec ? 'rec' : ''}" id="st-midi-rec" title="${tr('Play notes on a MIDI keyboard while the song plays: they are added to the melody')}">${icon('record', 14)} ${tr('MIDI notes')}</button><span class="faint" id="st-midi-name" style="font-size:11px">${esc(ST.midiName || '')}</span></div>` : ''}`;
   let keys = '';
   if (ST.melEdit) {
     const { lo, hi } = melRange();
     for (let m = hi; m >= lo; m--) keys += `<div class="pk ${isBlack(m) ? 'b' : 'w'}" data-k="${m}" style="height:${hRow('row')}px">${m % 12 === 0 ? noteName(m) : ''}</div>`;
   }
-  return `<div class="st-lyr-h st-notes-h" data-row="note" style="height:${H}px"><i class="st-rs" data-rs="note" title="${tr('Drag to resize; double-click for the usual size')}"></i><div style="flex:1;min-width:0">${tools}<div style="margin-top:6px">${tr('Notes')} ${info}</div></div>${ST.melEdit ? `<div class="st-piano">${keys}</div>` : ''}</div>`;
+  return `<div class="st-lyr-h st-notes-h" data-row="note" style="height:${H}px"><i class="st-rs" data-rs="note" title="${tr('Drag to resize; double-click for the usual size')}"></i><div style="flex:1;min-width:0">${tools}<div style="margin-top:6px">${ST.noteTarget ? `<b>${esc(laneObj(ST.noteTarget)?.name || '')}</b> <span class="faint" style="font-size:11px">${tr('Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.')}</span>` : `${tr('Notes')} ${info}`}</div></div>${ST.melEdit ? `<div class="st-piano">${keys}</div>` : ''}</div>`;
 }
 function drawStudio() {
   if (!$('#st-canvas')) return;
@@ -196,7 +196,7 @@ function drawStudio() {
     <div class="st-noteslane ${ST.melEdit ? 'edit' : ''}" data-row="note" style="height:${noteH()}px">${notesSvg(W)}</div>
     <div class="st-lane" data-row="lane:music" style="height:${laneH('music')}px"><div class="st-clip music" style="left:0;width:${ST.dur * ST.pps}px"><canvas data-k="music"></canvas></div>${autoSvg(ST.proj.music, 'music', W)}</div>
     ${ST.d.singer_url ? `<div class="st-lane" data-row="lane:singer" style="height:${laneH('singer')}px"><div class="st-clip music singer ${ST.proj.singer.mute ? 'muted' : ''}" style="left:0;width:${(ST.bufs.singer?.duration || ST.dur) * ST.pps}px"><canvas data-k="singer"></canvas></div>${autoSvg(ST.proj.singer, 'singer', W)}</div>` : ''}
-    ${LN.map(ln => `<div class="st-lane ${ST.arm === ln.key ? 'armed' : ''}" data-lane="${esc(ln.key)}" data-row="lane:${esc(ln.key)}" style="height:${laneH(ln.key)}px;--c:${ln.lane.color}">${ln.clips.length ? '' : `<span class="st-empty-lane faint">${ST.arm === ln.key ? tr('Recording goes here: press R') : tr('Empty track: record into it (●) or import a file (⋯)')}</span>`}${ln.clips.map(i => {
+    ${LN.map(ln => `<div class="st-lane ${ST.arm === ln.key ? 'armed' : ''}" data-lane="${esc(ln.key)}" data-row="lane:${esc(ln.key)}" style="height:${laneH(ln.key)}px;--c:${ln.lane.color}">${ln.lane.inst ? instLaneHtml(ln.lane, W) : ln.clips.length ? '' : `<span class="st-empty-lane faint">${ST.arm === ln.key ? tr('Recording goes here: press R') : tr('Empty track: record into it (●) or import a file (⋯)')}</span>`}${ln.clips.map(i => {
       const l = ST.proj.layers[i], b = ST.bufs[l.voice], full = b ? b.duration : 0, te = l.trim_end ?? full, len = Math.max(0.2, te - (l.trim_start || 0));
       return `<div class="st-clip ${l.mute ? 'muted' : ''} ${ST.selClip === i ? 'sel' : ''}" data-i="${i}" style="left:${l.at * ST.pps}px;width:${len * ST.pps}px;--c:${l.color || 'var(--accent)'}">
         <span class="st-cname">${esc(l.name)}${l.group ? ` · ${tr('Take')} ${(l.pass ?? 0) + 1}` : ''}${l.tune ? ` <span class="st-ctune" title="${tr('Tuned')}">♪ ${Math.round(l.tune.amt * 100)}%</span>` : ''}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
@@ -207,6 +207,7 @@ function drawStudio() {
   bindStudio();
   compBind();
   autoBind();
+  instBind();
   bindTimeline();
   bindWords();
   bindNotes();

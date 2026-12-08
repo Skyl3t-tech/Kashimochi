@@ -29,7 +29,7 @@ function melodyFor(song, raw) {
     return tidyNotes(raw);
   } finally { Object.assign(ST, keep); }
 }
-function retidy() { if (!ST.notesEdited && ST.rawNotes) ST.notes = tidyNotes(ST.rawNotes); }
+function retidy() { if (!ST.notesEdited && ST.rawNotes) { if (ST.noteTarget) ST.melodyNotes = tidyNotes(ST.rawNotes); else ST.notes = tidyNotes(ST.rawNotes); } }
 function tidyNotes(src, o = ST.meta.tidy) {
   const step = t => gridStep(t) || 0.125, beat = t => beatLen(t) || 0.5;
   const scale = o.key !== false ? scaleOf(ST.meta.key) : null, flow = o.flow !== false;
@@ -203,9 +203,14 @@ function tidyPop(anchor) {
 
 // ---------- the melody: a piano roll ----------
 let notesT;
-function saveNotes() { tuneCheck(); clearTimeout(notesT); notesT = setTimeout(async () => { try { const r = await api('notes_save', { id: ST.id, notes: ST.notes }); ST.notesEdited = r.edited; } catch (e) { toast(e.message, 'bad'); } }, 400); }
+// the notes in the piano roll changed: the melody's are saved with the song; an instrument track's with the project
+function saveNotes() {
+  if (ST.noteTarget) { const ln = laneObj(ST.noteTarget); if (ln) ln.notes = ST.notes; clearTimeout(notesT); notesT = setTimeout(() => { saveProject(); if (!ST.dragging) drawStudio(); }, 300); return; }
+  saveMelody();
+}
+function saveMelody() { tuneCheck(); clearTimeout(notesT); notesT = setTimeout(async () => { try { const r = await api('notes_save', { id: ST.id, notes: melodyNotes() }); ST.notesEdited = r.edited; } catch (e) { toast(e.message, 'bad'); } }, 400); }
 function bindNotes() {
-  $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNotes = new Set(); if (ST.melEdit) midiOn(); drawStudio(); });
+  $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { if (ST.noteTarget) return instEditEnd(); ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNotes = new Set(); if (ST.melEdit) midiOn(); drawStudio(); });
   $('#st-mel-tidy') && ($('#st-mel-tidy').onclick = e => { e.stopPropagation(); tidyPop(e.currentTarget); });
   $('#st-mel-midi') && ($('#st-mel-midi').onclick = async () => {
     try {

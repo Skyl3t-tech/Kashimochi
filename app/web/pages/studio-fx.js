@@ -104,7 +104,8 @@ function exportSheet(id) {
   $('#ex-go', sh.el).onclick = async () => {
     const b = $('#ex-go', sh.el); b.disabled = true; b.innerHTML = busy(ex.stems ? 'Making the tracks…' : 'Making the mix…');
     try {
-      const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm }, fmt: ex.fmt, loudness: ex.stems ? '' : ex.loud, stems: !!ex.stems });
+      const renders = await instRenders(heardTracks());  // instrument tracks, played into files first
+      const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm, renders }, fmt: ex.fmt, loudness: ex.stems ? '' : ex.loud, stems: !!ex.stems });
       sh.close();
       toast(ex.stems ? tr('{n} tracks saved.').replace('{n}', r.stems) : tr('The mix is saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
     } catch (e) { toast(e.message, 'bad'); b.disabled = false; b.innerHTML = `${icon('download', 18)} ${tr('Export')}`; }
@@ -228,7 +229,7 @@ const TUNE_PRESETS = [['Gentle', 0.5, 0.15], ['Natural', 0.8, 0.35], ['Tight', 1
 function tuneScale() { const s = scaleOf(ST.meta.key); return s ? s.map(p => (p + (ST.proj.key || 0) + 120) % 12) : null; }
 function tuneNotes(l) {
   const off = l.at - (l.trim_start || 0), end = off + (ST.d.takes.find(t => t.name === l.take)?.duration || 1e6);  // as the app picks them
-  return ST.notes.filter(n => n[1] > off - 1 && n[0] < end + 1).map(n => n.slice(0, 3));
+  return melodyNotes().filter(n => n[1] > off - 1 && n[0] < end + 1).map(n => n.slice(0, 3));
 }
 const tuneBasis = l => JSON.stringify([+(l.at - (l.trim_start || 0)).toFixed(2), ST.proj.key || 0, tuneScale(), l.tune.amt, l.tune.speed, tuneNotes(l)]);
 const voiceOf = l => l.tune?.file && ST.bufs[l.tune.file] && l.tune.basis === tuneBasis(l) ? l.tune.file : l.voice;

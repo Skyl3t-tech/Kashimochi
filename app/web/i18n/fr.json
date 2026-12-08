@@ -1659,5 +1659,18 @@
  "Everything recorded for this song: add, lock or delete takes": "Tout ce qui a été enregistré pour ce morceau : ajouter, verrouiller ou supprimer des prises",
  "Locked in the Studio: unlock it there to delete it": "Verrouillée dans le Studio : déverrouillez-la là-bas pour la supprimer",
  "This take is locked. Unlock it first to delete it.": "Cette prise est verrouillée. Déverrouillez-la d'abord pour la supprimer.",
- "Double-click to rename": "Double-cliquez pour renommer"
+ "Double-click to rename": "Double-cliquez pour renommer",
+ "Melody": "Mélodie",
+ "Instrument": "Instrument",
+ "No notes yet: the piano button lets you draw them, or play them on a MIDI keyboard.": "Pas encore de notes : le bouton piano permet de les dessiner, ou jouez-les sur un clavier MIDI.",
+ "Octave": "Octave",
+ "oct.": "oct.",
+ "Edit this track's notes in the piano roll (a MIDI keyboard adds notes too)": "Modifier les notes de cette piste dans le piano roll (un clavier MIDI ajoute aussi des notes)",
+ "Piano": "Piano",
+ "Strings": "Cordes",
+ "Synth": "Synthé",
+ "Bass": "Basse",
+ "Instrument track: the melody on piano": "Piste d'instrument : la mélodie au piano",
+ "Empty instrument track (draw notes or play a MIDI keyboard)": "Piste d'instrument vide (dessinez des notes ou jouez sur un clavier MIDI)",
+ "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "Ses notes, dans le piano roll. Le bouton piano de la piste (ou Modifier) revient à la mélodie."
 }

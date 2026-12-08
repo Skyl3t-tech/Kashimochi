@@ -144,14 +144,14 @@ function compBind() {
 }
 // how much of the melody each take hits, shown in its row
 async function compScore(key) {
-  if (!ST.notes.length) return;
+  if (!melodyNotes().length) return;
   for (const c of compsOf(key)) {
     if (ST.compScores?.[c.id]?.length === c.passes.length) continue;
     try {
       const p = await api('take_pitch', { id: ST.id, take: c.take });
       (ST.compScores ||= {})[c.id] = c.passes.map(f0 => {
         let want = 0, hit = 0;
-        for (const n of ST.notes) {
+        for (const n of melodyNotes()) {
           if (n[1] < c.a || n[0] > c.b) continue;
           for (let t = Math.max(n[0], c.a); t <= Math.min(n[1], c.b); t += p.hop) {
             want++;
