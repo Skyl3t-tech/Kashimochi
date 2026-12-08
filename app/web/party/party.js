@@ -54,7 +54,7 @@ function mochiSay(text, { mood = 'joy', action, stay } = {}) {
   let box = $('#pm');
   if (!box) {
     box = document.createElement('div'); box.id = 'pm'; box.className = 'pm';
-    box.innerHTML = `<div class="pm-bubble"><div class="pm-t"></div><div class="pm-a"></div></div><div class="pm-fig"></div>`;
+    box.innerHTML = `<div class="pm-fig"></div><div class="pm-bubble"><div class="pm-t"></div><div class="pm-a"></div></div>`;
     document.body.appendChild(box);
     box.querySelector('.pm-fig').innerHTML = mochiFigure(mood);
     box.onclick = e => { if (!e.target.closest('button')) box.classList.remove('on'); };
@@ -218,8 +218,10 @@ function drawAdd(s) {
       <div class="pt-t"><b>${esc(x.title)}</b><span class="a">${esc(x.channel)}${x.duration ? ` · ${fmt(x.duration)}` : ''}</span></div>
       <button class="pt-btn add" data-yt="${i}" title="${tr('Add')}">+</button></div>`).join('')}</div>` : `<div class="pt-empty">${tr('No results.')}</div>`) : '';
   return `<div class="pt-search"><input class="input" id="p-q" type="search" placeholder="${tr('Search the library')}" value="${esc(P.q)}"></div>
-    ${P.lib == null ? `<div class="pt-empty">…</div>` : `<div class="pt-card">${hits.length ? hits.map(row).join('') : `<div class="pt-empty">${tr('No song matches.')}</div>`}</div>`}
-    ${q.length >= 2 ? `<button class="btn tonal pt-yt" id="p-yt" ${P.busy ? 'disabled' : ''}>${P.busy ? tr('Searching YouTube…') : tr('Not here? Search YouTube for “{x}”', { x: esc(P.q.trim()) })}</button>` : ''}${yt}`;
+    ${P.lib == null ? `<div class="pt-empty">…</div>` : hits.length ? `<div class="pt-card">${hits.map(row).join('')}</div>`
+      : `<div class="pm-inline">${mochiFigure(P.busy ? 'idle' : 'surprised')}<div class="pm-bubble"><div class="pm-t">${q.length >= 2 ? tr('“{x}” isn’t in the library. Let’s look for it on YouTube!', { x: esc(P.q.trim()) }) : tr('No song matches.')}</div>
+          ${q.length >= 2 ? `<div class="pm-a"><button class="btn primary small" id="p-yt" ${P.busy ? 'disabled' : ''}>${P.busy ? tr('Searching YouTube…') : tr('Search YouTube')}</button></div>` : ''}</div></div>`}
+    ${q.length >= 2 && hits.length ? `<button class="btn tonal pt-yt" id="p-yt" ${P.busy ? 'disabled' : ''}>${P.busy ? tr('Searching YouTube…') : tr('Not here? Search YouTube for “{x}”', { x: esc(P.q.trim()) })}</button>` : ''}${yt}`;
 }
 function bindRows() {
   const act = async (name, args, msg) => {
@@ -240,10 +242,6 @@ function bindRows() {
   if (box) {
     box.oninput = () => {
       P.q = box.value; const pos = box.selectionStart; draw(); const b = $('#p-q'); b.focus(); b.setSelectionRange(pos, pos);
-      clearTimeout(P.suggestT);
-      const q = P.q.trim();
-      if (q.length >= 2 && P.lib && !P.lib.some(x => `${x.title} ${x.artist} ${x.latin}`.toLowerCase().includes(q.toLowerCase())))
-        P.suggestT = setTimeout(() => { if (P.q.trim() === q && P.suggested !== q) { P.suggested = q; mochiSay(tr('“{x}” isn’t in the library. Let’s look for it on YouTube!', { x: q }), { mood: 'surprised', action: { label: tr('Search YouTube'), run: () => $('#p-yt')?.click() } }); } }, 900);
     };
     box.onkeydown = e => { if (e.key === 'Enter' && P.q.trim().length >= 2 && !(P.lib || []).some(x => `${x.title} ${x.artist} ${x.latin}`.toLowerCase().includes(P.q.trim().toLowerCase()))) $('#p-yt')?.click(); };
   }

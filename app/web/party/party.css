@@ -87,12 +87,15 @@ body { overflow: auto; background: var(--bg); padding: env(safe-area-inset-top) 
 .pt-welcome .mochi-fig { width: 150px; }
 .pt-wb { position: relative; background: var(--surface); border-radius: 18px; padding: 12px 16px; box-shadow: var(--shadow); font-weight: 600; line-height: 1.45; margin-bottom: 8px; }
 .pt-wb::after { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--surface); }
-/* Mochi with a message, in the bottom left corner */
-.pm { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 9; display: flex; align-items: flex-end; gap: 6px;
-  flex-direction: row-reverse; justify-content: flex-end; pointer-events: none; transform: translateY(140%); transition: transform .35s cubic-bezier(.2, .9, .3, 1.2); }
+/* Mochi with a message: from the top of the screen (short news), or in the page where it's about (pm-inline) */
+.pm { position: fixed; left: 10px; right: 10px; top: calc(8px + env(safe-area-inset-top)); z-index: 9; display: flex; align-items: center; gap: 4px;
+  pointer-events: none; transform: translateY(-160%); transition: transform .35s cubic-bezier(.2, .9, .3, 1.2); }
 .pm.on { transform: none; pointer-events: auto; }
-.pm-fig .mochi-fig { width: 74px; }
-.pm-bubble { position: relative; background: var(--surface); border-radius: 18px 18px 18px 4px; padding: 10px 14px; box-shadow: var(--shadow); font-weight: 600; font-size: 14px;
-  line-height: 1.4; max-width: calc(100% - 90px); margin-bottom: 40px; }
+.pm-fig .mochi-fig { width: 66px; }
+.pm-bubble { position: relative; background: var(--surface); border-radius: 18px; padding: 10px 14px; box-shadow: var(--shadow); font-weight: 600; font-size: 14px;
+  line-height: 1.4; flex: 1; min-width: 0; }
+.pm-bubble::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 0; border-right-color: var(--surface); }
+.pm-inline { display: flex; align-items: center; gap: 4px; margin: 4px 0 12px; }
+.pm-inline .mochi-fig { width: 86px; flex: none; }
 .pm-a:empty { display: none; }
 .pm-a { margin-top: 8px; }
