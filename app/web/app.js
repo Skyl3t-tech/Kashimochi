@@ -1,5 +1,6 @@
 // Kashimochi window. Talks to server.py over /api, /upload and /events.
-const TOKEN = new URLSearchParams(location.search).get('t') || '';
+// the window's key: in the address on this computer; a phone keeps the one it got when it joined (parts/phone-pair.js)
+const TOKEN = new URLSearchParams(location.search).get('t') || (() => { try { return localStorage.getItem('km_key') || ''; } catch (e) { return ''; } })();
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -368,6 +369,7 @@ function connectEvents() {
     if (m.type === 'decks') refreshBadge();
     if (m.type === 'lrclib' && S.song && S.song.song.id === m.id)
       toast('Synced lyrics for this song were found on LRCLIB.', '', { label: 'Have a look', run: () => lyricsSheet('lrclib') });
+    if (m.type === 'phone') drawPhone();  // a phone joined
     if (m.type === 'dict') { const el = $('#dict-step-' + m.lang); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
     if (m.type === 'gpu') { const el = $('#gpu-step'); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
   };

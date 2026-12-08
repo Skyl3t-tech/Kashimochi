@@ -1738,5 +1738,22 @@
  "No sound is coming from the microphone. Turn it off and on again.": "Aucun son n'arrive du micro. Éteins-le puis rallume-le.",
  "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "La musique et ta voix passent toutes les deux par ici, pour rester ensemble. Certaines sorties ajoutent plus de délai que d'autres : Mesurer le délai te le dit.",
  "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "Pour t'entendre via une sortie ASIO (le moins de délai), active Utiliser ASIO plus bas.",
- "The Studio is on the computer.": "Le Studio est sur l'ordinateur."
+ "The Studio is on the computer.": "Le Studio est sur l'ordinateur.",
+ "Your phone": "Ton téléphone",
+ "Use かしもち on your phone": "Utiliser かしもち sur ton téléphone",
+ "Your phone opens かしもち from this computer, on the same Wi-Fi: nothing goes through the internet. かしもち has to stay open here. Windows may ask to allow it on your network: allow private networks.": "Ton téléphone ouvre かしもち depuis cet ordinateur, sur le même Wi-Fi : rien ne passe par Internet. かしもち doit rester ouvert ici. Windows peut demander de l'autoriser sur ton réseau : autorise les réseaux privés.",
+ "Add a phone": "Ajouter un téléphone",
+ "Scan this with the phone’s camera. It works for one phone, for 5 minutes.": "Scanne ce code avec l'appareil photo du téléphone. Il marche pour un téléphone, pendant 5 minutes.",
+ "Show a QR code, then scan it with the phone’s camera.": "Affiche un code QR, puis scanne-le avec l'appareil photo du téléphone.",
+ "This computer doesn’t seem to be on a network.": "Cet ordinateur ne semble pas être sur un réseau.",
+ "New code": "Nouveau code",
+ "Show the QR code": "Afficher le code QR",
+ "Phones": "Téléphones",
+ "added {x}": "ajouté le {x}",
+ "last used {x}": "utilisé le {x}",
+ "Forget": "Oublier",
+ "Turn on Use on your phone first.": "Active d'abord Utiliser sur ton téléphone.",
+ "iPhone": "iPhone",
+ "Android phone": "Téléphone Android",
+ "Phone": "Téléphone"
 }

@@ -1738,5 +1738,22 @@
  "No sound is coming from the microphone. Turn it off and on again.": "마이크에서 소리가 들어오지 않아요. 껐다가 다시 켜 주세요.",
  "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "음악과 내 목소리가 모두 여기로 나와서 함께 맞춰져요. 출력마다 지연이 달라요: 지연 측정으로 확인할 수 있어요.",
  "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "ASIO 출력으로 내 목소리를 들으려면(지연이 가장 적어요) 아래의 ASIO 사용을 켜 주세요.",
- "The Studio is on the computer.": "Studio는 컴퓨터에서 쓸 수 있어요."
+ "The Studio is on the computer.": "Studio는 컴퓨터에서 쓸 수 있어요.",
+ "Your phone": "내 휴대폰",
+ "Use かしもち on your phone": "휴대폰에서 かしもち 쓰기",
+ "Your phone opens かしもち from this computer, on the same Wi-Fi: nothing goes through the internet. かしもち has to stay open here. Windows may ask to allow it on your network: allow private networks.": "같은 Wi-Fi의 휴대폰에서 이 컴퓨터의 かしもち를 열어요. 인터넷을 거치지 않아요. 여기서 かしもち를 켜 둬야 해요. Windows가 네트워크 허용을 물으면 개인 네트워크를 허용하세요.",
+ "Add a phone": "휴대폰 추가",
+ "Scan this with the phone’s camera. It works for one phone, for 5 minutes.": "휴대폰 카메라로 이걸 스캔하세요. 휴대폰 한 대에 5분 동안 쓸 수 있어요.",
+ "Show a QR code, then scan it with the phone’s camera.": "QR 코드를 띄운 다음 휴대폰 카메라로 스캔하세요.",
+ "This computer doesn’t seem to be on a network.": "이 컴퓨터가 네트워크에 연결되어 있지 않은 것 같아요.",
+ "New code": "새 코드",
+ "Show the QR code": "QR 코드 보기",
+ "Phones": "휴대폰",
+ "added {x}": "{x}에 추가됨",
+ "last used {x}": "마지막 사용 {x}",
+ "Forget": "삭제",
+ "Turn on Use on your phone first.": "먼저 휴대폰에서 쓰기를 켜 주세요.",
+ "iPhone": "iPhone",
+ "Android phone": "Android 휴대폰",
+ "Phone": "휴대폰"
 }

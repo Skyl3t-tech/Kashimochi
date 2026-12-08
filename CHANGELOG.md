@@ -49,6 +49,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Fixed: changing a microphone setting (like the output to hear yourself through) restarted the microphone with the previous choice, and two quick changes could lose the first.
 - Measure the delay is also in Settings › Karaoke and microphone (it turns the microphone on for it).
 - Narrow windows (under 760 px, like a phone): the page buttons move to a bar at the bottom, the logo and Study / Karaoke to a bar at the top, pages take the full width in one column, sheets rise from the bottom, and filter rows scroll sideways. A first step towards using かしもち on a phone. On a phone: a long press opens a song's menu (like a right-click), singing with the phone on its side fills the screen with the video and lyrics, Review's buttons are two by two, and the Studio isn't offered (it's made for a computer).
+- Use かしもち on your phone (Settings › Your phone): on the same Wi-Fi, your phone opens かしもち from this computer, nothing goes through the internet. Turn it on, scan the QR code with the phone (one code per phone, good for 5 minutes), and forget a phone any time. Singing into the phone's own microphone isn't there yet.
 
 ## 1.9.0
 

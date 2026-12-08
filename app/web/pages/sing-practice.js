@@ -200,8 +200,8 @@ function impulse(ctx, secs = 2.2, decay = 2.6) {
   return b;
 }
 // the app's own microphone (low delay, one input of an interface), when it's available and chosen
-const micNative = () => S.boot.settings.mic_engine !== 'window' && !!S.micApp?.available;
-async function micAppLoad() { try { S.micApp = await api('mic_devices'); } catch (e) { S.micApp = { available: false, devices: [] }; } return S.micApp; }
+const micNative = () => !REMOTE && S.boot.settings.mic_engine !== 'window' && !!S.micApp?.available;  // a phone's own microphone isn't the computer's
+async function micAppLoad() { if (REMOTE) return S.micApp = { available: false, devices: [] }; try { S.micApp = await api('mic_devices'); } catch (e) { S.micApp = { available: false, devices: [] }; } return S.micApp; }
 setTimeout(micAppLoad, 1200);
 S.listeners.mic = [m => { if (S.mic?.native) { S.mic.level = m.level; S.mic.pitch = m.pitch; } }];
 async function micOn() {

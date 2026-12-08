@@ -221,9 +221,17 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("X-Token") == self.token or \
             urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] == self.token
 
+    def _drain(self):
+        """Reads the request's body before refusing it: on a kept-alive connection it would otherwise be read as the
+        start of the next request."""
+        n = int(self.headers.get("Content-Length") or 0)
+        if n:
+            self.rfile.read(n)
+
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
         if not self._authorized():
+            self._drain()
             return self._send(403, '{"error":"forbidden"}')
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b""
@@ -352,6 +360,73 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
+# ====================================================================== phones on the same Wi-Fi
+# Settings › Your phone (features/phone). A second server on the local network: it answers only local addresses, a
+# phone must have been paired (its own key, sent like the window's token), and the computer's own controls are not
+# offered to it.
+PHONE_REFUSED = ("phone_", "dev_", "quit_now", "window_", "show_in_folder", "open_url", "open_logs", "pick_", "install_update",
+                 "download_update", "mic_")  # the computer's own: windows, folders, its microphone, updating it
+
+
+class LanHandler(Handler):
+    def _local(self):
+        import ipaddress
+        try:
+            a = ipaddress.ip_address(self.client_address[0].split("%")[0])
+            a = getattr(a, "ipv4_mapped", None) or a
+            return a.is_private or a.is_loopback or a.is_link_local
+        except ValueError:
+            return False
+
+    def _key(self):
+        return self.headers.get("X-Token") or urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0]
+
+    def _authorized(self):
+        return self.api._phone_device(self._key()) is not None
+
+    def do_GET(self):
+        if not self._local():
+            return self._send(403, "forbidden", "text/plain")
+        path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        if path.startswith("/media/") and not self._authorized():
+            return self._send(403, "forbidden", "text/plain")
+        return super().do_GET()
+
+    def do_POST(self):
+        if not self._local():
+            self._drain()
+            return self._send(403, '{"error":"forbidden"}')
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/pair":  # a phone that scanned the QR code: its code for a key of its own
+            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(length) if length else b"{}")
+            except ValueError:
+                body = {}
+            token = self.api._phone_join(body.get("code"), body.get("name"))
+            return self._send(200 if token else 403, json.dumps({"token": token} if token else {"error": "This code is used or too old. Show a new one on the computer."}))
+        if path.startswith("/api/") and path[5:].startswith(PHONE_REFUSED):
+            self._drain()
+            return self._send(403, '{"error":"forbidden"}')
+        return super().do_POST()
+
+
+def lan_server(api, port):
+    """The phones' server on every address of this computer, on port (or the next free one of the 10 after it)."""
+    LanHandler.api = api
+    last = None
+    for p in range(port, port + 10):
+        try:
+            srv = LocalServer(("0.0.0.0", p), LanHandler)
+            srv.daemon_threads = True
+            threading.Thread(target=srv.serve_forever, daemon=True, name="phones").start()
+            print(f"phones: serving on port {p}")
+            return srv
+        except OSError as e:
+            last = e
+    raise last
+
+
 def apply_restore():
     """A backup chosen in Settings is put in place when the app starts, before the library opens. What was there
     is kept aside in data/before-restore-<date>, in case."""
@@ -444,6 +519,8 @@ def start(port=0, hooks=None, token=None):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=api._cleanup_voice_tries, daemon=True).start()
     threading.Thread(target=api._repair_missing, daemon=True).start()
+    if api.settings.get("phone_on"):  # Settings › Your phone was left on
+        threading.Thread(target=api.phone_status, daemon=True).start()
     t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from
     t.daemon = True
     t.start()

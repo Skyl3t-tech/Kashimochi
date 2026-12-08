@@ -1738,5 +1738,22 @@
  "No sound is coming from the microphone. Turn it off and on again.": "麦克风没有声音传来。请关掉再打开。",
  "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "音乐和你的声音都从这里播放，保持同步。有些输出延迟更大：用“测量延迟”看看。",
  "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "要通过 ASIO 输出听自己(延迟最小)，请打开下面的“使用 ASIO”。",
- "The Studio is on the computer.": "Studio 在电脑上使用。"
+ "The Studio is on the computer.": "Studio 在电脑上使用。",
+ "Your phone": "你的手机",
+ "Use かしもち on your phone": "在手机上用 かしもち",
+ "Your phone opens かしもち from this computer, on the same Wi-Fi: nothing goes through the internet. かしもち has to stay open here. Windows may ask to allow it on your network: allow private networks.": "手机在同一个 Wi-Fi 下从这台电脑打开 かしもち：不经过互联网。这里的 かしもち 需要保持打开。Windows 可能会询问是否允许在网络上使用：请允许专用网络。",
+ "Add a phone": "添加手机",
+ "Scan this with the phone’s camera. It works for one phone, for 5 minutes.": "用手机相机扫描这个。只能给一部手机用，5 分钟内有效。",
+ "Show a QR code, then scan it with the phone’s camera.": "显示二维码，然后用手机相机扫描。",
+ "This computer doesn’t seem to be on a network.": "这台电脑似乎没有连接网络。",
+ "New code": "新的代码",
+ "Show the QR code": "显示二维码",
+ "Phones": "手机",
+ "added {x}": "{x} 添加",
+ "last used {x}": "上次使用 {x}",
+ "Forget": "移除",
+ "Turn on Use on your phone first.": "请先打开“在手机上用”。",
+ "iPhone": "iPhone",
+ "Android phone": "安卓手机",
+ "Phone": "手机"
 }

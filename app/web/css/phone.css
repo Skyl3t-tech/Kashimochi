@@ -103,3 +103,13 @@
   #vstage .vcontrols::-webkit-scrollbar { display: none; }
   #vstage .vcontrols #v-seek { min-width: 140px; }
 }
+
+/* Settings › Your phone, and a phone that isn't paired yet */
+.ph-qr { width: 220px; margin: 12px 0 6px; background: white; padding: 6px; border-radius: 14px; }
+.ph-qr svg { display: block; width: 100%; height: auto; }
+.phone-gate { min-height: 100dvh; display: grid; place-content: center; text-align: center; gap: 8px; padding: 24px; max-width: 420px; margin: 0 auto; }
+.phone-gate img { width: 88px; margin: 0 auto; }
+.phone-gate h1 { font-family: var(--font-display); margin: 0; }
+.phone-gate p { color: var(--text-2); line-height: 1.5; }
+/* on a phone over the Wi-Fi (no https), the browser doesn't give the microphone: its buttons are hidden */
+body.remote:not(.secure) .mic-ctl, body.remote:not(.secure) #s-recmenu { display: none !important; }

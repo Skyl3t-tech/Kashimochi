@@ -1,0 +1,59 @@
+// Settings › Your phone (computer only): かしもち on a phone on the same Wi-Fi, served by this computer
+// (features/phone). The switch, the QR code a phone scans to join (a code good for 5 minutes), and the phones that
+// joined, each one can be forgotten. On a phone (S.remote): pairing from the QR code's link, before anything else.
+const REMOTE = !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(location.hostname);
+
+// on a phone: the QR code's link (?pair=…) for a key of its own, kept in the browser
+async function phoneJoin() {
+  const code = new URLSearchParams(location.search).get('pair');
+  if (!REMOTE || !code) return false;
+  const name = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'Phone';
+  try {
+    const r = await fetch('/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name }) });
+    const j = await r.json();
+    if (!j.token) throw new Error(j.error || 'Pairing failed');
+    try { localStorage.setItem('km_key', j.token); } catch (e) { }
+    location.replace('/');
+  } catch (e) {
+    document.body.innerHTML = `<div class="phone-gate"><img src="logo.svg" alt=""><h1>かしもち</h1><p>${esc(e.message)}</p></div>`;
+  }
+  return true;
+}
+// on a phone without a key: how to get one
+function phoneGate() {
+  document.body.innerHTML = `<div class="phone-gate"><img src="logo.svg" alt=""><h1>かしもち</h1>
+    <p>On the computer, open かしもち › Settings › Your phone, then scan the QR code with this phone.</p></div>`;
+}
+
+let qrLoad = null;
+function qrScript() {  // the QR code library (MIT, Kazuhiko Arase), only when needed
+  return qrLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/qrcode.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+}
+async function drawPhone() {
+  const box = $('#phone-set'); if (!box || REMOTE) return;
+  let st;
+  try { st = await api('phone_status'); } catch (e) { box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
+  const when = t => t ? new Date(t * 1000).toLocaleDateString() : '';
+  box.innerHTML = `<div class="setting"><div><div class="t">${tr('Use かしもち on your phone')}</div>
+      <div class="d">${tr('Your phone opens かしもち from this computer, on the same Wi-Fi: nothing goes through the internet. かしもち has to stay open here. Windows may ask to allow it on your network: allow private networks.')}</div></div>
+      <div class="c"><label class="switch"><input type="checkbox" id="ph-on" ${st.on ? 'checked' : ''}><span></span></label></div></div>
+    ${st.error ? `<div class="setting"><div class="d" style="color:var(--bad)">${esc(st.error)}</div></div>` : ''}
+    ${st.on ? `<div class="setting"><div><div class="t">${tr('Add a phone')}</div>
+      <div class="d">${st.pair ? tr('Scan this with the phone’s camera. It works for one phone, for 5 minutes.') : tr('Show a QR code, then scan it with the phone’s camera.')}</div>
+      ${st.pair ? `<div class="ph-qr" id="ph-qr"></div><div class="d mono notr" style="word-break:break-all">${esc(st.pair.urls[0] || '')}</div>` : ''}
+      ${st.urls.length ? '' : `<div class="d" style="color:var(--bad)">${tr('This computer doesn’t seem to be on a network.')}</div>`}</div>
+      <div class="c"><button class="btn" id="ph-pair">${st.pair ? tr('New code') : tr('Show the QR code')}</button></div></div>` : ''}
+    ${st.devices.length ? `<div class="setting"><div style="flex:1"><div class="t">${tr('Phones')}</div>
+      ${st.devices.map(d => `<div class="row" style="gap:10px;margin-top:8px"><span>${esc(tr(d.name))}</span><span class="faint">${tr('added {x}').replace('{x}', when(d.added))} · ${tr('last used {x}').replace('{x}', when(d.seen))}</span><span class="spacer"></span><button class="btn small tonal" data-forget="${esc(d.id)}">${tr('Forget')}</button></div>`).join('')}</div></div>` : ''}`;
+  $('#ph-on', box).onchange = async e => { try { await api('phone_set', { on: e.target.checked }); } catch (x) { mochiHelp(x.message, { detail: x.detail }); } drawPhone(); };
+  if ($('#ph-pair', box)) $('#ph-pair', box).onclick = async () => { await call('phone_pair'); drawPhone(); };
+  $$('[data-forget]', box).forEach(b => b.onclick = async () => { await call('phone_forget', { id: b.dataset.forget }); drawPhone(); });
+  if (st.pair) {
+    try {
+      await qrScript();
+      const q = window.qrcode(0, 'M'); q.addData(st.pair.urls[0]); q.make();
+      $('#ph-qr', box).innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+    } catch (e) { $('#ph-qr', box).textContent = 'QR code unavailable'; }
+    clearTimeout(S.phoneT); S.phoneT = setTimeout(() => $('#phone-set') && drawPhone(), (st.pair.left + 1) * 1000);  // the code runs out
+  }
+}

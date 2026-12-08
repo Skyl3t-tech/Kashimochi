@@ -1738,5 +1738,22 @@
  "No sound is coming from the microphone. Turn it off and on again.": "マイクから音が届いていません。いったんオフにして、もう一度オンにしてください。",
  "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "音楽も自分の声もここから流れるので、ずれません。出力によって遅れは違います。「遅れを測る」で確かめられます。",
  "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "ASIO の出力で自分の声を聞く(遅れが最も少ない)には、下の「ASIO を使う」をオンにしてください。",
- "The Studio is on the computer.": "Studio はパソコンで使えます。"
+ "The Studio is on the computer.": "Studio はパソコンで使えます。",
+ "Your phone": "スマホ",
+ "Use かしもち on your phone": "スマホでかしもちを使う",
+ "Your phone opens かしもち from this computer, on the same Wi-Fi: nothing goes through the internet. かしもち has to stay open here. Windows may ask to allow it on your network: allow private networks.": "同じ Wi-Fi のスマホから、このパソコンのかしもちを開けます。インターネットは通りません。こちらでかしもちを開いたままにしてください。Windows がネットワークでの許可を求めたら、プライベート ネットワークを許可してください。",
+ "Add a phone": "スマホを追加",
+ "Scan this with the phone’s camera. It works for one phone, for 5 minutes.": "スマホのカメラでこれを読み取ってください。1台のスマホに、5分間使えます。",
+ "Show a QR code, then scan it with the phone’s camera.": "QR コードを表示して、スマホのカメラで読み取ってください。",
+ "This computer doesn’t seem to be on a network.": "このパソコンはネットワークにつながっていないようです。",
+ "New code": "新しいコード",
+ "Show the QR code": "QR コードを表示",
+ "Phones": "スマホ",
+ "added {x}": "{x} に追加",
+ "last used {x}": "最後に使ったのは {x}",
+ "Forget": "削除",
+ "Turn on Use on your phone first.": "まず「スマホで使う」をオンにしてください。",
+ "iPhone": "iPhone",
+ "Android phone": "Android スマホ",
+ "Phone": "スマホ"
 }

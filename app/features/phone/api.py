@@ -1,0 +1,115 @@
+"""Your phone (see __init__.py): the window's API methods (/api/<name>), mixed into server.Api. The computer's own
+window only: the phones' server (server.LanHandler) refuses these."""
+import hashlib
+import secrets
+import socket
+import threading
+import time
+
+from infra.errors import UserError
+
+PAIR_SECS = 300
+
+
+def key_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def lan_addresses():
+    """This computer's addresses on the local network (the one with the default route first)."""
+    found = []
+    try:  # no packet is sent: this only asks which address would be used
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        found.append(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.append(info[4][0])
+    except OSError:
+        pass
+    import ipaddress
+    return [a for a in dict.fromkeys(found) if ipaddress.ip_address(a).is_private and not a.startswith("127.")]
+
+
+class PhoneApi:
+    _lan = None
+    _pair = None
+    _lan_lock = threading.Lock()
+
+    def _lan_up(self, on):
+        """Start or stop the phones' server (server.lan_server). The port stays the same, so a phone's bookmark works."""
+        with self._lan_lock:
+            if on and not self._lan:
+                import server as S  # the module that runs the app
+                self._lan = S.lan_server(self, int(self.settings.get("phone_port") or 47280))
+            elif not on and self._lan:
+                srv, self._lan = self._lan, None
+                threading.Thread(target=srv.shutdown, daemon=True).start()
+                srv.server_close()
+
+    def phone_status(self):
+        if self.settings.get("phone_on") and not self._lan:
+            try:
+                self._lan_up(True)
+            except OSError as e:
+                return {"on": True, "error": str(e), "devices": self._devices()}
+        port = self._lan.server_address[1] if self._lan else int(self.settings.get("phone_port") or 47280)
+        out = {"on": bool(self._lan), "port": port, "urls": [f"http://{a}:{port}/" for a in lan_addresses()], "devices": self._devices()}
+        if self._pair and self._pair["until"] > time.time() and self._lan:
+            out["pair"] = {"code": self._pair["code"], "left": int(self._pair["until"] - time.time()),
+                           "urls": [f"{u}?pair={self._pair['code']}" for u in out["urls"]]}
+        return out
+
+    def _devices(self):
+        return [{k: d.get(k) for k in ("id", "name", "added", "seen")} for d in self.settings.get("phone_devices") or []]
+
+    def phone_set(self, on):
+        self.settings.update({"phone_on": bool(on)})
+        try:
+            self._lan_up(bool(on))
+        except OSError as e:
+            self.settings.update({"phone_on": False})
+            raise UserError(f"Couldn't open the connection for phones: {e}")
+        return self.phone_status()
+
+    def phone_pair(self):
+        """A new pairing code (in the QR code), good for 5 minutes and for one phone."""
+        if not self._lan:
+            raise UserError("Turn on Use on your phone first.")
+        self._pair = {"code": secrets.token_urlsafe(9), "until": time.time() + PAIR_SECS}
+        return self.phone_status()
+
+    def phone_forget(self, id):
+        self.settings.update({"phone_devices": [d for d in self.settings.get("phone_devices") or [] if d.get("id") != id]})
+        return self.phone_status()
+
+    # ---- used by server.LanHandler ----
+    def _phone_join(self, code, name):
+        p = self._pair
+        if not p or p["until"] < time.time() or not secrets.compare_digest(str(code), p["code"]):
+            return None
+        self._pair = None  # one phone per code
+        token = secrets.token_urlsafe(24)
+        devs = list(self.settings.get("phone_devices") or [])
+        devs.append({"id": secrets.token_hex(4), "name": str(name or "Phone")[:60], "key": key_hash(token),
+                     "added": time.time(), "seen": time.time()})
+        self.settings.update({"phone_devices": devs})
+        self.events.emit("phone")
+        return token
+
+    def _phone_device(self, token):
+        """The paired phone with this key, or None (and notes when it was last seen, at most once a minute)."""
+        if not token:
+            return None
+        h = key_hash(token)
+        devs = self.settings.get("phone_devices") or []
+        for d in devs:
+            if secrets.compare_digest(d.get("key", ""), h):
+                if time.time() - (d.get("seen") or 0) > 60:
+                    d["seen"] = time.time()
+                    self.settings.update({"phone_devices": devs})
+                return d
+        return None

@@ -114,6 +114,7 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="storage">Storage</div>
     <div class="card" id="storage-set"><div class="muted">Measuring…</div></div>
+    ${REMOTE ? '' : `<div class="section-title" data-sec="phone">${tr('Your phone')}</div><div class="card" id="phone-set"></div>`}
     <div class="section-title" data-sec="backup">Backup</div>
     <div class="card">
       <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
@@ -233,6 +234,7 @@ async function pageSettings() {
   $('#set-back').onclick = () => { const l = (S.lastPage || {})[S.sec]; go(l ? l.page : (S.sec === 'karaoke' ? 'karaoke' : 'home'), l ? l.params : {}); };
   drawMicSettings();
   drawStorage();
+  drawPhone();
   $('#bk-make').onclick = async () => { $('#bk-make').disabled = true; $('#bk-step').textContent = tr('Making the backup…'); try { await api('export_backup', { media: $('#bk-media').checked }); } catch (e) { toast(e.message, 'bad'); $('#bk-make').disabled = false; } };
   $('#bk-restore').onclick = () => $('#bk-file').click();
   $('#bk-file').onchange = async e => {

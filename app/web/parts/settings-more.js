@@ -140,7 +140,7 @@ const SET_GROUPS = [
   ['lyrics', 'Lyrics & languages', 'translate', ['languages', 'lyrics', 'sites', 'translations', 'standout', 'dicts']],
   ['media', 'Audio and video', 'mic', ['karaoke', 'video', 'transcription']],
   ['study', 'Study', 'decks', ['review', 'anki']],
-  ['app', 'App', 'settings', ['storage', 'backup', 'about']],
+  ['app', 'App', 'settings', ['phone', 'storage', 'backup', 'about']],
 ];
 function settingsTabs() {
   const page = $('#main .page'); if (!page) return;
@@ -230,6 +230,7 @@ function updateSheet(r) {
 // After the window turned black last time because another program hooked into it (support.window_crash): what
 // happened, and how to keep it out of かしもち's window.
 async function crashNote() {
+  if (REMOTE) return;  // the computer's window, not a phone's
   const c = await api('window_crash').catch(() => null); if (!c) return;
   sheet(`<h2>${tr('Last time, the window turned black')}</h2>
     <p class="muted">${tr('{app} hooked into the window and made it crash. It shows its overlay in games, and does the same to apps that draw with the graphics card.').replace('{app}', `<b>${esc(c.by)}</b>`)}</p>

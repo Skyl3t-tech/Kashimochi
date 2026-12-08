@@ -1738,5 +1738,22 @@
  "No sound is coming from the microphone. Turn it off and on again.": "No llega sonido del micrófono. Apágalo y vuelve a encenderlo.",
  "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "La música y tu voz suenan las dos por aquí, para ir juntas. Algunas salidas añaden más retraso que otras: Medir el retraso te lo dice.",
  "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "Para oírte por una salida ASIO (el menor retraso), activa Usar ASIO más abajo.",
- "The Studio is on the computer.": "El Studio está en el ordenador."
+ "The Studio is on the computer.": "El Studio está en el ordenador.",
+ "Your phone": "Tu teléfono",
+ "Use かしもち on your phone": "Usar かしもち en tu teléfono",
+ "Your phone opens かしもち from this computer, on the same Wi-Fi: nothing goes through the internet. かしもち has to stay open here. Windows may ask to allow it on your network: allow private networks.": "Tu teléfono abre かしもち desde este ordenador, en la misma Wi-Fi: nada pasa por internet. かしもち tiene que seguir abierto aquí. Windows puede pedir permiso en tu red: permite las redes privadas.",
+ "Add a phone": "Añadir un teléfono",
+ "Scan this with the phone’s camera. It works for one phone, for 5 minutes.": "Escanéalo con la cámara del teléfono. Sirve para un teléfono, durante 5 minutos.",
+ "Show a QR code, then scan it with the phone’s camera.": "Muestra un código QR y escanéalo con la cámara del teléfono.",
+ "This computer doesn’t seem to be on a network.": "Este ordenador no parece estar en una red.",
+ "New code": "Nuevo código",
+ "Show the QR code": "Mostrar el código QR",
+ "Phones": "Teléfonos",
+ "added {x}": "añadido el {x}",
+ "last used {x}": "usado el {x}",
+ "Forget": "Olvidar",
+ "Turn on Use on your phone first.": "Activa primero Usar en tu teléfono.",
+ "iPhone": "iPhone",
+ "Android phone": "Teléfono Android",
+ "Phone": "Teléfono"
 }
