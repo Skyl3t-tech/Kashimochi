@@ -8,9 +8,9 @@
 const ST = { pps: 40, grid: true };  // pixels per second on the timeline
 // row heights, each one resizable by its handle (kept on this computer): sections, lyrics, words, notes (or the piano
 // roll's row height), and every track
-const ROW_DEF = { sec: 30, lyr: 34, word: 30, note: 120, row: 12, lane: 76 };
+const ROW_DEF = { sec: 30, lyr: 34, word: 30, note: 120, row: 12, lane: 76, roll: 300 };
 const hRow = k => ((ST.hs ||= stPref('heights') || {})[k] ?? ROW_DEF[k]);
-const laneH = key => { const hs = (ST.hs ||= stPref('heights') || {}); return hs['lane:' + key] ?? ROW_DEF.lane; };
+const laneH = key => { const hs = (ST.hs ||= stPref('heights') || {}); return rollOpen(key) ? hRow('roll') : hs['lane:' + key] ?? ROW_DEF.lane; };
 const SECTION_NAMES = ['Intro', 'Verse 1', 'Pre-chorus', 'Chorus', 'Verse 2', 'Bridge', 'Chorus 2', 'Final chorus', 'Interlude', 'Rap', 'Post-chorus'];
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const noteName = m => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);

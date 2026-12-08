@@ -1672,5 +1672,8 @@
  "Bass": "貝斯",
  "Instrument track: the melody on piano": "樂器音軌：用鋼琴彈旋律",
  "Empty instrument track (draw notes or play a MIDI keyboard)": "空的樂器音軌（畫音符或用 MIDI 鍵盤彈奏）",
- "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "正在鋼琴捲簾中顯示它的音符。音軌上的鋼琴按鈕（或編輯）回到旋律。"
+ "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "正在鋼琴捲簾中顯示它的音符。音軌上的鋼琴按鈕（或編輯）回到旋律。",
+ "Smaller keys": "琴鍵變小",
+ "Bigger keys": "琴鍵變大",
+ "Play notes on a MIDI keyboard while the song plays: they are added here": "歌曲播放時在 MIDI 鍵盤上彈奏，音符會加到這裡"
 }

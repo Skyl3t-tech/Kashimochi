@@ -20,6 +20,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Studio: a Takes button lists everything recorded or brought in for the song. Tick several to add them as one track or as a track each (each where it was sung), or to delete them; play one on its own; lock a take so it can't be deleted (also from the karaoke's takes list) until it's unlocked.
 - Takes can be renamed (in the Studio's Takes, the pencil or a double-click on the name); the name shows in the karaoke's takes list too, and names the track when added on its own.
 - Studio: instrument tracks. Add a track › Instrument track plays the melody on piano (or start an empty one). Each has its sound (Piano, Strings, Synth, Bass) and octave, and the usual volume, pan, effects and volume line; it follows the project's key. Its piano button opens its notes in the piano roll to change them, draw new ones or play them on a MIDI keyboard; the button again goes back to the melody. The exported mix (and stems) include it.
+- Studio: the melody is a track of its own now, among the tracks (under the singer). Every MIDI track, the melody and each instrument track, opens its piano roll inside itself: all 88 keys of a piano, in a box that scrolls up and down (its height can be dragged), with − and + to make the keys smaller or bigger. One roll is open at a time.
 - Studio: the loop's start and end can be dragged on the ruler to make it shorter or longer (on the grid; Alt for free).
 
 **Fixed**

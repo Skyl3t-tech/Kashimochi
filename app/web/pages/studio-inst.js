@@ -82,16 +82,17 @@ function instBind() {
 function instEdit(key) {
   if (ST.noteTarget === key) return instEditEnd();
   if (ST.noteTarget) instEditEnd(true);
+  else if (ST.melEdit) ST.melEdit = false;  // the melody's roll closes
   const ln = laneObj(key); if (!ln) return;
   ST.melodyNotes = ST.notes; ST.noteTarget = key; ST.notes = ln.notes ||= [];
-  ST.melEdit = true; ST.selNotes = new Set(); ST.mr = null; ST.mr = melRange(); midiOn();
+  ST.melEdit = true; ST.selNotes = new Set(); ST.rollTop = null; midiOn();
   drawStudio();
 }
 function instEditEnd(quiet) {
   if (!ST.noteTarget) return;
   const ln = laneObj(ST.noteTarget); if (ln) ln.notes = ST.notes;
   ST.notes = ST.melodyNotes || []; ST.noteTarget = null; ST.melodyNotes = null;
-  ST.melEdit = false; ST.selNotes = new Set(); ST.mr = null;
+  ST.melEdit = false; ST.selNotes = new Set();
   saveProject();
   if (!quiet) drawStudio();
 }

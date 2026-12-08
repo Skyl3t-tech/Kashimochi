@@ -1672,5 +1672,8 @@
  "Bass": "ベース",
  "Instrument track: the melody on piano": "楽器トラック：メロディーをピアノで",
  "Empty instrument track (draw notes or play a MIDI keyboard)": "空の楽器トラック（音符を描くか MIDI キーボードで弾く）",
- "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "このトラックの音符をピアノロールで表示中。トラックのピアノボタン（または編集）でメロディーに戻ります。"
+ "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "このトラックの音符をピアノロールで表示中。トラックのピアノボタン（または編集）でメロディーに戻ります。",
+ "Smaller keys": "鍵盤を小さく",
+ "Bigger keys": "鍵盤を大きく",
+ "Play notes on a MIDI keyboard while the song plays: they are added here": "曲の再生中に MIDI キーボードで弾くと、ここに音符が追加されます"
 }

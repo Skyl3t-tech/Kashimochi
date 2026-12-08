@@ -210,7 +210,10 @@ function saveNotes() {
 }
 function saveMelody() { tuneCheck(); clearTimeout(notesT); notesT = setTimeout(async () => { try { const r = await api('notes_save', { id: ST.id, notes: melodyNotes() }); ST.notesEdited = r.edited; } catch (e) { toast(e.message, 'bad'); } }, 400); }
 function bindNotes() {
-  $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { if (ST.noteTarget) return instEditEnd(); ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNotes = new Set(); if (ST.melEdit) midiOn(); drawStudio(); });
+  $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => {  // the melody's piano roll (from a track's: straight over to the melody's)
+    if (ST.noteTarget) { instEditEnd(true); ST.melEdit = true; } else ST.melEdit = !ST.melEdit;
+    ST.selNotes = new Set(); ST.rollTop = null; if (ST.melEdit) midiOn(); drawStudio();
+  });
   $('#st-mel-tidy') && ($('#st-mel-tidy').onclick = e => { e.stopPropagation(); tidyPop(e.currentTarget); });
   $('#st-mel-midi') && ($('#st-mel-midi').onclick = async () => {
     try {

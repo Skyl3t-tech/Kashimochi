@@ -1672,5 +1672,8 @@
  "Bass": "Basse",
  "Instrument track: the melody on piano": "Piste d'instrument : la mélodie au piano",
  "Empty instrument track (draw notes or play a MIDI keyboard)": "Piste d'instrument vide (dessinez des notes ou jouez sur un clavier MIDI)",
- "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "Ses notes, dans le piano roll. Le bouton piano de la piste (ou Modifier) revient à la mélodie."
+ "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "Ses notes, dans le piano roll. Le bouton piano de la piste (ou Modifier) revient à la mélodie.",
+ "Smaller keys": "Touches plus petites",
+ "Bigger keys": "Touches plus grandes",
+ "Play notes on a MIDI keyboard while the song plays: they are added here": "Jouez des notes sur un clavier MIDI pendant la lecture : elles sont ajoutées ici"
 }
