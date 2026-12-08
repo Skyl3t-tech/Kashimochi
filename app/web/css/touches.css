@@ -222,6 +222,7 @@ body.studio-full .st-heads { width: 380px; }
 .set-nav .set-g span { flex: 1; }
 .set-nav .set-g svg:last-child { opacity: .5; transition: transform .2s; }
 .set-grp.open .set-g svg:last-child { transform: rotate(90deg); }
+.set-subrow { display: none; }
 .set-subs { display: none; flex-direction: column; gap: 2px; margin: 2px 0 8px 18px; padding-left: 10px; border-left: 2px solid var(--surface-3); }
 .set-grp.open .set-subs { display: flex; }
 .set-nav .set-sub { padding: 8px 12px; font-size: 14px; }

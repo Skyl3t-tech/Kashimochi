@@ -55,15 +55,20 @@
   .song-head #back { margin-top: 0 !important; }
 
   /* Settings: the groups as a row of tabs that scrolls, the settings under them; each setting's control under its words */
-  .set-layout { grid-template-columns: 1fr; gap: 12px; }
+  .set-layout { grid-template-columns: 1fr; gap: 4px; }
   .set-nav { position: static; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
   .set-nav::-webkit-scrollbar { display: none; }
   .set-grp { flex: none; display: flex; align-items: center; gap: 4px; }
   .set-nav .set-g { white-space: nowrap; padding: 8px 12px; }
   .set-nav .set-g svg:last-child { display: none; }
-  .set-subs { margin: 0; padding-left: 0; border-left: 0; flex-direction: row; gap: 4px; }
-  .set-grp.open .set-subs { display: flex; }
-  .set-nav .set-sub { white-space: nowrap; }
+  /* the open group's sections: a row of their own under the groups, from the left, so tapping a group moves nothing */
+  .set-grp.open .set-subs { display: none; }
+  .set-subrow { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-bottom: 6px; }
+  .set-subrow::-webkit-scrollbar { display: none; }
+  .set-subrow .set-sub { white-space: nowrap; flex: none; padding: 7px 12px; font-size: 14px; }
+  .set-subrow button { border: 0; background: none; border-radius: 12px; font: inherit; font-size: 14px; color: var(--text-2); cursor: pointer; }
+  .set-subrow button.on { background: var(--accent-2); color: var(--accent-ink); font-weight: 600; }
+  .set-panel > .section-title { display: none; }  /* (the highlighted section above names it) */
   .setting { flex-wrap: wrap; gap: 10px; }
   .setting > div:first-child { flex: 1 1 100%; }
   .setting .c { margin-left: 0; flex-wrap: wrap; max-width: 100%; }
