@@ -18,7 +18,9 @@ function queueAdd(id, next) {
 }
 function queueNext() {
   const q = queue(); if (!q.length) return;
-  const [id, ...rest] = q; saveQueue(rest);
+  // the first song that's ready to sing (a party guest's song may still be downloading or getting its karaoke version)
+  const id = q.find(x => (S.songs || []).find(s => s.id === x)?.kara) || q[0], rest = q.filter(x => x !== id);
+  saveQueue(rest);
   S.autoplay = id; go('sing', { id });
 }
 // the end of a song: the next one in the queue after a few seconds (unless you cancel), or sing it again;
@@ -80,16 +82,17 @@ async function pageQueue() {
   if (q.length !== queue().length) saveQueue(q);
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Queue</h1><div class="sub">The songs to sing next, in order. When a song ends, the next one starts.</div></div>
-      <div class="row" style="gap:8px;margin-left:auto;align-self:center">${q.length ? `<button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go">${icon('play', 18)} Start</button>` : ''}</div></div>
+      <div class="row" style="gap:8px;margin-left:auto;align-self:center"><button class="btn tonal" id="q-party">🎉 ${tr('Party')}</button>${q.length ? `<button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go">${icon('play', 18)} Start</button>` : ''}</div></div>
     ${q.length ? `<div class="card q-list">${q.map((id, i) => { const s = S.songs.find(x => x.id === id);
       return `<div class="q-row" data-id="${esc(id)}"><span class="mono faint" style="width:24px">${i + 1}</span>
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
         <div style="flex:1;min-width:0"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div></div>
-        ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
+        ${byTag(id)}${s.kara ? '' : `<span class="tag">${s.status === 'ready' ? tr('Needs a karaoke version') : tr('Downloading…')}</span>`}
         <button class="icon-btn" data-up title="Move up" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Move down" ${i < q.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove">${icon('close', 16)}</button></div>`; }).join('')}</div>`
       : `<div class="card empty"><div class="big">🎤</div>The queue is empty. In Sing, open a song's menu (⋯ or right-click) and choose Add to the queue.</div>`}
   </div>`;
+  $('#q-party').onclick = () => partySheet();
   if (!q.length) return;
   $('#q-go').onclick = () => queueNext();
   $('#q-clear').onclick = () => { saveQueue([]); pageQueue(); };
@@ -360,7 +363,7 @@ function sqRow(s, kind, i) {
   const cover = s.cover ? `background-image:url('${media(s.cover)}')` : '';
   return `<div class="sq-row ${kind}" data-id="${esc(s.id)}" ${kind === 'q' ? 'draggable="true"' : ''}>
     ${kind === 'q' ? `<span class="sq-n mono faint">${i + 1}</span>` : ''}<div class="q-cover" style="${cover}"></div>
-    <div class="sq-t"><b class="notr ellipsis">${nmH(s)}</b><div class="faint notr ellipsis">${nmH(s, 'artist')}${s.kara_key ? ` · ${tr('Key')} ${keyText(s.kara_key)}` : ''}</div></div>
+    <div class="sq-t"><b class="notr ellipsis">${nmH(s)}</b><div class="faint notr ellipsis">${nmH(s, 'artist')}${s.kara_key ? ` · ${tr('Key')} ${keyText(s.kara_key)}` : ''}</div>${kind === 'q' ? byTag(s.id) : ''}</div>
     ${kind === 'q' ? `<button class="icon-btn" data-more title="${tr('More')}">${icon('more', 18)}</button>`
       : `<button class="icon-btn" data-next title="${tr('Play next')}">${icon('next', 17)}</button><button class="icon-btn" data-add title="${tr('Add to the queue')}">${icon('plus', 17)}</button>`}</div>`;
 }

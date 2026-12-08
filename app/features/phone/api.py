@@ -81,7 +81,7 @@ class PhoneApi:
     def phone_set(self, on):
         self.settings.update({"phone_on": bool(on)})
         try:
-            self._lan_up(bool(on))
+            self._lan_up(bool(on) or self._party_on())  # (a karaoke party keeps it: features/party)
         except OSError as e:
             self.settings.update({"phone_on": False})
             raise UserError(f"Couldn't open the connection for phones: {e}")

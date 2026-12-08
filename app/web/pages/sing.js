@@ -162,6 +162,7 @@ async function pageSing({ id, practice }) {
   if (back && S.songs?.length) d = back;
   else try { [d] = await Promise.all([api('song', { id }), S.songs?.length ? null : loadSongs()]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
   if (navAt !== S.nav) return;
+  api('party_now', { id }).catch(() => { });  // (KM remote shows it: parts/party-host.js)
   if (isClip(d) || !d.song.audio) return go('song', { id });
   // practice tools (practise a part, A–B loop) only when the song is opened from the Practice tab
   const pracMode = !!practice || (S.prac?.on && S.prac.song === id) || (!!back && S.pracSong === id);

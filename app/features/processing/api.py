@@ -273,11 +273,13 @@ class ProcessingApi:
                     self.store.delete_song(sid)
                     self.events.emit("songs")
                     self.events.emit("song", id=sid, status="duplicate", replaced_by=real)
+                    self._queue_rename(sid, real)  # (a party guest's song keeps its place in the queue: features/party)
                     return
                 self.store.delete_song(sid)
                 self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working", hint=s.get("hint"),
                                      tags=json.dumps(tags, ensure_ascii=False), auto_kara=s.get("auto_kara") or 0)
                 self.events.emit("song", id=sid, status="renamed", replaced_by=real)
+                self._queue_rename(sid, real)
                 self.live[real] = self.live.pop(sid, {"started": time.time()})
                 sid = real
             try:  # the song's own names, when it came from a Spotify list

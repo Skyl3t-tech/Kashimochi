@@ -7,6 +7,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 ## Unreleased
 
 **New**
+- KM remote, a karaoke party (Karaoke › Queue › Party): any phone on the same Wi-Fi joins with a QR code (or the address and code typed) and a name tag, sees every song of the library and the queue, adds songs, moves them or takes them out, with each song showing who added it. A song the library doesn't have can be found on YouTube from the remote: it's downloaded and made into a karaoke version here, waiting in the queue meanwhile (the queue moves on to the next song that's ready). Guests only reach the remote, and ending the party signs them all out.
 - Studio: each track (and the singer) has a voice chain under FX: presets (Natural, Clear voice, Warm, Bright, Radio), a low cut, three tone bands (warmth, body, air) and Even out (a compressor), before the echo and reverb. Heard as you play and the same in the exported mix. The singer's FX button works again.
 - Studio: Export the mix asks how: M4A, MP3 or WAV; loudness as mixed, at streaming level (-14 LUFS) or louder, measured over the whole mix with its peaks kept safe; or each track as its own file (stems, all the same length and starting together, for another music app).
 - Studio clips: each clip has its own volume (right-click › Clip volume, shown in its waveform), Even the clip's level (its loudest moment at −3 dB), and Copy / Paste / Duplicate with Ctrl+C, Ctrl+V (at the playhead, on the armed track or the clip's own) and Ctrl+D.

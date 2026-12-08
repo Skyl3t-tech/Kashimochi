@@ -367,6 +367,8 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
+from features.party.lan import PartyLan  # noqa: E402 (needs nothing from here)
+
 # ====================================================================== phones on the same Wi-Fi
 # Settings › Your phone (features/phone). A second server on the local network: it answers only local addresses, a
 # phone must have been paired (its own key, sent like the window's token), and the computer's own controls are not
@@ -375,7 +377,7 @@ PHONE_REFUSED = ("phone_", "dev_", "quit_now", "window_", "show_in_folder", "ope
                  "download_update", "mic_")  # the computer's own: windows, folders, its microphone, updating it
 
 
-class LanHandler(Handler):
+class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/party/lan.py)
     def _local(self):
         import ipaddress
         try:
@@ -416,7 +418,8 @@ class LanHandler(Handler):
             return self._send(403, "forbidden", "text/plain")
         path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
         if path.startswith("/media/") and not self._authorized():
-            return self._send(403, "forbidden", "text/plain")
+            if not (path.startswith("/media/covers/") and self.api._party_guest(self._party_key())):
+                return self._send(403, "forbidden", "text/plain")
         return super().do_GET()
 
     def do_POST(self):
@@ -424,6 +427,8 @@ class LanHandler(Handler):
             self._drain()
             return self._send(403, '{"error":"forbidden"}')
         path = urllib.parse.urlsplit(self.path).path
+        if path == "/party/join" or path.startswith("/party/api/"):
+            return self._party(path)
         if path == "/pair":  # a phone that scanned the QR code: its code for a key of its own
             length = int(self.headers.get("Content-Length") or 0)
             try:

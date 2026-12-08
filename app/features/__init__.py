@@ -15,6 +15,7 @@ from .library.api import LibraryApi
 from .lyrics.api import LyricsApi
 from .models.api import ModelsApi
 from .phone.api import PhoneApi
+from .party.api import PartyApi
 from .processing.align import AlignApi
 from .processing.missed import MissedSingingApi
 from .processing.api import ProcessingApi
@@ -31,5 +32,5 @@ from .video.api import VideoApi
 MIXINS = (
     SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
     SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
-    DevApi, PhoneApi, IosMediaApi,
+    DevApi, PhoneApi, IosMediaApi, PartyApi,
 )
