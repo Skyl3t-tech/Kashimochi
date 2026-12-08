@@ -248,18 +248,21 @@ class StudioApi:
             raise UserError("Couldn't make the tracks.")
         return {"path": str(folder), "stems": len(groups)}
 
-    def studio_midi(self, id, notes, bpm=0, beat0=0, meter="4/4"):
-        """The melody as a MIDI file next to the mixes (bar 1 on the song's first downbeat)."""
+    def studio_midi(self, id, notes, bpm=0, beat0=0, meter="4/4", name=""):
+        """A track's notes (the melody's or an instrument track's) as a MIDI file next to the mixes (bar 1 on the
+        song's first downbeat)."""
         from core.midi import melody_midi
         s = self.store.song(id)
         if not s:
             raise UserError("This song is no longer in the library.")
         notes = [n[:3] for n in notes or [] if len(n) >= 3 and float(n[1]) > float(n[0])]
         if not notes:
-            raise UserError("There's no melody to save yet.")
-        data, pad = melody_midi(notes, float(bpm or 0), float(beat0 or 0), meter or "4/4", s.get("title") or "Melody")
+            raise UserError("There are no notes to save yet.")
+        name = " ".join(str(name or "").split())[:60]
+        data, pad = melody_midi(notes, float(bpm or 0), float(beat0 or 0), meter or "4/4", name or s.get("title") or "Melody")
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
-        out = TAKES_DIR / f"{id}-melody-{time.strftime('%Y%m%d-%H%M%S')}.mid"
+        tag = "".join(c if c.isalnum() else "-" for c in name).strip("-")[:30] or "melody"
+        out = TAKES_DIR / f"{id}-{tag}-{time.strftime('%Y%m%d-%H%M%S')}.mid"
         fs.atomic_write(out, data)
         return {"path": str(out), "pad": pad}
 

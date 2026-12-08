@@ -1675,5 +1675,16 @@
  "Its notes, in the piano roll. The piano button on the track (or Edit) goes back to the melody.": "正在钢琴卷帘中显示它的音符。音轨上的钢琴按钮（或编辑）回到旋律。",
  "Smaller keys": "琴键变小",
  "Bigger keys": "琴键变大",
- "Play notes on a MIDI keyboard while the song plays: they are added here": "歌曲播放时在 MIDI 键盘上弹奏，音符会加到这里"
+ "Play notes on a MIDI keyboard while the song plays: they are added here": "歌曲播放时在 MIDI 键盘上弹奏，音符会加到这里",
+ "Notes: tidy, from the singer, save as MIDI…": "音符：整理、来自歌手、存为 MIDI…",
+ "Tidy…": "整理…",
+ "Go back to the detected melody": "回到检测出的旋律",
+ "Use the melody's notes": "使用旋律的音符",
+ "Clear the notes": "清除音符",
+ "Save as a MIDI file": "存为 MIDI 文件",
+ "Tidy the notes": "整理音符",
+ "Tidy these notes now": "立即整理这些音符",
+ "The notes are saved as MIDI.": "音符已存为 MIDI。",
+ "Listening to the singer again…": "正在重新聆听歌手…",
+ "There are no notes to save yet.": "还没有可保存的音符。"
 }

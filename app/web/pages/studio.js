@@ -30,7 +30,7 @@ async function pageStudio({ id }) {
   S.song = song;
   Object.assign(ST, { id, d, song, proj: d.project, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], notesEdited: false,
     sel: null, selPitch: null, scores: {}, selClip: null, selNotes: new Set(), undo: [], redo: [], melEdit: false, midiRec: null,
-    click: !!stPref('click'), preview: !!stPref('preview'), countin: stPref('countin') ?? true, hearMel: !!stPref('hearMel') });
+    click: !!stPref('click'), preview: !!stPref('preview'), countin: stPref('countin') ?? true });
   let secs = []; try { secs = JSON.parse(song.song.sections || '[]'); } catch (e) { }
   const js = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch (e) { return d; } };
   ST.meta = { bpm: song.song.bpm || 0, beat0: song.song.beat0 || 0, key: song.song.song_key || '', outro: song.song.outro ?? null, sections: secs,
@@ -40,6 +40,7 @@ async function pageStudio({ id }) {
   buildBeats();
   ST.proj.layers.forEach((l, i) => { if (l.name === 'Main vocal') l.name = tr('Main vocal'); if (!l.lane) l.lane = 'L' + i + '-' + Math.random().toString(36).slice(2, 6); });
   syncLanes();
+  ensureMelodyLane();
   ST.proj.singer ||= { vol: 1, pan: 0, mute: true, solo: false };
   ST.proj.master ||= { vol: 1, limiter: true };
   ST.proj.comps = (ST.proj.comps || []).filter(c => ST.d.takes.some(t => t.name === c.take));  // takes deleted since
@@ -446,7 +447,7 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
   }
   // instrument tracks: their notes on their sound, through the track's volume, line, effects and pan
   for (const ln of ST.proj.lanes || []) {
-    if (!ln.inst || !ln.notes?.length || !heard(ln)) continue;
+    if (!ln.inst || !laneNotes(ln).length || !heard(ln)) continue;
     const g = ctx.createGain(); g.gain.value = ln.vol ?? 1;
     const ag = autoNode(ctx, ln, from, t0); g.connect(ag);
     const out = ctx.createStereoPanner(); out.pan.value = ln.pan || 0;
@@ -460,15 +461,6 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     for (let i = Math.max(0, beatIndex(from - 1e-3)); i < ST.beats.length; i++) {
       const t = ST.beats[i]; if (t < from - 1e-3) continue; if (t > until) break;
       ST.srcs.push({ src: clickAt(t0 + (t - from), isDownbeat(i)) });
-    }
-  }
-  // the melody, on the synth
-  if (ST.hearMel && melodyNotes().length) {
-    for (const n of melodyNotes()) {
-      if (n[1] <= from) continue;
-      const st = Math.max(n[0], from);
-      const v = synthNote(n[2], t0 + (st - from), n[1] - st, 0.22 * (ST.proj.melVol ?? 1));
-      v.oscs.forEach(o => ST.srcs.push({ src: o }));
     }
   }
   ST.playing = true; ST.start = { ctx: t0, t: from };

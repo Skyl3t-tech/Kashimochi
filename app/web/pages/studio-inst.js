@@ -6,6 +6,15 @@
 // (OfflineAudioContext) and sent with the export, so it sounds the same.
 const INST_SOUNDS = [['piano', 'Piano'], ['strings', 'Strings'], ['synth', 'Synth'], ['bass', 'Bass']];
 const melodyNotes = () => ST.noteTarget ? ST.melodyNotes : ST.notes;  // the song's melody, even while a track's notes are edited
+// The melody is an instrument track too (key 'melody', melody: true), first among the tracks, muted to begin with: its
+// notes are the song's melody (saved with the song, used by tuning and scoring), not kept in the project.
+const laneNotes = ln => ln.melody ? melodyNotes() : (ln.notes || []);
+function ensureMelodyLane() {
+  ST.proj.lanes ||= [];
+  if (ST.proj.lanes.some(l => l.melody)) return;
+  ST.proj.lanes.unshift({ key: 'melody', name: tr('Melody'), melody: true, inst: { sound: 'piano', oct: 0 }, color: LANE_COLORS[6],
+    vol: ST.proj.melVol ?? 1, pan: 0, mute: !stPref('hearMel'), solo: false, echo: 0, reverb: 0 });
+}
 // one note on a sound, into dest; returns its oscillators (to stop them)
 function instVoice(ctx, dest, sound, midi, t, dur, vel = 0.8) {
   const f = 440 * Math.pow(2, (midi - 69) / 12), end = t + Math.max(0.06, dur), v = 0.22 * vel;
@@ -40,7 +49,7 @@ const instMidi = (ln, m) => m + 12 * (ln.inst.oct || 0) + (ST.proj.key || 0);
 // the track's notes from song time `from` (heard at audio time t0), into dest
 function instPlay(ctx, ln, dest, from, t0) {
   const out = [];
-  for (const n of ln.notes || []) {
+  for (const n of laneNotes(ln)) {
     if (n[1] <= from) continue;
     const s = Math.max(n[0], from);
     out.push(...instVoice(ctx, dest, ln.inst.sound, instMidi(ln, n[2]), t0 + (s - from), n[1] - s));
@@ -55,15 +64,13 @@ function instNew(fromMelody) {
   drawStudio(); saveProject();
   if (!fromMelody) instEdit(ln.key);
 }
-function instLaneHtml(ln, W) {
-  const ns = ln.notes || [], h = laneH(ln.key);
-  if (!ns.length) return `<span class="st-empty-lane faint">${tr('No notes yet: the piano button lets you draw them, or play them on a MIDI keyboard.')}</span>`;
-  const ms = ns.map(n => n[2]), lo = Math.min(...ms) - 1, hi = Math.max(...ms) + 1, rh = Math.max(2, Math.min(8, (h - 12) / (hi - lo + 1)));
-  const y = m => 6 + (hi - m) / Math.max(1, hi - lo) * (h - 12 - rh);
-  return `<svg class="st-inst" width="${W}" height="${h}">${ns.map(n => `<rect x="${(n[0] * ST.pps).toFixed(1)}" y="${y(n[2]).toFixed(1)}" width="${Math.max(2, (n[1] - n[0]) * ST.pps).toFixed(1)}" height="${rh.toFixed(1)}" rx="1.5"/>`).join('')}</svg>`;
+function instLaneHtml(ln, W) {  // its notes fitted to the track's height (the melody's: with your voice over them once a track is scored)
+  const empty = ln.melody ? (ST.song.song.kara ? tr('Working out the melody…') : tr('The melody shows once the song has a karaoke version.'))
+    : tr('No notes yet: the piano button lets you draw them, or play them on a MIDI keyboard.');
+  return notesSvg(W, false, laneNotes(ln), laneH(ln.key), !!ln.melody, empty);
 }
-function instHead(ln) {  // in the head's first row: edit its notes
-  return `<button class="st-btn ${ST.noteTarget === ln.key ? 'on' : ''}" data-iedit title="${tr('Edit this track\'s notes in the piano roll (a MIDI keyboard adds notes too)')}">${icon('piano', 13)}</button>`;
+function instHead(ln) {  // in the head's first row: its notes menu, and edit its notes
+  return `<button class="st-btn" data-inotes title="${tr('Notes: tidy, from the singer, save as MIDI…')}">${icon('sparkle', 13)}</button><button class="st-btn ${ST.noteTarget === ln.key ? 'on' : ''}" data-iedit title="${tr('Edit this track\'s notes in the piano roll (a MIDI keyboard adds notes too)')}">${icon('piano', 13)}</button>`;
 }
 function instKnobs(ln) {  // in its second row: the sound and octave
   return `<select class="st-inst-sel" data-isound title="${tr('Sound')}">${INST_SOUNDS.map(([k, n]) => `<option value="${k}" ${ln.inst.sound === k ? 'selected' : ''}>${tr(n)}</option>`).join('')}</select>
@@ -76,10 +83,28 @@ function instBind() {
     if (s) s.onchange = () => { snapshot(); ln.inst = { ...ln.inst, sound: s.value }; studioRefresh(); if (!ST.playing) instVoice(studioCtx(), masterIn(), s.value, instMidi(ln, 60), studioCtx().currentTime + 0.02, 0.5); };
     if (o) o.onchange = () => { snapshot(); ln.inst = { ...ln.inst, oct: +o.value }; studioRefresh(); };
     if (e) e.onclick = () => instEdit(ln.key);
+    const nb = $('[data-inotes]', h); if (nb) nb.onclick = ev => notesMenu(ev.currentTarget, ln);
   });
 }
 // the piano roll on a track's notes (again: back to the melody)
+function notesMenu(anchor, ln) {
+  const items = [{ icon: 'sparkle', label: tr('Tidy…'), run: () => tidyPop(anchor, ln) }];
+  if (ln.melody) {
+    items.push({ icon: 'sync', label: tr('Detect the melody again from the singer\'s voice'), run: melRedetect });
+    if (ST.notesEdited) items.push({ icon: 'undo', label: tr('Go back to the detected melody'), run: melReset });
+  } else {
+    items.push({ icon: 'copy', label: tr('Use the melody\'s notes'), run: () => { snapshot(); ln.notes = melodyNotes().map(n => n.slice(0, 3)); if (ST.noteTarget === ln.key) ST.notes = ln.notes; saveProject(); drawStudio(); studioRefresh(); } });
+    if (ln.notes?.length) items.push({ icon: 'close', label: tr('Clear the notes'), run: () => { snapshot(); ln.notes = []; if (ST.noteTarget === ln.key) ST.notes = ln.notes; saveProject(); drawStudio(); studioRefresh(); } });
+  }
+  items.push({ icon: 'download', label: tr('Save as a MIDI file'), run: () => notesMidi(ln) });
+  menu(anchor, items);
+}
 function instEdit(key) {
+  if (key === 'melody') {  // the melody's notes are the piano roll's own
+    if (rollOpen('melody')) ST.melEdit = false;
+    else { if (ST.noteTarget) instEditEnd(true); ST.melEdit = true; ST.selNotes = new Set(); ST.rollTop = null; midiOn(); }
+    return drawStudio();
+  }
   if (ST.noteTarget === key) return instEditEnd();
   if (ST.noteTarget) instEditEnd(true);
   else if (ST.melEdit) ST.melEdit = false;  // the melody's roll closes
@@ -100,7 +125,7 @@ function instEditEnd(quiet) {
 async function instRenders(heard) {
   const out = {}, sr = 44100, len = Math.ceil((ST.dur + 3) * sr);
   for (const ln of ST.proj.lanes || []) {
-    if (!ln.inst || !ln.notes?.length || !heard(ln)) continue;
+    if (!ln.inst || !laneNotes(ln).length || !heard(ln)) continue;
     const octx = new OfflineAudioContext(2, len, sr);
     instPlay(octx, ln, octx.destination, 0, 0);
     const buf = await octx.startRendering();
