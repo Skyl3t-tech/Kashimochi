@@ -125,6 +125,7 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="about">About</div>
     <div class="card">
+      ${S.boot.dev && REMOTE ? `<div class="setting notr"><div><div class="t">Video test</div><div class="d">Plain Safari players: the iPhone copy and the original. Only on this copy (data/dev.txt).</div></div><div class="c"><button class="btn" id="vt-open">Open</button></div></div>` : ''}
       ${S.boot.dev ? `<div class="setting notr"><div><div class="t">Developer tools</div><div class="d">Only on this computer (data/dev.txt). Ctrl+Shift+D</div></div><div class="c"><button class="btn" id="dev-open">Open</button></div></div>` : ''}
       <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">かしもち ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
       <div class="setting"><div class="row" style="gap:12px;align-items:center"><img src="mochi.svg" alt="" style="width:40px"><div><div class="t">Mochi</div><div class="d">${tr('A tour of the app, and what changed in the latest version.')}</div></div></div><div class="c"><button class="btn small" id="mochi-tour">${tr('Take the tour')}</button><button class="btn small" id="mochi-news">${tr("What's new")}</button></div></div>
@@ -231,6 +232,7 @@ async function pageSettings() {
   $('#expf').onclick = async () => { const f = await api('pick_folder'); if (f) { await save({ export_folder: f }); pageSettings(); } };
   // back to where you were in the section you came from
   $('#dev-open') && ($('#dev-open').onclick = () => go('dev'));
+  $('#vt-open') && ($('#vt-open').onclick = () => go('vtest'));
   $('#set-back').onclick = () => { const l = (S.lastPage || {})[S.sec]; go(l ? l.page : (S.sec === 'karaoke' ? 'karaoke' : 'home'), l ? l.params : {}); };
   drawMicSettings();
   drawStorage();
