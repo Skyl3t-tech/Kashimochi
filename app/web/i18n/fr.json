@@ -1628,5 +1628,10 @@
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "Enregistrement en boucle : chaque tour est gardé comme une prise. R ou Espace arrête.",
  "Take {n}": "Prise {n}",
  "Drag to change where the loop starts": "Glissez pour changer le début de la boucle",
- "Drag to change where the loop ends": "Glissez pour changer la fin de la boucle"
+ "Drag to change where the loop ends": "Glissez pour changer la fin de la boucle",
+ "Straight back to the start": "Retour direct au début",
+ "One bar before, each time round": "Une mesure avant, à chaque tour",
+ "Two bars before, each time round": "Deux mesures avant, à chaque tour",
+ "Four bars before, each time round": "Quatre mesures avant, à chaque tour",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "Rejouer un passage en boucle (L). Maj-glisser sur la règle pour la placer, ou clic droit sur une section ou un clip. Clic droit ici : l'élan avant chaque tour"
 }

@@ -77,8 +77,9 @@ function studioTick() {
   const t = studioNow();
   if (t >= ST.dur) { studioPause(); ST.t = 0; drawHead(); return; }
   if (ST.loop?.on && (!ST.rec || ST.rec.loop) && t >= ST.loop.b && ST.start.t < ST.loop.b) {  // the loop: back to its start
-    studioPlay(ST.loop.a);
-    if (ST.rec?.loop) { ST.rec.loop.passes.push(ST.start.ctx); recPassNote(); }  // loop recording: another time round
+    const lead = loopLead();
+    studioPlay(ST.loop.a - lead, ST.loop.a - lead < 0 || (ST.rec && ST.countin) ? lead : 0);  // the run-up: the bars before the loop, with clicks when counting in (or before the song)
+    if (ST.rec?.loop) { ST.rec.loop.passes.push(ST.start.ctx + (ST.loop.a - ST.start.t)); recPassNote(); }  // loop recording: another time round
     return;
   }
   if (ST.rec?.stopAt != null && t >= ST.rec.stopAt) studioRecStop();

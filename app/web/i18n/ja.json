@@ -1628,5 +1628,10 @@
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "ループ録音中：一周ごとにテイクとして残ります。R かスペースで停止。",
  "Take {n}": "テイク{n}",
  "Drag to change where the loop starts": "ドラッグでループの始まりを変える",
- "Drag to change where the loop ends": "ドラッグでループの終わりを変える"
+ "Drag to change where the loop ends": "ドラッグでループの終わりを変える",
+ "Straight back to the start": "すぐに始まりへ戻る",
+ "One bar before, each time round": "毎周、1小節前から",
+ "Two bars before, each time round": "毎周、2小節前から",
+ "Four bars before, each time round": "毎周、4小節前から",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "一部分を繰り返し再生（L）。ルーラーを Shift+ドラッグで設定、またはセクションやクリップを右クリック。ここを右クリック：各周の前の助走"
 }

@@ -1628,5 +1628,10 @@
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "循環錄音中：每一遍都保留為一次錄音。按 R 或空白鍵停止。",
  "Take {n}": "第 {n} 次",
  "Drag to change where the loop starts": "拖曳以更改循環的開始位置",
- "Drag to change where the loop ends": "拖曳以更改循環的結束位置"
+ "Drag to change where the loop ends": "拖曳以更改循環的結束位置",
+ "Straight back to the start": "直接回到開頭",
+ "One bar before, each time round": "每一遍前加一小節",
+ "Two bars before, each time round": "每一遍前加兩小節",
+ "Four bars before, each time round": "每一遍前加四小節",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "反覆播放一段（L）。在尺規上按住 Shift 拖曳來設定，或右鍵點擊段落或片段。右鍵點擊這裡：每一遍前的預備"
 }

@@ -1628,5 +1628,10 @@
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "루프 녹음 중: 한 바퀴마다 테이크로 남아요. R이나 스페이스로 멈춰요.",
  "Take {n}": "테이크 {n}",
  "Drag to change where the loop starts": "드래그해서 루프 시작 위치 바꾸기",
- "Drag to change where the loop ends": "드래그해서 루프 끝 위치 바꾸기"
+ "Drag to change where the loop ends": "드래그해서 루프 끝 위치 바꾸기",
+ "Straight back to the start": "바로 처음으로",
+ "One bar before, each time round": "매 바퀴 한 마디 앞에서",
+ "Two bars before, each time round": "매 바퀴 두 마디 앞에서",
+ "Four bars before, each time round": "매 바퀴 네 마디 앞에서",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "한 부분을 반복해서 재생해요(L). 눈금자에서 Shift+드래그로 정하거나, 섹션이나 클립을 오른쪽 클릭하세요. 여기를 오른쪽 클릭: 바퀴마다 앞의 준비 구간"
 }

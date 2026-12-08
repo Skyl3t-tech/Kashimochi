@@ -183,6 +183,19 @@ function loopToggle() {
   }
   setLoop(ST.loop.a, ST.loop.b, !ST.loop.on);
 }
+// a run-up before each time round: the bars before the loop's start are played first (ST.proj.loopLead bars,
+// 1 by default; 0 = straight back to the start), so there's time to breathe and come in
+const loopLeadBars = () => ST.proj.loopLead ?? 1;
+function loopLead() {
+  const n = loopLeadBars(); if (!n || !ST.loop) return 0;
+  const b = beatLen(Math.max(0, ST.loop.a - 0.01)) || beatLen(ST.loop.a);
+  return n * (b ? b * (meter().bpb || 4) : 2);
+}
+function loopMenu(e) {
+  e.preventDefault();
+  const n = loopLeadBars(), item = (k, label) => ({ icon: n === k ? 'check' : null, label, run: () => { ST.proj.loopLead = k; saveProject(); } });
+  menu({ x: e.clientX, y: e.clientY }, [item(0, tr('Straight back to the start')), item(1, tr('One bar before, each time round')), item(2, tr('Two bars before, each time round')), item(4, tr('Four bars before, each time round'))]);
+}
 // Shift-drag on the ruler: a new loop
 function bindLoopDrag() {
   const r = $('#st-ruler'); if (!r) return;

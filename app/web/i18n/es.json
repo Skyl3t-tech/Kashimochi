@@ -1628,5 +1628,10 @@
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "Grabando en bucle: cada vuelta se guarda como una toma. R o Espacio para.",
  "Take {n}": "Toma {n}",
  "Drag to change where the loop starts": "Arrastra para cambiar dónde empieza el bucle",
- "Drag to change where the loop ends": "Arrastra para cambiar dónde termina el bucle"
+ "Drag to change where the loop ends": "Arrastra para cambiar dónde termina el bucle",
+ "Straight back to the start": "Directo al inicio",
+ "One bar before, each time round": "Un compás antes, en cada vuelta",
+ "Two bars before, each time round": "Dos compases antes, en cada vuelta",
+ "Four bars before, each time round": "Cuatro compases antes, en cada vuelta",
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "Repetir una parte una y otra vez (L). Mayús y arrastrar en la regla para fijarla, o clic derecho en una sección o un clip. Clic derecho aquí: la entrada antes de cada vuelta"
 }

@@ -8,8 +8,9 @@ async function studioRecStart(opts = {}) {
   // with the loop on (and no section asked for): round and round the loop, every time round kept as a take
   const loopRec = opts.from == null && opts.to == null && ST.loop?.on && ST.loop.b - ST.loop.a >= 1;
   const from = loopRec ? ST.loop.a : opts.from ?? ST.t, b = beatLen(from), pre = ST.countin && b ? meter().bpb * b : 0;
-  const recFrom = Math.max(0, from - pre);  // the take starts here (the count-in is trimmed off)
-  const playFrom = from - pre;              // below 0: the count-in plays before the song
+  const lead = loopRec ? Math.max(pre, loopLead()) : pre;  // round the loop: its run-up comes first time round too
+  const recFrom = Math.max(0, from - lead);  // the take starts here (the count-in is trimmed off)
+  const playFrom = from - lead;              // below 0: the count-in plays before the song
   const rec = ST.rec = { from, recFrom, stopAt: opts.to ?? null, t0: 0, started: false, loop: loopRec ? { a: ST.loop.a, b: ST.loop.b, passes: [] } : null };
   // the audio clock's time when the loop's start is heard, first time round (the next ones are added as it loops)
   const firstPass = () => { if (rec.loop) rec.loop.passes = [ST.start.ctx + (from - ST.start.t)]; };
@@ -22,8 +23,8 @@ async function studioRecStart(opts = {}) {
       try { await api('mic_record_start', { id: ST.id, start, lead, out_latency: (ctx.baseLatency || 0) + (ctx.outputLatency || 0) + lead }); }
       catch (e) { ST.rec = null; studioPause(); toast(e.message, 'bad'); }
     };
-    if (playFrom >= 0) { await rec.begin(recFrom, STUDIO_LEAD); if (!ST.rec) return; studioPlay(playFrom, pre); }
-    else { rec.startAt = 0; studioPlay(playFrom, pre); }
+    if (playFrom >= 0) { await rec.begin(recFrom, STUDIO_LEAD); if (!ST.rec) return; studioPlay(playFrom, pre && lead); }
+    else { rec.startAt = 0; studioPlay(playFrom, pre && lead); }
     firstPass();
     markOn();
     return;
@@ -33,12 +34,12 @@ async function studioRecStart(opts = {}) {
   Object.assign(rec, { rec: mr, chunks });
   const lat = () => (m.ctx.baseLatency || 0) + (m.ctx.outputLatency || 0) + (ST.ctx?.baseLatency || 0) + (ST.ctx?.outputLatency || 0) + (m.stream.getAudioTracks()[0]?.getSettings().latency || 0.01);
   if (playFrom >= 0) {
-    mr.onstart = () => { rec.started = true; rec.t0 = performance.now(); rec.offset = lat(); studioPlay(playFrom, pre); firstPass(); };
+    mr.onstart = () => { rec.started = true; rec.t0 = performance.now(); rec.offset = lat(); studioPlay(playFrom, pre && lead); firstPass(); };
     mr.start(1000);
   } else {  // the count-in comes before the song: start writing when the song starts
     rec.startAt = 0;
     rec.begin = () => { rec.started = true; mr.onstart = () => { rec.t0 = performance.now(); rec.recFrom = Math.max(0, studioNow()); rec.offset = lat(); }; mr.start(1000); };
-    studioPlay(playFrom, pre); firstPass();
+    studioPlay(playFrom, pre && lead); firstPass();
   }
   markOn();
 }
