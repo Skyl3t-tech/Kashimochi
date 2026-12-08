@@ -43,6 +43,21 @@ function mixUnlock() {
 }
 if (IOS) ['touchend', 'click'].forEach(t => document.addEventListener(t, mixUnlock, true));
 
+// the singer's voice for #voice. On iOS the whole file is fetched first and played from memory: streamed from the
+// computer, each jump made the iPhone load it again, and the voice fell further behind after every skip
+function voiceSource(vo, voice) {
+  vo.dataset.src = voice;
+  if (!IOS) { vo.src = media(voice); return; }
+  fetch(media(voice)).then(r => r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))).then(b => {
+    if (vo.dataset.src !== voice) return;  // another song meanwhile
+    if (vo._blob) URL.revokeObjectURL(vo._blob);
+    vo._blob = URL.createObjectURL(b);
+    const t = player()?.currentTime || 0;
+    vo.src = vo._blob;
+    vo.addEventListener('loadedmetadata', () => { vo.currentTime = player()?.currentTime ?? t; }, { once: true });
+    phoneLog(`singer voice: in memory (${(b.size / 1e6).toFixed(1)} MB)`);
+  }).catch(e => { phoneLog('singer voice: streamed (' + e.message + ')'); if (vo.dataset.src === voice) vo.src = media(voice); });
+}
 // notes from a phone's browser, sent to the computer's log every few seconds (support.client_log)
 const PLOG = [];
 function phoneLog(msg) {

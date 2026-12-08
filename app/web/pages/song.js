@@ -26,14 +26,14 @@ function loadSong(d, scrollFn) {
   const music = st ? st.music : d.audio, voice = st ? st.voice : '';
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) {  // same music: only the voice may have changed
-    if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
+    if (voice && vo.dataset.src !== voice) voiceSource(vo, voice);
     applyMix(); return false;
   }
   const same = p.dataset.song === d.song.id, w = same && p._want;  // _want: a reload still on its way
   const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   p._want = t == null ? null : { t, playing };
-  if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
+  if (voice) voiceSource(vo, voice); else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
   if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
