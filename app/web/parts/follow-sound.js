@@ -14,6 +14,7 @@ function followSound() {
   if (typeof S === 'undefined' || !S.boot) return;
   const p = player(), vo = voiceEl();
   const now = performance.now();
+  S.frames = (S.frames || 0) + 1;
   if (vo.getAttribute('src')) {  // (never on an iPhone: there the voice is mixed into #player)
     // started at most once a second (a refused start, on an iPhone before any tap, isn't asked again every frame)
     if (p.paused && !vo.paused) vo.pause();
@@ -44,5 +45,14 @@ function followSound() {
   }
 }
 requestAnimationFrame(followSound);
-// on a phone: how often the video had to jump to keep up, into the computer's log (once a minute while playing)
-setInterval(() => { if (S?.vidJumps) { phoneLog(`video jumped ${S.vidJumps} times in a minute (${$('#vv')?.videoWidth || '?'}p wide)`); S.vidJumps = 0; } }, 60000);
+// on a phone, once a minute while a video plays, into the computer's log: the page, frames drawn per second, the video's
+// dropped pictures and how often it had to jump to keep up
+let vidStat = { at: performance.now(), frames: 0, drop: 0, total: 0 };
+setInterval(() => {
+  const vv = $('#vv'), q = vv?.getVideoPlaybackQuality?.(), now = performance.now();
+  const fps = ((S?.frames || 0) - vidStat.frames) / ((now - vidStat.at) / 1000);
+  const drop = (q?.droppedVideoFrames || 0) - vidStat.drop, total = (q?.totalVideoFrames || 0) - vidStat.total;
+  if (vv && !vv.paused && total > 0) phoneLog(`${S.page}: ${fps.toFixed(0)} fps, video dropped ${Math.max(0, drop)} of ${total} pictures, jumped ${S.vidJumps || 0} times (${vv.videoWidth}p wide)`);
+  S.vidJumps = 0;
+  vidStat = { at: now, frames: S?.frames || 0, drop: q?.droppedVideoFrames || 0, total: q?.totalVideoFrames || 0 };
+}, 60000);

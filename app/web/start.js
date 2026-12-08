@@ -5,6 +5,7 @@
   if (REMOTE && !(await phoneKeyWorks())) return phoneGate();  // not joined (or forgotten on the computer)
   document.body.classList.toggle('remote', REMOTE);
   document.body.classList.toggle('secure', window.isSecureContext);
+  document.body.classList.toggle('ios', IOS);
   hydrate();
   try { await reloadBoot(); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); } catch (e) { document.body.innerHTML = `<div class="empty">Couldn't start: ${esc(e.message)}</div>`; return; }
   splashDone();
