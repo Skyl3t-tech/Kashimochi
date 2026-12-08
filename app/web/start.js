@@ -3,6 +3,7 @@
 (async function start() {
   hydrate();
   try { await reloadBoot(); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); } catch (e) { document.body.innerHTML = `<div class="empty">Couldn't start: ${esc(e.message)}</div>`; return; }
+  splashDone();
   connectEvents();
   const origGo = go;
   window.go = (p, params) => { S.prevPage = !['song', 'sreview'].includes(S.page) ? S.page : S.prevPage; origGo(p, params); };  // a song's own pages don't count as where you came from

@@ -1599,5 +1599,13 @@
  "To keep it out of this window": "Pour l'écarter de cette fenêtre",
  "Open RivaTuner Statistics Server (its icon is next to the clock).": "Ouvrez RivaTuner Statistics Server (son icône est près de l'horloge).",
  "Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).": "Cliquez sur Add en bas à gauche et choisissez msedgewebview2.exe dans C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).",
- "With it selected, set Application detection level to None.": "Une fois sélectionné, réglez Application detection level sur None."
+ "With it selected, set Application detection level to None.": "Une fois sélectionné, réglez Application detection level sur None.",
+ "Warming up my voice": "Je m'échauffe la voix",
+ "Tuning the microphone": "J'accorde le micro",
+ "Stretching the mochi": "J'étire le mochi",
+ "Finding your songs": "Je cherche tes chansons",
+ "Polishing the lyrics": "Je fais briller les paroles",
+ "Shuffling your cards": "Je mélange tes cartes",
+ "Fluffing the cushions": "Je tapote les coussins",
+ "Almost there": "Presque prêt"
 }

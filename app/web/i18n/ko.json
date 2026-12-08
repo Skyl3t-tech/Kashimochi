@@ -1599,5 +1599,13 @@
  "To keep it out of this window": "이 창에서 빼려면",
  "Open RivaTuner Statistics Server (its icon is next to the clock).": "RivaTuner Statistics Server를 여세요 (시계 옆에 아이콘이 있어요).",
  "Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).": "왼쪽 아래 Add를 누르고 C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(버전) 안의 msedgewebview2.exe를 고르세요.",
- "With it selected, set Application detection level to None.": "선택한 상태에서 Application detection level을 None으로 바꾸세요."
+ "With it selected, set Application detection level to None.": "선택한 상태에서 Application detection level을 None으로 바꾸세요.",
+ "Warming up my voice": "목 푸는 중",
+ "Tuning the microphone": "마이크 조율 중",
+ "Stretching the mochi": "떡을 늘리는 중",
+ "Finding your songs": "네 노래를 찾는 중",
+ "Polishing the lyrics": "가사를 닦는 중",
+ "Shuffling your cards": "카드를 섞는 중",
+ "Fluffing the cushions": "쿠션을 푹신하게 하는 중",
+ "Almost there": "거의 다 됐어"
 }

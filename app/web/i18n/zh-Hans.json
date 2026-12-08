@@ -1599,5 +1599,13 @@
  "To keep it out of this window": "让它别碰这个窗口",
  "Open RivaTuner Statistics Server (its icon is next to the clock).": "打开 RivaTuner Statistics Server（图标在时钟旁边）。",
  "Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).": "点左下角的 Add，选择 C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(版本) 里的 msedgewebview2.exe。",
- "With it selected, set Application detection level to None.": "选中它后，把 Application detection level 设为 None。"
+ "With it selected, set Application detection level to None.": "选中它后，把 Application detection level 设为 None。",
+ "Warming up my voice": "正在开嗓",
+ "Tuning the microphone": "正在调麦克风",
+ "Stretching the mochi": "正在拉长麻糬",
+ "Finding your songs": "正在找你的歌",
+ "Polishing the lyrics": "正在擦亮歌词",
+ "Shuffling your cards": "正在洗你的卡片",
+ "Fluffing the cushions": "正在拍松靠垫",
+ "Almost there": "马上就好"
 }

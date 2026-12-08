@@ -1599,5 +1599,13 @@
  "To keep it out of this window": "このウィンドウから外すには",
  "Open RivaTuner Statistics Server (its icon is next to the clock).": "RivaTuner Statistics Server を開きます（時計の近くにアイコンがあります）。",
  "Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).": "左下の Add を押して、C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(バージョン) の msedgewebview2.exe を選びます。",
- "With it selected, set Application detection level to None.": "それを選んだまま、Application detection level を None にします。"
+ "With it selected, set Application detection level to None.": "それを選んだまま、Application detection level を None にします。",
+ "Warming up my voice": "声を温めてるよ",
+ "Tuning the microphone": "マイクを調整中",
+ "Stretching the mochi": "おもちを伸ばし中",
+ "Finding your songs": "きみの曲を探してるよ",
+ "Polishing the lyrics": "歌詞をみがいてるよ",
+ "Shuffling your cards": "カードをまぜてるよ",
+ "Fluffing the cushions": "クッションをふかふかにしてるよ",
+ "Almost there": "もうすぐだよ"
 }
