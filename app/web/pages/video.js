@@ -25,7 +25,7 @@ function pageVideo(data) {
     ${data.video ? `<div class="video-body">
       <div id="vstage">
         <div class="vbox" id="vbox">
-          <video id="vv" src="${media(data.video)}" preload="auto" ${isSong ? 'muted' : ''}></video>
+          <video id="vv" src="${media(data.video)}" preload="auto" playsinline ${isSong ? 'muted' : ''}></video>
           <div class="vsub ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}" title="Drag to move the lyrics"></div>
         </div>
         <div class="vcontrols">

@@ -89,7 +89,7 @@ function drawClipEditor() {
     <div class="card" style="padding:16px">
       <div class="row" style="margin-bottom:12px"><b class="ellipsis" style="font-size:17px">${esc(src.title)}</b><span class="spacer"></span><span class="faint">${fmtTime(src.duration)}</span>
         <button class="btn small" id="src-change">Another video</button></div>
-      ${src.preview_url ? `<video id="cv" class="clip-video" src="${media(src.preview_url)}" preload="auto"></video>` :
+      ${src.preview_url ? `<video id="cv" class="clip-video" src="${media(src.preview_url)}" preload="auto" playsinline></video>` :
       `<div class="clip-video empty-video"><div style="text-align:center"><div class="muted" style="max-width:420px;margin:0 auto 14px">${'The window can\'t play this file as it is, so it needs a light preview copy.'} You can also type the times below without a preview.</div>
         <button class="btn primary" id="mk-preview">${icon('film', 18)} Make a preview</button></div></div>`}
       <div class="timeline" id="tl"><div class="tl-marks" id="tl-marks"></div><div class="tl-head" id="tl-head"></div></div>

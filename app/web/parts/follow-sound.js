@@ -14,7 +14,18 @@ function followSound() {
   if (typeof S === 'undefined' || !S.boot) return;
   const p = player(), vo = voiceEl();
   const now = performance.now();
-  if (vo.getAttribute('src')) {
+  if (vo.getAttribute('src') && IOS && MIX.ready.has(vo)) {
+    // iPhone: once started (at a tap), the voice isn't paused again (iOS would only let a tap start it again): it's
+    // silent while the music is paused, and moved to the music's time when the music plays
+    const g = MIX.gains.get(vo), want = p.paused ? 0 : (vo._vol ?? 1);
+    if (g && g.gain.value !== want) g.gain.value = want;
+    vo.loop = true;
+    if (vo.paused && now - (vo._tryAt || 0) > 1000) { vo._tryAt = now; vo.play().catch(e => { if (!vo._told) { vo._told = true; phoneLog('singer voice stopped by iOS: ' + e.name); } }); }
+    if (Math.abs(vo.playbackRate - p.playbackRate) > 0.001) vo.playbackRate = p.playbackRate;
+    if (!p.paused && !p.seeking && !vo.seeking && Math.abs(vo.currentTime - p.currentTime) > 0.08 && now - (vo._seekAt || 0) > 300) {
+      vo._seekAt = now; vo.currentTime = p.currentTime;
+    }
+  } else if (vo.getAttribute('src')) {
     // started at most once a second (a refused start, on an iPhone before any tap, isn't asked again every frame)
     if (p.paused && !vo.paused) vo.pause();
     else if (!p.paused && vo.paused && now - (vo._tryAt || 0) > 1000) {
