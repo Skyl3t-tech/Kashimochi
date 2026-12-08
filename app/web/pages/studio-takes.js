@@ -23,8 +23,9 @@ function studioTakesSheet() {
         <input type="checkbox" ${sel.has(t.name) ? 'checked' : ''}>
         <button class="icon-btn" data-play title="${tr('Play this take')}">${icon(playing === t.name ? 'stop' : 'play', 16)}</button>
         <span class="st-take-ic">${icon(t.kind === 'import' ? 'music' : 'record', 15)}</span>
-        <span class="grow"><b>${esc(t.label || new Date(t.created * 1000).toLocaleString())}</b><span class="faint"> · ${fmtTime(t.duration || 0)} · ${tr('at')} ${fmtTime(t.start || 0)}</span>
+        <span class="grow"><b class="st-take-name" title="${tr('Double-click to rename')}">${esc(t.label || new Date(t.created * 1000).toLocaleString())}</b><span class="faint"> · ${fmtTime(t.duration || 0)} · ${tr('at')} ${fmtTime(t.start || 0)}</span>
           ${u ? `<span class="chip on st-take-use">${tr('In the Studio')}${u > 1 ? ' ×' + u : ''}</span>` : ''}</span>
+        <button class="icon-btn" data-ren title="${tr('Rename')}">${icon('edit', 16)}</button>
         <button class="icon-btn ${t.locked ? 'on' : ''}" data-lock title="${t.locked ? tr('Locked: click to unlock') : tr('Lock: keep it from being deleted')}">${icon(t.locked ? 'lock' : 'unlock', 16)}</button></div>`;
     }).join('') : `<div class="faint" style="padding:14px 0">${tr('No takes yet: record one with R.')}</div>`;
     const n = sel.size, lockedSel = [...sel].filter(x => takes().find(t => t.name === x)?.locked).length;
@@ -37,6 +38,23 @@ function studioTakesSheet() {
       $('[data-lock]', row).onclick = async () => {
         try { Object.assign(t, await api('take_lock', { name, on: !t.locked })); if (!t.locked) delete t.locked; draw(); } catch (e) { toast(e.message, 'bad'); }
       };
+      const rename = () => {
+        const b = $('.st-take-name', row), inp = Object.assign(document.createElement('input'), { className: 'st-take-ren', value: t.label || '', placeholder: new Date(t.created * 1000).toLocaleString(), maxLength: 80 });
+        b.replaceWith(inp); inp.focus(); inp.select();
+        let done = false;
+        const save = async keep => {
+          if (done) return; done = true;
+          if (keep && inp.value.trim() !== (t.label || '')) {
+            try { const r = await api('take_rename', { name, label: inp.value }); if (r.label) t.label = r.label; else delete t.label; }
+            catch (e) { toast(e.message, 'bad'); }
+          }
+          draw();
+        };
+        inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') save(true); if (e.key === 'Escape') { e.preventDefault(); save(false); } };
+        inp.onblur = () => save(true);
+      };
+      $('[data-ren]', row).onclick = rename;
+      $('.st-take-name', row).ondblclick = rename;
       $('[data-play]', row).onclick = () => {
         const was = playing; stop();
         if (was !== name) { audio = new Audio(media(t.url)); audio.onended = () => { stop(); draw(); }; audio.play().catch(() => { }); playing = name; }

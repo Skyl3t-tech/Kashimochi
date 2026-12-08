@@ -231,6 +231,19 @@ class SingApi:
         fs.atomic_write_json(TAKES_DIR / f"{name}.json", m)
         return self._take_out(m)
 
+    def take_rename(self, name, label=""):
+        """Gives a take a name of its own ("" = back to its date)."""
+        m = self._take_meta(name)
+        if not re.fullmatch(r"[\w.\-]+", name or "") or not m:
+            raise UserError("Not a take.")
+        label = " ".join(str(label or "").split())[:80]
+        if label:
+            m["label"] = label
+        else:
+            m.pop("label", None)
+        fs.atomic_write_json(TAKES_DIR / f"{name}.json", m)
+        return self._take_out(m)
+
     def pitch(self, id):
         """The singer's melody (from the separated voice), one MIDI note per 20 ms (x10, 0 = none). Made once."""
         voice = KARAOKE_DIR / f"{id}.voice.m4a"

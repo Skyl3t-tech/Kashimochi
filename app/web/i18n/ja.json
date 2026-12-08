@@ -1658,5 +1658,6 @@
  "{n} takes deleted.": "{n}テイクを削除しました。",
  "Everything recorded for this song: add, lock or delete takes": "この曲の録音すべて：テイクの追加、ロック、削除",
  "Locked in the Studio: unlock it there to delete it": "スタジオでロック中：削除するにはスタジオで解除してください",
- "This take is locked. Unlock it first to delete it.": "このテイクはロックされています。削除するには先に解除してください。"
+ "This take is locked. Unlock it first to delete it.": "このテイクはロックされています。削除するには先に解除してください。",
+ "Double-click to rename": "ダブルクリックで名前を変更"
 }

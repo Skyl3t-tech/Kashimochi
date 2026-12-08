@@ -86,7 +86,7 @@ async function takesSheet(id, play) {
   const list = await api('takes', { id });
   const sh = sheet(`<h2>Your takes</h2>
     ${list.length ? `<div class="takes">${list.map(t => `<div class="take" data-n="${esc(t.name)}">
-      <div class="row" style="gap:10px"><b>${esc(new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
+      <div class="row" style="gap:10px"><b>${esc(t.label || new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
         ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
         <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button>${t.locked ? `<span class="faint" title="${tr('Locked in the Studio: unlock it there to delete it')}">${icon('lock', 18)}</span>` : `<button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button>`}</div>
       <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>` :

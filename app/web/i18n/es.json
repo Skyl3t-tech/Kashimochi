@@ -1658,5 +1658,6 @@
  "{n} takes deleted.": "{n} tomas eliminadas.",
  "Everything recorded for this song: add, lock or delete takes": "Todo lo grabado para esta canción: añadir, bloquear o eliminar tomas",
  "Locked in the Studio: unlock it there to delete it": "Bloqueada en el Studio: desbloquéala allí para eliminarla",
- "This take is locked. Unlock it first to delete it.": "Esta toma está bloqueada. Desbloquéala primero para eliminarla."
+ "This take is locked. Unlock it first to delete it.": "Esta toma está bloqueada. Desbloquéala primero para eliminarla.",
+ "Double-click to rename": "Doble clic para renombrar"
 }

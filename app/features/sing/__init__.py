@@ -2,7 +2,7 @@
 FEATURE = dict(
     name="sing",
     routes=["export_take", "mic_devices", "mic_start", "mic_set", "mic_stop", "mic_record_start", "mic_record_stop",
-            "save_take", "takes", "delete_take", "take_lock", "pitch", "notes_of", "notes_save", "take_pitch"],
+            "save_take", "takes", "delete_take", "take_lock", "take_rename", "pitch", "notes_of", "notes_save", "take_pitch"],
     data=["takes/"],
     emits=[],
     tier="core",

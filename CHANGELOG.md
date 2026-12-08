@@ -18,6 +18,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Studio: the loop plays a run-up before each time round, one bar before the loop's start by default, so there's time to breathe before singing the next take. Right-click the Loop button to choose none, 1, 2 or 4 bars; with Count-in on, the run-up has clicks.
 - Studio: volume lines (automation). The new button in a track's head (the music and the singer too) shows a line over the track: click to add a point, drag points to shape how loud the track is over time (on the grid; Alt for free), double-click or right-click a point to remove it. For example the music lower under a verse, or the voice up in the chorus. The exported mix follows the same line.
 - Studio: a Takes button lists everything recorded or brought in for the song. Tick several to add them as one track or as a track each (each where it was sung), or to delete them; play one on its own; lock a take so it can't be deleted (also from the karaoke's takes list) until it's unlocked.
+- Takes can be renamed (in the Studio's Takes, the pencil or a double-click on the name); the name shows in the karaoke's takes list too, and names the track when added on its own.
 - Studio: the loop's start and end can be dragged on the ruler to make it shorter or longer (on the grid; Alt for free).
 
 **Fixed**

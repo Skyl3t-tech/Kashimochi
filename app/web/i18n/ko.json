@@ -1658,5 +1658,6 @@
  "{n} takes deleted.": "테이크 {n}개를 지웠어요.",
  "Everything recorded for this song: add, lock or delete takes": "이 곡의 모든 녹음: 테이크 추가, 잠그기, 지우기",
  "Locked in the Studio: unlock it there to delete it": "스튜디오에서 잠김: 지우려면 스튜디오에서 풀어 주세요",
- "This take is locked. Unlock it first to delete it.": "이 테이크는 잠겨 있어요. 지우려면 먼저 풀어 주세요."
+ "This take is locked. Unlock it first to delete it.": "이 테이크는 잠겨 있어요. 지우려면 먼저 풀어 주세요.",
+ "Double-click to rename": "더블클릭해서 이름 바꾸기"
 }

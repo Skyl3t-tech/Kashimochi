@@ -1658,5 +1658,6 @@
  "{n} takes deleted.": "已删除 {n} 次录音。",
  "Everything recorded for this song: add, lock or delete takes": "这首歌的全部录音：添加、锁定或删除",
  "Locked in the Studio: unlock it there to delete it": "已在录音室锁定：请在那里解锁后再删除",
- "This take is locked. Unlock it first to delete it.": "这次录音已锁定。请先解锁再删除。"
+ "This take is locked. Unlock it first to delete it.": "这次录音已锁定。请先解锁再删除。",
+ "Double-click to rename": "双击重命名"
 }
