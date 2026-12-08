@@ -93,7 +93,7 @@ body { overflow: auto; background: var(--bg); padding: env(safe-area-inset-top) 
 .pm.on { transform: none; pointer-events: auto; }
 .pm-fig .mochi-fig { width: 66px; }
 .pm-bubble { position: relative; background: var(--surface); border-radius: 18px; padding: 10px 14px; box-shadow: var(--shadow); font-weight: 600; font-size: 14px;
-  line-height: 1.4; flex: 1; min-width: 0; }
+  line-height: 1.4; flex: 0 1 auto; min-width: 0; max-width: calc(100% - 74px); }  /* as long as its message */
 .pm-bubble::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 0; border-right-color: var(--surface); }
 .pm-inline { display: flex; align-items: center; gap: 4px; margin: 4px 0 12px; }
 .pm-inline .mochi-fig { width: 86px; flex: none; }
