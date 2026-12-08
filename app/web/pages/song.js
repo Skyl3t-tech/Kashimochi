@@ -2,7 +2,10 @@
 // ================================================================ SONG
 const player = () => (IOS && S.iosVv?.isConnected) ? S.iosVv : $('#player');  // (an iPhone's video page: its video, parts/media-mix.js)
 const voiceEl = () => $('#voice');
-function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePosition(true); }
+function stopPlayer() {
+  const p = player(); p.pause(); S.loopLine = null; savePosition(true);
+  p.ontimeupdate = p.onplay = p.onpause = p.onended = p.onseeking = null;  // the page that set them is gone
+}
 // lets go of a song's files (Windows keeps a playing file locked): before it's deleted or started over
 function releaseSong(id) {
   savePosition(true);

@@ -329,7 +329,7 @@ async function decode(url) {
 async function loadBuffers() {
   if (!ST.irs || ST.irsRate !== studioCtx().sampleRate) {  // the reverb rooms (made once for this audio clock's rate)
     ST.irs = {}; ST.irsRate = studioCtx().sampleRate;
-    ROOMS.forEach(async ([k]) => { try { ST.irs[k] = await decode(`/ir/${k}.wav`); } catch (e) { console.log('room', k, e); } });
+    ROOMS.forEach(async ([k]) => { try { ST.irs[k] = await decode(`/ir/${k}.wav`); } catch (e) { console.warn('room', k, e); } });
   }
   const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`]),
     ...ST.proj.layers.filter(l => l.tune?.file).map(l => [l.tune.file, `/media/takes/${l.tune.file}`])];

@@ -29,12 +29,12 @@ function iosAdopt() {
   home.pause();
   S.iosVv = vv;
 }
-function iosRelease() {
+function iosRelease(goOn = true) {
   const v = S.iosVv; if (!v) return;
   S.iosVv = null;
   const home = document.getElementById('player'), src = v.getAttribute('src');
   if (!src || !v.dataset.song) return;
-  const t = v.currentTime, playing = !v.paused;
+  const t = v.currentTime, playing = goOn && !v.paused;
   v.pause();
   home.src = src; home.dataset.song = v.dataset.song; home.dataset.key = v.dataset.key; home.playbackRate = v.playbackRate;
   home.addEventListener('loadedmetadata', () => { home.currentTime = t; if (playing) home.play().catch(() => { }); }, { once: true });
