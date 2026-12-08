@@ -1757,5 +1757,8 @@
  "Android phone": "Android 手機",
  "Phone": "手機",
  "If the camera can’t read it: open this address on the phone, then type the code.": "如果相機掃不出來：在手機上開啟這個網址，然後輸入代碼。",
- "On": "開啟"
+ "On": "開啟",
+ "Room for iPhone videos": "iPhone 影片的空間",
+ "An iPhone plays each song as one file with the video and the sound in it, made on this computer when it’s played. Past this size, the ones played longest ago are removed (made again in a few seconds if played).": "iPhone 會把每首歌當作一個同時包含影片和聲音的檔案播放，這個檔案在播放時由這台電腦產生。超過這個大小後，會先刪除最早播放的檔案（再次播放時幾秒鐘就會重新產生）。",
+ "{x} used": "已用 {x}"
 }

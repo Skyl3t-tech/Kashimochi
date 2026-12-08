@@ -1757,5 +1757,8 @@
  "Android phone": "安卓手机",
  "Phone": "手机",
  "If the camera can’t read it: open this address on the phone, then type the code.": "如果相机扫不出来：在手机上打开这个地址，然后输入代码。",
- "On": "开启"
+ "On": "开启",
+ "Room for iPhone videos": "iPhone 视频的空间",
+ "An iPhone plays each song as one file with the video and the sound in it, made on this computer when it’s played. Past this size, the ones played longest ago are removed (made again in a few seconds if played).": "iPhone 会把每首歌作为一个同时包含视频和声音的文件播放，这个文件在播放时由这台电脑生成。超过这个大小后，会先删除最早播放的文件（再次播放时几秒钟就会重新生成）。",
+ "{x} used": "已用 {x}"
 }

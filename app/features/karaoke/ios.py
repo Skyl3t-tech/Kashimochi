@@ -5,12 +5,16 @@ jumped late and stalled). So an iPhone gets one file with everything in it, made
 - with a video: the video with its sound in it. Study: the song as downloaded; Karaoke: the music without the singer,
   the singer's voice on or off (an iPhone's karaoke has two modes, guide vocal on and off);
 - without a video: the karaoke music with the singer's voice mixed in (guide vocal on; off is the music itself).
+They're only made for songs played on an iPhone, and kept up to a size (Settings › Your phone, iphone_cache_gb): past
+it the ones played longest ago go (made again in a few seconds when played).
 """
 import hashlib
 import json
+import os
 import re
 import subprocess
 import threading
+import time
 
 import video as vid
 from infra import fs
@@ -45,8 +49,42 @@ def _video_part(vmap, length):
     return ";".join(parts) + f";{''.join(labels)}concat=n={len(labels)}:v=1:a=0[vo]"
 
 
+def _ios_files():
+    return [f for f in list(vid.VIDEOS.glob("*.ios-*.mp4")) + list(KARAOKE_DIR.glob("*.mix100.m4a")) if ".part." not in f.name]
+
+
 class IosMediaApi:
     _ios_locks = {}
+
+    def _ios_used(self, out):
+        """Served to an iPhone: marked as just played (the copies played longest ago go first); the size checked at most
+        once a minute (Safari asks for a file in many small pieces)."""
+        try:
+            os.utime(out)
+        except OSError:
+            pass
+        if time.time() - getattr(self, "_ios_checked", 0) > 60:
+            self._ios_checked = time.time()
+            self._ios_prune(out)
+        return out
+
+    def _ios_prune(self, keep):
+        """Keeps the iPhone copies under the chosen size: the ones played longest ago go."""
+        cap = float(self.settings.get("iphone_cache_gb") or 2) * 1024 ** 3
+        files = sorted(((f, f.stat()) for f in _ios_files() if f.is_file()), key=lambda x: x[1].st_mtime)
+        total = sum(st.st_size for _, st in files)
+        for f, st in files:
+            if total <= cap:
+                break
+            lock = self._ios_locks.get(f.name)
+            if f == keep or (lock and lock.locked()):
+                continue
+            fs.delete(f)
+            total -= st.st_size
+
+    def iphone_space(self):
+        """How much the iPhone copies take (Settings › Your phone)."""
+        return {"used": sum(f.stat().st_size for f in _ios_files() if f.is_file()), "gb": self.settings.get("iphone_cache_gb") or 2}
 
     def _ios_lock(self, out):
         return self._ios_locks.setdefault(out.name, threading.Lock())
@@ -64,7 +102,7 @@ class IosMediaApi:
             return None
         with self._ios_lock(out):
             if out.exists() and out.stat().st_mtime >= max(music.stat().st_mtime, voice.stat().st_mtime):
-                return out
+                return self._ios_used(out)
             tmp = out.with_name(out.stem + ".part.m4a")
             r = _ffmpeg(["-i", str(music), "-i", str(voice), "-filter_complex", "[0:a][1:a]amix=inputs=2:normalize=0:duration=longest",
                          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)], 300)
@@ -74,7 +112,8 @@ class IosMediaApi:
                 return None
             fs.move(tmp, out)
             print(f"sound for iPhone: {out.name} made")
-            return out
+        self._ios_prune(out)
+        return out
 
     def _ios_video(self, name, other=True):
         """With a video: the video with its sound in it. name: '<id>~full.mp4' (the song as downloaded) or
@@ -100,12 +139,17 @@ class IosMediaApi:
         out = vid.VIDEOS / f"{sid}{key}.ios-{mode}-{tag}.mp4"
         with self._ios_lock(out):
             newest = max(p.stat().st_mtime for p in [video, *sounds])
-            if not (out.exists() and out.stat().st_mtime >= newest):
+            made = not (out.exists() and out.stat().st_mtime >= newest)
+            if made:
                 if not self._ios_make(video, sounds, vmap, out, name):
                     return None
                 for old in vid.VIDEOS.glob(f"{sid}{key}.ios-{mode}-*.mp4"):  # made for an earlier video timeline
                     if old != out:
                         fs.delete(old)
+            else:
+                self._ios_used(out)
+        if made:
+            self._ios_prune(out)
         if other and mode != "full":  # the other karaoke mode, ready for when the guide vocal is switched
             twin = f"{sid}{key}~{'off' if mode == 'on' else 'on'}.mp4"
             threading.Thread(target=self._ios_video, args=(twin, False), daemon=True).start()

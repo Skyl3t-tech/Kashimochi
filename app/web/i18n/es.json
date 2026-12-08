@@ -1757,5 +1757,8 @@
  "Android phone": "Teléfono Android",
  "Phone": "Teléfono",
  "If the camera can’t read it: open this address on the phone, then type the code.": "Si la cámara no lo lee: abre esta dirección en el teléfono y escribe el código.",
- "On": "Activado"
+ "On": "Activado",
+ "Room for iPhone videos": "Espacio para los vídeos del iPhone",
+ "An iPhone plays each song as one file with the video and the sound in it, made on this computer when it’s played. Past this size, the ones played longest ago are removed (made again in a few seconds if played).": "Un iPhone reproduce cada canción como un solo archivo con el vídeo y el sonido, creado en este ordenador al reproducirla. Por encima de este tamaño, se eliminan las que se reprodujeron hace más tiempo (se vuelven a crear en unos segundos si se reproducen).",
+ "{x} used": "{x} usados"
 }

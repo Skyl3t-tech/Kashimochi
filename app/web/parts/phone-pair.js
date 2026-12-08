@@ -62,6 +62,7 @@ async function drawPhone() {
       <div class="c"><button class="btn" id="ph-pair">${st.pair ? tr('New code') : tr('Show the QR code')}</button></div></div>` : ''}
     ${st.devices.length ? `<div class="setting"><div style="flex:1"><div class="t">${tr('Phones')}</div>
       ${st.devices.map(d => `<div class="row" style="gap:10px;margin-top:8px"><span>${esc(tr(d.name))}</span><span class="faint">${tr('added {x}').replace('{x}', when(d.added))} · ${tr('last used {x}').replace('{x}', when(d.seen))}</span><span class="spacer"></span><button class="btn small tonal" data-forget="${esc(d.id)}">${tr('Forget')}</button></div>`).join('')}</div></div>` : ''}`;
+  if (st.on) drawIphoneSpace(box);
   $('#ph-on', box).onchange = async e => { try { await api('phone_set', { on: e.target.checked }); } catch (x) { mochiHelp(x.message, { detail: x.detail }); } drawPhone(); };
   if ($('#ph-pair', box)) $('#ph-pair', box).onclick = async () => { await call('phone_pair'); drawPhone(); };
   $$('[data-forget]', box).forEach(b => b.onclick = async () => { await call('phone_forget', { id: b.dataset.forget }); drawPhone(); });
@@ -73,4 +74,17 @@ async function drawPhone() {
     } catch (e) { $('#ph-qr', box).textContent = 'QR code unavailable'; }
     clearTimeout(S.phoneT); S.phoneT = setTimeout(() => $('#phone-set') && drawPhone(), (st.pair.left + 1) * 1000);  // the code runs out
   }
+}
+// how much room the iPhone copies may take on this computer (features/karaoke/ios.py: one file per song with the
+// video and the sound in it, made when an iPhone plays it; past this size the ones played longest ago go)
+async function drawIphoneSpace(box) {
+  let sp; try { sp = await api('iphone_space'); } catch (e) { return; }
+  const row = document.createElement('div'); row.className = 'setting';
+  const gb = n => (n / 1024 ** 3).toFixed(n < 1024 ** 3 ? 2 : 1) + ' GB';
+  row.innerHTML = `<div><div class="t">${tr('Room for iPhone videos')}</div>
+    <div class="d">${tr('An iPhone plays each song as one file with the video and the sound in it, made on this computer when it’s played. Past this size, the ones played longest ago are removed (made again in a few seconds if played).')}</div>
+    <div class="d">${tr('{x} used').replace('{x}', gb(sp.used))}</div></div>
+    <div class="c"><select class="input notr" id="ph-space" style="width:120px">${[1, 2, 5, 10, 20].map(n => `<option value="${n}" ${+sp.gb === n ? 'selected' : ''}>${n} GB</option>`).join('')}</select></div>`;
+  box.appendChild(row);
+  $('#ph-space', row).onchange = e => api('settings_update', { values: { iphone_cache_gb: +e.target.value } }).then(v => { S.boot.settings = v; });
 }
