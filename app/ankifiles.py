@@ -330,9 +330,14 @@ def guess_mapping(fields):
 
 # ---------- AnkiConnect ----------
 class AnkiConnect:
+    via = "ankiconnect"
+
     def __init__(self, url="http://127.0.0.1:8765"):
         self.url = url
         self.model = MODEL_NAME
+
+    def close(self):
+        pass
 
     def __call__(self, action, _timeout=30, **params):
         body = json.dumps({"action": action, "version": 6, "params": params}).encode()

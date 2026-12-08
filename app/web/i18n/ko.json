@@ -1720,5 +1720,13 @@
  "Something went wrong. Try again. If it happens again, send a problem report from Settings › About.": "문제가 생겼어요. 다시 해 보세요. 또 그러면 설정 › 정보에서 문제 보고를 보내 주세요.",
  "Open Settings": "설정 열기",
  "Copy a problem report": "문제 보고 복사",
- "Details": "자세히"
+ "Details": "자세히",
+ "When Anki is open, it needs the AnkiConnect add-on. When it's closed, かしもち writes to it directly.": "Anki가 열려 있을 때는 AnkiConnect 부가 기능이 필요해요. 닫혀 있을 때는 かしもち가 직접 기록해요.",
+ "Anki profile": "Anki 프로필",
+ "The one written to while Anki is closed": "Anki가 닫혀 있을 때 기록할 프로필",
+ "The one used last": "마지막으로 쓴 프로필",
+ "Anki is closed: かしもち writes to its profile \"{x}\" directly.": "Anki가 닫혀 있어요: かしもち가 \"{x}\" 프로필에 직접 기록해요.",
+ "Open a deck to sync it, or bring words you already know from Anki.": "덱을 열어 동기화하거나, Anki에서 이미 아는 단어를 가져올 수 있어요.",
+ "Couldn't find Anki on this computer. Install Anki and open it once, or set the AnkiConnect address in Settings › Anki.": "이 컴퓨터에서 Anki를 찾을 수 없어요. Anki를 설치하고 한 번 열거나, 설정 › Anki에서 AnkiConnect 주소를 설정하세요.",
+ "Anki is open, but its AnkiConnect add-on didn't answer. Close Anki (かしもち then writes to it directly), or install AnkiConnect (code 2055492159).": "Anki는 열려 있지만 AnkiConnect 부가 기능이 응답하지 않았어요. Anki를 닫거나(かしもち가 직접 기록해요) AnkiConnect(코드 2055492159)를 설치하세요."
 }

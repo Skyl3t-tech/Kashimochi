@@ -1,31 +1,57 @@
-"""Anki: syncing decks with Anki through AnkiConnect, and importing Anki decks. The window's API methods (/api/<name>), mixed into server.Api."""
+"""Anki: syncing decks with Anki (through AnkiConnect when Anki is open, straight into its collection when it's closed:
+ankidirect.py), and importing Anki decks. The window's API methods (/api/<name>), mixed into server.Api."""
 import json
 import time
 
 import lang as languages
 import video as vid
-from ankifiles import AnkiConnect, anki_deck_name, guess_mapping, note_fields, strip_html
+from ankidirect import DirectAnki, peek, profiles
+from ankifiles import AnkiConnect, anki_engine, anki_deck_name, guess_mapping, note_fields, strip_html
 from core.cards import song_label
 from infra.errors import UserError
 from paths import CLIPS
 
 
 class AnkiApi:
-    def anki(self):
-        return AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
+    def anki(self, write=False):
+        """AnkiConnect when Anki is open with it; else Anki's collection itself (Anki closed). close() it when done."""
+        a = AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
+        try:
+            a("version", _timeout=2)
+            return a
+        except ConnectionError as e:
+            if not anki_engine():
+                raise
+            try:
+                return DirectAnki(self.settings.get("anki_profile") or "", write=write)
+            except ConnectionError:
+                raise
+            except Exception as e2:  # the engine couldn't open it: say what AnkiConnect said
+                print("anki direct:", e2)
+                raise e from None
 
     def anki_status(self):
+        """Quick: AnkiConnect's answer, or a look at the collection's decks (Anki closed) without opening it."""
+        found = [n for n, _ in profiles()] if anki_engine() else []
+        a = AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
         try:
-            v = self.anki()("version", _timeout=3)
-            return {"ok": True, "version": v, "decks": self.anki()("deckNames")}
+            return {"ok": True, "via": "ankiconnect", "version": a("version", _timeout=3), "decks": a("deckNames"), "profiles": found}
         except Exception as e:
-            return {"ok": False, "error": str(e)}
+            if not found:
+                return {"ok": False, "error": str(e), "profiles": found}
+            try:
+                return {"ok": True, "via": "direct", **peek(self.settings.get("anki_profile") or ""), "profiles": found}
+            except Exception as e2:
+                return {"ok": False, "error": str(e2), "profiles": found}
 
     def anki_sync(self, id):
         """Sends new and changed words to Anki, brings back meanings edited in Anki, and marks words
         Anki already knows well (interval of N days or more) as known here."""
-        a = self.anki()
         deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
+        try:
+            a = self.anki(write=True)
+        except (ConnectionError, RuntimeError) as e:
+            raise UserError(str(e))
         try:
             a.ensure_model()
             target = deck.get("anki_deck") or anki_deck_name(deck["name"])
@@ -77,9 +103,11 @@ class AnkiApi:
                     self.store.x("UPDATE notes SET anki_id = ?, anki_mod = ? WHERE id = ?", (nid, time.time() + 1, n["id"]))
                     sent += 1
             known = self._anki_known(a, f'"deck:{target}"', deck["lang"], field="Word")
-            return {"sent": sent, "updated": updated, "pulled": pulled, "known": known, "deck": target}
+            return {"sent": sent, "updated": updated, "pulled": pulled, "known": known, "deck": target, "via": a.via}
         except (ConnectionError, RuntimeError) as e:
             raise UserError(str(e))
+        finally:
+            a.close()
 
     def _anki_rename_deck(self, a, old, new):
         """A deck synced under the former name (Lyricards::…) moved to Kashimochi::…, with its cards and their
@@ -122,14 +150,17 @@ class AnkiApi:
         return len(words)
 
     def anki_deck_fields(self, deck):
-        a = self.anki()
+        a = None
         try:
+            a = self.anki()
             nids = a("findNotes", query=f'"deck:{deck}"')
             if not nids:
                 return {"count": 0, "models": []}
             infos = a("notesInfo", notes=nids[:2000])
         except (ConnectionError, RuntimeError) as e:
             raise UserError(str(e))
+        finally:
+            a and a.close()
         models = {}
         for i in infos:
             m = models.setdefault(i["modelName"], {"name": i["modelName"], "fields": list(i["fields"]), "count": 0, "sample": []})
@@ -144,12 +175,15 @@ class AnkiApi:
 
     def anki_import(self, deck, model, mapping, lang, mode="known", target_deck_id=None):
         """mode 'known': only mark the words as known here. mode 'cards': also copy them into a deck."""
-        a = self.anki()
+        a = None
         try:
+            a = self.anki()
             nids = a("findNotes", query=f'"deck:{deck}" "note:{model}"')
             infos = a("notesInfo", notes=nids)
         except (ConnectionError, RuntimeError) as e:
             raise UserError(str(e))
+        finally:
+            a and a.close()
         names = None
         words, added = [], 0
         if mode == "cards" and not target_deck_id:

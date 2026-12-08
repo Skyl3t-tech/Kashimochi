@@ -1720,5 +1720,13 @@
  "Something went wrong. Try again. If it happens again, send a problem report from Settings › About.": "出了點問題。再試一次。如果又出現，請在 設定 › 關於 裡傳送問題報告。",
  "Open Settings": "打開設定",
  "Copy a problem report": "複製問題報告",
- "Details": "詳細資料"
+ "Details": "詳細資料",
+ "When Anki is open, it needs the AnkiConnect add-on. When it's closed, かしもち writes to it directly.": "Anki 開啟時需要 AnkiConnect 外掛。關閉時，かしもち 會直接寫入。",
+ "Anki profile": "Anki 設定檔",
+ "The one written to while Anki is closed": "Anki 關閉時寫入的設定檔",
+ "The one used last": "最近使用的",
+ "Anki is closed: かしもち writes to its profile \"{x}\" directly.": "Anki 已關閉：かしもち 會直接寫入設定檔「{x}」。",
+ "Open a deck to sync it, or bring words you already know from Anki.": "打開一個牌組來同步，或從 Anki 匯入你已經認識的詞。",
+ "Couldn't find Anki on this computer. Install Anki and open it once, or set the AnkiConnect address in Settings › Anki.": "在這台電腦上找不到 Anki。安裝 Anki 並打開一次，或在 設定 › Anki 裡設定 AnkiConnect 位址。",
+ "Anki is open, but its AnkiConnect add-on didn't answer. Close Anki (かしもち then writes to it directly), or install AnkiConnect (code 2055492159).": "Anki 已開啟，但它的 AnkiConnect 外掛沒有回應。關閉 Anki(かしもち 會直接寫入)，或安裝 AnkiConnect(代碼 2055492159)。"
 }

@@ -98,7 +98,8 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="anki">Anki</div>
     <div class="card">
-      <div class="setting"><div><div class="t">AnkiConnect address</div><div class="d">Anki needs to be open with the AnkiConnect add-on</div></div><div class="c"><input class="input" id="aurl" value="${esc(st.anki_url)}" style="width:260px"><button class="btn" id="atest">Test</button></div></div>
+      <div class="setting"><div><div class="t">AnkiConnect address</div><div class="d">When Anki is open, it needs the AnkiConnect add-on. When it's closed, かしもち writes to it directly.</div></div><div class="c"><input class="input" id="aurl" value="${esc(st.anki_url)}" style="width:260px"><button class="btn" id="atest">Test</button></div></div>
+      <div class="setting" id="aprof" hidden><div><div class="t">Anki profile</div><div class="d">The one written to while Anki is closed</div></div><div class="c"><select class="input notr" id="aprof-s" style="width:220px"></select></div></div>
       <div class="setting"><div><div class="t">Count a word as known in Anki after</div><div class="d">Used when syncing and when bringing words from Anki</div></div><div class="c"><select class="input" id="akd" style="width:160px">${[7, 14, 21, 30, 60].map(n => `<option ${+st.anki_known_days === n ? 'selected' : ''} value="${n}">${n} days</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Save exported decks to</div><div class="d mono">${esc(st.export_folder || 'Downloads')}</div></div><div class="c"><button class="btn" id="expf">${icon('folder', 18)} Change</button></div></div>
     </div>
@@ -209,7 +210,15 @@ async function pageSettings() {
   $$('#gpu button').forEach(b => b.onclick = () => { $$('#gpu button').forEach(x => x.classList.toggle('on', x === b)); save({ gpu: b.dataset.v }); });
   $('#aurl').onchange = e => save({ anki_url: e.target.value.trim() });
   $('#akd').onchange = e => save({ anki_known_days: +e.target.value });
-  $('#atest').onclick = async () => { await save({ anki_url: $('#aurl').value.trim() }); const r = await api('anki_status'); toast(r.ok ? `Connected (AnkiConnect ${r.version}).` : r.error, r.ok ? '' : 'bad'); };
+  const ankiSaid = r => r.via === 'direct' ? tr('Anki is closed: かしもち writes to its profile "{x}" directly.').replace('{x}', r.profile) : `Connected (AnkiConnect ${r.version}).`;
+  $('#atest').onclick = async () => { await save({ anki_url: $('#aurl').value.trim() }); const r = await api('anki_status'); toast(r.ok ? ankiSaid(r) : r.error, r.ok ? '' : 'bad'); };
+  api('anki_status').then(r => {  // several Anki profiles: which one to write to while Anki is closed
+    if ((r.profiles || []).length < 2 || !$('#aprof')) return;
+    const cur = S.boot.settings.anki_profile || '';
+    $('#aprof-s').innerHTML = `<option value="">${esc(tr('The one used last'))}</option>` + r.profiles.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    $('#aprof').hidden = false;
+    $('#aprof-s').onchange = e => save({ anki_profile: e.target.value });
+  }).catch(() => { });
   $$('[data-dict-dl]').forEach(b => b.onclick = async () => { await call('dict_download', { lang: b.dataset.dictDl }); b.disabled = true; $('#dict-step-' + b.dataset.dictDl).textContent = 'Starting…'; });
   $$('[data-dict-rm]').forEach(b => b.onclick = async () => { await call('dict_remove', { lang: b.dataset.dictRm }); await reloadBoot(); pageSettings(); });
   $$('[data-dict-imp]').forEach(b => b.onclick = () => {

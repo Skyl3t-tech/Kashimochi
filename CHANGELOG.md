@@ -39,6 +39,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - French and Spanish: every line read again. The app now says "tu" / "tú" everywhere (French mixed "vous" in most screens with "tu" in Mochi's messages), and uses the same words throughout (Réglages, l'app, vídeo, menu paths with ›).
 - Word meanings in Spanish (and French, Japanese, Korean, Chinese): many more Korean and Chinese words have them, taken from the English Wiktionary's translation tables, where the same meaning is listed in many languages. The app fetches the bigger dictionaries by itself.
 - When something fails, Mochi tells you in plain words what happened and what to do, with a button to the right Settings tab or to copy a problem report. Technical details are folded away under Details.
+- Anki sync works with Anki closed: かしもち writes to your Anki collection directly (a copy is kept first), and uses AnkiConnect when Anki is open. With several Anki profiles, pick one in Settings › Anki.
 
 ## 1.9.0
 
