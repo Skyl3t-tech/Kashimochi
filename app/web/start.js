@@ -3,6 +3,7 @@
 (async function start() {
   hydrate();
   try { await reloadBoot(); await loadI18n(S.boot.settings.ui_lang); translateTree(document.body); } catch (e) { document.body.innerHTML = `<div class="empty">Couldn't start: ${esc(e.message)}</div>`; return; }
+  splashDone();
   connectEvents();
   const origGo = go;
   window.go = (p, params) => { S.prevPage = !['song', 'sreview'].includes(S.page) ? S.page : S.prevPage; origGo(p, params); };  // a song's own pages don't count as where you came from
@@ -11,4 +12,5 @@
   if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
   else if (!S.boot.settings.section_asked) askSection();
   else { if (S.boot.settings.update_check) checkUpdate(false); mochiStart(); }
+  setTimeout(crashNote, 2500);
 })();

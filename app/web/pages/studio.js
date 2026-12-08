@@ -48,7 +48,7 @@ async function pageStudio({ id }) {
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
-      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${tr('Full screen')} (F)">${icon('expand', 20)}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
+      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>
     <div class="st-transport card">
@@ -121,7 +121,7 @@ async function pageStudio({ id }) {
       { icon: 'download', label: tr('Import an audio file…'), run: () => importAudio(null) },
       ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString()} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
   };
-  $('#st-fs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => { }); };
+  $('#st-fs').onclick = () => studioFull();
   fillRange($('#st-mvol'));
   $('#st-mvol').addEventListener('pointerdown', snapshot);
   $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };
@@ -313,7 +313,8 @@ async function decode(url) {
   return await studioCtx().decodeAudioData(await r.arrayBuffer());
 }
 async function loadBuffers() {
-  const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`])];
+  const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`]),
+    ...ST.proj.layers.filter(l => l.tune?.file).map(l => [l.tune.file, `/media/takes/${l.tune.file}`])];
   await Promise.all(jobs.map(async ([k, url]) => {
     if (ST.bufs[k]) return;
     try { ST.bufs[k] = await decode(url); ST.peaks[k] = peaksOf(ST.bufs[k], PEAK); }
@@ -321,6 +322,7 @@ async function loadBuffers() {
     if (k === 'music' && ST.bufs.music) { ST.dur = ST.bufs.music.duration; buildBeats(); }
     if (S.page === 'studio') drawStudio();
   }));
+  tuneCheck();
 }
 function peaksOf(buf, per = 0.02) {
   const ch = buf.getChannelData(0), step = Math.max(1, Math.round(buf.sampleRate * per)), out = new Float32Array(Math.ceil(ch.length / step));
@@ -409,7 +411,7 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   for (const l of ST.proj.layers) {
-    const b = ST.bufs[l.voice]; if (!b || !heard(l)) continue;
+    const b = ST.bufs[voiceOf(l)]; if (!b || !heard(l)) continue;
     const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
     const late = Math.max(0, from - l.at); if (late >= len) continue;
     const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6) * Math.pow(10, (l.cgain || 0) / 20);

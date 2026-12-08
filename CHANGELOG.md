@@ -12,6 +12,18 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Studio clips: each clip has its own volume (right-click › Clip volume, shown in its waveform), Even the clip's level (its loudest moment at −3 dB), and Copy / Paste / Duplicate with Ctrl+C, Ctrl+V (at the playhead, on the armed track or the clip's own) and Ctrl+D.
 - Studio: save the melody as a MIDI file (the ⬇ in the Notes row), with the song's tempo and time signature, bar 1 on its first downbeat, to carry on in another music app.
 - Studio: a loop, to play a part again and again (Loop button or L): Shift-drag on the ruler, or right-click a section or a clip › Loop. It shows on the ruler.
+- Studio: tune your singing. Right-click a clip › Tune the pitch: each sung note is pulled towards the melody (or, where there's none, the nearest note of the song's key). Presets Gentle, Natural, Tight and Robot, or set the strength and the speed yourself (slow keeps your slides and vibrato). Only the pitch moves, your voice stays yours; the take itself is kept as sung, and the exported mix has the tuning too.
+- A loading screen while Kashimochi starts: Mochi holds up a sign with a little message.
+
+**Fixed**
+- Changing a song's language didn't change its lyrics: they stayed as first written down (a Japanese song sung by a Korean singer kept Korean lyrics, even after Re-analyze). Changing the language now offers to write the lyrics down again in it, and Re-analyze song has a new Lyrics choice that does the same.
+- Lyrics written down from the singing no longer get lines nobody sings, which the speech model sometimes "hears" in the music: video sign-offs and subtitle credits such as 歌詞です, ご視聴ありがとうございました, 다음 영상에서 만나요 or "Thanks for watching".
+- When the window turned black because RivaTuner Statistics Server (MSI Afterburner's overlay) hooked into it and crashed it, the next start explains what happened and how to keep it out of the window.
+- Singing the speech model skipped (fast singing, a quiet first line) is listened to again: once the song has its separated voice, any stretch of singing without a line is cut out, slowed down (same pitch) and written down on its own, then added in place. For lyrics written down from the singing only, never over pasted or edited ones.
+- After a song's karaoke version was made again (Re-analyze, start over), the guide voice stayed silent until the app was restarted: the window kept the old file. The karaoke files' addresses now change when they're made again.
+- In the Studio, Mochi (sitting at the top left) covered the back button: the back button and the song's title now move right, clear of him.
+- The Studio's full-screen button (and F) did nothing: it now makes the window fill the screen; F or Esc leaves, and so does leaving the Studio.
+- When Mochi finished his messages while you were in the Studio, he went missing from his spot at the top left until the window was resized. He now finds his spot from any page.
 
 ## 1.9.0
 

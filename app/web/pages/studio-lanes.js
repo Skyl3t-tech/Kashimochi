@@ -58,7 +58,14 @@ function studioPause() {
   if ($('#st-pp')) $('#st-pp').innerHTML = icon('play', 26);
 }
 function studioStop() { studioStopSources(); ST.playing = false; if (ST.rec) studioRecStop(); }
-window.addEventListener('lyricards:page', () => { if (S.page !== 'studio') { document.body.classList.remove('studio-full'); $('#st-pv')?.remove(); if (ST.playing) studioPause(); } });
+// full screen: the app's window fills the screen (the window engine ignores a page's own full-screen request);
+// leaving the Studio leaves it too
+function studioFull(on = !ST.full) {
+  ST.full = on;
+  api('window_fullscreen', { on }).catch(() => { });
+  const b = $('#st-fs'); if (b) { b.innerHTML = icon(on ? 'shrink' : 'expand', 20); b.title = on ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)'); }
+}
+window.addEventListener('lyricards:page', () => { if (S.page !== 'studio') { if (ST.full) studioFull(false); document.body.classList.remove('studio-full'); $('#st-pv')?.remove(); if (ST.playing) studioPause(); } });
 const studioNow = () => ST.playing ? ST.start.t + (ST.ctx.currentTime - ST.start.ctx) : ST.t;
 function studioSeek(t, keepScroll) {
   ST.t = Math.max(0, Math.min(ST.dur, t));
@@ -78,7 +85,7 @@ function studioTick() {
 // changing a volume, pan, mute, solo or effect while playing: heard at once (by playing again from here)
 function studioRefresh() { saveProject(); if (ST.playing && !ST.rec) studioPlay(studioNow()); }
 let projT;
-function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('studio_save', { id: ST.id, project: ST.proj }).catch(() => { }), 500); }
+function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('studio_save', { id: ST.id, project: ST.proj }).catch(() => { }), 500); tuneCheck(); }
 
 // ---------- lanes: the clips of one lane share its name and mixer ----------
 // The project's lanes (tracks) in order: {key, name, color, vol, pan, mute, solo, echo, reverb}; a lane can be empty.
@@ -186,7 +193,7 @@ function drawStudio() {
     ${LN.map(ln => `<div class="st-lane ${ST.arm === ln.key ? 'armed' : ''}" data-lane="${esc(ln.key)}" data-row="lane:${esc(ln.key)}" style="height:${laneH(ln.key)}px;--c:${ln.lane.color}">${ln.clips.length ? '' : `<span class="st-empty-lane faint">${ST.arm === ln.key ? tr('Recording goes here: press R') : tr('Empty track: record into it (●) or import a file (⋯)')}</span>`}${ln.clips.map(i => {
       const l = ST.proj.layers[i], b = ST.bufs[l.voice], full = b ? b.duration : 0, te = l.trim_end ?? full, len = Math.max(0.2, te - (l.trim_start || 0));
       return `<div class="st-clip ${l.mute ? 'muted' : ''} ${ST.selClip === i ? 'sel' : ''}" data-i="${i}" style="left:${l.at * ST.pps}px;width:${len * ST.pps}px;--c:${l.color || 'var(--accent)'}">
-        <span class="st-cname">${esc(l.name)}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
+        <span class="st-cname">${esc(l.name)}${l.tune ? ` <span class="st-ctune" title="${tr('Tuned')}">♪ ${Math.round(l.tune.amt * 100)}%</span>` : ''}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
         <i class="fh in" title="${tr('Fade in')}" style="left:${Math.min(len, l.fade_in || 0) * ST.pps}px"></i><i class="fh out" title="${tr('Fade out')}" style="right:${Math.min(len, l.fade_out || 0) * ST.pps}px"></i></div>`;
     }).join('')}</div>`).join('')}
     <div class="st-head-line" id="st-head"></div>`;
@@ -415,6 +422,7 @@ function clipMenu(i, e) {
     { icon: 'close', label: tr('No fades'), run: () => { snapshot(); l.fade_in = 0; l.fade_out = 0; drawStudio(); studioRefresh(); } },
     { icon: 'speaker', label: tr('Clip volume…'), run: () => clipGainPop(i, e) },
     { icon: 'sparkle', label: tr('Even the clip\'s level (peak at −3 dB)'), run: () => clipNormalize(i) },
+    ...(l.stereo ? [] : [{ icon: 'music', label: l.tune ? tr('Tuning: {x}').replace('{x}', Math.round(l.tune.amt * 100) + '%') + '…' : tr('Tune the pitch…'), run: () => tunePop(i, e) }]),
     { icon: 'copy', label: tr('Copy (Ctrl+C)'), run: () => clipCopy(i) },
     { icon: 'loop', label: tr('Loop over this clip'), run: () => { const b = ST.bufs[l.voice]; setLoop(l.at, l.at + (l.trim_end ?? b.duration) - (l.trim_start || 0)); } },
     { icon: 'sliders', label: tr('Effects…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), laneObj(l.lane), v => setLane(l.lane, v)) },

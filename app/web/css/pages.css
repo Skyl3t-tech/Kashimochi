@@ -293,6 +293,7 @@ body.vfull-on { overflow: hidden; }
 .st-clip:active { cursor: grabbing; }
 .st-clip canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
 .st-cname { position: absolute; left: 8px; top: 2px; font-size: 11px; font-weight: 700; z-index: 1; pointer-events: none; }
+.st-ctune { font-weight: 600; opacity: .75; margin-left: 4px; }
 .st-clip .edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
 .st-clip .edge.l { left: 0; } .st-clip .edge.r { right: 0; }
 .st-clip .edge:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }

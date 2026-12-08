@@ -38,6 +38,7 @@ S.listeners.backup = [m => {
 }];
 // Re-analyze song: choose what to make again; "Everything" is the former Start over
 const REANALYZE = [
+  ['lyrics', 'Lyrics', 'Writes the lyrics down again from the singing, in the song\'s language (after changing it, for example). Lyrics you pasted or edited are replaced; your cards stay.'],
   ['timing', 'Lyric timing', 'Listens to the singing again and moves each line and word to where it\'s sung. Timings you set by hand and the sync are replaced.'],
   ['melody', 'Melody, tempo and key', 'Hears the melody again from the voice, with the tempo and key. Notes you edited are replaced.'],
   ['words', 'Words', 'Splits the lines into words again and picks the stand-out words.'],
@@ -224,4 +225,19 @@ function updateSheet(r) {
     box.innerHTML = `<div class="progress" id="upd-bar"><div style="width:0"></div></div><div class="faint" id="upd-step" style="font-size:13px;margin-top:8px">Starting…</div>`;
     if (!(await call('download_update'))) { go.disabled = false; go.innerHTML = `${icon('download', 18)} Download and install`; }
   };
+}
+
+// After the window turned black last time because another program hooked into it (support.window_crash): what
+// happened, and how to keep it out of かしもち's window.
+async function crashNote() {
+  const c = await api('window_crash').catch(() => null); if (!c) return;
+  sheet(`<h2>${tr('Last time, the window turned black')}</h2>
+    <p class="muted">${tr('{app} hooked into the window and made it crash. It shows its overlay in games, and does the same to apps that draw with the graphics card.').replace('{app}', `<b>${esc(c.by)}</b>`)}</p>
+    <div class="card" style="padding:12px 16px;margin-top:12px"><b>${tr('To keep it out of this window')}</b>
+      <ol style="margin:8px 0 0 18px;padding:0;line-height:1.7">
+        <li>${tr('Open RivaTuner Statistics Server (its icon is next to the clock).')}</li>
+        <li>${tr('Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).')}</li>
+        <li>${tr('With it selected, set Application detection level to None.')}</li>
+      </ol></div>
+    <div class="actions"><button class="btn primary" data-close>${tr('Got it')}</button></div>`, { wide: true, onClose: () => api('window_crash_seen') });
 }

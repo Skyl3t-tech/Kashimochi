@@ -29,7 +29,7 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Version, GitHub repo | `app/version.py` | read by the Mac build too |
 | Events, user errors | `app/infra/` | no knowledge of features |
 | Features moved out of the server | `app/features/<name>/` | `__init__.py` = manifest (`FEATURE`), `api.py` = API methods mixed into `server.Api`; so far: settings, backup, storage, support, library, decks, anki, review, study, karaoke, sing, studio, lyrics, video, translation, models, dictionaries, processing (with `processing/align.py`) |
-| Shared logic for several features | `app/core/` | `timing.py`: line, word and character timings; `cards.py`: card helpers; `fmt.py`: times for people |
+| Shared logic for several features | `app/core/` | `timing.py`: line, word and character timings; `cards.py`: card helpers; `fmt.py`: times for people; `midi.py`: the melody as MIDI; `tune.py`: pitch correction of a take (TD-PSOLA) |
 | Server: HTTP, events stream, start-up, window helpers | `app/server.py` (446 lines) | `Api` = the feature mixins + shared state |
 | Library data, settings | `app/store.py` | `Settings.DEFAULTS` is the one place for defaults |
 | Languages | `app/lang/{ko,ja,zh,en}.py`, `base.py`, `kana.py`, `pinyin.py` | one module per language |

@@ -195,3 +195,80 @@ function bindLoopDrag() {
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   };
 }
+
+// ---------- tuning a clip: its pitch pulled towards the melody (made by the app: core/tune.py) ----------
+// l.tune = {amt, speed (0-1), file (the tuned copy of the take), basis (what it was tuned for)}. The tuned copy is
+// played (and exported) only while the clip still sits where it was tuned, against the same melody and key; moving
+// it, changing the melody or the key makes a new one a moment later (the take is heard as sung meanwhile).
+const TUNE_PRESETS = [['Gentle', 0.5, 0.15], ['Natural', 0.8, 0.35], ['Tight', 1, 0.7], ['Robot', 1, 1]];
+function tuneScale() { const s = scaleOf(ST.meta.key); return s ? s.map(p => (p + (ST.proj.key || 0) + 120) % 12) : null; }
+function tuneNotes(l) {
+  const off = l.at - (l.trim_start || 0), end = off + (ST.d.takes.find(t => t.name === l.take)?.duration || 1e6);  // as the app picks them
+  return ST.notes.filter(n => n[1] > off - 1 && n[0] < end + 1).map(n => n.slice(0, 3));
+}
+const tuneBasis = l => JSON.stringify([+(l.at - (l.trim_start || 0)).toFixed(2), ST.proj.key || 0, tuneScale(), l.tune.amt, l.tune.speed, tuneNotes(l)]);
+const voiceOf = l => l.tune?.file && ST.bufs[l.tune.file] && l.tune.basis === tuneBasis(l) ? l.tune.file : l.voice;
+async function retune(l) {
+  const r = await api('studio_tune', { id: ST.id, take: l.take, offset: l.at - (l.trim_start || 0), notes: tuneNotes(l), key: ST.proj.key || 0,
+    scale: tuneScale(), amount: l.tune.amt, speed: l.tune.speed });
+  if (!ST.bufs[r.file]) ST.bufs[r.file] = await decode(`/media/takes/${r.file}`);
+  return r.file;
+}
+let tuneT = null, tuneBusy = false;
+function tuneCheck(now) {
+  clearTimeout(tuneT);
+  tuneT = setTimeout(async () => {
+    if (tuneBusy) return tuneCheck();
+    tuneBusy = true;
+    try {
+      for (const l of ST.proj?.layers || []) {
+        if (!l.tune) continue;
+        const b = tuneBasis(l); if (l.tune.basis === b && ST.bufs[l.tune.file]) continue;
+        try {
+          const f = await retune(l);
+          if (l.tune && tuneBasis(l) === b) { l.tune = { ...l.tune, file: f, basis: b }; saveProject(); if (ST.playing) studioRefresh(); }
+        } catch (e) { console.log('tune', e); }
+      }
+    } finally { tuneBusy = false; $$('.st-tune-st').forEach(x => x.textContent = ''); }
+  }, now ? 0 : 900);
+}
+function tunePop(i, e) {
+  $$('.vlook-pop').forEach(p => p.remove());
+  const l = ST.proj.layers[i]; if (!l) return;
+  const pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
+  const cur = () => l.tune || { amt: 0, speed: 0.35 };
+  const draw = () => {
+    const t = cur();
+    pop.innerHTML = `<div class="t">${tr('Tune the pitch')}</div>
+      <div class="faint" style="margin:2px 0 8px">${tr('Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song\'s key). Only the pitch moves: the voice stays yours.')}</div>
+      <div class="chips st-fx-presets">${TUNE_PRESETS.map(([n, a, s]) => `<button class="chip ${l.tune && t.amt === a && t.speed === s ? 'on' : ''}" data-pre="${n}">${tr(n)}</button>`).join('')}<button class="chip ${l.tune ? '' : 'on'}" data-off>${tr('Off')}</button></div>
+      <div class="t">${tr('Strength')} <span class="mono faint" id="tn-av">${Math.round(t.amt * 100)}%</span></div><input type="range" id="tn-a" min="0" max="100" step="5" value="${Math.round(t.amt * 100)}">
+      <div class="t">${tr('Speed')} <span class="mono faint" id="tn-sv">${Math.round(t.speed * 100)}%</span></div><input type="range" id="tn-s" min="0" max="100" step="5" value="${Math.round(t.speed * 100)}">
+      <div class="faint" style="margin-top:2px">${tr('Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).')}</div>
+      <div class="faint st-tune-st" style="margin-top:8px;min-height:1.3em"></div>`;
+    $$('input[type=range]', pop).forEach(fillRange);
+    bind();
+  };
+  const apply = async (amt, speed) => {
+    snapshot();
+    l.tune = amt > 0 ? { amt, speed } : null; if (!l.tune) delete l.tune;
+    draw(); drawStudio(); saveProject();
+    if (!l.tune) { if (ST.playing) studioRefresh(); return; }
+    const st = $('.st-tune-st', pop); if (st) st.innerHTML = busy('Tuning');
+    tuneCheck(true);
+  };
+  const bind = () => {
+    $$('[data-pre]', pop).forEach(b => b.onclick = () => { const p = TUNE_PRESETS.find(([n]) => n === b.dataset.pre); apply(p[1], p[2]); });
+    $('[data-off]', pop).onclick = () => apply(0, 0);
+    const a = $('#tn-a', pop), s = $('#tn-s', pop);
+    a.oninput = () => { fillRange(a); $('#tn-av', pop).textContent = a.value + '%'; };
+    s.oninput = () => { fillRange(s); $('#tn-sv', pop).textContent = s.value + '%'; };
+    a.onchange = s.onchange = () => apply(+a.value / 100, +s.value / 100);
+  };
+  draw();
+  document.body.appendChild(pop);
+  Object.assign(pop.style, { position: 'fixed', left: Math.min(innerWidth - 300, e.clientX) + 'px', top: (e.clientY + 8) + 'px', bottom: 'auto', transform: 'none', width: '280px', zIndex: 60 });
+  fitPop(pop);
+  pop.onclick = ev => ev.stopPropagation();
+  setTimeout(() => document.addEventListener('click', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}

@@ -566,7 +566,20 @@ function editSongInfo(song, after) {
       ...(native ? { title_native: $('#tn', sh.el).value, artist_native: $('#an', sh.el).value } : {}) });
     await call('set_tags', { id: s.id, tags });
     const lg = $('#lg', sh.el).value;
-    if (lg !== (s.lang || 'auto')) { await call('set_language', { id: s.id, lang: lg }); s.lang = lg; await loadSongs(); }
+    if (lg !== (s.lang || 'auto')) {
+      await call('set_language', { id: s.id, lang: lg }); s.lang = lg; await loadSongs();
+      // lyrics written down from the singing were written in the language the app thought it was: offer to redo them
+      if (/^(Transcription|Subtitles)/.test(s.lyrics_source || '') && lg !== 'auto' && s.status === 'ready') {
+        sh.close();
+        const name = LANG_LABEL[lg] || lg;
+        if (await confirmSheet(tr('Write the lyrics down again in {lang}?').replace('{lang}', name),
+          tr('They were written down from the singing in the language the app thought the song was in. Your cards stay; lyrics you edited are replaced.'), tr('Write them again'))) {
+          await call('retranscribe', { id: s.id });
+          toast(tr('Writing the lyrics down again…'));
+        }
+        return typeof after === 'function' ? after() : pageSong({ id: s.id });
+      }
+    }
     sh.close(); typeof after === 'function' ? after() : pageSong({ id: s.id });
   };
 }

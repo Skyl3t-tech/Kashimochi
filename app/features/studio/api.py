@@ -1,4 +1,5 @@
 """Studio: takes as layers over the music, projects, mixing and exporting, and the melody. The window's API methods (/api/<name>), mixed into server.Api."""
+import hashlib
 import json
 import secrets
 import subprocess
@@ -40,6 +41,7 @@ class StudioApi:
                     "layers": [self._layer_from_take(takes[0], "Main vocal")] if takes else []}
         have = {t["name"]: t for t in takes}
         proj["layers"] = [l for l in proj.get("layers", []) if l.get("take") in have]  # takes deleted since
+        self._tune_tidy(proj, have)
         proj.setdefault("singer", {"vol": 1.0, "pan": 0.0, "mute": True, "solo": False})
         proj.setdefault("master", {"vol": 1.0, "limiter": True})
         key = int(proj.get("key") or 0)
@@ -124,7 +126,7 @@ class StudioApi:
         fmt = fmt if fmt in self.EXPORT_FORMATS else "m4a"
         self.studio_save(id, project)
         music_p, singer_p, master = project.get("music") or {}, project.get("singer") or {"mute": True}, project.get("master") or {}
-        layers = [l for l in project.get("layers", []) if (TAKES_DIR / l.get("voice", "")).is_file()]
+        layers = [dict(l, voice=self._tuned_voice(l)) for l in project.get("layers", []) if (TAKES_DIR / l.get("voice", "")).is_file()]
         singer_f = self._studio_singer(id, s, int(project.get("key") or 0))
         solo = any(l.get("solo") for l in layers) or music_p.get("solo") or (singer_f and singer_p.get("solo"))
         heard = lambda x: not x.get("mute") and (not solo or x.get("solo"))  # noqa: E731
@@ -240,6 +242,63 @@ class StudioApi:
         out = TAKES_DIR / f"{id}-melody-{time.strftime('%Y%m%d-%H%M%S')}.mid"
         fs.atomic_write(out, data)
         return {"path": str(out), "pad": pad}
+
+    def studio_tune(self, id, take, offset, notes=None, key=0, scale=None, amount=0.7, speed=0.4):
+        """A take with its pitch corrected towards the melody (core/tune.py), kept next to it as <take>.tune-<hash>.flac
+        and made once for the same settings. offset: the song time of the take's start where the clip sits (clip
+        start - its trim); notes: the Studio's melody [[start, end, midi]] in the song's own key; key: semitones the
+        project is moved by; scale: the song's scale (pitch classes, in the moved key) for where there's no melody;
+        amount and speed 0-1. Returns {"file"} (a file name in the takes folder, played and exported in place of the take)."""
+        t = next((x for x in self.takes(id) if x["name"] == take), None)
+        if not t:
+            raise UserError("Not a take.")
+        src = TAKES_DIR / t["voice"]
+        offset, key = float(offset or 0), int(key or 0)
+        end = offset + float(t.get("duration") or 1e6)
+        notes = [[round(float(a), 3), round(float(b), 3), int(m)] for a, b, m in (n[:3] for n in notes or [] if len(n) >= 3)
+                 if float(b) > offset - 1 and float(a) < end + 1]
+        sig = json.dumps([src.name, round(offset, 2), key, sorted(int(p) % 12 for p in scale or []), round(float(amount), 2),
+                          round(float(speed), 2), notes])
+        out = TAKES_DIR / f"{take}.tune-{hashlib.sha1(sig.encode()).hexdigest()[:10]}.flac"
+        if out.exists():
+            return {"file": out.name}
+        import numpy as np
+        import pitch as P
+        from core.tune import correct
+        sr = 44100
+
+        def pcm(rate):
+            p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(src), "-ac", "1", "-ar", str(rate),
+                                "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+            return np.frombuffer(p.stdout, np.float32)
+        x = pcm(sr)
+        if not len(x):
+            raise UserError("Couldn't read this take.")
+        y, mid, _ = correct(x, sr, pcm(P.SR), offset, notes, key, scale or None, float(amount), float(speed))
+        tmp = out.with_suffix(".tmp.flac")
+        p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-",
+                            "-c:a", "flac", str(tmp)], input=np.clip(y, -1, 1).astype(np.float32).tobytes(), capture_output=True,
+                           timeout=600, creationflags=NO_WINDOW)
+        if p.returncode != 0 or not tmp.exists():
+            print("tune failed:", p.stderr[-300:])
+            raise UserError("Couldn't tune this take.")
+        fs.move(tmp, out)
+        print(f"tune {take}: {int((mid > 0).sum() * 0.02)} s of singing, amount {amount}, speed {speed}")
+        return {"file": out.name}
+
+    @staticmethod
+    def _tuned_voice(l):
+        """The file a clip plays: its tuned take when it has one, else the take."""
+        f = (l.get("tune") or {}).get("file")
+        return f if f and (TAKES_DIR / f).is_file() else l.get("voice", "")
+
+    def _tune_tidy(self, proj, have):
+        """Tuned copies of this project's takes that no clip uses any more (other settings, a moved clip) are removed."""
+        used = {(l.get("tune") or {}).get("file") for l in proj.get("layers", [])}
+        for name in have:
+            for f in TAKES_DIR.glob(f"{name}.tune-*.flac"):
+                if f.name not in used:
+                    fs.delete(f)
 
     def redetect_melody(self, id):
         """The melody heard again in the separated voice (the cache dropped, the hand-made changes too), and the key

@@ -113,7 +113,7 @@ class Api(*features.MIXINS):
 
     # ------------------------------------------------------------------ batches, playlists, tags
 
-    REANALYZE = ("timing", "words", "translation", "melody", "karaoke")
+    REANALYZE = ("lyrics", "timing", "words", "translation", "melody", "karaoke")
 
 
     # ------------------------------------------------------------------ studio: grid, sections, outro, lyric timing
@@ -280,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
         if not p.is_file():
             return self._send(404, "not found", "text/plain")
         size = p.stat().st_size
-        ctype = {".svg": "image/svg+xml"}.get(p.suffix) or mimetypes.guess_type(str(p))[0] or "application/octet-stream"  # Windows may not know .svg
+        ctype = {".svg": "image/svg+xml", ".flac": "audio/flac"}.get(p.suffix) or mimetypes.guess_type(str(p))[0] or "application/octet-stream"  # Windows may not know .svg
         if p.suffix in (".js", ".css", ".html"):
             ctype += "; charset=utf-8"
         if p.suffix == ".webm":

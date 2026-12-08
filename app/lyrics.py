@@ -334,8 +334,45 @@ def fill_gaps(lines, total=None):
     return lines
 
 
+# Things the speech model "hears" in music where nobody sings them: video sign-offs and subtitle credits it learnt from
+# YouTube captions ("歌詞です", "ご視聴ありがとうございました", "다음 영상에서 만나요", "Thanks for watching"...). A
+# stretch of words between two of the model's pauses that is only one of these (a few characters either side) is dropped.
+NOT_SUNG = [re.compile(p) for p in (
+    r"^歌詞(です)?$", r"^(ご視聴|ご覧(いただき)?)(ありがとう|有難う)(ございました|ございます)?$", r"^チャンネル登録", r"^(字幕|作詞|作曲|編曲)[:：]",
+    r"^다음영상에서만나요$", r"^(시청|구독)해?주셔서감사합니다$", r"^구독과좋아요", r"^자막[:：]?", r"^(한국어)?자막(제공|by)",
+    r"^(谢谢|謝謝|感谢|感謝)(观看|觀看|收看)$", r"^字幕(由|提供|製作|制作|[:：])", r"请不吝点赞|請不吝點贊", r"明镜与点点|明鏡與點點",
+    r"^(thanks|thank you)( so much)? for watching$", r"^(please )?(like and )?subscribe", r"^subtitles by", r"amara\.org",
+    r"^subtítulos (realizados )?por", r"^gracias por ver$", r"^sous-titr", r"^merci d'avoir regardé$",
+)]
+
+
+def _bare(text):
+    return re.sub(r"[\s,.!?、。！？「」『』~…・\-]+", "", text.lower()) if not re.search(r"[a-z]", text.lower()) else \
+        re.sub(r"\s+", " ", re.sub(r"[,.!?…\-]+", "", text.lower())).strip()
+
+
+def drop_not_sung(words):
+    """The words without the stretches that are only a sign-off or a credit (see NOT_SUNG)."""
+    out, seg = [], []
+
+    def flush():
+        text = _bare("".join(w["w"] for w in seg))
+        if seg and not (text and len(text) <= 40 and any(p.search(text) for p in NOT_SUNG)):
+            out.extend(seg)
+        seg.clear()
+    for w in words:
+        if w.get("seg_start"):
+            flush()
+        seg.append(w)
+    flush()
+    if out and words and out[0] is not words[0]:
+        out[0] = {**out[0], "seg_start": True}
+    return out
+
+
 def lines_from_transcript(words, max_chars=28, gap=0.8):
     """Whisper words -> lyric lines, broken at pauses, punctuation, or when a line gets long."""
+    words = drop_not_sung(words)
     lines, cur = [], []
 
     def flush():
