@@ -40,3 +40,12 @@ the callback's slowest time and lost blocks; "Measure the delay" in the micropho
   nudged by at most 0.5% to follow the two clocks' drift. The microphone can be exclusive at its own rate.
 - Simulated with 48/44.1 kHz and ±0.3% drift: a continuous sound, one empty block at start. To measure on V's PC
   (Razer Seiren Mini, Scarlett through Windows). Off switch: microphone menu › Microphone and speakers apart.
+
+## Measured on V's PC (2026-12-08), Razer Seiren Mini as the microphone (alone, two streams)
+Hearing yourself (round trip) by output, and the take offset measured with the window's beeps:
+- Focusrite USB ASIO: 45 ms (12 ms of it between the two streams), takes 221 ms
+- ASUS VG289 (NVIDIA HDMI/DP): 75 ms, takes 123 ms · Pebble V3: 81 ms, takes 127 ms
+- Odyssey G85SD (NVIDIA): 125 ms, takes 175 ms · Focusrite through Windows: 173 ms, takes 214 ms
+- One stream vs two vs microphone alone made no reliable difference (run-to-run spread 20-50 ms): the output decides.
+- Scarlett input + output on ASIO: 27 ms, takes 200 ms, no lost blocks.
+The window's sound (music, Studio, beeps) follows the chosen output (an ASIO choice: the same box's Windows output).
