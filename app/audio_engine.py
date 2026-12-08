@@ -179,8 +179,26 @@ class Engine:
         self.hdr, self.st, self.raw, self.wet = self._views()
         self.hdr[:] = 0
         self.st[:] = 0
-        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive, split=split, out_name=out_name,
-                         shm=self.shm.name, ring=RING)
+        cmd = dict(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive,
+                   split=split, out_name=out_name, shm=self.shm.name, ring=RING)
+        info = self._ask(**cmd)
+        # a stream can open and then never call back (seen on V's PC after reopening a microphone taken alone a moment
+        # before, the driver still letting go): no sound at all. Wait for the first blocks; if none, open it again
+        # after a pause, then shared as a last resort.
+        for attempt in range(3):
+            t = time.monotonic()
+            while time.monotonic() - t < 0.6 and int(self.hdr[3]) == 0:
+                time.sleep(0.02)
+            if int(self.hdr[3]):
+                break
+            print(f"audio: no sound from the microphone after opening it (attempt {attempt + 1}), opening it again"
+                  + (" shared" if attempt == 1 and exclusive else ""))
+            self._ask(cmd="stop")
+            time.sleep(0.4)
+            self.hdr[:] = 0
+            if attempt == 1:
+                cmd["exclusive"] = False
+            info = self._ask(**cmd)
         self.info, self.sr, self.t0 = info, info["rate"], time.monotonic()
         self.cfg_monitor = bool(monitor)
         ms = (info["in"] + info["out"]) * 1000
@@ -274,6 +292,11 @@ class Engine:
         if not self.running:
             raise RuntimeError("the microphone isn't on")
         got = []
+        n0 = int(self.hdr[3])
+        time.sleep(0.15)
+        if int(self.hdr[3]) == n0:
+            print("audio: round trip not measured: no sound is coming from the microphone")
+            raise RuntimeError("No sound is coming from the microphone. Turn it off and on again.")
         self._ask(cmd="set", monitor=False)  # hearing yourself through the speakers would feed back into the clicks
         try:
             got = self._clicks(clicks)

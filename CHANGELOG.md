@@ -45,6 +45,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Hear yourself through: pick the headphones or speakers you hear yourself on (in the microphone settings).
 - The microphone stays the same one when ASIO is turned on or off (it's kept by name).
 - Fixed: a rare crash while the window opens (the crash log itself read the other threads as they ran).
+- Fixed: sometimes the microphone opened but sent no sound (Measure the delay then waited 9 s and heard nothing). It's opened again by itself, and Measure says so at once.
 - Fixed: changing a microphone setting (like the output to hear yourself through) restarted the microphone with the previous choice, and two quick changes could lose the first.
 - Measure the delay is also in Settings › Karaoke and microphone (it turns the microphone on for it).
 
