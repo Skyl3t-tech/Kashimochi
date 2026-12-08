@@ -1733,5 +1733,7 @@
  "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "透過 Windows 聽自己時延遲更小。如果聽到劈啪聲，請關掉它。",
  "Hear yourself through": "從這裡聽自己",
  "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "音效卡上或插在電腦上的耳機：比螢幕或電視(HDMI)延遲小得多。",
- "Windows' default output": "Windows 預設輸出"
+ "Windows' default output": "Windows 預設輸出",
+ "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "喇叭發出一聲喀噠，麥克風去聽它：能知道你聽到自己的聲音晚了多少，以及錄音要移動多少才能對上音樂。請把喇叭音量調大一點。",
+ "Measure": "測量"
 }

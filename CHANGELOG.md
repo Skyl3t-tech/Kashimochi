@@ -42,6 +42,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Anki sync works with Anki closed: かしもち writes to your Anki collection directly (a copy is kept first), and uses AnkiConnect when Anki is open. With several Anki profiles, pick one in Settings › Anki.
 - Less delay hearing yourself through a USB microphone (or any microphone through Windows): the microphone and the speakers now run separately, each at its own speed. If you hear crackles, turn off Microphone and speakers apart in the microphone menu. New in the microphone menu: Hear yourself through (headphones instead of a screen's HDMI sound, which adds a lot of delay). Microphone for かしもち alone now works with more USB microphones.
 - Anki checks are quicker when Anki is closed.
+- Measure the delay is also in Settings › Karaoke and microphone (it turns the microphone on for it).
 
 ## 1.9.0
 

@@ -300,6 +300,23 @@ function micLoop() {
   if (S.take) { const t = (performance.now() - S.take.t0) / 1000; const x = document.getElementById('s-rect'); if (x) x.textContent = fmtTime(t); }
 }
 requestAnimationFrame(micLoop);
+// Measure the delay (written to the log too): first how late you hear yourself (clicks from the microphone's own
+// process), then how much takes must move to sit on the grid: clicks played by the window, as it plays the music.
+// From the microphone menu and from Settings › Karaoke and microphone (which turns the microphone on for it).
+async function measureDelay(btn, out) {
+  btn.disabled = true; out.textContent = tr('Measuring…');
+  try {
+    if (!S.mic) await micOn();
+    const r = await api('mic_latency', { measure: true });
+    const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
+    if (r.ms) {
+      const t = await windowClicks();
+      lines.push(t.ms != null ? tr('Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).').replace('{n}', t.ms).replace('{k}', t.heard) : tr("The window's clicks weren't heard: takes keep the delay the sound card reports."));
+    }
+    out.textContent = lines.join(' · ');
+  } catch (e) { out.textContent = e.message; }
+  btn.disabled = false;
+}
 async function micPop(refresh) {
   const old = $('.mic-pop');
   if (old && !refresh) { old.remove(); return; }
@@ -331,20 +348,7 @@ async function micPop(refresh) {
   // Measure the delay (written to the log too): first how late you hear yourself (clicks from the microphone's own
   // process), then how much takes must move to sit on the grid: clicks played by the window, as it plays the music
   const meas = $('#mp-meas', pop);
-  if (meas) meas.onclick = async () => {
-    const out = $('#mp-mres', pop);
-    meas.disabled = true; out.textContent = tr('Measuring…');
-    try {
-      const r = await api('mic_latency', { measure: true });
-      const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
-      if (r.ms) {
-        const t = await windowClicks();
-        lines.push(t.ms != null ? tr('Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).').replace('{n}', t.ms).replace('{k}', t.heard) : tr("The window's clicks weren't heard: takes keep the delay the sound card reports."));
-      }
-      out.textContent = lines.join(' · ');
-    } catch (e) { out.textContent = e.message; }
-    meas.disabled = false;
-  };
+  if (meas) meas.onclick = () => measureDelay(meas, $('#mp-mres', pop));
   $('#mp-echo', pop).oninput = e => { $('#mp-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
   $('#mp-vol', pop).oninput = e => { $('#mp-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
   $('#mp-clean', pop).onchange = e => { saveMic({ mic_clean: e.target.checked }); if (S.mic && !S.take) micOn(); };

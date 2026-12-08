@@ -145,6 +145,7 @@ async function drawMicSettings() {
         : `<button class="btn tonal" id="ms-allow">${icon('mic', 18)} Show my microphones</button>`}</div></div>
     <div class="setting"><div><div class="t">Test it</div><div class="d">Sing or speak: the bar moves with your voice</div>${S.mic ? `<div class="d">${tr('Delay when hearing yourself: about {n} ms').replace('{n}', micDelay())}${!native && ms.clean ? ' · ' + tr('Remove the music adds some') : ''}</div>` : ''}</div>
       <div class="c"><span class="mic-ctl ${S.mic ? 'on' : ''}" style="gap:10px"><button class="btn small tonal" id="ms-test">${S.mic ? tr('Stop') : tr('Test')}</button><span class="mic-meter" style="width:180px"><i id="s-level"></i></span></span></div></div>
+    ${native ? `<div class="setting"><div><div class="t">${tr('Measure the delay')}</div><div class="d">${tr('A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.')}</div><div class="d" id="ms-mres"></div></div><div class="c"><button class="btn small" id="ms-meas">${tr('Measure')}</button></div></div>` : ''}
     <div class="setting"><div><div class="t">Microphone input</div><div class="d">${native ? (dev ? tr('{x} has {n} inputs: pick the one your microphone is plugged into.').replace('{x}', dev.name).replace('{n}', dev.channels) : '') : 'With an audio interface (two inputs), pick the one your microphone is plugged into.'}</div></div>
       <div class="c">${native ? `<div class="seg" id="ms-chn">${chanChoices(dev?.channels).map(([c, l]) => `<button data-c='${JSON.stringify(c)}' class="${JSON.stringify(c) === chans ? 'on' : ''}">${l}</button>`).join('')}</div>`
         : `<div class="seg" id="ms-ch">${[['both', 'Both'], ['1', 'Input 1'], ['2', 'Input 2']].map(([k, l]) => `<button data-c="${k}" class="${ms.channel === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}</div></div>
@@ -167,6 +168,7 @@ async function drawMicSettings() {
   if ($('#ms-dev')) $('#ms-dev').onchange = e => { native ? saveMic({ mic_dev_app: e.target.value === '' ? null : +e.target.value, mic_chans: [0] }) : saveMic({ mic_device: e.target.value }); native ? (S.mic ? restart() : drawMicSettings()) : restart(); };
   $$('#ms-next button').forEach(b => b.onclick = () => { saveMic({ next_offset: +b.dataset.n }); $$('#ms-next button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#ms-test').onclick = async () => { if (S.mic) micOff(); else await micOn(); drawMicSettings(); };
+  if ($('#ms-meas')) $('#ms-meas').onclick = () => measureDelay($('#ms-meas'), $('#ms-mres'));
   $$('#ms-ch button').forEach(b => b.onclick = () => { saveMic({ mic_channel: b.dataset.c }); $$('#ms-ch button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
   $$('#ms-chn button').forEach(b => b.onclick = () => { saveMic({ mic_chans: JSON.parse(b.dataset.c) }); $$('#ms-chn button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
   if ($('#ms-clean')) $('#ms-clean').onchange = e => { saveMic({ mic_clean: e.target.checked }); restart(); };
