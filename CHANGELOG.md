@@ -32,6 +32,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - In the Studio, Mochi (sitting at the top left) covered the back button: the back button and the song's title now move right, clear of him.
 - The Studio's full-screen button (and F) did nothing: it now makes the window fill the screen; F or Esc leaves, and so does leaving the Studio.
 - When Mochi finished his messages while you were in the Studio, he went missing from his spot at the top left until the window was resized. He now finds his spot from any page.
+- Studio: the loop goes round without a gap. The music used to restart a moment late each time round; the next time round is now set to start exactly where the last one ends.
 
 ## 1.9.0
 

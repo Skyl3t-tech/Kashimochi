@@ -402,10 +402,13 @@ function clickAt(when, accent) {
 }
 // plays from song time `from` (below 0: the count-in before the song); clicks over the countIn bar when asked
 const STUDIO_LEAD = 0.05;  // playback is scheduled this far ahead (takes recorded from a stop count it in their delay)
-function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks from `from` (a count-in)
+// at: an audio clock time to start at instead of now, the sounds playing until then stopping exactly there (the loop
+// going round without a gap)
+function studioPlay(from = ST.t, countIn = 0, at = null) {  // countIn: seconds of clicks from `from` (a count-in)
   const ctx = studioCtx(); ctx.resume();
-  studioStopSources();
-  const heard = heardTracks(), t0 = ctx.currentTime + STUDIO_LEAD;
+  if (at == null) studioStopSources();
+  else { (ST.oldSrcs || []).forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.oldSrcs = ST.srcs || []; ST.oldSrcs.forEach(x => { try { x.src.stop(at); } catch (e) { } }); }
+  const heard = heardTracks(), t0 = at ?? ctx.currentTime + STUDIO_LEAD;
   ST.srcs = [];
   const m = ST.proj.music;
   if (heard(m) && ST.bufs.music && from < ST.bufs.music.duration) {
@@ -463,7 +466,8 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
       ST.srcs.push({ src: clickAt(t0 + (t - from), isDownbeat(i)) });
     }
   }
-  ST.playing = true; ST.start = { ctx: t0, t: from };
+  if (at != null) { ST.next = { ctx: t0, t: from }; return; }  // the clock moves over to it when it starts (studioNow)
+  ST.playing = true; ST.start = { ctx: t0, t: from }; ST.next = null;
   $('#st-pp').innerHTML = icon('pause', 26);
   studioTick();
 }
@@ -473,4 +477,4 @@ function fxTaps(ctx, from, to, l) {  // echo and reverb: delayed copies, as in t
   if (l.reverb > 0.01) REVERB_TAPS.forEach(([t, k]) => taps.push([t, k * l.reverb]));
   for (const [t, k] of taps) { const dl = ctx.createDelay(1.5); dl.delayTime.value = t; const tg = ctx.createGain(); tg.gain.value = k; from.connect(dl); dl.connect(tg); tg.connect(to); }
 }
-function studioStopSources() { (ST.srcs || []).forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.srcs = []; }
+function studioStopSources() { [...(ST.srcs || []), ...(ST.oldSrcs || [])].forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.srcs = []; ST.oldSrcs = []; ST.next = null; }
