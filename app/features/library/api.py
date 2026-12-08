@@ -338,13 +338,16 @@ class LibraryApi:
         out["karaoke"] = {"ready": bool(kara), "busy": self.kara.get(id)}
         if kara:
             # once made, the song plays from its two parts: the voice's volume makes it the original or the karaoke
-            out["stems"] = {"music": f"/media/karaoke/{id}.m4a", "voice": f"/media/karaoke/{id}.voice.m4a"}
+            # each file's time in its address: a karaoke version made again (Re-analyze, start over) is a new address,
+            # so the window loads it instead of keeping the old one (the guide voice stayed silent until a restart)
+            v = lambda f: int((KARAOKE_DIR / f).stat().st_mtime) if (KARAOKE_DIR / f).exists() else 0  # noqa: E731
+            out["stems"] = {"music": f"/media/karaoke/{id}.m4a?v={v(f'{id}.m4a')}", "voice": f"/media/karaoke/{id}.voice.m4a?v={v(f'{id}.voice.m4a')}"}
             # Karaoke can be in another key (made once per key); Video and Audio stay in the song's own key
             key = int(s.get("kara_key") or 0)
             if key and self._key_ready(id, key):
                 tag = self._key_tag(key)
                 vf = KARAOKE_DIR / f"{id}{tag}.voice.m4a"
-                out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a",
+                out["stems_key"] = {"music": f"/media/karaoke/{id}{tag}.m4a?v={v(f'{id}{tag}.m4a')}",
                                     "voice": f"/media/karaoke/{id}{tag}.voice.m4a?v={int(vf.stat().st_mtime)}"}
         out["karaoke"]["key"] = int(s.get("kara_key") or 0) if kara else 0
         out["karaoke_view"] = bool(kara) and s.get("view") == "karaoke"
