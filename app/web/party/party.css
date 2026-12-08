@@ -52,3 +52,4 @@ body { overflow: auto; background: var(--bg); padding: env(safe-area-inset-top) 
 .pt-item.cancel { justify-content: center; color: var(--text-2); margin-top: 4px; }
 .pt-key .spacer { flex: 1; }
 .pt-key b { min-width: 36px; text-align: center; }
+.pt-skip { width: 100%; justify-content: center; margin: -4px 0 12px; }

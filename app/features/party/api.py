@@ -52,10 +52,12 @@ class PartyApi:
         return {"on": True, "code": p["code"], "urls": urls, "join": [f"{u}?code={p['code']}" for u in urls],
                 "guests": sorted((g["name"] for g in p["guests"].values()), key=str.lower)}
 
-    def party_now(self, id=None):
-        """The song being sung now (the window tells it as a song starts), shown on the guests' phones."""
+    def party_now(self, id=None, skip=None):
+        """The song being sung now (the window tells it as a song starts), shown on the guests' phones, and whether its
+        skip button shows ('intro': Skip the intro, 'break': Skip to the next line; None: nothing to skip)."""
         if self._party:
             self._party["now"] = id
+            self._party["skip"] = skip if skip in ("intro", "break") else None
         return True
 
     def _party_on(self):
@@ -86,7 +88,7 @@ class PartyApi:
         return g["name"]
 
     GUEST_CALLS = ("state", "library", "add", "remove", "move", "search", "add_link", "rename",
-                   "next", "sing", "key", "playlists", "playlist_add", "playlist_new")  # (the app's queue menu too)
+                   "next", "sing", "key", "playlists", "playlist_add", "playlist_new", "skip")  # (the app's queue menu too)
 
     def party_call(self, key, call, args):
         """A guest's call: one of GUEST_CALLS, with the name tag the computer knows for its key (never one it sends)."""
@@ -139,7 +141,7 @@ class PartyApi:
                 rows.append({**self._song_row(s), "by": by.get(sid, "")})
         now = p and p.get("now") and self.store.song(p["now"])
         st = self.settings
-        return {"name": name, "queue": rows, "now": self._song_row(now) if now else None,
+        return {"name": name, "queue": rows, "now": self._song_row(now) if now else None, "skip": p and p.get("skip"),
                 "look": {"palette": st.get("palette"), "theme": st.get("theme"), "accent": st.get("accent_custom") or ""}}
 
     def _guest_library(self, name, key=None):
@@ -255,3 +257,9 @@ class PartyApi:
     def _guest_playlist_new(self, name, id=None, plname=None, key=None):
         self.playlist_save(str(plname or "")[:60], [id] if id else [])
         return True
+
+    def _guest_skip(self, name, key=None):
+        """The Sing page's skip button, pressed from a phone: past the intro, or a long break, to the next line."""
+        if self._party and self._party.get("skip"):
+            self.events.emit("party_skip")
+        return self._guest_state(name)

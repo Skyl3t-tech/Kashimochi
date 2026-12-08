@@ -78,9 +78,11 @@ function draw() {
     if (n && n !== s.name) { P.state = await call('rename', { tag: n }).catch(e => (toast(e.message, true), P.state)); draw(); }
   };
   bindRows();
+  $('#p-skip')?.addEventListener('click', async () => { try { P.state = await call('skip'); P.state.skip = null; draw(); } catch (e) { toast(e.message, true); } });
 }
 function drawQueue(s) {
-  const now = s.now ? `<div class="pt-now">${cover(s.now.cover)}<div class="pt-t"><div class="k">${tr('Now singing')}</div><b>${esc(s.now.title)}</b><span class="a">${esc(s.now.artist)}</span></div></div>` : '';
+  const skip = s.skip ? `<button class="btn primary pt-skip" id="p-skip">⏭ ${tr(s.skip === 'intro' ? 'Skip the intro' : 'Skip to the next line')}</button>` : '';
+  const now = s.now ? `<div class="pt-now">${cover(s.now.cover)}<div class="pt-t"><div class="k">${tr('Now singing')}</div><b>${esc(s.now.title)}</b><span class="a">${esc(s.now.artist)}</span></div></div>${skip}` : '';
   if (!s.queue.length) return now + `<div class="pt-card"><div class="pt-empty">${tr('Nothing in the queue yet. Add a song!')}<br><br><button class="btn primary" data-tab="add">${tr('Add songs')}</button></div></div>`;
   return now + `<div class="pt-card">${s.queue.map((x, i) => `<div class="pt-row" data-id="${esc(x.id)}">${cover(x.cover)}
     <div class="pt-t"><b>${i + 1}. ${esc(x.title)}</b><span class="a">${esc(x.artist)}</span>${x.by ? `<span class="pt-by">${esc(tr('added by {x}', { x: x.by }))}</span>` : ''}${status(x)}</div>
@@ -226,6 +228,6 @@ async function refresh() {
 async function start() {
   try { P.state = await call('state'); look(P.state); } catch (e) { localStorage.removeItem('km_party'); P.key = ''; return drawJoin(); }
   draw();
-  clearInterval(P.timer); P.timer = setInterval(refresh, 3000);
+  clearInterval(P.timer); P.timer = setInterval(refresh, 2000);
 }
 loadWords().then(() => P.key ? start() : drawJoin());

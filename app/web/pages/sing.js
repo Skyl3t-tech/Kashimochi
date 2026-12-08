@@ -324,6 +324,8 @@ function singLoop() {
   // skip the intro or a long break: lands 3 seconds before the line, on the countdown
   const sk = $('#s-skip'), canSkip = gap && gap.to - gap.from >= SING_SKIP && left > 5;
   sk.hidden = !canSkip;
+  const skip = canSkip ? (gap.intro ? 'intro' : 'break') : null;  // for KM remote's phones (features/party)
+  if (sg.pSkip !== skip) { sg.pSkip = skip; api('party_now', { id: S.song.song.id, skip }).catch(() => { }); }
   if (canSkip) {
     const label = gap.intro ? tr('Skip the intro') : tr('Skip to the next line');
     if (sk.dataset.l !== label) { sk.dataset.l = label; sk.innerHTML = `${icon('next', 18)} ${esc(label)}`; }

@@ -26,6 +26,8 @@ async function partySheet() {
 addEventListener('DOMContentLoaded', () => {
   // a guest joined, or the party started or ended: the sheet, if it's open
   S.listeners.party = [() => { if ($('.party-sheet')) partySheet(); }];
+  // a guest pressed the skip button (the intro, or a long break): here too
+  S.listeners.party_skip = [() => { const b = $('#s-skip'); if (S.page === 'sing' && b && !b.hidden) b.click(); }];
   // a guest chose Sing now: it starts here
   S.listeners.party_sing = [m => { S.autoplay = m.id; go('sing', { id: m.id }); }];
   // the queue changed on a guest's phone: here too
