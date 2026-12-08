@@ -180,6 +180,8 @@ class Worker:
                     if d["name"] == name and d["max_output_channels"] > 0 and (a == oapi if oapi else d["hostapi"] == din["hostapi"]):
                         dev_out = i
                         break
+                else:
+                    print(f"audio worker: output {c['out_name']!r} not found, Windows' default instead", file=sys.stderr)
         nin = din["max_input_channels"]
         chans = [ch for ch in (c.get("chans") or [0]) if 0 <= ch < nin] or [0]
         sr = int(din["default_samplerate"] or 48000)

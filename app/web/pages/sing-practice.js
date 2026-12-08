@@ -181,9 +181,18 @@ function micSettings() {
   const st = S.boot.settings;
   return { monitor: !!st.mic_monitor, echo: st.mic_echo ?? 0.3, clean: st.mic_clean ?? true, device: st.mic_device || '', vol: st.mic_vol ?? 1, channel: st.mic_channel || 'both' };
 }
+// microphone settings: kept at once in the window, saved a moment later in one go (sliders send many). micOn saves
+// what's waiting first, since the microphone opens with the saved settings (the output to hear yourself through, …)
 function saveMic(v) {
   Object.assign(S.boot.settings, v);
-  clearTimeout(S.micT); S.micT = setTimeout(() => api('settings_update', { values: v }).then(x => S.boot.settings = x).catch(() => { }), 400);
+  S.micPending = { ...(S.micPending || {}), ...v };
+  clearTimeout(S.micT); S.micT = setTimeout(micFlush, 400);
+}
+async function micFlush() {
+  clearTimeout(S.micT);
+  const v = S.micPending; S.micPending = null;
+  if (!v) return;
+  try { const x = await api('settings_update', { values: v }); S.boot.settings = { ...x, ...(S.micPending || {}) }; } catch (e) { }
 }
 function impulse(ctx, secs = 2.2, decay = 2.6) {
   const n = Math.round(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -196,6 +205,7 @@ async function micAppLoad() { try { S.micApp = await api('mic_devices'); } catch
 setTimeout(micAppLoad, 1200);
 S.listeners.mic = [m => { if (S.mic?.native) { S.mic.level = m.level; S.mic.pitch = m.pitch; } }];
 async function micOn() {
+  await micFlush();
   if (!S.micApp) await micAppLoad();
   if (micNative()) {
     micOff(true);
