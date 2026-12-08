@@ -53,7 +53,7 @@ function loadSong(d, scrollFn) {
 // Karaoke: how much of the singer's voice to keep (0 = none), to help while learning a song
 function guideCtl(d) {
   const g = Math.round((S.boot.settings.guide_vocal ?? 0) * 100);
-  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="${guideStep()}" value="${IOS && g ? 100 : g}"><span class="mono faint guide-v">${guideText(g)}</span></span>`;
+  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(g > 0) : `<input type="range" class="guide-range" min="0" max="100" step="5" value="${g}"><span class="mono faint guide-v">${g}%</span>`}</span>`;
 }
 // Karaoke key: −6 to +6 semitones, each made once and kept
 const keyText = k => k > 0 ? `+${k}` : `${k}`;
@@ -97,8 +97,13 @@ let guideT;
 function bindGuide() {
   $$('.guide-range').forEach(r => r.oninput = () => {
     S.boot.settings.guide_vocal = +r.value / 100; applyMix();
-    $$('.guide-range').forEach(x => { x.value = r.value; fillRange(x); }); $$('.guide-v').forEach(x => x.textContent = guideText(r.value));
+    $$('.guide-range').forEach(x => { x.value = r.value; fillRange(x); }); $$('.guide-v').forEach(x => x.textContent = r.value + '%');
     clearTimeout(guideT); guideT = setTimeout(() => api('settings_update', { values: { guide_vocal: S.boot.settings.guide_vocal } }), 400);
+  });
+  $$('.guide-sw').forEach(c => c.onchange = () => {  // an iPhone: on or off
+    S.boot.settings.guide_vocal = c.checked ? 1 : 0; applyMix();
+    $$('.guide-sw').forEach(x => { x.checked = c.checked; });
+    api('settings_update', { values: { guide_vocal: S.boot.settings.guide_vocal } }).catch(() => { });
   });
 }
 function applyMix() {

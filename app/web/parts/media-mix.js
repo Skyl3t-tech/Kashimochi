@@ -42,9 +42,8 @@ if (IOS) {
   const main = document.getElementById('main'), html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   if (main) Object.defineProperty(main, 'innerHTML', { get() { return html.get.call(this); }, set(v) { iosUnmount(); html.set.call(this, v); } });
 }
-// the guide vocal control: a slider, or on an iPhone on/off (a slider in two steps)
-const guideStep = () => IOS ? 100 : 5;
-const guideText = v => IOS ? tr(+v ? 'On' : 'Off') : v + '%';
+// the guide vocal control on an iPhone: a switch, on or off (Karaoke there has those two modes)
+const guideSwitch = (on, id = '') => `<label class="switch guide-sw-wrap"><input type="checkbox" class="guide-sw" ${id ? `id="${id}"` : ''} ${on ? 'checked' : ''}><span></span></label>`;
 function mediaVolume(el, v) { if (el) el.volume = v; }  // (an iPhone ignores it)
 
 // notes from a phone's browser, sent to the computer's log every few seconds (support.client_log)
