@@ -1588,5 +1588,10 @@
  "Loop over this clip": "このクリップをループ",
  "Loop this section": "このセクションをループ",
  "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip": "一部分を繰り返し再生 (L)。ルーラー上でShift+ドラッグで範囲を選ぶか、セクションやクリップを右クリック",
- "The loop: L turns it on or off": "ループ：L でオン／オフ"
+ "The loop: L turns it on or off": "ループ：L でオン／オフ",
+ "Writes the lyrics down again from the singing, in the song's language (after changing it, for example). Lyrics you pasted or edited are replaced; your cards stay.": "歌声から歌詞をもう一度、曲の言語で書き起こします（言語を変えた後など）。貼り付けた歌詞や編集した歌詞は置き換わります。カードはそのままです。",
+ "Write the lyrics down again in {lang}?": "歌詞を{lang}でもう一度書き起こしますか？",
+ "They were written down from the singing in the language the app thought the song was in. Your cards stay; lyrics you edited are replaced.": "歌詞は、アプリが曲の言語だと思った言語で歌声から書き起こされています。カードはそのまま、編集した歌詞は置き換わります。",
+ "Write them again": "書き起こす",
+ "Writing the lyrics down again…": "歌詞を書き起こし中…"
 }

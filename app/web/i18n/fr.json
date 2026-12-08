@@ -1588,5 +1588,10 @@
  "Loop over this clip": "Boucler sur ce clip",
  "Loop this section": "Boucler cette section",
  "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip": "Rejouer un passage en boucle (L). Maj+glisser sur la règle pour le choisir, ou clic droit sur une section ou un clip",
- "The loop: L turns it on or off": "La boucle : L l'active ou la désactive"
+ "The loop: L turns it on or off": "La boucle : L l'active ou la désactive",
+ "Writes the lyrics down again from the singing, in the song's language (after changing it, for example). Lyrics you pasted or edited are replaced; your cards stay.": "Réécrit les paroles à partir du chant, dans la langue de la chanson (après l'avoir changée, par exemple). Les paroles collées ou modifiées sont remplacées ; vos cartes restent.",
+ "Write the lyrics down again in {lang}?": "Réécrire les paroles en {lang} ?",
+ "They were written down from the singing in the language the app thought the song was in. Your cards stay; lyrics you edited are replaced.": "Elles ont été écrites à partir du chant dans la langue que l'application pensait être celle de la chanson. Vos cartes restent ; les paroles modifiées sont remplacées.",
+ "Write them again": "Les réécrire",
+ "Writing the lyrics down again…": "Réécriture des paroles…"
 }

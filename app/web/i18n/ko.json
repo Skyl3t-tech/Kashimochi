@@ -1588,5 +1588,10 @@
  "Loop over this clip": "이 클립 반복",
  "Loop this section": "이 구간 반복",
  "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip": "한 부분을 계속 반복 (L). 눈금자에서 Shift+드래그로 정하거나, 구간이나 클립을 우클릭",
- "The loop: L turns it on or off": "반복: L로 켜고 꺼요"
+ "The loop: L turns it on or off": "반복: L로 켜고 꺼요",
+ "Writes the lyrics down again from the singing, in the song's language (after changing it, for example). Lyrics you pasted or edited are replaced; your cards stay.": "노래에서 가사를 노래의 언어로 다시 받아 적어요 (언어를 바꾼 뒤 등). 붙여 넣거나 고친 가사는 바뀌고, 카드는 그대로예요.",
+ "Write the lyrics down again in {lang}?": "가사를 {lang}(으)로 다시 받아 적을까요?",
+ "They were written down from the singing in the language the app thought the song was in. Your cards stay; lyrics you edited are replaced.": "가사는 앱이 노래의 언어라고 생각한 언어로 노래에서 받아 적은 거예요. 카드는 그대로, 고친 가사는 바뀌어요.",
+ "Write them again": "다시 받아 적기",
+ "Writing the lyrics down again…": "가사를 다시 받아 적는 중…"
 }

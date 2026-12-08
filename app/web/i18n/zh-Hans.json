@@ -1588,5 +1588,10 @@
  "Loop over this clip": "循环此片段",
  "Loop this section": "循环此段落",
  "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip": "反复播放一段 (L)。在标尺上按住 Shift 拖动来设定，或右键点击段落或片段",
- "The loop: L turns it on or off": "循环：按 L 开关"
+ "The loop: L turns it on or off": "循环：按 L 开关",
+ "Writes the lyrics down again from the singing, in the song's language (after changing it, for example). Lyrics you pasted or edited are replaced; your cards stay.": "按歌曲的语言从歌声中重新写下歌词（例如改了语言之后）。粘贴或编辑过的歌词会被替换；卡片保留。",
+ "Write the lyrics down again in {lang}?": "用{lang}重新写下歌词？",
+ "They were written down from the singing in the language the app thought the song was in. Your cards stay; lyrics you edited are replaced.": "这些歌词是按应用当时认为的语言从歌声中写下的。卡片保留；编辑过的歌词会被替换。",
+ "Write them again": "重新写下",
+ "Writing the lyrics down again…": "正在重新写下歌词…"
 }

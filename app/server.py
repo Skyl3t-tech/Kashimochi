@@ -113,7 +113,7 @@ class Api(*features.MIXINS):
 
     # ------------------------------------------------------------------ batches, playlists, tags
 
-    REANALYZE = ("timing", "words", "translation", "melody", "karaoke")
+    REANALYZE = ("lyrics", "timing", "words", "translation", "melody", "karaoke")
 
 
     # ------------------------------------------------------------------ studio: grid, sections, outro, lyric timing

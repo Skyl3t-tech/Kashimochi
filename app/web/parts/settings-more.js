@@ -38,6 +38,7 @@ S.listeners.backup = [m => {
 }];
 // Re-analyze song: choose what to make again; "Everything" is the former Start over
 const REANALYZE = [
+  ['lyrics', 'Lyrics', 'Writes the lyrics down again from the singing, in the song\'s language (after changing it, for example). Lyrics you pasted or edited are replaced; your cards stay.'],
   ['timing', 'Lyric timing', 'Listens to the singing again and moves each line and word to where it\'s sung. Timings you set by hand and the sync are replaced.'],
   ['melody', 'Melody, tempo and key', 'Hears the melody again from the voice, with the tempo and key. Notes you edited are replaced.'],
   ['words', 'Words', 'Splits the lines into words again and picks the stand-out words.'],

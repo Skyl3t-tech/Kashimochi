@@ -57,6 +57,9 @@ class ProcessingApi:
             raise UserError("Wait until it's done, then try again.")
         if not self.store.lines(id):
             raise UserError("This song has no lyrics yet: start it over instead.")
+        if "lyrics" in parts:  # written down again from the singing, in the song's language: the words, timing and
+            self.retranscribe(id)  # translation follow from the new lyrics, so those parts aren't done separately
+            parts = [p for p in parts if p not in ("lyrics", "timing", "words", "translation")]
         if "words" in parts:
             self.analyze(id)
         if "karaoke" in parts:

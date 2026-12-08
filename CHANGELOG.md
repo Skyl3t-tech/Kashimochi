@@ -13,6 +13,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Studio: save the melody as a MIDI file (the ⬇ in the Notes row), with the song's tempo and time signature, bar 1 on its first downbeat, to carry on in another music app.
 - Studio: a loop, to play a part again and again (Loop button or L): Shift-drag on the ruler, or right-click a section or a clip › Loop. It shows on the ruler.
 
+**Fixed**
+- Changing a song's language didn't change its lyrics: they stayed as first written down (a Japanese song sung by a Korean singer kept Korean lyrics, even after Re-analyze). Changing the language now offers to write the lyrics down again in it, and Re-analyze song has a new Lyrics choice that does the same.
+
 ## 1.9.0
 
 **New**
