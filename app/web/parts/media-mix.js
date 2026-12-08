@@ -53,3 +53,12 @@ function phoneLog(msg) {
   if (PLOG.length < 50) PLOG.push(`${new Date().toISOString().slice(11, 19)} ${IOS ? 'iOS' : ''} ${msg}`);
 }
 setInterval(() => { if (PLOG.length && typeof api === 'function' && typeof TOKEN !== 'undefined') api('client_log', { lines: PLOG.splice(0) }).catch(() => { }); }, 5000);
+// TEMPORARY (iPhone not playing, 2026-12-08): what #player does, into the computer's log; remove once fixed
+if (IOS && PLAYER) {
+  let n = 0;
+  const note = m => { if (n++ < 60) phoneLog(`player: ${m} · t ${PLAYER.currentTime.toFixed(2)} ready ${PLAYER.readyState} net ${PLAYER.networkState} rate ${PLAYER.playbackRate} ${PLAYER.paused ? 'paused' : 'playing'} ${(PLAYER.getAttribute('src') || '').replace(/\?.*/, '').split('/').pop()}`); };
+  ['loadedmetadata', 'canplay', 'play', 'playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended', 'emptied', 'abort'].forEach(ev => PLAYER.addEventListener(ev, () => note(ev)));
+  PLAYER.addEventListener('error', () => note(`error ${PLAYER.error?.code} ${PLAYER.error?.message || ''}`));
+  const play = PLAYER.play.bind(PLAYER);
+  PLAYER.play = () => { note('play() asked'); const r = play(); r?.catch?.(e => note(`play() refused: ${e.name} ${e.message}`)); return r; };
+}
