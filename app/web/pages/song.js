@@ -96,40 +96,10 @@ function bindGuide() {
 function applyMix() {
   const vo = voiceEl(), st = S.boot.settings, kara = !!S.song?.karaoke_view;
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
-  player().volume = music;
+  mediaVolume(player(), music);  // (parts/media-mix.js: iPhones set it through Web Audio)
   // the guide vocal follows the music's volume, so the Music slider is the song's overall level
-  vo.volume = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
+  mediaVolume(vo, kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1);
 }
-// a music video found for the song runs ahead of (or behind) the song's sound: video time = song time + offset, with
-// a new offset from each point where the video adds a scene or a pause (song.video_map: [[song time, offset], ...])
-function videoAt(t) {
-  const s = S.song?.song; if (!s?.video_map) return t;
-  let map = s._vmap; if (!map) try { map = s._vmap = JSON.parse(s.video_map) || []; } catch (e) { map = s._vmap = []; }
-  let off = 0; for (const [t0, o] of map) { if (t0 <= t) off = o; else break; }
-  return t + off;
-}
-// the voice and the video keep up with the music
-function followSound() {
-  requestAnimationFrame(followSound);
-  if (typeof S === 'undefined' || !S.boot) return;
-  const p = player(), vo = voiceEl();
-  if (vo.getAttribute('src')) {
-    if (p.paused !== vo.paused) p.paused ? vo.pause() : vo.play().catch(() => { });
-    if (vo.playbackRate !== p.playbackRate) vo.playbackRate = p.playbackRate;
-    if (!p.seeking && Math.abs(vo.currentTime - p.currentTime) > (p.paused ? 0.02 : 0.08)) vo.currentTime = p.currentTime;
-  }
-  const vv = $('#vv');
-  if (vv && playingPage() && S.song && !isClip(S.song) && p.dataset.song === S.song.song.id) {
-    vv.muted = true;
-    if (vv.playbackRate !== p.playbackRate) vv.playbackRate = p.playbackRate;
-    if (p.paused && !vv.paused) vv.pause();
-    if (!p.paused && vv.paused && vv.readyState >= 2) vv.play().catch(() => { });
-    const want = videoAt(p.currentTime), dt = vv.currentTime - want;
-    if (want < 0) { if (!vv.paused) vv.pause(); if (vv.currentTime > 0.01) vv.currentTime = 0; }  // the song starts before the video
-    else if (!vv.seeking && Math.abs(dt) > (p.paused ? 0.04 : 0.25)) vv.currentTime = want;
-  }
-}
-requestAnimationFrame(followSound);
 // remembers where you were in a song or clip (saved every few seconds, on pause and when leaving)
 function savePosition(now) {
   if (!player()) return;  // the page isn't there (a phone's join page)
@@ -594,3 +564,4 @@ function retranscribeSheet(id) {
   $('#ok', sh.el).onclick = async () => { await call('retranscribe', { id, model: $('#m', sh.el).value }); sh.close(); pageSong({ id }); };
 }
 function modelLabel(m) { return ({ turbo: 'Turbo — accurate and fast (recommended)', small: 'Small — quickest, less accurate', medium: 'Medium', 'large-v3': 'Large — most accurate, slowest' }[m.id] || m.id) + ` · ${m.size}`; }
+

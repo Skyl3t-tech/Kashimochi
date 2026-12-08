@@ -15,6 +15,13 @@ class SupportApi:
             return True
         return False
 
+    def client_log(self, lines):
+        """Notes from a phone's browser (what it couldn't play, how often a video was moved back in step…), into the
+        log, so a phone's problems can be read on the computer."""
+        for line in (lines or [])[:50]:
+            print("phone:", str(line)[:300])
+        return True
+
     def problem_report(self):
         """Text to paste into a bug report: versions and the end of the log, without keys or personal paths."""
         import platform
