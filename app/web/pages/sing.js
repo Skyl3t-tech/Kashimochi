@@ -224,6 +224,7 @@ async function pageSing({ id, practice }) {
   if ($('#vv')) { $('#vv').onclick = () => pp.click(); $('#vv').ondblclick = e => { e.preventDefault(); videoFull(); }; }
   $('#s-restart').onclick = () => { p.currentTime = 0; S.vid.ka = undefined; singLyrics(true); };
   $('#v-full').onclick = () => videoFull();
+  if (S.keepFull) { S.keepFull = false; videoFull(true); }  // the next song of the queue, still in full screen (app.js go)
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
   applySubLook(); bindSubDrag(); bindGuide(); bindKey();
   $('#v-look').onclick = e => { e.stopPropagation(); lookPop(); };

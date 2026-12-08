@@ -323,7 +323,9 @@ const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 500px) and (pointe
 const isPhone = () => PHONE_MQ.matches;
 function go(page, params = {}) {
   if (isPhone() && (page === 'studio' || page === 'kstudio')) return toast(tr('The Studio is on the computer.'));
-  if (S.vid?.full) videoFull(false);
+  // from one song to the next while singing (the queue moving on): full screen stays (pageSing puts it back)
+  S.keepFull = !!S.vid?.full && S.page === 'sing' && page === 'sing';
+  if (S.vid?.full && !S.keepFull) videoFull(false);
   if (playingPage() && page !== 'song' && page !== 'sing') {
     // still playing: it goes on in the mini player (not into the Studio, which plays on its own)
     if (S.page === 'sing') takeStop();
