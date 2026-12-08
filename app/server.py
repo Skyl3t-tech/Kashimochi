@@ -274,6 +274,9 @@ class Handler(BaseHTTPRequestHandler):
                 path = self.api.local_files.get(name.split(".")[0])
                 return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
             if kind == "hlstest" and re.fullmatch(r"[\w\-]+(\.(video|off|on))?\.(m3u8|mp4)", name):  # developer test (features/dev/hls.py)
+                if re.fullmatch(r"[\w\-]+\.m3u8", name):  # the master playlist: packed the first time it's asked for
+                    path = self.api._hls_ready(name[:-5])
+                    return self._file(path) if path else self._send(404, "not found", "text/plain")
                 return self._file(DATA / "hlstest" / name)
             if kind in ("mix", "iosv"):  # iPhones: one file with everything in it (features/karaoke/ios.py)
                 path = self.api._mix_file(name) if kind == "mix" else self.api._ios_video(name)

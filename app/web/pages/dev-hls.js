@@ -12,6 +12,7 @@ async function pageHlsTest() {
     <div class="card" style="padding:16px">
       <div class="row" style="gap:8px;flex-wrap:wrap"><select class="input" id="ht-song" style="max-width:260px">${songs.map(s => `<option value="${esc(s.id)}">${esc(s.title || s.id)}</option>`).join('')}</select><button class="btn primary" id="ht-make">Prepare</button></div>
       ${songs.length ? '' : '<div class="faint" style="margin-top:8px">No song with both a video and a karaoke version.</div>'}
+      <label class="row" style="gap:10px;margin-top:12px;align-items:center"><span class="switch"><input type="checkbox" id="ht-use" ${localStorage.getItem('km_hls') === '1' ? 'checked' : ''}><span></span></span>Use HLS in the karaoke player on this phone (the song's own key)</label>
       <video id="ht-v" playsinline controls style="width:100%;margin-top:12px;background:#000;border-radius:12px"></video>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
         <button class="btn" data-tr="0">Guide off</button><button class="btn" data-tr="1">Guide on</button>
@@ -25,6 +26,7 @@ async function pageHlsTest() {
   const act = (what) => { mark = { what, at: performance.now(), t: v.currentTime, waited: false }; };
   ['waiting', 'stalled'].forEach(ev => v.addEventListener(ev, () => { if (mark) mark.waited = true; log(`${ev} at ${v.currentTime.toFixed(2)} s`); }));
   v.addEventListener('error', () => log('error ' + (v.error?.code || '') + ' ' + (v.error?.message || '')));
+  $('#ht-use').onchange = e => { localStorage.setItem('km_hls', e.target.checked ? '1' : '0'); log('HLS in the player: ' + (e.target.checked ? 'on' : 'off')); };
   $('#ht-back').onclick = () => history.length > 1 ? history.back() : go('settings');
   $('#ht-make').onclick = async () => {
     const id = $('#ht-song').value; if (!id) return;
