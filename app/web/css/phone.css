@@ -1,0 +1,80 @@
+/* Phone-sized windows (2.0 groundwork: the same app on a phone, laid out for touch). Loaded last; only inside the
+   media query, so the computer layout doesn't change. Below 760 px wide:
+   - a bar at the top: the logo and Study / Karaoke;
+   - the pages' buttons in a bar at the bottom (icons, short labels), Settings last;
+   - pages full width, headers that wrap, one column, sheets that rise from the bottom, buttons big enough to tap. */
+@media (max-width: 760px) {
+  :root { --phone-top: 56px; --phone-bottom: 64px; }
+  #app { display: block; height: 100dvh; }
+  #main { height: 100dvh; padding: calc(var(--phone-top) + 4px) 14px calc(var(--phone-bottom) + 24px); }
+
+  /* the top bar */
+  #rail .brand { position: fixed; top: 0; left: 0; right: 0; height: var(--phone-top); z-index: 30; padding: 0 14px;
+    gap: 8px; font-size: 17px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); }
+  #rail .brand .logo { width: 34px; height: 34px; }
+  #rail .sec-sw { position: fixed; top: 9px; right: 12px; z-index: 31; margin: 0; width: 200px; }
+  #rail .sec-sw button { padding: 7px 8px; }
+
+  /* the bottom bar */
+  #rail { position: fixed; left: 0; right: 0; bottom: 0; width: auto; height: var(--phone-bottom); z-index: 30; flex-direction: row;
+    align-items: stretch; gap: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--surface);
+    border-top: 1px solid var(--line); box-shadow: 0 -4px 18px color-mix(in srgb, var(--text) 6%, transparent); }
+  #rail .grow { display: none; }
+  #rail .nav { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px;
+    font-size: 10.5px; border-radius: 14px; text-align: center; }
+  #rail .nav span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #rail .nav .ic, #rail .nav svg { width: 22px; height: 22px; }
+  #rail .nav .badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; min-width: 17px; height: 17px; font-size: 10px; padding: 0 5px; }
+
+  /* pages */
+  .page { max-width: none; }
+  .hero { padding: 16px 2px 14px; min-height: 0; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+  .hero h1 { font-size: 28px; }
+  .hero .sub { font-size: 14px; }
+  .hero .end { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .cols-2, .cols-3 { grid-template-columns: 1fr; }
+  .card { padding: 16px; }
+  .btn, .chip, .seg button, .icon-btn { min-height: 40px; }
+  .input { font-size: 16px; }  /* no zooming in when a field is tapped */
+
+  /* sheets rise from the bottom, full width */
+  .scrim { place-items: end center; }
+  .sheet, .sheet.wide { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet .actions { flex-wrap: wrap; }
+
+  #toasts { bottom: calc(var(--phone-bottom) + 14px); width: calc(100% - 24px); }
+  .toast { max-width: 100%; }
+
+  /* a song's header (study and singing): the title takes the line, the buttons go under it */
+  .song-head { flex-wrap: wrap; gap: 10px 12px; padding: 14px 2px 14px !important; align-items: center; }
+  .song-head .art { width: 96px; }
+  .song-head > div[style*="flex:1"] { flex: 1 1 200px !important; }
+  .song-head h1 { font-size: 22px !important; }
+  .song-head .artist { font-size: 14px; }
+  .song-head .sing-actions, .song-head .end { width: 100%; }
+  .song-head #back { margin-top: 0 !important; }
+
+  /* Settings: the groups as a row of tabs that scrolls, the settings under them; each setting's control under its words */
+  .set-layout { grid-template-columns: 1fr; gap: 12px; }
+  .set-nav { position: static; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
+  .set-nav::-webkit-scrollbar { display: none; }
+  .set-grp { flex: none; display: flex; align-items: center; gap: 4px; }
+  .set-nav .set-g { white-space: nowrap; padding: 8px 12px; }
+  .set-nav .set-g svg:last-child { display: none; }
+  .set-subs { margin: 0; padding-left: 0; border-left: 0; flex-direction: row; gap: 4px; }
+  .set-grp.open .set-subs { display: flex; }
+  .set-nav .set-sub { white-space: nowrap; }
+  .setting { flex-wrap: wrap; gap: 10px; }
+  .setting > div:first-child { flex: 1 1 100%; }
+  .setting .c { margin-left: 0; flex-wrap: wrap; max-width: 100%; }
+  .setting .c .input, .setting .c select { max-width: 100%; }
+  .setting .c .seg { flex-wrap: wrap; }
+
+  /* rows of filter chips scroll sideways instead of filling the screen (Review, Library, Sing) */
+  #rv-langs, #rv-decks, #rv-groups, .page > .chips, .filters .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  #rv-langs::-webkit-scrollbar, #rv-decks::-webkit-scrollbar, #rv-groups::-webkit-scrollbar { display: none; }
+  #rv-langs .chip, #rv-decks .chip, #rv-groups .chip { flex: none; }
+
+  /* Mochi's messages above the bottom bar */
+  .mochi-cheer { bottom: calc(var(--phone-bottom) + 70px); }
+}
