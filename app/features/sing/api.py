@@ -287,19 +287,17 @@ class SingApi:
         if not voice.exists():
             return None
         cache = KARAOKE_DIR / f"{id}.pitch.json"
-        import pitch as P
         if cache.exists() and cache.stat().st_mtime >= voice.stat().st_mtime:
             try:
-                got = json.loads(cache.read_text(encoding="utf-8"))
-                if got.get("v") == P.VERSION:  # made by an older analysis: made again
-                    return got
+                return json.loads(cache.read_text(encoding="utf-8"))
             except ValueError:
                 pass
         import numpy as np
+        import pitch as P
         p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(voice), "-ac", "1", "-ar", str(P.SR),
                             "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
         m = P.track(np.frombuffer(p.stdout, np.float32))
-        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m], "v": P.VERSION}
+        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
         cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
         return out
 
@@ -355,18 +353,16 @@ class SingApi:
             raise UserError("Not a take.")
         voice = TAKES_DIR / t["voice"]
         cache = voice.with_suffix(".pitch.json")
-        import pitch as P
         if cache.exists() and cache.stat().st_mtime >= voice.stat().st_mtime:
             try:
-                got = json.loads(cache.read_text(encoding="utf-8"))
-                if got.get("v") == P.VERSION:  # made by an older analysis: made again
-                    return got
+                return json.loads(cache.read_text(encoding="utf-8"))
             except ValueError:
                 pass
         import numpy as np
+        import pitch as P
         p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(voice), "-ac", "1", "-ar", str(P.SR),
                             "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
         m = P.track(np.frombuffer(p.stdout, np.float32))
-        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m], "v": P.VERSION}
+        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
         cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
         return out

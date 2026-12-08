@@ -48,7 +48,6 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Fixed: sometimes the microphone opened but sent no sound (Measure the delay then waited 9 s and heard nothing). It's opened again by itself, and Measure says so at once.
 - Fixed: changing a microphone setting (like the output to hear yourself through) restarted the microphone with the previous choice, and two quick changes could lose the first.
 - Measure the delay is also in Settings › Karaoke and microphone (it turns the microphone on for it).
-- More accurate pitch: the song's melody and your takes' pitch are now heard by SwiftF0, a small neural network, instead of YIN. In tests with music left in the voice (as after separating it), the right note went from 60 % to 97 % of the time. Each song's melody is worked out again once.
 
 ## 1.9.0
 

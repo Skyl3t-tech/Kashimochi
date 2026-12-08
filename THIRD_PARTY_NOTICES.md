@@ -32,7 +32,6 @@ Kashimochi bundles or downloads the following. Each keeps its own licence; thank
 | zstandard | BSD-3-Clause |
 | sounddevice (microphone), with PortAudio | MIT; PortAudio: MIT-style (PortAudio licence) |
 | frozendict | LGPL-3.0-only |
-| SwiftF0 pitch model (Lars Nieradzik), app/models/swiftf0.onnx: the sung melody and takes' pitch | MIT (app/models/LICENSE-SwiftF0.txt) |
 | tqdm | MPL-2.0 and MIT |
 | others pulled in by these (anyio, cffi, click, filelock, fsspec, h11, httpx2, httpcore2, idna, packaging, protobuf, pycparser, pyyaml, truststore, typing_extensions…) | permissive licences; see each package's metadata |
 
