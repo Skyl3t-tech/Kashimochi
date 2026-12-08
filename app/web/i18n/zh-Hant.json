@@ -1728,5 +1728,7 @@
  "Anki is closed: かしもち writes to its profile \"{x}\" directly.": "Anki 已關閉：かしもち 會直接寫入設定檔「{x}」。",
  "Open a deck to sync it, or bring words you already know from Anki.": "打開一個牌組來同步，或從 Anki 匯入你已經認識的詞。",
  "Couldn't find Anki on this computer. Install Anki and open it once, or set the AnkiConnect address in Settings › Anki.": "在這台電腦上找不到 Anki。安裝 Anki 並打開一次，或在 設定 › Anki 裡設定 AnkiConnect 位址。",
- "Anki is open, but its AnkiConnect add-on didn't answer. Close Anki (かしもち then writes to it directly), or install AnkiConnect (code 2055492159).": "Anki 已開啟，但它的 AnkiConnect 外掛沒有回應。關閉 Anki(かしもち 會直接寫入)，或安裝 AnkiConnect(代碼 2055492159)。"
+ "Anki is open, but its AnkiConnect add-on didn't answer. Close Anki (かしもち then writes to it directly), or install AnkiConnect (code 2055492159).": "Anki 已開啟，但它的 AnkiConnect 外掛沒有回應。關閉 Anki(かしもち 會直接寫入)，或安裝 AnkiConnect(代碼 2055492159)。",
+ "Microphone and speakers apart": "麥克風和喇叭分開",
+ "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "透過 Windows 聽自己時延遲更小。如果聽到劈啪聲，請關掉它。"
 }

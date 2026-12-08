@@ -46,7 +46,8 @@ class SingApi:
 
     def mic_start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
         try:
-            return self._engine().start(device, channels, monitor, echo, vol, exclusive=bool(self.settings.get("mic_exclusive")))
+            return self._engine().start(device, channels, monitor, echo, vol, exclusive=bool(self.settings.get("mic_exclusive")),
+                                        split=self.settings.get("mic_split") is not False)
         except Exception as e:
             print("mic start:", e)
             raise UserError(f"Couldn't open the microphone: {e}")

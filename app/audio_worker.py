@@ -148,6 +148,7 @@ def say(**msg):
 class Worker:
     def __init__(self):
         self.stream = None
+        self.streams = []  # Windows: the microphone's and the speakers' streams (see start)
         self.shm = None
         self.cfg = {"monitor": False, "echo": 0.3, "vol": 1.0}
 
@@ -195,15 +196,8 @@ class Worker:
                 r[i:] = x[:k]
                 r[:m - k] = x[k:]
 
-        def cb(indata, outdata, frames, t, status):
-            t0 = perf()
-            if first[0]:
-                first[0] = False
-                if os.name == "nt":
-                    _mmcss()
-            if frames > MAXF:  # a driver sending more than asked: silence rather than a slow callback
-                outdata.fill(0)
-                return
+        def core(indata, frames, status):
+            """The voice in: channels, effects, rings, the round-trip listening. -> the sound to hear (y)."""
             x, y = xb[:frames], yb[:frames]
             x[:] = indata[:, c0]
             for ch in rest:
@@ -213,11 +207,6 @@ class Worker:
             x *= cfg["vol"]
             fx.process(x, cfg["echo"], y)
             np.clip(y, -1, 1, out=y)
-            if cfg["monitor"]:
-                for k in range(outdata.shape[1]):
-                    outdata[:, k] = y
-            else:
-                outdata.fill(0)
             w = int(hdr[0])
             # the round-trip measure (ping): listen to the room (hdr[6] ms), a click out, then wait for it to come in
             s = hdr[4]
@@ -231,12 +220,7 @@ class Worker:
                 if ping["count"] >= listen:
                     ping["at"], ping["count"], ping["sent"] = w, 0, 0
                     hdr[4] = s = 2
-            if s == 2:
-                if ping["sent"] < len(click):  # the click, over as many blocks as it takes
-                    k = min(frames, len(click) - ping["sent"])
-                    for c in range(outdata.shape[1]):
-                        outdata[:k, c] = click[ping["sent"]:ping["sent"] + k]
-                    ping["sent"] += k
+            elif s == 2:
                 thr = max(0.01, ping["noise"] * 3)
                 hit = np.flatnonzero(np.abs(x) > thr)
                 if len(hit) and w + int(hit[0]) > ping["at"]:
@@ -253,16 +237,140 @@ class Worker:
             put(wet, y, w)
             hdr[0] = w + frames
             hdr[3] += 1
-            if status:
-                if status.input_overflow:
-                    hdr[1] += 1
-                if status.output_underflow:
-                    hdr[2] += 1
+            if status and status.input_overflow:
+                hdr[1] += 1
+            return y
+
+        def click_out(outdata, frames):
+            """The round-trip click, over as many blocks as it takes (once the room has been listened to)."""
+            if hdr[4] == 2 and ping["sent"] < len(click):
+                k = min(frames, len(click) - ping["sent"])
+                for ch in range(outdata.shape[1]):
+                    outdata[:k, ch] = click[ping["sent"]:ping["sent"] + k]
+                ping["sent"] += k
+
+        def timed(t0):
             d = perf() - t0
             st[1] += d
             if d > st[0]:
                 st[0] = d
 
+        def first_call():
+            if first[0]:
+                first[0] = False
+                if os.name == "nt":
+                    _mmcss()
+
+        def cb(indata, outdata, frames, t, status):
+            t0 = perf()
+            first_call()
+            if frames > MAXF:  # a driver sending more than asked: silence rather than a slow callback
+                outdata.fill(0)
+                return
+            y = core(indata, frames, status)
+            if cfg["monitor"]:
+                for k in range(outdata.shape[1]):
+                    outdata[:, k] = y
+            else:
+                outdata.fill(0)
+            click_out(outdata, frames)
+            if status and status.output_underflow:
+                hdr[2] += 1
+            timed(t0)
+
+        if "WASAPI" in api["name"] and c.get("split", True):
+            # Windows: the microphone and the speakers in two streams, each at its own rate, the voice passed from one
+            # to the other through a small ring (resampled, and kept a few ms deep). One stream for two devices makes
+            # Windows convert and buffer between them (180 ms heard on a USB microphone); apart, each runs as fast as
+            # it can, and the microphone can be the app's alone (exclusive) at its own rate.
+            try:
+                out_sr = int(sd.query_devices(dev_out)["default_samplerate"] or 48000)
+                click = np.sin(2 * np.pi * 1000 * np.arange(int(out_sr * 0.012)) / out_sr).astype(np.float32)
+                mon = np.zeros(1 << 15, np.float32)
+                M = len(mon)
+                pos = {"w": 0, "r": 0.0, "inmax": BLOCK, "outmax": 0}
+                ratio0 = sr / out_sr  # microphone samples per speaker sample
+
+                def cb_in(indata, frames, t, status):
+                    t0 = perf()
+                    first_call()
+                    if frames > MAXF:
+                        return
+                    y = core(indata, frames, status)
+                    w = pos["w"]
+                    i = w % M
+                    if i + frames <= M:
+                        mon[i:i + frames] = y
+                    else:
+                        k = M - i
+                        mon[i:] = y[:k]
+                        mon[:frames - k] = y[k:]
+                    pos["w"] = w + frames
+                    if frames > pos["inmax"]:
+                        pos["inmax"] = frames
+                    timed(t0)
+
+                def cb_out(outdata, frames, t, status):
+                    first_call()
+                    if frames > MAXF:
+                        outdata.fill(0)
+                        return
+                    if frames > pos["outmax"]:
+                        pos["outmax"] = frames
+                    w, r = pos["w"], pos["r"]
+                    # how deep the ring is kept: one microphone block and one speaker block, and a little more
+                    target = pos["inmax"] + pos["outmax"] * ratio0 + 48
+                    if w - r > target * 3 or not cfg["monitor"]:  # too far behind (or not listening): catch up
+                        r = max(r, w - target)
+                    fill = w - r
+                    if not cfg["monitor"] or fill < frames * ratio0 * 1.01 + 2:
+                        outdata.fill(0)
+                        if cfg["monitor"] and w:
+                            hdr[2] += 1
+                    else:
+                        # a little faster or slower (at most 0.5%) to keep the ring at its depth: the two clocks drift
+                        step = ratio0 * (1 + max(-0.005, min(0.005, (fill - target) / (target * 8))))
+                        p = r + step * np.arange(frames)
+                        i0 = np.floor(p)
+                        f = (p - i0).astype(np.float32)
+                        i0 = i0.astype(np.int64)
+                        a0, a1 = mon[i0 % M], mon[(i0 + 1) % M]
+                        v = a0 + (a1 - a0) * f
+                        for k in range(outdata.shape[1]):
+                            outdata[:, k] = v
+                        r += frames * step
+                    pos["r"] = r
+                    click_out(outdata, frames)
+
+                exclusive = False
+                ins = None
+                if c.get("exclusive"):
+                    try:  # the microphone for this app alone, at its own rate: no Windows mixer in the way
+                        ins = sd.InputStream(device=dev_in, samplerate=sr, blocksize=BLOCK, latency="low", channels=nin,
+                                             dtype="float32", callback=cb_in, extra_settings=sd.WasapiSettings(exclusive=True))
+                        exclusive = True
+                    except Exception as e:
+                        print("audio worker: exclusive microphone refused:", e, file=sys.stderr)
+                if ins is None:
+                    ins = sd.InputStream(device=dev_in, samplerate=sr, blocksize=BLOCK, latency="low", channels=nin,
+                                         dtype="float32", callback=cb_in)
+                self.streams.append(ins)
+                outs = sd.OutputStream(device=dev_out, samplerate=out_sr, blocksize=0, latency="low", channels=nout,
+                                       dtype="float32", callback=cb_out)
+                self.streams.append(outs)
+                ins.start()
+                outs.start()
+                self.stream = ins
+                depth = (BLOCK + 48) / sr + 0.010  # the ring (with a 10 ms speaker block, Windows' shared period)
+                return {"rate": sr, "in": ins.latency, "out": outs.latency + depth, "block": BLOCK / sr, "device": din["name"],
+                        "channels": nin, "monitor": True, "pid": os.getpid(), "exclusive": exclusive, "split": True,
+                        "out_rate": out_sr}
+            except Exception as e:
+                print("audio worker: separate streams failed, one stream for both:", e, file=sys.stderr)
+                self.stop_streams()
+                sr = int(din["default_samplerate"] or 48000)
+                fx = Effects(sr)
+                click = np.sin(2 * np.pi * 1000 * np.arange(int(sr * 0.012)) / sr).astype(np.float32)
         extra, exclusive = None, False
         if "WASAPI" in api["name"] and hasattr(sd, "WasapiSettings"):
             ws = sd.WasapiSettings(auto_convert=True)  # the microphone and the speakers can run at different rates
@@ -309,14 +417,17 @@ class Worker:
         return {"rate": sr, "in": lin, "out": lout, "block": BLOCK / sr, "device": din["name"], "channels": nin,
                 "monitor": monitor_ok, "pid": os.getpid(), "exclusive": exclusive}
 
-    def stop(self):
-        s, self.stream = self.stream, None
-        if s:
+    def stop_streams(self):
+        streams, self.streams, self.stream = self.streams + [self.stream], [], None
+        for s in dict.fromkeys(x for x in streams if x):
             try:
                 s.stop()
                 s.close()
             except Exception:
                 pass
+
+    def stop(self):
+        self.stop_streams()
         if self.shm:
             self.shm.close()
             self.shm = None

@@ -152,7 +152,7 @@ class Engine:
         return W.layout(self.shm.buf, RING)
 
     # ---------- running ----------
-    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False):
+    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False, split=True):
         if sd is None:
             raise RuntimeError(ERROR or "no audio library")
         self.stop()
@@ -161,12 +161,13 @@ class Engine:
         self.hdr, self.st, self.raw, self.wet = self._views()
         self.hdr[:] = 0
         self.st[:] = 0
-        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive,
+        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive, split=split,
                          shm=self.shm.name, ring=RING)
         self.info, self.sr, self.t0 = info, info["rate"], time.monotonic()
         self.cfg_monitor = bool(monitor)
         ms = (info["in"] + info["out"]) * 1000
-        print(f"audio: {info['device']}{' (exclusive)' if info.get('exclusive') else ''} at {self.sr} Hz in its own process (pid {info['pid']}), block "
+        how = (" (exclusive)" if info.get("exclusive") else "") + (f" (separate streams, speakers at {info.get('out_rate')} Hz)" if info.get("split") else "")
+        print(f"audio: {info['device']}{how} at {self.sr} Hz in its own process (pid {info['pid']}), block "
               f"{info['block'] * 1000:.1f} ms; sound card delay in {info['in'] * 1000:.1f} ms + out {info['out'] * 1000:.1f} ms "
               f"= {ms:.1f} ms (target {TARGET_MS} ms){'' if ms <= TARGET_MS else ' - over the target'}")
         self.running = True
