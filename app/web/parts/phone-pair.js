@@ -3,7 +3,15 @@
 // joined, each one can be forgotten. On a phone (S.remote): pairing from the QR code's link, before anything else.
 const REMOTE = !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(location.hostname);
 
-// on a phone: the QR code's link (?pair=…) for a key of its own, kept in the browser
+// on a phone: is it joined? (its key in the page's storage, or the cookie the computer gave it)
+async function phoneKeyWorks() {
+  try {
+    const r = await fetch('/api/boot', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: '{}' });
+    return r.ok && (await r.json()).ok;
+  } catch (e) { return false; }
+}
+// on a phone: the QR code's link (?pair=…) for a key of its own, kept in the browser (and as a cookie). Opened again
+// once joined (a reload, "desktop site", the link scanned twice): the key it has is kept and the code is dropped.
 async function phoneJoin() {
   const code = new URLSearchParams(location.search).get('pair');
   if (!REMOTE || !code) return false;
@@ -12,6 +20,7 @@ async function phoneJoin() {
     const r = await fetch('/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name }) });
     const j = await r.json();
     if (!j.token) throw new Error(j.error || 'Pairing failed');
+    if (j.joined && TOKEN) { history.replaceState(null, '', '/'); return false; }  // nothing to change
     try { localStorage.setItem('km_key', j.token); } catch (e) { }
     location.replace('/');
   } catch (e) {

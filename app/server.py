@@ -378,8 +378,28 @@ class LanHandler(Handler):
         except ValueError:
             return False
 
+    COOKIE = "km_key"
+
+    def _cookie_key(self):
+        from http.cookies import SimpleCookie
+        try:
+            c = SimpleCookie(self.headers.get("Cookie") or "")
+            return c[self.COOKIE].value if self.COOKIE in c else ""
+        except Exception:
+            return ""
+
     def _key(self):
-        return self.headers.get("X-Token") or urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0]
+        """A phone's key: sent by the page (X-Token, or ?t= for media), else the cookie the phone got when it joined, so
+        it stays joined when the browser forgets the page's storage or reloads it differently ("desktop site")."""
+        return self.headers.get("X-Token") or urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] \
+            or self._cookie_key()
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        key = getattr(self, "_give_cookie", None)
+        if key:  # the key as a cookie too (a year; only this site, and not readable by scripts)
+            self._give_cookie = None
+            extra = {**(extra or {}), "Set-Cookie": f"{self.COOKIE}={key}; Max-Age=31536000; Path=/; SameSite=Strict; HttpOnly"}
+        return super()._send(code, body, ctype, extra)
 
     def _authorized(self):
         return self.api._phone_device(self._key()) is not None
@@ -403,11 +423,17 @@ class LanHandler(Handler):
                 body = json.loads(self.rfile.read(length) if length else b"{}")
             except ValueError:
                 body = {}
+            if self._authorized():  # already joined (the QR code's link opened again): keep the key it has
+                self._give_cookie = self._key() if not self._cookie_key() else None
+                return self._send(200, json.dumps({"token": self._key(), "joined": True}))
             token = self.api._phone_join(body.get("code"), body.get("name"))
+            self._give_cookie = token
             return self._send(200 if token else 403, json.dumps({"token": token} if token else {"error": "This code is used or too old. Show a new one on the computer."}))
         if path.startswith("/api/") and path[5:].startswith(PHONE_REFUSED):
             self._drain()
             return self._send(403, '{"error":"forbidden"}')
+        if not self._cookie_key() and self._authorized():  # joined before the cookie existed: give it now
+            self._give_cookie = self._key()
         return super().do_POST()
 
 

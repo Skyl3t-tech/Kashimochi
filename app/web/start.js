@@ -2,7 +2,7 @@
 // ================================================================ start
 (async function start() {
   if (await phoneJoin()) return;  // a phone that scanned the QR code: it gets its key, then opens again
-  if (REMOTE && !TOKEN) return phoneGate();
+  if (REMOTE && !(await phoneKeyWorks())) return phoneGate();  // not joined (or forgotten on the computer)
   document.body.classList.toggle('remote', REMOTE);
   document.body.classList.toggle('secure', window.isSecureContext);
   hydrate();
