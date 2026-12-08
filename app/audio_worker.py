@@ -356,6 +356,7 @@ class Worker:
                     fb = np.zeros((MAXF, nin), np.float32)
                     tries = [(r, d, n) for r in dict.fromkeys((sr, 48000, 44100, 96000)) for d in ("float32", "int16", "int32")
                              for n in dict.fromkeys((nin, 1, 2))]
+                    fails = []
                     for rate, dt, n in tries:
                         try:
                             k = scale[dt]
@@ -382,9 +383,11 @@ class Worker:
                             print(f"audio worker: exclusive microphone at {rate} Hz, {dt}, {n} channel(s)", file=sys.stderr)
                             break
                         except Exception as e:
-                            last = e
+                            fails.append(f"{rate}/{dt}/{n}ch: {e}")
                     if not exclusive:
-                        print("audio worker: exclusive microphone refused in every format:", last, file=sys.stderr)
+                        print("audio worker: exclusive microphone refused in every format (Windows Sound settings ›"
+                              " Recording › the microphone › Properties › Advanced: 'Allow applications to take exclusive"
+                              " control' must be on): " + " | ".join(dict.fromkeys(fails)), file=sys.stderr)
                     if not exclusive:
                         sr, fx = int(din["default_samplerate"] or 48000), Effects(int(din["default_samplerate"] or 48000))
                         ratio0 = sr / out_sr
