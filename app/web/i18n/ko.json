@@ -1710,5 +1710,15 @@
  "Plate": "플레이트",
  "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "목소리가 울리는 공간: 작은 방, 콘서트홀, 밝은 플레이트. 내보낸 믹스에도 같은 효과가 들어가요.",
  "The instrumental with timed lyrics (.m4a + .lrc)": "반주와 싱크 가사 (.m4a + .lrc)",
- "The instrumental and its timed lyrics are saved.": "반주와 싱크 가사를 저장했어요."
+ "The instrumental and its timed lyrics are saved.": "반주와 싱크 가사를 저장했어요.",
+ "Your computer ran out of memory. Close other programs, or pick a smaller model in Settings › Transcription, then try again.": "컴퓨터 메모리가 부족해요. 다른 프로그램을 닫거나 설정 › 받아쓰기에서 더 작은 모델을 고른 뒤 다시 해 보세요.",
+ "Your disk is full. Free some space (or move かしもち's files in Settings › Storage), then try again.": "디스크가 가득 찼어요. 공간을 비우거나(설정 › 저장 공간에서 かしもち 파일을 옮길 수 있어요) 다시 해 보세요.",
+ "Windows wouldn't let かしもち use a file: another program may have it open. Close it, then try again.": "Windows가 かしもち의 파일 사용을 막았어요. 다른 프로그램이 열고 있을 수 있어요. 닫은 뒤 다시 해 보세요.",
+ "Couldn't reach the internet. Check your connection, then try again.": "인터넷에 연결할 수 없어요. 연결을 확인한 뒤 다시 해 보세요.",
+ "A file かしもち needs is missing. Try again. If it happens again, send a problem report from Settings › About.": "かしもち에 필요한 파일이 없어요. 다시 해 보세요. 또 그러면 설정 › 정보에서 문제 보고를 보내 주세요.",
+ "A helper program stopped halfway. Try again. If it happens again, send a problem report from Settings › About.": "보조 프로그램이 중간에 멈췄어요. 다시 해 보세요. 또 그러면 설정 › 정보에서 문제 보고를 보내 주세요.",
+ "Something went wrong. Try again. If it happens again, send a problem report from Settings › About.": "문제가 생겼어요. 다시 해 보세요. 또 그러면 설정 › 정보에서 문제 보고를 보내 주세요.",
+ "Open Settings": "설정 열기",
+ "Copy a problem report": "문제 보고 복사",
+ "Details": "자세히"
 }

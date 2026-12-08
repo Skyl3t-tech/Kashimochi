@@ -1710,5 +1710,15 @@
  "Plate": "Plaque",
  "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "La pièce où se trouve la voix : une petite pièce, une salle de concert ou une plaque brillante. Le mix exporté a les mêmes effets.",
  "The instrumental with timed lyrics (.m4a + .lrc)": "L'instrumental avec les paroles synchronisées (.m4a + .lrc)",
- "The instrumental and its timed lyrics are saved.": "L'instrumental et ses paroles synchronisées sont enregistrés."
+ "The instrumental and its timed lyrics are saved.": "L'instrumental et ses paroles synchronisées sont enregistrés.",
+ "Your computer ran out of memory. Close other programs, or pick a smaller model in Settings › Transcription, then try again.": "Ton ordinateur n'a plus assez de mémoire. Ferme d'autres programmes, ou choisis un modèle plus petit dans Réglages › Transcription, puis réessaie.",
+ "Your disk is full. Free some space (or move かしもち's files in Settings › Storage), then try again.": "Ton disque est plein. Libère de la place (ou déplace les fichiers de かしもち dans Réglages › Stockage), puis réessaie.",
+ "Windows wouldn't let かしもち use a file: another program may have it open. Close it, then try again.": "Windows n'a pas laissé かしもち utiliser un fichier : un autre programme l'a peut-être ouvert. Ferme-le, puis réessaie.",
+ "Couldn't reach the internet. Check your connection, then try again.": "Impossible de joindre Internet. Vérifie ta connexion, puis réessaie.",
+ "A file かしもち needs is missing. Try again. If it happens again, send a problem report from Settings › About.": "Un fichier dont かしもち a besoin est introuvable. Réessaie. Si ça recommence, envoie un rapport de problème depuis Réglages › À propos.",
+ "A helper program stopped halfway. Try again. If it happens again, send a problem report from Settings › About.": "Un programme auxiliaire s'est arrêté en cours de route. Réessaie. Si ça recommence, envoie un rapport de problème depuis Réglages › À propos.",
+ "Something went wrong. Try again. If it happens again, send a problem report from Settings › About.": "Quelque chose s'est mal passé. Réessaie. Si ça recommence, envoie un rapport de problème depuis Réglages › À propos.",
+ "Open Settings": "Ouvrir les Réglages",
+ "Copy a problem report": "Copier un rapport de problème",
+ "Details": "Détails"
 }

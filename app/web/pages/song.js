@@ -196,7 +196,7 @@ async function pageSong({ id, preload }) {
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(s.id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div>
       <div class="hint" style="margin-top:16px">The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span>
-      <button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
+      ${mochiSection(s.error) ? `<button class="btn small tonal" id="fail-set">${esc(tr('Open Settings'))} › ${esc(tr(mochiSection(s.error).name))}</button>` : ''}<button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
     ${data.lines.length ? `<div class="song-body">
       <div>
         <div class="card lyrics ${topOn(s.lang) ? '' : 'no-ruby'}" id="lyrics" lang="${s.lang}"></div>
@@ -221,6 +221,7 @@ async function pageSong({ id, preload }) {
   $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
+  $('#fail-set') && ($('#fail-set').onclick = () => mochiOpenSettings(mochiSection(s.error).sec));
   if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
   if ($('#add-lyrics')) $('#add-lyrics').onclick = () => lyricsSheet('paste');
   bindTrChip(data);

@@ -13,6 +13,7 @@ import lyrics as lyr
 import media
 import video as vid
 from infra import fs
+from infra.plain import plain
 from infra.errors import UserError
 from paths import APP, AUDIO, COVERS, KARAOKE_DIR, NO_WINDOW, PARTIAL, VOCALS_DIR, VOCAL_MODEL, env, python
 
@@ -145,7 +146,7 @@ class ProcessingApi:
                 self._fail(sid, str(e))
             except Exception as e:
                 traceback.print_exc()
-                self._fail(sid, f"Something went wrong: {e}")
+                self._fail(sid, plain(e))
 
     def _done(self, sid):
         self.live.pop(sid, None)
@@ -233,7 +234,7 @@ class ProcessingApi:
             except Exception as e:
                 traceback.print_exc()
                 if model not in ("timing", "retime", "relisten"):
-                    self._fail(sid, f"Something went wrong: {e}")
+                    self._fail(sid, plain(e))
             finally:
                 with self.tcond:
                     self.running.discard(sid)

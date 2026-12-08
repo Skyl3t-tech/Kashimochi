@@ -11,6 +11,9 @@ function mochiFace(mood) {
   if (mood === 'surprised') return `<g class="m-eyes"><circle cx="94" cy="100" r="9"/><circle cx="146" cy="100" r="9"/>
     <circle class="m-glint" cx="97" cy="97" r="3"/><circle class="m-glint" cx="149" cy="97" r="3"/></g>
     <ellipse class="m-mouth open" cx="120" cy="120" rx="6" ry="7"/>`;
+  if (mood === 'sorry') return `<g class="m-eyes"><ellipse cx="94" cy="104" rx="6" ry="7"/><ellipse cx="146" cy="104" rx="6" ry="7"/>
+    <path class="m-arc" d="M82 92l20-7"/><path class="m-arc" d="M158 92l-20-7"/></g>
+    <path class="m-mouth line" d="M110 122q10-8 20 0"/>`;
   if (mood === 'cheer') return `<g class="m-eyes"><path class="m-arc" d="M84 104q10-12 20 0"/><path class="m-arc" d="M136 104q10-12 20 0"/></g>
     <path class="m-mouth open" d="M104 112q16 20 32 0z"/>`;
   return `<g class="m-eyes"><ellipse cx="94" cy="100" rx="6" ry="8"/><ellipse cx="146" cy="100" rx="6" ry="8"/></g>

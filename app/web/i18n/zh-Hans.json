@@ -1710,5 +1710,15 @@
  "Plate": "板式",
  "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "声音所在的空间：小房间、音乐厅或明亮的板式混响。导出的混音也有同样的效果。",
  "The instrumental with timed lyrics (.m4a + .lrc)": "伴奏和同步歌词（.m4a + .lrc）",
- "The instrumental and its timed lyrics are saved.": "伴奏和同步歌词已保存。"
+ "The instrumental and its timed lyrics are saved.": "伴奏和同步歌词已保存。",
+ "Your computer ran out of memory. Close other programs, or pick a smaller model in Settings › Transcription, then try again.": "电脑内存不够了。关掉其他程序，或在 设置 › 转写 里选一个更小的模型，然后再试一次。",
+ "Your disk is full. Free some space (or move かしもち's files in Settings › Storage), then try again.": "磁盘满了。腾出一些空间(或在 设置 › 存储空间 里移动 かしもち 的文件)，然后再试一次。",
+ "Windows wouldn't let かしもち use a file: another program may have it open. Close it, then try again.": "Windows 不让 かしもち 使用一个文件：可能有别的程序打开了它。关掉它，然后再试一次。",
+ "Couldn't reach the internet. Check your connection, then try again.": "连不上网络。检查一下网络连接，然后再试一次。",
+ "A file かしもち needs is missing. Try again. If it happens again, send a problem report from Settings › About.": "找不到 かしもち 需要的一个文件。再试一次。如果又出现，请在 设置 › 关于 里发送问题报告。",
+ "A helper program stopped halfway. Try again. If it happens again, send a problem report from Settings › About.": "一个辅助程序中途停止了。再试一次。如果又出现，请在 设置 › 关于 里发送问题报告。",
+ "Something went wrong. Try again. If it happens again, send a problem report from Settings › About.": "出了点问题。再试一次。如果又出现，请在 设置 › 关于 里发送问题报告。",
+ "Open Settings": "打开设置",
+ "Copy a problem report": "复制问题报告",
+ "Details": "详情"
 }

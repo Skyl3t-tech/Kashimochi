@@ -1710,5 +1710,15 @@
  "Plate": "プレート",
  "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "声の響く場所：小さな部屋、コンサートホール、明るいプレート。書き出したミックスにも同じ効果がかかります。",
  "The instrumental with timed lyrics (.m4a + .lrc)": "インストと同期歌詞（.m4a + .lrc）",
- "The instrumental and its timed lyrics are saved.": "インストと同期歌詞を保存しました。"
+ "The instrumental and its timed lyrics are saved.": "インストと同期歌詞を保存しました。",
+ "Your computer ran out of memory. Close other programs, or pick a smaller model in Settings › Transcription, then try again.": "パソコンのメモリが足りなくなりました。ほかのプログラムを閉じるか、設定 › 文字起こし で小さいモデルを選んでから、もう一度試してください。",
+ "Your disk is full. Free some space (or move かしもち's files in Settings › Storage), then try again.": "ディスクがいっぱいです。空き容量を作って(設定 › ストレージ でかしもちのファイルを移すこともできます)、もう一度試してください。",
+ "Windows wouldn't let かしもち use a file: another program may have it open. Close it, then try again.": "Windows がかしもちにファイルを使わせませんでした。ほかのプログラムが開いているかもしれません。閉じてから、もう一度試してください。",
+ "Couldn't reach the internet. Check your connection, then try again.": "インターネットにつながりませんでした。接続を確かめて、もう一度試してください。",
+ "A file かしもち needs is missing. Try again. If it happens again, send a problem report from Settings › About.": "かしもちに必要なファイルが見つかりません。もう一度試してください。また起きたら、設定 › このアプリについて から問題の報告を送ってください。",
+ "A helper program stopped halfway. Try again. If it happens again, send a problem report from Settings › About.": "補助プログラムが途中で止まりました。もう一度試してください。また起きたら、設定 › このアプリについて から問題の報告を送ってください。",
+ "Something went wrong. Try again. If it happens again, send a problem report from Settings › About.": "うまくいきませんでした。もう一度試してください。また起きたら、設定 › このアプリについて から問題の報告を送ってください。",
+ "Open Settings": "設定を開く",
+ "Copy a problem report": "問題の報告をコピー",
+ "Details": "詳細"
 }

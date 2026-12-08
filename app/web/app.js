@@ -146,12 +146,12 @@ const S = { live: {}, boot: null, page: 'home', params: {}, songs: [], decks: []
 async function api(name, args = {}) {
   const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
   const j = await r.json();
-  if (!j.ok) throw new Error(j.error || 'Something went wrong');
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '' });
   return j.result;
 }
 async function call(name, args, okMsg) {
   try { const r = await api(name, args); if (okMsg) toast(okMsg); return r; }
-  catch (e) { toast(e.message, 'bad'); throw e; }
+  catch (e) { mochiHelp(e.message, { detail: e.detail }); throw e; }
 }
 async function upload(file) {
   const r = await fetch('/upload', { method: 'POST', headers: { 'X-Token': TOKEN, 'X-Name': encodeURIComponent(file.name) }, body: file });
@@ -161,6 +161,7 @@ function media(url) { return url ? url + (url.includes('?') ? '&' : '?') + 't=' 
 
 // ---------------------------------------------------------------- ui helpers
 function toast(msg, kind = '', action = null, ms = 4200) {
+  if (kind === 'bad') return mochiHelp(msg, { action, ms });  // when something fails, Mochi says it (parts/mochi.js)
   const t = document.createElement('div');
   t.className = 'toast ' + kind;
   t.innerHTML = `<span>${esc(msg)}</span>`;

@@ -27,6 +27,7 @@ import lang as languages
 import ollama_engine as oe
 import video as vid
 from infra import fs, ops
+from infra.plain import plain
 from infra.errors import UserError
 from infra.events import Events
 from paths import (AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, KARAOKE_DIR, NO_WINDOW, RESTORE, ROOT,
@@ -250,7 +251,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
         except Exception as e:
             traceback.print_exc()
-            self._send(200, json.dumps({"ok": False, "error": f"Something went wrong: {e}"}, ensure_ascii=False))
+            self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
 
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
