@@ -273,6 +273,9 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "local":
                 path = self.api.local_files.get(name.split(".")[0])
                 return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
+            if kind == "mix":  # iPhones: the music and the singer's voice as one sound (features/karaoke)
+                path = self.api._mix_file(name)
+                return self._file(path) if path else self._send(404, "not found", "text/plain")
             base = {"audio": AUDIO, "clips": CLIPS, "covers": COVERS, "videos": vid.VIDEOS, "sources": vid.SOURCES, "fonts": FONTS_DIR,
                     "frames": vid.FRAMES, "karaoke": KARAOKE_DIR, "takes": TAKES_DIR}.get(kind)
             if not base or "/" in name or "\\" in name or name.startswith("."):

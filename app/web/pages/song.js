@@ -23,18 +23,18 @@ const songClock = () => (S.song && !isClip(S.song) && playingPage()) ? player() 
 function loadSong(d, scrollFn) {
   const p = player(), vo = voiceEl();
   const st = (d.karaoke_view && d.stems_key) || d.stems;
-  const music = st ? st.music : d.audio, voice = st ? st.voice : '';
+  let music = st ? st.music : d.audio, voice = st ? st.voice : '';
+  if (IOS) { music = iosSource(d, music, voice); voice = ''; }  // one sound on iPhones (parts/media-mix.js)
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) {  // same music: only the voice may have changed
-    if (voice && vo.dataset.src !== voice) voiceSource(vo, voice);
+    if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
     applyMix(); return false;
   }
   const same = p.dataset.song === d.song.id, w = same && p._want;  // _want: a reload still on its way
   const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   p._want = t == null ? null : { t, playing };
-  if (voice) voiceSource(vo, voice); else {
-    if (IOS) { voiceStop(); VB.key = VB.buf = null; } vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
+  if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
   if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
@@ -95,6 +95,11 @@ function bindGuide() {
   });
 }
 function applyMix() {
+  // an iPhone plays one sound: another guide vocal level is another file (loadSong switches at the same moment)
+  if (IOS && S.song && !isClip(S.song) && player().dataset.song === S.song.song.id) {
+    const st0 = (S.song.karaoke_view && S.song.stems_key) || S.song.stems;
+    if (st0 && player().dataset.key !== `${S.song.song.id}|${iosSource(S.song, st0.music, st0.voice)}`) { loadSong(S.song); return; }
+  }
   const vo = voiceEl(), st = S.boot.settings, kara = !!S.song?.karaoke_view;
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
   mediaVolume(player(), music);  // (parts/media-mix.js: iPhones set it through Web Audio)

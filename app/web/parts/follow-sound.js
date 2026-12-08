@@ -14,8 +14,7 @@ function followSound() {
   if (typeof S === 'undefined' || !S.boot) return;
   const p = player(), vo = voiceEl();
   const now = performance.now();
-  if (IOS) voiceFollow(p, now);  // iPhone: the voice from memory, at the music's time (parts/media-mix.js)
-  else if (vo.getAttribute('src')) {
+  if (vo.getAttribute('src')) {  // (never on an iPhone: there the voice is mixed into #player)
     // started at most once a second (a refused start, on an iPhone before any tap, isn't asked again every frame)
     if (p.paused && !vo.paused) vo.pause();
     else if (!p.paused && vo.paused && now - (vo._tryAt || 0) > 1000) {
