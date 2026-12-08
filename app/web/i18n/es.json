@@ -1633,5 +1633,9 @@
  "One bar before, each time round": "Un compás antes, en cada vuelta",
  "Two bars before, each time round": "Dos compases antes, en cada vuelta",
  "Four bars before, each time round": "Cuatro compases antes, en cada vuelta",
- "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "Repetir una parte una y otra vez (L). Mayús y arrastrar en la regla para fijarla, o clic derecho en una sección o un clip. Clic derecho aquí: la entrada antes de cada vuelta"
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "Repetir una parte una y otra vez (L). Mayús y arrastrar en la regla para fijarla, o clic derecho en una sección o un clip. Clic derecho aquí: la entrada antes de cada vuelta",
+ "Volume line: draw how loud this track is over time": "Línea de volumen: dibuja lo fuerte que suena esta pista a lo largo del tiempo",
+ "silent": "en silencio",
+ "Clear the volume line": "Borrar la línea de volumen",
+ "Done drawing": "Listo"
 }

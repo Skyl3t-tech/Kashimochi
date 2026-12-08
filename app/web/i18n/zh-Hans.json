@@ -1633,5 +1633,9 @@
  "One bar before, each time round": "每一遍前加一小节",
  "Two bars before, each time round": "每一遍前加两小节",
  "Four bars before, each time round": "每一遍前加四小节",
- "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "反复播放一段（L）。在标尺上按住 Shift 拖动来设定，或右键点击段落或片段。右键点击这里：每一遍前的预备"
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "反复播放一段（L）。在标尺上按住 Shift 拖动来设定，或右键点击段落或片段。右键点击这里：每一遍前的预备",
+ "Volume line: draw how loud this track is over time": "音量线：画出这条音轨随时间的音量",
+ "silent": "静音",
+ "Clear the volume line": "清除音量线",
+ "Done drawing": "画完了"
 }

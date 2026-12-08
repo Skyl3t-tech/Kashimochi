@@ -439,3 +439,12 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 .st-take-on { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c, var(--accent)) 30%, transparent); border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent); border-radius: 6px; box-sizing: border-box; }
 .st-take-cut { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed color-mix(in srgb, var(--text) 45%, transparent); z-index: 2; }
 .st-take-sw { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c, var(--accent)) 25%, transparent); z-index: 2; pointer-events: none; }
+/* the volume line over a track (automation) */
+.st-auto { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; overflow: visible; }
+.st-auto path { fill: none; stroke: color-mix(in srgb, var(--c, var(--accent)) 55%, var(--text)); stroke-width: 1.5; opacity: .55; }
+.st-auto.on { pointer-events: all; cursor: crosshair; background: color-mix(in srgb, var(--surface, transparent) 35%, transparent); }
+.st-auto.on path { opacity: 1; stroke-width: 2; }
+.st-auto .zero { stroke: color-mix(in srgb, var(--text) 25%, transparent); stroke-dasharray: 3 4; }
+.st-auto circle { fill: var(--surface); stroke: color-mix(in srgb, var(--c, var(--accent)) 70%, var(--text)); stroke-width: 2; cursor: grab; }
+.st-auto circle:hover { r: 7; }
+.st-btn.auto.has:not(.on) { color: var(--accent); }

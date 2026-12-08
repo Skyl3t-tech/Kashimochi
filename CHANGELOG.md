@@ -16,6 +16,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - A loading screen while Kashimochi starts: Mochi holds up a sign with a little message.
 - Studio: loop recording and comping. With the Loop on, recording goes round and round the loop until you stop; every time round you sing right through is kept as a take. Under the track (≡) each take has its own row with its score against the melody: click a part of a take to use it there, or drag across a take to use it for just that stretch (on the grid; Alt for free), with a short crossfade at each cut. All uses one take throughout, ✕ removes a take.
 - Studio: the loop plays a run-up before each time round, one bar before the loop's start by default, so there's time to breathe before singing the next take. Right-click the Loop button to choose none, 1, 2 or 4 bars; with Count-in on, the run-up has clicks.
+- Studio: volume lines (automation). The new button in a track's head (the music and the singer too) shows a line over the track: click to add a point, drag points to shape how loud the track is over time (on the grid; Alt for free), double-click or right-click a point to remove it. For example the music lower under a verse, or the voice up in the chorus. The exported mix follows the same line.
 - Studio: the loop's start and end can be dragged on the ruler to make it shorter or longer (on the grid; Alt for free).
 
 **Fixed**

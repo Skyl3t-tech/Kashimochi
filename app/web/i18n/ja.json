@@ -1633,5 +1633,9 @@
  "One bar before, each time round": "毎周、1小節前から",
  "Two bars before, each time round": "毎周、2小節前から",
  "Four bars before, each time round": "毎周、4小節前から",
- "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "一部分を繰り返し再生（L）。ルーラーを Shift+ドラッグで設定、またはセクションやクリップを右クリック。ここを右クリック：各周の前の助走"
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "一部分を繰り返し再生（L）。ルーラーを Shift+ドラッグで設定、またはセクションやクリップを右クリック。ここを右クリック：各周の前の助走",
+ "Volume line: draw how loud this track is over time": "音量ライン：このトラックの音量の変化を描く",
+ "silent": "無音",
+ "Clear the volume line": "音量ラインを消す",
+ "Done drawing": "描き終わり"
 }

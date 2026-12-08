@@ -12,7 +12,7 @@ from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
-from .fx import studio_fx
+from .fx import studio_auto, studio_fx
 
 
 class StudioApi:
@@ -135,13 +135,14 @@ class StudioApi:
         end = float(s.get("duration") or 0)
         if heard(music_p):
             ins += ["-i", str(self._studio_music(id, s, int(project.get("key") or 0)))]
-            parts.append((f"[0:a]aformat=channel_layouts=stereo,volume={float(music_p.get('vol', 0.85)):.3f}[a0]", "[a0]", "Music"))
+            parts.append((f"[0:a]aformat=channel_layouts=stereo,volume={float(music_p.get('vol', 0.85)):.3f}{studio_auto(music_p.get('auto'))}[a0]",
+                          "[a0]", "Music"))
         if singer_f and heard(singer_p):
             i = len(ins) // 2
             ins += ["-i", str(singer_f)]
             pan = max(-1.0, min(1.0, float(singer_p.get("pan") or 0)))
             fx = studio_fx(singer_p, bpm, 1e9)
-            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{fx},"
+            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{studio_auto(singer_p.get('auto'))}{fx},"
                           f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]", f"[a{i}]", "Singer"))
         lane_names = {ln.get("key"): ln.get("name") for ln in project.get("lanes") or []}
         for l in layers:
@@ -159,7 +160,7 @@ class StudioApi:
             length = (float(te) if te else 1e9) - ts
             if te:
                 end = max(end, at + length)
-            fx = studio_fx(l, bpm, length)
+            fx = studio_auto(l.get("auto"), at) + studio_fx(l, bpm, length)
             vol = float(l.get("vol", 1)) * 10 ** (max(-24.0, min(12.0, float(l.get("cgain") or 0))) / 20)  # track × the clip's own
             if l.get("stereo"):  # an imported file: kept in stereo, at its own level
                 f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,volume={vol:.3f}{fx},"

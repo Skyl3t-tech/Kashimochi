@@ -400,15 +400,15 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
   const m = ST.proj.music;
   if (heard(m) && ST.bufs.music && from < ST.bufs.music.duration) {
     const src = ctx.createBufferSource(); src.buffer = ST.bufs.music;
-    const g = ctx.createGain(); g.gain.value = m.vol; src.connect(g); g.connect(masterIn());
+    const g = ctx.createGain(); g.gain.value = m.vol; src.connect(g); const ag = autoNode(ctx, m, from, t0); g.connect(ag); ag.connect(masterIn());
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   // the singer's own voice (taken out of the song), with its pan and effects
   const sg = ST.proj.singer;
   if (sg && heard(sg) && ST.bufs.singer && from < ST.bufs.singer.duration) {
     const src = ctx.createBufferSource(); src.buffer = ST.bufs.singer;
-    const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g);
-    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; const ch = toneChain(ctx, g, sg); ch.connect(out); out.connect(masterIn());
+    const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g); const ag = autoNode(ctx, sg, from, t0); g.connect(ag);
+    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; const ch = toneChain(ctx, ag, sg); ch.connect(out); out.connect(masterIn());
     fxTaps(ctx, ch, out, sg);
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
@@ -429,7 +429,8 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     src.connect(g);
     const out = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
     if (out.pan) out.pan.value = l.pan || 0;
-    const ch = toneChain(ctx, g, l); ch.connect(out); out.connect(masterIn());
+    const ag = autoNode(ctx, l, from, t0); g.connect(ag);  // the track's volume line
+    const ch = toneChain(ctx, ag, l); ch.connect(out); out.connect(masterIn());
     fxTaps(ctx, ch, out, l);
     src.start(when, ts + late, len - late);
     ST.srcs.push({ src });

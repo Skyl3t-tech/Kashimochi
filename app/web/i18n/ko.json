@@ -1633,5 +1633,9 @@
  "One bar before, each time round": "매 바퀴 한 마디 앞에서",
  "Two bars before, each time round": "매 바퀴 두 마디 앞에서",
  "Four bars before, each time round": "매 바퀴 네 마디 앞에서",
- "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "한 부분을 반복해서 재생해요(L). 눈금자에서 Shift+드래그로 정하거나, 섹션이나 클립을 오른쪽 클릭하세요. 여기를 오른쪽 클릭: 바퀴마다 앞의 준비 구간"
+ "Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round": "한 부분을 반복해서 재생해요(L). 눈금자에서 Shift+드래그로 정하거나, 섹션이나 클립을 오른쪽 클릭하세요. 여기를 오른쪽 클릭: 바퀴마다 앞의 준비 구간",
+ "Volume line: draw how loud this track is over time": "볼륨 선: 시간에 따라 이 트랙의 크기를 그려요",
+ "silent": "무음",
+ "Clear the volume line": "볼륨 선 지우기",
+ "Done drawing": "그리기 끝"
 }
