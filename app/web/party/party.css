@@ -73,3 +73,8 @@ body { overflow: auto; background: var(--bg); padding: env(safe-area-inset-top) 
 .pt-main .pt-btn.big svg { width: 30px; height: 30px; }
 .pt-ctl { margin-top: 12px; }
 .pt-ctl .pt-btn { width: 36px; height: 36px; font-size: 15px; }
+.pt-prog { height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin-top: 6px; }
+.pt-prog i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .6s; }
+.pt-prog.indet i { animation: pt-indet 1.4s ease-in-out infinite; }
+@keyframes pt-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.pt-pt { display: block; margin-top: 3px; font-size: 11.5px; color: var(--text-2); }

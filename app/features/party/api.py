@@ -139,13 +139,15 @@ class PartyApi:
     def _song_row(self, s):
         sid = s["id"]
         live = self.live.get(sid) or {}
+        busy = self.kara.get(sid)  # its karaoke version being made (after the download)
         kara = (s.get("kind") or "song") == "song" and bool(self._karaoke_ready(sid, s))
         status = "ready" if kara else "downloading" if s.get("status") in ("working", "queued") else \
             "failed" if s.get("status") == "failed" else "making"
         return {"id": sid, "title": s.get("title_native") or s.get("title") or "", "artist": s.get("artist_native") or s.get("artist") or "",
                 "latin": " ".join(x for x in (s.get("title_latin"), s.get("artist_latin")) if x),
                 "cover": f"/media/covers/{s['thumb']}" if s.get("thumb") else "", "status": status, "key": s.get("kara_key") or 0,
-                "step": live.get("step") or ""}
+                "step": (busy or live).get("step") or "" if status != "ready" else "",
+                "progress": (busy or live).get("progress") if status != "ready" else None}
 
     def _guest_state(self, name, key=None):
         p = self._party

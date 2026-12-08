@@ -63,7 +63,14 @@ function drawJoin(err) {
 
 // ---------------------------------------------------------------- the remote
 const STATUS = { downloading: 'Downloading…', making: 'Making the karaoke version…', failed: 'Couldn’t be prepared' };
-const status = s => s.status === 'ready' ? '' : `<span class="pt-st ${s.status === 'failed' ? 'bad' : ''}">${tr(STATUS[s.status] || 'Getting ready…')}</span>`;
+// a song not ready yet: what's being done and a bar (downloading, then its karaoke version)
+const status = s => {
+  if (s.status === 'ready') return '';
+  if (s.status === 'failed') return `<span class="pt-st bad">${tr(STATUS.failed)}</span>`;
+  const pct = s.progress != null ? Math.round(s.progress * 100) : null;
+  return `<div class="pt-prog ${pct == null ? 'indet' : ''}"><i style="width:${pct ?? 30}%"></i></div>
+    <span class="pt-pt">${s.step ? tr(s.step) : tr(STATUS[s.status] || 'Getting ready…')}${pct != null ? ` · ${pct}%` : ''}</span>`;
+};
 const cover = (url, wide) => `<div class="pt-cover ${wide ? 'wide' : ''}" style="${url ? `background-image:url('${esc(url)}')` : ''}"></div>`;
 
 function draw() {

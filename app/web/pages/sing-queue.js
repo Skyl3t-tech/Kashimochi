@@ -86,8 +86,8 @@ async function pageQueue() {
     ${q.length ? `<div class="card q-list">${q.map((id, i) => { const s = S.songs.find(x => x.id === id);
       return `<div class="q-row" data-id="${esc(id)}"><span class="mono faint" style="width:24px">${i + 1}</span>
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
-        <div style="flex:1;min-width:0"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div></div>
-        ${byTag(id)}${s.kara ? '' : `<span class="tag">${s.status === 'ready' ? tr('Needs a karaoke version') : tr('Downloading…')}</span>`}
+        <div style="flex:1;min-width:0"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div>${qBar(s)}</div>
+        ${byTag(id)}
         <button class="icon-btn" data-up title="Move up" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Move down" ${i < q.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove">${icon('close', 16)}</button></div>`; }).join('')}</div>`
       : `<div class="card empty"><div class="big">🎤</div>The queue is empty. In Sing, open a song's menu (⋯ or right-click) and choose Add to the queue.</div>`}
@@ -364,7 +364,7 @@ function sqRow(s, kind, i) {
   const cover = s.cover ? `background-image:url('${media(s.cover)}')` : '';
   return `<div class="sq-row ${kind}" data-id="${esc(s.id)}" ${kind === 'q' ? 'draggable="true"' : ''}>
     ${kind === 'q' ? `<span class="sq-n mono faint">${i + 1}</span>` : ''}<div class="q-cover" style="${cover}"></div>
-    <div class="sq-t"><b class="notr ellipsis">${nmH(s)}</b><div class="faint notr ellipsis">${nmH(s, 'artist')}${s.kara_key ? ` · ${tr('Key')} ${keyText(s.kara_key)}` : ''}</div>${kind === 'q' ? byTag(s.id) : ''}</div>
+    <div class="sq-t"><b class="notr ellipsis">${nmH(s)}</b><div class="faint notr ellipsis">${nmH(s, 'artist')}${s.kara_key ? ` · ${tr('Key')} ${keyText(s.kara_key)}` : ''}</div>${kind === 'q' ? byTag(s.id) + qBar(s) : ''}</div>
     ${kind === 'q' ? `<button class="icon-btn" data-more title="${tr('More')}">${icon('more', 18)}</button>`
       : `<button class="icon-btn" data-next title="${tr('Play next')}">${icon('next', 17)}</button><button class="icon-btn" data-add title="${tr('Add to the queue')}">${icon('plus', 17)}</button>`}</div>`;
 }
@@ -450,3 +450,40 @@ function sqDrag(list) {
     saveQueue([...shown, ...q.filter(id => !shown.includes(id))]);
   });
 }
+// a song in the queue that isn't ready to sing yet: a bar with what's being done (downloading it, then making its
+// karaoke version), kept up to date from the computer's progress (the 'song' and 'kara' events)
+function qBarParts(s) {
+  const b = s.kara_busy || (s.status !== 'ready' ? s.live : null);
+  const pct = b && b.progress != null ? Math.round(b.progress * 100) : null;
+  const what = b?.step ? tr(b.step) : s.status !== 'ready' ? tr('Downloading…') : s.kara_busy ? tr('Making the karaoke version…') : tr('Needs a karaoke version');
+  return { pct, label: what + (pct != null ? ` · ${pct}%` : '') };
+}
+function qBar(s) {
+  if (!s || s.kara || s.status === 'failed') return '';
+  const { pct, label } = qBarParts(s);
+  return `<div class="q-prog ${pct == null ? 'indet' : ''}" data-qp="${esc(s.id)}"><i style="width:${pct ?? 30}%"></i></div><div class="q-pt faint" data-qpt="${esc(s.id)}">${label}</div>`;
+}
+function qBarUpdate(id) {
+  const s = (S.songs || []).find(x => x.id === id); if (!s) return;
+  const { pct, label } = qBarParts(s);
+  $$(`[data-qp="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('indet', pct == null); b.firstElementChild.style.width = (pct ?? 30) + '%'; });
+  $$(`[data-qpt="${CSS.escape(id)}"]`).forEach(t => { t.textContent = label; });
+}
+addEventListener('DOMContentLoaded', () => {
+  (S.listeners.kara ||= []).push(m => {
+    const s = (S.songs || []).find(x => x.id === m.id);
+    if (m.done || m.error || m.stopped) {  // ready (or not): the queue drawn again, whatever order the news came in
+      if (s) s.kara_busy = null;
+      loadSongs().then(() => { if (S.page === 'kqueue') pageQueue(); if ($('#sq')) sqDraw(); });
+      return;
+    }
+    if (!s) return;
+    s.kara_busy = { progress: m.progress, step: m.step }; qBarUpdate(m.id);
+  });
+  (S.listeners.song ||= []).push(m => {
+    if (!queue().includes(m.id) && !queue().includes(m.replaced_by)) return;
+    const s = (S.songs || []).find(x => x.id === m.id);
+    if (m.status === 'working' && s) { s.live = { progress: m.progress, step: m.step }; qBarUpdate(m.id); }
+    else if (m.status !== 'working') loadSongs().then(() => { if (S.page === 'kqueue') pageQueue(); if ($('#sq')) sqDraw(); });
+  });
+});

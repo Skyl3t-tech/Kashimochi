@@ -480,3 +480,9 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .party-hello .ph-e { font-size: 20px; }
 .party-hello.out { opacity: 0; transform: translateX(-20px); }
 @keyframes hello-in { from { opacity: 0; transform: translateX(-30px) scale(.9); } }
+/* a queued song not ready yet: its bar (pages/sing-queue.js qBar) */
+.q-prog { height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin-top: 6px; max-width: 320px; }
+.q-prog i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .6s; }
+.q-prog.indet i { animation: q-indet 1.4s ease-in-out infinite; }
+@keyframes q-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.q-pt { font-size: 11.5px; margin-top: 2px; }
