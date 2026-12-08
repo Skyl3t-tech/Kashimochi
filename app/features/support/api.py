@@ -45,3 +45,33 @@ class SupportApi:
 
     def open_logs(self):
         return self.show_in_folder(DATA / "log.txt")
+
+    # ------------------------------------------------------------ the window's crashes
+    # WebView2 (the window's engine) writes a crash report when it fails. Some programs inject themselves into every
+    # window that draws with the graphics card; RivaTuner Statistics Server (MSI Afterburner's overlay) has crashed it
+    # on V's PC more than once: the window turns black. Those crashes are told apart by the program's module named in
+    # the report, so the person can be shown how to exclude the window from it.
+    CRASH_HOOKS = {"RTSSHooks64.dll": "RivaTuner Statistics Server (MSI Afterburner)"}
+
+    def window_crash(self):
+        """The newest window crash since the person last saw one: {"by": the program to blame} or None."""
+        reports = DATA / "webview" / "EBWebView" / "Crashpad" / "reports"
+        seen = float(self.settings.get("crash_seen") or 0)
+        try:
+            new = sorted((f for f in reports.glob("*.dmp") if f.stat().st_mtime > seen), key=lambda f: f.stat().st_mtime)
+        except OSError:
+            return None
+        for f in reversed(new[-3:]):
+            try:
+                data = f.read_bytes()
+            except OSError:
+                continue
+            for mod, name in self.CRASH_HOOKS.items():
+                if mod.encode("utf-16-le") in data or mod.encode() in data:
+                    return {"by": name, "when": f.stat().st_mtime}
+        return None
+
+    def window_crash_seen(self):
+        import time
+        self.settings.update({"crash_seen": time.time()})
+        return True

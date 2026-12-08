@@ -11,4 +11,5 @@
   if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
   else if (!S.boot.settings.section_asked) askSection();
   else { if (S.boot.settings.update_check) checkUpdate(false); mochiStart(); }
+  setTimeout(crashNote, 2500);
 })();

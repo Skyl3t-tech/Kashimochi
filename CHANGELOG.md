@@ -16,6 +16,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Fixed**
 - Changing a song's language didn't change its lyrics: they stayed as first written down (a Japanese song sung by a Korean singer kept Korean lyrics, even after Re-analyze). Changing the language now offers to write the lyrics down again in it, and Re-analyze song has a new Lyrics choice that does the same.
 - Lyrics written down from the singing no longer get lines nobody sings, which the speech model sometimes "hears" in the music: video sign-offs and subtitle credits such as 歌詞です, ご視聴ありがとうございました, 다음 영상에서 만나요 or "Thanks for watching".
+- When the window turned black because RivaTuner Statistics Server (MSI Afterburner's overlay) hooked into it and crashed it, the next start explains what happened and how to keep it out of the window.
 
 ## 1.9.0
 

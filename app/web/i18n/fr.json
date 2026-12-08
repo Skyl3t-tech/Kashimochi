@@ -1593,5 +1593,11 @@
  "Write the lyrics down again in {lang}?": "Réécrire les paroles en {lang} ?",
  "They were written down from the singing in the language the app thought the song was in. Your cards stay; lyrics you edited are replaced.": "Elles ont été écrites à partir du chant dans la langue que l'application pensait être celle de la chanson. Vos cartes restent ; les paroles modifiées sont remplacées.",
  "Write them again": "Les réécrire",
- "Writing the lyrics down again…": "Réécriture des paroles…"
+ "Writing the lyrics down again…": "Réécriture des paroles…",
+ "Last time, the window turned black": "La dernière fois, la fenêtre est devenue noire",
+ "{app} hooked into the window and made it crash. It shows its overlay in games, and does the same to apps that draw with the graphics card.": "{app} s'est greffé sur la fenêtre et l'a fait planter. Il affiche sa superposition dans les jeux, et fait de même avec les applications qui dessinent avec la carte graphique.",
+ "To keep it out of this window": "Pour l'écarter de cette fenêtre",
+ "Open RivaTuner Statistics Server (its icon is next to the clock).": "Ouvrez RivaTuner Statistics Server (son icône est près de l'horloge).",
+ "Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).": "Cliquez sur Add en bas à gauche et choisissez msedgewebview2.exe dans C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).",
+ "With it selected, set Application detection level to None.": "Une fois sélectionné, réglez Application detection level sur None."
 }

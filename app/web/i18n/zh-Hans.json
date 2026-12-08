@@ -1593,5 +1593,11 @@
  "Write the lyrics down again in {lang}?": "用{lang}重新写下歌词？",
  "They were written down from the singing in the language the app thought the song was in. Your cards stay; lyrics you edited are replaced.": "这些歌词是按应用当时认为的语言从歌声中写下的。卡片保留；编辑过的歌词会被替换。",
  "Write them again": "重新写下",
- "Writing the lyrics down again…": "正在重新写下歌词…"
+ "Writing the lyrics down again…": "正在重新写下歌词…",
+ "Last time, the window turned black": "上次窗口变黑了",
+ "{app} hooked into the window and made it crash. It shows its overlay in games, and does the same to apps that draw with the graphics card.": "{app} 挂到了窗口上，让它崩溃了。它会在游戏里显示叠加层，对用显卡绘制的应用也会这样做。",
+ "To keep it out of this window": "让它别碰这个窗口",
+ "Open RivaTuner Statistics Server (its icon is next to the clock).": "打开 RivaTuner Statistics Server（图标在时钟旁边）。",
+ "Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).": "点左下角的 Add，选择 C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(版本) 里的 msedgewebview2.exe。",
+ "With it selected, set Application detection level to None.": "选中它后，把 Application detection level 设为 None。"
 }
