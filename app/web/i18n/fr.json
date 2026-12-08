@@ -1736,5 +1736,6 @@
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "Un clic sort des haut-parleurs et le micro l'écoute : avec quel délai tu t'entends, et de combien les prises sont décalées pour tomber sur la musique. Monte un peu le son des haut-parleurs.",
  "Measure": "Mesurer",
  "No sound is coming from the microphone. Turn it off and on again.": "Aucun son n'arrive du micro. Éteins-le puis rallume-le.",
- "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "La musique et ta voix passent toutes les deux par ici, pour rester ensemble. Certaines sorties ajoutent plus de délai que d'autres : Mesurer le délai te le dit."
+ "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "La musique et ta voix passent toutes les deux par ici, pour rester ensemble. Certaines sorties ajoutent plus de délai que d'autres : Mesurer le délai te le dit.",
+ "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "Pour t'entendre via une sortie ASIO (le moins de délai), active Utiliser ASIO plus bas."
 }

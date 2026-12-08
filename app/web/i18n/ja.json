@@ -1736,5 +1736,6 @@
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "スピーカーからクリック音を出し、マイクで聞き取ります。自分の声がどれだけ遅れて聞こえるか、テイクを音楽に合わせるためにどれだけずらすかがわかります。スピーカーの音量を少し上げてください。",
  "Measure": "測る",
  "No sound is coming from the microphone. Turn it off and on again.": "マイクから音が届いていません。いったんオフにして、もう一度オンにしてください。",
- "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "音楽も自分の声もここから流れるので、ずれません。出力によって遅れは違います。「遅れを測る」で確かめられます。"
+ "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "音楽も自分の声もここから流れるので、ずれません。出力によって遅れは違います。「遅れを測る」で確かめられます。",
+ "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "ASIO の出力で自分の声を聞く(遅れが最も少ない)には、下の「ASIO を使う」をオンにしてください。"
 }

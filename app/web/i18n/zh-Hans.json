@@ -1736,5 +1736,6 @@
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "扬声器发出一声咔嗒，麦克风去听它：能知道你听到自己的声音晚了多少，以及录音要移动多少才能对上音乐。请把扬声器音量调大一点。",
  "Measure": "测量",
  "No sound is coming from the microphone. Turn it off and on again.": "麦克风没有声音传来。请关掉再打开。",
- "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "音乐和你的声音都从这里播放，保持同步。有些输出延迟更大：用“测量延迟”看看。"
+ "The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.": "音乐和你的声音都从这里播放，保持同步。有些输出延迟更大：用“测量延迟”看看。",
+ "To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.": "要通过 ASIO 输出听自己(延迟最小)，请打开下面的“使用 ASIO”。"
 }

@@ -7,17 +7,24 @@ const OUT = { key: null, p: Promise.resolve(''), ctxs: new Set() };
 // the browser's id for that output, found by its name (Windows gives both the same name)
 function outSinkId() {
   const key = S.boot?.settings?.mic_out_name || '';
-  if (key !== OUT.key) { OUT.key = key; OUT.p = outFind(key.split('|')[0]); }  // once per choice (calls at once share it)
+  if (key !== OUT.key) {  // once per choice (calls at once share it)
+    const [name, api] = key.split('|');
+    // the window can't play through ASIO: through the same box's Windows output instead ("Focusrite USB ASIO" ->
+    // "Haut-parleurs (Focusrite USB Audio)"), found by the ASIO name's first word; Windows' default if none
+    OUT.key = key; OUT.p = outFind(api && api.includes('ASIO') ? { brand: name.split(/\s+/)[0] } : name);
+  }
   return OUT.p;
 }
 async function outFind(name) {
-  if (!name || !navigator.mediaDevices?.enumerateDevices) return '';
+  const brand = typeof name === 'object' ? name.brand.toLowerCase() : null;
+  if ((!name && !brand) || !navigator.mediaDevices?.enumerateDevices) return '';
   const outs = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && !['default', 'communications'].includes(d.deviceId));
   let list = await outs();
   if (list.length && !list.some(d => d.label)) {  // names are only given once the microphone was allowed (the app allows it)
     try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); list = await outs(); } catch (e) { }
   }
-  const d = list.find(x => x.label === name) || list.find(x => x.label && (x.label.includes(name) || name.includes(x.label)));
+  const d = brand ? list.find(x => x.label.toLowerCase().includes(brand))
+    : list.find(x => x.label === name) || list.find(x => x.label && (x.label.includes(name) || name.includes(x.label)));
   if (!d) console.warn('output not found for the window:', name, list.map(x => x.label));
   return d ? d.deviceId : '';
 }
