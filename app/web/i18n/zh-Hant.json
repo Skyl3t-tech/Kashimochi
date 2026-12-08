@@ -1704,5 +1704,9 @@
  "Give the version a name.": "請為版本取個名字。",
  "Another version already has that name.": "已有同名的版本。",
  "Open another version first: this is the one you're on.": "請先開啟另一個版本：這是你目前所在的版本。",
- "This version is gone.": "這個版本已不存在。"
+ "This version is gone.": "這個版本已不存在。",
+ "Small room": "小房間",
+ "Hall": "大廳",
+ "Plate": "板式",
+ "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "聲音所在的空間：小房間、音樂廳或明亮的板式殘響。匯出的混音也有同樣的效果。"
 }

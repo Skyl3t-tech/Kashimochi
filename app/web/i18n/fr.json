@@ -1704,5 +1704,9 @@
  "Give the version a name.": "Donnez un nom à la version.",
  "Another version already has that name.": "Une autre version porte déjà ce nom.",
  "Open another version first: this is the one you're on.": "Ouvrez d'abord une autre version : c'est celle sur laquelle vous êtes.",
- "This version is gone.": "Cette version n'existe plus."
+ "This version is gone.": "Cette version n'existe plus.",
+ "Small room": "Petite pièce",
+ "Hall": "Salle",
+ "Plate": "Plaque",
+ "The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.": "La pièce où se trouve la voix : une petite pièce, une salle de concert ou une plaque brillante. Le mix exporté a les mêmes effets."
 }

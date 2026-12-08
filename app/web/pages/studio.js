@@ -15,9 +15,9 @@ const SECTION_NAMES = ['Intro', 'Verse 1', 'Pre-chorus', 'Chorus', 'Verse 2', 'B
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const noteName = m => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 const isBlack = m => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
-// the same room and echo as the exported mix (server.py: REVERB_TAPS, studio_fx)
-const REVERB_TAPS = [[0.023, 0.50], [0.037, 0.44], [0.051, 0.40], [0.067, 0.35], [0.083, 0.31], [0.101, 0.27],
-  [0.127, 0.23], [0.151, 0.19], [0.179, 0.16], [0.211, 0.13], [0.251, 0.10], [0.293, 0.08]];
+// the rooms for reverb, the same files and numbers as the exported mix (features/studio/fx.py: ROOM_GAIN, ROOM_WET)
+const ROOMS = [['room', 'Small room'], ['hall', 'Hall'], ['plate', 'Plate']];
+const ROOM_GAIN = { room: 0.0811, hall: 0.0503, plate: 0.0513 }, ROOM_WET = 0.6;
 const stPref = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('lyricards.st.' + k)); localStorage.setItem('lyricards.st.' + k, JSON.stringify(v)); } catch (e) { return null; } };
 
 async function pageStudio({ id }) {
@@ -327,6 +327,10 @@ async function decode(url) {
   return await studioCtx().decodeAudioData(await r.arrayBuffer());
 }
 async function loadBuffers() {
+  if (!ST.irs || ST.irsRate !== studioCtx().sampleRate) {  // the reverb rooms (made once for this audio clock's rate)
+    ST.irs = {}; ST.irsRate = studioCtx().sampleRate;
+    ROOMS.forEach(async ([k]) => { try { ST.irs[k] = await decode(`/ir/${k}.wav`); } catch (e) { console.log('room', k, e); } });
+  }
   const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`]),
     ...ST.proj.layers.filter(l => l.tune?.file).map(l => [l.tune.file, `/media/takes/${l.tune.file}`])];
   await Promise.all(jobs.map(async ([k, url]) => {
@@ -473,10 +477,16 @@ function studioPlay(from = ST.t, countIn = 0, at = null) {  // countIn: seconds 
   $('#st-pp').innerHTML = icon('pause', 26);
   studioTick();
 }
-function fxTaps(ctx, from, to, l) {  // echo and reverb: delayed copies, as in the exported mix
+// echo (delayed copies, from the voice chain into the track's output) and reverb (the output, panned, played in its room)
+function fxTaps(ctx, from, to, l) {
   const taps = [];
   if (l.echo > 0.01) { const d = ST.meta.bpm > 0 ? 60 / ST.meta.bpm : 0.375; taps.push([d, 0.5 * l.echo], [2 * d, 0.25 * l.echo]); }
-  if (l.reverb > 0.01) REVERB_TAPS.forEach(([t, k]) => taps.push([t, k * l.reverb]));
   for (const [t, k] of taps) { const dl = ctx.createDelay(1.5); dl.delayTime.value = t; const tg = ctx.createGain(); tg.gain.value = k; from.connect(dl); dl.connect(tg); tg.connect(to); }
+  const room = ROOM_GAIN[l.room] ? l.room : 'hall', ir = ST.irs?.[room];
+  if (l.reverb > 0.01 && ir && ir.sampleRate === ctx.sampleRate) {
+    const cv = ctx.createConvolver(); cv.normalize = false; cv.buffer = ir;
+    const g = ctx.createGain(); g.gain.value = l.reverb * ROOM_WET * ROOM_GAIN[room];
+    to.connect(cv); cv.connect(g); g.connect(masterIn());
+  }
 }
 function studioStopSources() { [...(ST.srcs || []), ...(ST.oldSrcs || [])].forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.srcs = []; ST.oldSrcs = []; ST.next = null; }

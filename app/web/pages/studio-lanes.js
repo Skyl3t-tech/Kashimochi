@@ -102,7 +102,7 @@ function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('stud
 // The project's lanes (tracks) in order: {key, name, color, vol, pan, mute, solo, echo, reverb}; a lane can be empty.
 // The clips (layers) carry their lane's settings too: the exported mix reads them there.
 const LANE_COLORS = ['#e4587a', '#f08c3a', '#d6a700', '#4cae5b', '#22a6a0', '#3d8bdb', '#8a63d2', '#c95bb5'];
-const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', 'auto', ...TONE_KEYS];
+const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', 'room', 'auto', ...TONE_KEYS];
 function syncLanes() {
   ST.proj.lanes ||= [];
   for (const l of ST.proj.layers) {

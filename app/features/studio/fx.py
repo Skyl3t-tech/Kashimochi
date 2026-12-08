@@ -1,10 +1,18 @@
 """The studio's effects for a mix: the voice chain (low cut, tone, evening out), then echo and reverb."""
 
 
+import subprocess
+
+from paths import NO_WINDOW, WEB
+
 # The Studio's effects, the same in the window (studio.js) and in the exported mix: echo = two repeats a beat apart
-# (or 3/8 s without a tempo); reverb = a room made of short repeats. Amounts 0-1.
-REVERB_TAPS = [(0.023, 0.50), (0.037, 0.44), (0.051, 0.40), (0.067, 0.35), (0.083, 0.31), (0.101, 0.27),
-               (0.127, 0.23), (0.151, 0.19), (0.179, 0.16), (0.211, 0.13), (0.251, 0.10), (0.293, 0.08)]
+# (or 3/8 s without a tempo); reverb = a room (x.room: room, hall or plate), the track convolved with that room's
+# impulse response (app/web/ir/<room>.wav, made by build/make_ir.py) and added at x.reverb (0-1) times ROOM_WET.
+# ROOM_GAIN brings each file to the same loudness (its energy to 1); the window uses the same numbers.
+ROOMS = ("room", "hall", "plate")
+ROOM_GAIN = {"room": 0.0811, "hall": 0.0503, "plate": 0.0513}
+ROOM_LEN = {"room": 1.3, "hall": 3.4, "plate": 2.6}
+ROOM_WET = 0.6
 
 
 def studio_fx(l, bpm, length):
@@ -21,9 +29,6 @@ def studio_fx(l, bpm, length):
     if echo > 0.01:
         d = 60 / bpm if bpm > 0 else 0.375
         taps += [(d, 0.5 * echo), (2 * d, 0.25 * echo)]
-    rev = max(0.0, min(1.0, float(l.get("reverb") or 0)))
-    if rev > 0.01:
-        taps += [(t, g * rev) for t, g in REVERB_TAPS]
     if taps:
         out += ",apad=pad_dur=1.5,aecho=1:1:" + "|".join(f"{t * 1000:.0f}" for t, _ in taps) + ":" + "|".join(f"{g:.3f}" for _, g in taps)
     return out
@@ -80,3 +85,35 @@ def studio_auto(points, offset=0.0):
         expr = f"if(lt({T},{t1:.4f}),{seg},{expr})"
     expr = f"if(lt({T},{pts[0][0]:.4f}),{pts[0][1]:.5f},{expr})"
     return f",volume='{expr}':eval=frame"
+
+
+_afir_opt = None
+
+
+def afir_opts(ffmpeg):
+    """afir without any gain of its own (the IR used as it is): 'irnorm=-1' in newer ffmpeg, 'gtype=none' in older."""
+    global _afir_opt
+    if _afir_opt is None:
+        try:
+            h = subprocess.run([ffmpeg, "-hide_banner", "-h", "filter=afir"], capture_output=True, text=True, timeout=30,
+                               creationflags=NO_WINDOW, stdin=subprocess.DEVNULL).stdout
+        except (OSError, subprocess.SubprocessError):
+            h = ""
+        _afir_opt = "irnorm=-1" if "irnorm" in h else "gtype=none" if "gtype" in h else ""
+    return _afir_opt
+
+
+def studio_room(x, ins, f, label, ffmpeg):
+    """A part's filters (f, ending in its output label) with the track's room after them, when it has reverb: the
+    room's file added to the inputs (ins), the part split into dry and wet, the wet convolved and mixed back in."""
+    rev = max(0.0, min(1.0, float(x.get("reverb") or 0)))
+    if rev <= 0.01:
+        return f
+    room = x.get("room") if x.get("room") in ROOMS else "hall"
+    j = len(ins) // 2
+    ins += ["-i", str(WEB / "ir" / f"{room}.wav")]
+    b, opt = label[1:-1], afir_opts(ffmpeg)
+    wet = rev * ROOM_WET * ROOM_GAIN[room]
+    return (f[:-len(label)] + f",apad=pad_dur={ROOM_LEN[room]:.1f}[{b}x];[{b}x]asplit=2[{b}d][{b}w];"
+            f"[{j}:a]aformat=sample_fmts=fltp:channel_layouts=stereo[{b}i];[{b}w][{b}i]afir=dry=1:wet=1{':' + opt if opt else ''}[{b}r];"
+            f"[{b}d][{b}r]amix=inputs=2:weights='1 {wet:.5f}':normalize=0{label}")

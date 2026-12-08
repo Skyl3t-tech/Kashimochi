@@ -12,7 +12,7 @@ from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
-from .fx import studio_auto, studio_fx
+from .fx import studio_auto, studio_fx, studio_room
 
 
 class StudioApi:
@@ -227,8 +227,9 @@ class StudioApi:
             ins += ["-i", str(singer_f)]
             pan = max(-1.0, min(1.0, float(singer_p.get("pan") or 0)))
             fx = studio_fx(singer_p, bpm, 1e9)
-            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{studio_auto(singer_p.get('auto'))}{fx},"
-                          f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]", f"[a{i}]", "Singer"))
+            f = (f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{studio_auto(singer_p.get('auto'))}{fx},"
+                 f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]")
+            parts.append((studio_room(singer_p, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", "Singer"))
         lane_names = {ln.get("key"): ln.get("name") for ln in project.get("lanes") or []}
         for l in layers:
             if not heard(l):
@@ -253,7 +254,7 @@ class StudioApi:
             else:
                 f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={vol * 1.6:.3f}{fx},"
                      f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c0,adelay={ms}|{ms}[a{i}]")
-            parts.append((f, f"[a{i}]", lane_names.get(l.get("lane")) or l.get("name") or "Track"))
+            parts.append((studio_room(l, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", lane_names.get(l.get("lane")) or l.get("name") or "Track"))
         for ln in insts:  # an instrument track: its notes played into a file by the window, from the song's start
             if not heard(ln):
                 continue
@@ -261,8 +262,9 @@ class StudioApi:
             ins += ["-i", renders[ln["key"]]]
             pan = max(-1.0, min(1.0, float(ln.get("pan") or 0)))
             fx = studio_auto(ln.get("auto")) + studio_fx(ln, bpm, 1e9)
-            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(ln.get('vol', 1)):.3f}{fx},"
-                          f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]", f"[a{i}]", ln.get("name") or "Instrument"))
+            f = (f"[{i}:a]aformat=channel_layouts=stereo,volume={float(ln.get('vol', 1)):.3f}{fx},"
+                 f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]")
+            parts.append((studio_room(ln, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", ln.get("name") or "Instrument"))
         if not parts:
             raise UserError("Nothing to hear: every track is muted.")
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
