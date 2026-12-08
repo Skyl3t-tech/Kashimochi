@@ -23,12 +23,13 @@ const stPref = (k, v) => { try { if (v === undefined) return JSON.parse(localSto
 async function pageStudio({ id }) {
   const navAt = S.nav;
   let d, song;
-  try { [d, song] = await Promise.all([api('studio', { id }), api('song', { id })]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
+  let vers;
+  try { [d, song, vers] = await Promise.all([api('studio', { id }), api('song', { id }), api('studio_versions', { id })]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
   if (navAt !== S.nav) return;
   player().pause();
   studioStop();
   S.song = song;
-  Object.assign(ST, { id, d, song, proj: d.project, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], notesEdited: false,
+  Object.assign(ST, { id, d, song, proj: d.project, versions: vers, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], notesEdited: false,
     sel: null, selPitch: null, scores: {}, selClip: null, selNotes: new Set(), undo: [], redo: [], melEdit: false, midiRec: null,
     click: !!stPref('click'), preview: !!stPref('preview'), countin: stPref('countin') ?? true });
   let secs = []; try { secs = JSON.parse(song.song.sections || '[]'); } catch (e) { }
@@ -49,8 +50,8 @@ async function pageStudio({ id }) {
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
-      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
-      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-takes" title="${tr('Everything recorded for this song: add, lock or delete takes')}">${icon('record', 18)} ${tr('Takes')}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
+      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}${ST.versions?.current ? `<span class="st-vername"> · ${esc(ST.versions.current)}</span>` : ''}</div></div>
+      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-vers" title="${tr('Versions: named copies of this project, to switch between')}">${icon('copy', 18)} ${tr('Versions')}</button><button class="btn tonal" id="st-takes" title="${tr('Everything recorded for this song: add, lock or delete takes')}">${icon('record', 18)} ${tr('Takes')}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>
     <div class="st-transport card">
@@ -127,6 +128,7 @@ async function pageStudio({ id }) {
   };
   $('#st-fs').onclick = () => studioFull();
   $('#st-takes').onclick = studioTakesSheet;
+  $('#st-vers').onclick = versionsSheet;
   fillRange($('#st-mvol'));
   $('#st-mvol').addEventListener('pointerdown', snapshot);
   $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };

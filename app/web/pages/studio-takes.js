@@ -103,3 +103,74 @@ function studioTakesSheet() {
   };
   draw();
 }
+
+// ---------- versions: named copies of the project ("Final", "Version for Mum"); the one you're on keeps your changes ----------
+// Each version is the whole project (tracks, clips, effects, volume lines, the loop); the takes and the song's melody
+// are shared by all of them. Opening another version opens the Studio again on it.
+function versionsSheet() {
+  const sh = sheet(`<h2>${tr('Versions')}</h2><div class="faint" style="margin-top:4px">${tr('Named copies of this project, to try things and switch back. The version you\'re on keeps your changes as you work; the takes and the melody are shared by all of them.')}</div>
+    <div id="vs-list" class="st-takes"></div>
+    <div class="row" style="gap:8px;margin-top:14px"><input id="vs-name" class="input" style="flex:1;width:auto" maxlength="60" placeholder="${tr('Name of a new version, like Final')}">
+      <button class="btn primary" id="vs-new">${icon('plus', 16)} ${tr('Save as a new version')}</button></div>
+    <div class="actions"><button class="btn" data-close>${tr('Close')}</button></div>`, { wide: true });
+  const v = () => ST.versions || { current: null, items: [] };
+  const draw = () => {
+    const list = v().items;
+    $('#vs-list', sh.el).innerHTML = list.length ? list.map(x => {
+      const cur = x.name === v().current;
+      return `<div class="st-take-item ${cur ? 'sel' : ''}" data-n="${esc(x.name)}">
+        <span class="st-take-ic">${icon(cur ? 'check' : 'copy', 15)}</span>
+        <span class="grow"><b>${esc(x.name)}</b><span class="faint"> · ${new Date(x.saved * 1000).toLocaleString()}</span>${cur ? `<span class="chip on st-take-use">${tr('You\'re on this one')}</span>` : ''}</span>
+        ${cur ? '' : `<button class="btn tonal small" data-open>${tr('Open')}</button>`}
+        <button class="icon-btn" data-ren title="${tr('Rename')}">${icon('edit', 16)}</button>
+        ${cur ? '' : `<button class="icon-btn" data-del title="${tr('Delete')}">${icon('trash', 16)}</button>`}</div>`;
+    }).join('') : `<div class="faint" style="padding:14px 0">${tr('No versions yet. Name this one below to keep it, then try things in a copy.')}</div>`;
+    $$('.st-take-item', sh.el).forEach(row => {
+      const name = row.dataset.n;
+      if ($('[data-open]', row)) $('[data-open]', row).onclick = async () => {
+        try {
+          clearTimeout(projT); await api('studio_save', { id: ST.id, project: ST.proj });  // the one you're on, as it is now
+          await api('studio_version_open', { id: ST.id, name });
+          sh.close(); if (ST.playing) studioPause(); pageStudio({ id: ST.id });
+          toast(tr('Version opened: {name}').replace('{name}', name));
+        } catch (e) { toast(e.message, 'bad'); }
+      };
+      $('[data-ren]', row).onclick = () => {
+        const b = $('b', row), inp = Object.assign(document.createElement('input'), { className: 'st-take-ren', value: name, maxLength: 60 });
+        b.replaceWith(inp); inp.focus(); inp.select();
+        let done = false;
+        const save = async keep => {
+          if (done) return; done = true;
+          if (keep && inp.value.trim() && inp.value.trim() !== name) {
+            try { ST.versions = await api('studio_version_rename', { id: ST.id, name, new: inp.value }); } catch (e) { toast(e.message, 'bad'); }
+          }
+          draw(); verName();
+        };
+        inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') save(true); if (e.key === 'Escape') { e.preventDefault(); save(false); } };
+        inp.onblur = () => save(true);
+      };
+      if ($('[data-del]', row)) $('[data-del]', row).onclick = async () => {
+        if (!(await confirmSheet(tr('Delete this version?'), name, tr('Delete'), true))) return;
+        try { ST.versions = await api('studio_version_delete', { id: ST.id, name }); draw(); } catch (e) { toast(e.message, 'bad'); }
+      };
+    });
+  };
+  const make = async () => {
+    const name = $('#vs-name', sh.el).value.trim(); if (!name) return $('#vs-name', sh.el).focus();
+    if (v().items.some(x => x.name === name) && !(await confirmSheet(tr('Replace this version?'), tr('{name} becomes a copy of the project as it is now.').replace('{name}', name), tr('Replace'), true))) return;
+    try {
+      clearTimeout(projT); await api('studio_save', { id: ST.id, project: ST.proj });
+      ST.versions = await api('studio_version_new', { id: ST.id, name, project: ST.proj, first: tr('First version') });
+      $('#vs-name', sh.el).value = ''; draw(); verName();
+      toast(tr('Saved as {name}. You\'re on it now: your changes go into it.').replace('{name}', name));
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+  $('#vs-new', sh.el).onclick = make;
+  $('#vs-name', sh.el).onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') make(); };
+  draw();
+}
+function verName() {  // the version's name under the song's title
+  const a = $('.page.studio .song-head .artist'); if (!a) return;
+  $('.st-vername', a)?.remove();
+  if (ST.versions?.current) a.insertAdjacentHTML('beforeend', `<span class="st-vername"> · ${esc(ST.versions.current)}</span>`);
+}
