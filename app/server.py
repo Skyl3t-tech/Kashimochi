@@ -311,6 +311,10 @@ class Handler(BaseHTTPRequestHandler):
                     start = max(0, size - int(m.group(2)))
                 end = min(end, size - 1)
         length = max(0, end - start + 1)
+        try:  # opened before the answer starts: once its length is announced, a file that can't be read leaves the reader waiting
+            f = open(p, "rb")
+        except OSError:
+            return self._send(503, "busy", "text/plain")
         self.send_response(206 if rng else 200)
         self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
@@ -320,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         try:
-            with open(p, "rb") as f:
+            with f:
                 f.seek(start)
                 left = length
                 while left > 0:
@@ -329,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     left -= len(chunk)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
     def _events(self):

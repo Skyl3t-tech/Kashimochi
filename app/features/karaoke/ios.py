@@ -10,7 +10,6 @@ it the ones played longest ago go (made again in a few seconds when played).
 """
 import hashlib
 import json
-import os
 import re
 import subprocess
 import threading
@@ -56,13 +55,13 @@ def _ios_files():
 class IosMediaApi:
     _ios_locks = {}
 
+    _ios_played = {}  # file name -> when an iPhone last asked for it (since かしもち started; else the file's date)
+
     def _ios_used(self, out):
-        """Served to an iPhone: marked as just played (the copies played longest ago go first); the size checked at most
-        once a minute (Safari asks for a file in many small pieces)."""
-        try:
-            os.utime(out)
-        except OSError:
-            pass
+        """Served to an iPhone: noted as just played (the copies played longest ago go first); the size checked at most
+        once a minute. Only noted here: changing the file's date while Safari reads it in many pieces at once locked it
+        on Windows, and a piece that couldn't be opened left Safari waiting for data that never came."""
+        self._ios_played[out.name] = time.time()
         if time.time() - getattr(self, "_ios_checked", 0) > 60:
             self._ios_checked = time.time()
             self._ios_prune(out)
@@ -71,7 +70,7 @@ class IosMediaApi:
     def _ios_prune(self, keep):
         """Keeps the iPhone copies under the chosen size: the ones played longest ago go."""
         cap = float(self.settings.get("iphone_cache_gb") or 2) * 1024 ** 3
-        files = sorted(((f, f.stat()) for f in _ios_files() if f.is_file()), key=lambda x: x[1].st_mtime)
+        files = sorted(((f, f.stat()) for f in _ios_files() if f.is_file()), key=lambda x: max(x[1].st_mtime, self._ios_played.get(x[0].name, 0)))
         total = sum(st.st_size for _, st in files)
         for f, st in files:
             if total <= cap:
@@ -150,7 +149,7 @@ class IosMediaApi:
                 self._ios_used(out)
         if made:
             self._ios_prune(out)
-        if other and mode != "full":  # the other karaoke mode, ready for when the guide vocal is switched
+        if made and other and mode != "full":  # the other karaoke mode, ready for when the guide vocal is switched
             twin = f"{sid}{key}~{'off' if mode == 'on' else 'on'}.mp4"
             threading.Thread(target=self._ios_video, args=(twin, False), daemon=True).start()
         return out
