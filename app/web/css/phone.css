@@ -124,5 +124,3 @@ body.remote:not(.secure) .mic-ctl, body.remote:not(.secure) #s-recmenu { display
 .pg-form .input { width: 170px; text-align: center; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
 .pg-err { color: var(--bad) !important; }
 
-/* an iPhone: #player is a <video>, shown only where a page puts it (parts/media-mix.js) */
-video#player { display: none; }

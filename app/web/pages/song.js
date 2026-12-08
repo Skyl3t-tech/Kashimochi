@@ -1,6 +1,6 @@
 // A song's page: lyrics, the sound, translations, readings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SONG
-const player = () => PLAYER?.isConnected ? PLAYER : null;  // (parts/media-mix.js: a <video> on an iPhone)
+const player = () => (IOS && S.iosVv?.isConnected) ? S.iosVv : $('#player');  // (an iPhone's video page: its video, parts/media-mix.js)
 const voiceEl = () => $('#voice');
 function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePosition(true); }
 // lets go of a song's files (Windows keeps a playing file locked): before it's deleted or started over
@@ -31,7 +31,8 @@ function loadSong(d, scrollFn) {
     if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
     applyMix(); return false;
   }
-  const same = p.dataset.song === d.song.id, w = same && p._want;  // _want: a reload still on its way
+  const same = p.dataset.song === d.song.id, w = same ? p._want : p._carry;  // _want: a reload still on its way; _carry: an iPhone's sound taken over by the page's video
+  p._carry = null;
   const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone

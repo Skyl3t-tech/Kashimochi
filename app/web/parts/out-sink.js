@@ -6,7 +6,7 @@ const OUT = { key: null, p: Promise.resolve(''), ctxs: new Set() };
 
 // the browser's id for that output, found by its name (Windows gives both the same name)
 function outSinkId() {
-  const key = (typeof S !== 'undefined' && S.boot?.settings?.mic_out_name) || '';  // (an iPhone's #player is made before S)
+  const key = (typeof S !== 'undefined' && S.boot?.settings?.mic_out_name) || '';
   if (key !== OUT.key) {  // once per choice (calls at once share it)
     const [name, api] = key.split('|');
     // the window can't play through ASIO: through the same box's Windows output instead ("Focusrite USB ASIO" ->

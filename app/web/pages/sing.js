@@ -215,7 +215,7 @@ async function pageSing({ id, practice }) {
   $('#to-study').onclick = () => go('song', { id });
   if ($('#sing-make')) $('#sing-make').onclick = () => karaokeSheet(id);
   bindKara();
-  iosMount();  // an iPhone: the page's video is #player itself (parts/media-mix.js)
+  iosAdopt();  // an iPhone: the page's video plays the song, with its sound (parts/media-mix.js)
   const p = player(), seek = $('#v-seek'), pp = $('#v-pp');
   // a song is sung from the start (from Study, the same song goes on where it is)
   loadSong({ ...d, song: { ...s, position: 0 } });

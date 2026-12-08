@@ -1,7 +1,7 @@
 // iPhones and iPads (Safari) play one file well, not two kept in step: a second sound or a muted video beside the
-// music started late, jumped late and stalled. So an iPhone plays a song as one file with everything in it: #player is
-// a <video> there, and on a page showing the song's video it takes the place of the page's #vv (iosMount), so the
-// picture and the sound are one file Safari keeps together itself. The computer makes those files (features/karaoke
+// music started late, jumped late and stalled. So an iPhone plays a song as one file with everything in it: on a page
+// showing the song's video, the page's video plays it with its sound (iosAdopt), so the picture and the sound are one
+// file Safari keeps together itself. The computer makes those files (features/karaoke
 // _ios_video): the video with the song (Study), or with the karaoke music, the singer's voice on or off (Karaoke has
 // two modes on an iPhone: guide vocal on, guide vocal off). Without a video: the music, or the music with the voice.
 // phoneLog: notes from a phone, for the computer's log.
@@ -18,29 +18,31 @@ function iosSource(d, music, voice) {
   if (withVideo) return `/media/iosv/${m[1]}~${on ? 'on' : 'off'}.mp4${m[2] || ''}`;
   return on ? `/media/mix/${m[1]}~100.m4a${m[2] || ''}` : music;
 }
-// #player: a <video> on an iPhone (hidden until a page shows it), the plain <audio> elsewhere
-const PLAYER = (() => {
-  const a = document.getElementById('player'); if (!IOS || !a) return a;
-  const v = document.createElement('video');
-  v.id = 'player'; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-  a.replaceWith(v); return v;
-})();
-const PLAYER_HOME = PLAYER && { parent: PLAYER.parentNode, next: PLAYER.nextSibling };
-// a song's video page on an iPhone: #player takes the place (and the id) of the page's #vv
-function iosMount() {
+// On a page showing the song's video, the page's own <video> (#vv) plays that file and is the song's clock (player()):
+// a <video> made apart and moved into the page started but never moved on in Safari. Leaving the page, the sound goes
+// on from the same moment in the hidden #player (Safari may want a tap to start it).
+function iosAdopt() {
   if (!IOS || !S.song || isClip(S.song)) return;
-  const vv = document.getElementById('vv'); if (!vv || vv === PLAYER) return;
-  PLAYER.className = vv.className; vv.replaceWith(PLAYER); PLAYER.id = 'vv';
+  const vv = document.getElementById('vv'), home = document.getElementById('player');
+  if (!vv || vv === S.iosVv) return;
+  vv.muted = vv.defaultMuted = false; vv.removeAttribute('muted');
+  if (home.dataset.song === S.song.song.id && home.getAttribute('src')) vv._carry = { t: home.currentTime, playing: !home.paused };
+  home.pause();
+  S.iosVv = vv; iosWatch(vv);
 }
-// …and goes back home before the page is drawn again (Safari pauses a video taken out of the page)
-function iosUnmount() {
-  if (!PLAYER || PLAYER.id !== 'vv') return;
-  PLAYER.id = 'player'; PLAYER.className = ''; PLAYER.onclick = PLAYER.ondblclick = null; PLAYER.style.filter = '';
-  PLAYER_HOME.parent.insertBefore(PLAYER, PLAYER_HOME.next);
+function iosRelease() {
+  const v = S.iosVv; if (!v) return;
+  S.iosVv = null;
+  const home = document.getElementById('player'), src = v.getAttribute('src');
+  if (!src || !v.dataset.song) return;
+  const t = v.currentTime, playing = !v.paused;
+  v.pause();
+  home.src = src; home.dataset.song = v.dataset.song; home.dataset.key = v.dataset.key; home.playbackRate = v.playbackRate;
+  home.addEventListener('loadedmetadata', () => { home.currentTime = t; if (playing) home.play().catch(() => { }); }, { once: true });
 }
-if (IOS) {
+if (IOS) {  // before a page is drawn again: the video page's sound goes on in #player
   const main = document.getElementById('main'), html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-  if (main) Object.defineProperty(main, 'innerHTML', { get() { return html.get.call(this); }, set(v) { iosUnmount(); html.set.call(this, v); } });
+  if (main) Object.defineProperty(main, 'innerHTML', { get() { return html.get.call(this); }, set(v) { iosRelease(); html.set.call(this, v); } });
 }
 // the guide vocal control on an iPhone: a switch, on or off (Karaoke there has those two modes)
 const guideSwitch = (on, id = '') => `<label class="switch guide-sw-wrap"><input type="checkbox" class="guide-sw" ${id ? `id="${id}"` : ''} ${on ? 'checked' : ''}><span></span></label>`;
@@ -53,12 +55,15 @@ function phoneLog(msg) {
   if (PLOG.length < 50) PLOG.push(`${new Date().toISOString().slice(11, 19)} ${IOS ? 'iOS' : ''} ${msg}`);
 }
 setInterval(() => { if (PLOG.length && typeof api === 'function' && typeof TOKEN !== 'undefined') api('client_log', { lines: PLOG.splice(0) }).catch(() => { }); }, 5000);
-// TEMPORARY (iPhone not playing, 2026-12-08): what #player does, into the computer's log; remove once fixed
-if (IOS && PLAYER) {
-  let n = 0;
-  const note = m => { if (n++ < 60) phoneLog(`player: ${m} · t ${PLAYER.currentTime.toFixed(2)} ready ${PLAYER.readyState} net ${PLAYER.networkState} rate ${PLAYER.playbackRate} ${PLAYER.paused ? 'paused' : 'playing'} ${(PLAYER.getAttribute('src') || '').replace(/\?.*/, '').split('/').pop()}`); };
-  ['loadedmetadata', 'canplay', 'play', 'playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended', 'emptied', 'abort'].forEach(ev => PLAYER.addEventListener(ev, () => note(ev)));
-  PLAYER.addEventListener('error', () => note(`error ${PLAYER.error?.code} ${PLAYER.error?.message || ''}`));
-  const play = PLAYER.play.bind(PLAYER);
-  PLAYER.play = () => { note('play() asked'); const r = play(); r?.catch?.(e => note(`play() refused: ${e.name} ${e.message}`)); return r; };
+// TEMPORARY (iPhone not playing, 2026-12-08): what the iPhone's player does, into the computer's log; remove once fixed
+let iosN = 0;
+function iosWatch(el) {
+  if (!IOS || el._watched) return; el._watched = true;
+  const note = m => { if (iosN++ < 80) phoneLog(`${el.id}: ${m} · t ${el.currentTime.toFixed(2)} ready ${el.readyState} net ${el.networkState} ${el.paused ? 'paused' : 'playing'} ${(el.getAttribute('src') || '').replace(/\?.*/, '').split('/').pop()}`); };
+  ['loadedmetadata', 'play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'abort'].forEach(ev => el.addEventListener(ev, () => note(ev)));
+  el.addEventListener('error', () => note(`error ${el.error?.code} ${el.error?.message || ''}`));
+  el.addEventListener('playing', () => { const t0 = el.currentTime; setTimeout(() => note(`1.5 s after playing: moved ${(el.currentTime - t0).toFixed(2)} s`), 1500); });
+  const play = el.play.bind(el);
+  el.play = () => { const r = play(); r?.catch?.(e => note(`play() refused: ${e.name} ${e.message}`)); return r; };
 }
+if (IOS) iosWatch(document.getElementById('player'));

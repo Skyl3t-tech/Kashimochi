@@ -327,7 +327,9 @@ function go(page, params = {}) {
   if (playingPage() && page !== 'song' && page !== 'sing') {
     // still playing: it goes on in the mini player (not into the Studio, which plays on its own)
     if (S.page === 'sing') takeStop();
-    if (page !== 'studio' && !player().paused && S.song && !isClip(S.song)) miniOpen(); else stopPlayer();
+    const playing = !player().paused;
+    if (IOS) iosRelease();  // an iPhone: the video page's sound goes on in #player (parts/media-mix.js)
+    if (page !== 'studio' && playing && S.song && !isClip(S.song)) miniOpen(); else stopPlayer();
   }
   // back to the song from the mini player: its page opens at once from what's already loaded
   S.backFrom = (page === 'song' || page === 'sing') && S.mini?.d?.song?.id === params.id ? S.mini.d : null;

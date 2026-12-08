@@ -181,7 +181,7 @@ function lineInView(el, block) {
 }
 function setupVideo(d) {
   // a song's clock is its sound (#player), its video follows; a clip plays from its own video
-  iosMount();  // an iPhone: the page's video is #player itself (parts/media-mix.js)
+  iosAdopt();  // an iPhone: the page's video plays the song, with its sound (parts/media-mix.js)
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
   const scroll = () => { highlightVideoLine(true); lineInView($('#vlines .vline.now'), 'center'); };
   if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
