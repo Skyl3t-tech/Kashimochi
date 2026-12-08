@@ -165,7 +165,7 @@ function clipPaste(after) {
 // ---------- the loop: a part played again and again (ST.loop {a, b, on}, kept in the project) ----------
 function loopBandHtml() {
   const lp = ST.loop = ST.loop || ST.proj.loop || null;
-  return lp && lp.b > lp.a ? `<i class="st-loopband ${lp.on ? 'on' : ''}" style="left:${lp.a * ST.pps}px;width:${(lp.b - lp.a) * ST.pps}px" title="${tr('The loop: L turns it on or off')}"></i>` : '';
+  return lp && lp.b > lp.a ? `<i class="st-loopband ${lp.on ? 'on' : ''}" style="left:${lp.a * ST.pps}px;width:${(lp.b - lp.a) * ST.pps}px" title="${tr('The loop: L turns it on or off')}"><b class="lh l" data-e="a" title="${tr('Drag to change where the loop starts')}"></b><b class="lh r" data-e="b" title="${tr('Drag to change where the loop ends')}"></b></i>` : '';
 }
 function setLoop(a, b, on = true) {
   if (!(b - a > 0.2)) return;
@@ -194,6 +194,17 @@ function bindLoopDrag() {
     const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t1 = snap((ev.clientX - box.left) / ST.pps, 1); if (ST.loopDrag) setLoop(Math.min(t0, t1), Math.max(t0, t1)); };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   };
+  // its edges: drag to make the loop shorter or longer (on the grid; Alt for free)
+  $$('.st-loopband .lh', r).forEach(h => h.onpointerdown = e => {
+    if (ST.rec || e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const box = $('#st-canvas').getBoundingClientRect(), band = h.parentElement, edge = h.dataset.e, lp = { ...ST.loop };
+    const at = ev => { const t = snap((ev.clientX - box.left) / ST.pps, 1, ev.altKey); return edge === 'a' ? Math.max(0, Math.min(t, lp.b - 0.25)) : Math.min(ST.dur, Math.max(t, lp.a + 0.25)); };
+    let moved = false;
+    const mv = ev => { moved = true; lp[edge] = at(ev); Object.assign(band.style, { left: lp.a * ST.pps + 'px', width: (lp.b - lp.a) * ST.pps + 'px' }); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); ST.loopDrag = true; setTimeout(() => { ST.loopDrag = false; }, 60); if (moved) setLoop(lp.a, lp.b, ST.loop.on); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
 }
 
 // ---------- tuning a clip: its pitch pulled towards the melody (made by the app: core/tune.py) ----------

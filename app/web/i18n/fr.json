@@ -1626,5 +1626,7 @@
  "Remove this take": "Retirer cette prise",
  "Takes: pick the best parts of each time round": "Prises : choisissez les meilleurs passages de chaque tour",
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "Enregistrement en boucle : chaque tour est gardé comme une prise. R ou Espace arrête.",
- "Take {n}": "Prise {n}"
+ "Take {n}": "Prise {n}",
+ "Drag to change where the loop starts": "Glissez pour changer le début de la boucle",
+ "Drag to change where the loop ends": "Glissez pour changer la fin de la boucle"
 }

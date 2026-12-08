@@ -1626,5 +1626,7 @@
  "Remove this take": "删除这次录音",
  "Takes: pick the best parts of each time round": "多次录音：挑出每一遍最好的部分",
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "循环录音中：每一遍都保留为一次录音。按 R 或空格停止。",
- "Take {n}": "第 {n} 次"
+ "Take {n}": "第 {n} 次",
+ "Drag to change where the loop starts": "拖动以更改循环的开始位置",
+ "Drag to change where the loop ends": "拖动以更改循环的结束位置"
 }

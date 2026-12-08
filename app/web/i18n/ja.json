@@ -1626,5 +1626,7 @@
  "Remove this take": "このテイクを削除",
  "Takes: pick the best parts of each time round": "テイク：各周の良いところを選ぶ",
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "ループ録音中：一周ごとにテイクとして残ります。R かスペースで停止。",
- "Take {n}": "テイク{n}"
+ "Take {n}": "テイク{n}",
+ "Drag to change where the loop starts": "ドラッグでループの始まりを変える",
+ "Drag to change where the loop ends": "ドラッグでループの終わりを変える"
 }

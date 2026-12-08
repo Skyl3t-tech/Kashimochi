@@ -1626,5 +1626,7 @@
  "Remove this take": "Quitar esta toma",
  "Takes: pick the best parts of each time round": "Tomas: elige las mejores partes de cada vuelta",
  "Recording round the loop: every time round is kept as a take. R or Space stops.": "Grabando en bucle: cada vuelta se guarda como una toma. R o Espacio para.",
- "Take {n}": "Toma {n}"
+ "Take {n}": "Toma {n}",
+ "Drag to change where the loop starts": "Arrastra para cambiar dónde empieza el bucle",
+ "Drag to change where the loop ends": "Arrastra para cambiar dónde termina el bucle"
 }

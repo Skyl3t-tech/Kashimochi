@@ -338,3 +338,8 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 /* Studio: the loop on the ruler */
 .st-ruler .st-loopband { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--text-3) 22%, transparent); border-left: 2px solid var(--text-3); border-right: 2px solid var(--text-3); pointer-events: none; }
 .st-ruler .st-loopband.on { background: color-mix(in srgb, var(--accent) 28%, transparent); border-color: var(--accent); }
+.st-ruler .st-loopband .lh { position: absolute; top: 0; bottom: 0; width: 12px; cursor: ew-resize; pointer-events: auto; z-index: 3; }
+.st-ruler .st-loopband .lh.l { left: -7px; } .st-ruler .st-loopband .lh.r { right: -7px; }
+.st-ruler .st-loopband .lh::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 4px; border-radius: 2px; background: var(--text-3); opacity: 0; transition: opacity .15s; }
+.st-ruler .st-loopband.on .lh::after { background: var(--accent); }
+.st-ruler:hover .st-loopband .lh::after, .st-ruler .st-loopband .lh:active::after { opacity: 1; }
