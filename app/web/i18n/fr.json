@@ -1618,5 +1618,13 @@
  "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "Lent garde vos glissés et votre vibrato ; rapide place chaque instant pile sur la note (100 % sonne robotique).",
  "Tuning": "Correction en cours",
  "Tuning: {x}": "Justesse : {x}",
- "Tuned": "Justesse corrigée"
+ "Tuned": "Justesse corrigée",
+ "Take": "Prise",
+ "{n} takes kept. Under the track, click a part of a take to use it there.": "{n} prises gardées. Sous la piste, cliquez une partie d'une prise pour l'utiliser à cet endroit.",
+ "Notes of the melody hit": "Notes de la mélodie justes",
+ "Use this take all through the loop": "Utiliser cette prise sur toute la boucle",
+ "Remove this take": "Retirer cette prise",
+ "Takes: pick the best parts of each time round": "Prises : choisissez les meilleurs passages de chaque tour",
+ "Recording round the loop: every time round is kept as a take. R or Space stops.": "Enregistrement en boucle : chaque tour est gardé comme une prise. R ou Espace arrête.",
+ "Take {n}": "Prise {n}"
 }

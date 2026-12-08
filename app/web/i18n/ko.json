@@ -1618,5 +1618,13 @@
  "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "느리면 꺾기와 비브라토가 남고, 빠르면 매 순간 음에 딱 맞춰요(100%는 로봇 목소리처럼 들려요).",
  "Tuning": "보정 중",
  "Tuning: {x}": "음정 보정: {x}",
- "Tuned": "음정 보정됨"
+ "Tuned": "음정 보정됨",
+ "Take": "테이크",
+ "{n} takes kept. Under the track, click a part of a take to use it there.": "테이크 {n}개를 남겼어요. 트랙 아래에서 테이크의 한 부분을 클릭하면 그 자리에 쓰여요.",
+ "Notes of the melody hit": "맞힌 멜로디 음",
+ "Use this take all through the loop": "루프 전체에 이 테이크 쓰기",
+ "Remove this take": "이 테이크 지우기",
+ "Takes: pick the best parts of each time round": "테이크: 바퀴마다 가장 좋은 부분 고르기",
+ "Recording round the loop: every time round is kept as a take. R or Space stops.": "루프 녹음 중: 한 바퀴마다 테이크로 남아요. R이나 스페이스로 멈춰요.",
+ "Take {n}": "테이크 {n}"
 }

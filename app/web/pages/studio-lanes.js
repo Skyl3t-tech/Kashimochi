@@ -76,7 +76,11 @@ function studioTick() {
   if (!ST.playing || S.page !== 'studio') return;
   const t = studioNow();
   if (t >= ST.dur) { studioPause(); ST.t = 0; drawHead(); return; }
-  if (ST.loop?.on && !ST.rec && t >= ST.loop.b && ST.start.t < ST.loop.b) { studioPlay(ST.loop.a); return; }  // the loop: back to its start
+  if (ST.loop?.on && (!ST.rec || ST.rec.loop) && t >= ST.loop.b && ST.start.t < ST.loop.b) {  // the loop: back to its start
+    studioPlay(ST.loop.a);
+    if (ST.rec?.loop) { ST.rec.loop.passes.push(ST.start.ctx); recPassNote(); }  // loop recording: another time round
+    return;
+  }
   if (ST.rec?.stopAt != null && t >= ST.rec.stopAt) studioRecStop();
   if (ST.rec?.startAt != null && !ST.rec.started && t >= ST.rec.startAt) ST.rec.begin();
   ST.t = Math.max(0, t); drawHead(); followHead(); drawMeter();
@@ -139,7 +143,7 @@ function trackHead(x, i, ln) {
       <span class="spacer"></span>
       ${fixed && !isSinger ? '' : `<button class="st-btn fx ${fxOn(x) ? 'on' : ''}" data-fx title="${tr('Effects: tone, evening out, echo and reverb')}">FX</button>`}
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
-      ${ln ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button><button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
+      ${ln ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button>${compsOf(ln.key).length ? `<button class="st-btn ${ST.compOpen?.has(ln.key) ? 'on' : ''}" data-takes title="${tr('Takes: pick the best parts of each time round')}">≡</button>` : ''}<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
     <div class="row st-knobs"><span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
       ${fixed && !isSinger ? '' : `<span class="faint" title="Left / right">L</span><input type="range" data-p min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
     <i class="st-rs" data-rs="${esc(rk)}" title="${tr('Drag to resize; double-click for the usual size')}"></i>
@@ -180,7 +184,7 @@ function drawStudio() {
     <div class="st-lyr-h faint" data-row="lyr" style="height:${hRow('lyr')}px">${tr('Lyrics')}${rs('lyr')}</div>
     <div class="st-lyr-h faint" data-row="word" style="height:${hRow('word')}px">${tr('Words')}${rs('word')}</div>
     ${notesHead()}`
-    + trackHead(ST.proj.music, -1) + (ST.d.singer_url ? trackHead(ST.proj.singer, -2) : '') + LN.map(ln => trackHead(ln.lane, ln.clips[0] ?? -3, ln)).join('');
+    + trackHead(ST.proj.music, -1) + (ST.d.singer_url ? trackHead(ST.proj.singer, -2) : '') + LN.map(ln => trackHead(ln.lane, ln.clips[0] ?? -3, ln) + compHeads(ln.key)).join('');
   $('#st-canvas').style.width = W + 'px';
   $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${rulerHtml()}${loopBandHtml()}</div>
     ${gridHtml(W)}
@@ -193,12 +197,13 @@ function drawStudio() {
     ${LN.map(ln => `<div class="st-lane ${ST.arm === ln.key ? 'armed' : ''}" data-lane="${esc(ln.key)}" data-row="lane:${esc(ln.key)}" style="height:${laneH(ln.key)}px;--c:${ln.lane.color}">${ln.clips.length ? '' : `<span class="st-empty-lane faint">${ST.arm === ln.key ? tr('Recording goes here: press R') : tr('Empty track: record into it (●) or import a file (⋯)')}</span>`}${ln.clips.map(i => {
       const l = ST.proj.layers[i], b = ST.bufs[l.voice], full = b ? b.duration : 0, te = l.trim_end ?? full, len = Math.max(0.2, te - (l.trim_start || 0));
       return `<div class="st-clip ${l.mute ? 'muted' : ''} ${ST.selClip === i ? 'sel' : ''}" data-i="${i}" style="left:${l.at * ST.pps}px;width:${len * ST.pps}px;--c:${l.color || 'var(--accent)'}">
-        <span class="st-cname">${esc(l.name)}${l.tune ? ` <span class="st-ctune" title="${tr('Tuned')}">♪ ${Math.round(l.tune.amt * 100)}%</span>` : ''}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
+        <span class="st-cname">${esc(l.name)}${l.group ? ` · ${tr('Take')} ${(l.pass ?? 0) + 1}` : ''}${l.tune ? ` <span class="st-ctune" title="${tr('Tuned')}">♪ ${Math.round(l.tune.amt * 100)}%</span>` : ''}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
         <i class="fh in" title="${tr('Fade in')}" style="left:${Math.min(len, l.fade_in || 0) * ST.pps}px"></i><i class="fh out" title="${tr('Fade out')}" style="right:${Math.min(len, l.fade_out || 0) * ST.pps}px"></i></div>`;
-    }).join('')}</div>`).join('')}
+    }).join('')}</div>${compRows(ln.key)}`).join('')}
     <div class="st-head-line" id="st-head"></div>`;
-  $$('#st-canvas canvas').forEach(drawWave);
+  $$('#st-canvas .st-lane canvas').forEach(drawWave);
   bindStudio();
+  compBind();
   bindTimeline();
   bindWords();
   bindNotes();

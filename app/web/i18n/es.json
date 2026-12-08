@@ -1618,5 +1618,13 @@
  "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "Lento conserva tus deslizamientos y tu vibrato; rápido pone cada momento justo en la nota (al 100 % suena robótico).",
  "Tuning": "Afinando",
  "Tuning: {x}": "Afinación: {x}",
- "Tuned": "Afinado"
+ "Tuned": "Afinado",
+ "Take": "Toma",
+ "{n} takes kept. Under the track, click a part of a take to use it there.": "{n} tomas guardadas. Bajo la pista, haz clic en una parte de una toma para usarla ahí.",
+ "Notes of the melody hit": "Notas de la melodía acertadas",
+ "Use this take all through the loop": "Usar esta toma en todo el bucle",
+ "Remove this take": "Quitar esta toma",
+ "Takes: pick the best parts of each time round": "Tomas: elige las mejores partes de cada vuelta",
+ "Recording round the loop: every time round is kept as a take. R or Space stops.": "Grabando en bucle: cada vuelta se guarda como una toma. R o Espacio para.",
+ "Take {n}": "Toma {n}"
 }

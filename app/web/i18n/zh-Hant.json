@@ -1618,5 +1618,13 @@
  "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "慢速保留你的滑音和顫音；快速讓每一刻都準確落在音上（100% 聽起來像機器人）。",
  "Tuning": "正在修正",
  "Tuning: {x}": "音準修正：{x}",
- "Tuned": "已修正音準"
+ "Tuned": "已修正音準",
+ "Take": "錄音",
+ "{n} takes kept. Under the track, click a part of a take to use it there.": "保留了 {n} 次錄音。在音軌下方，點擊某次錄音的一段，就會用在那裡。",
+ "Notes of the melody hit": "唱準的旋律音",
+ "Use this take all through the loop": "整個循環都用這次錄音",
+ "Remove this take": "刪除這次錄音",
+ "Takes: pick the best parts of each time round": "多次錄音：挑出每一遍最好的部分",
+ "Recording round the loop: every time round is kept as a take. R or Space stops.": "循環錄音中：每一遍都保留為一次錄音。按 R 或空白鍵停止。",
+ "Take {n}": "第 {n} 次"
 }

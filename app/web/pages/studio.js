@@ -42,6 +42,7 @@ async function pageStudio({ id }) {
   syncLanes();
   ST.proj.singer ||= { vol: 1, pan: 0, mute: true, solo: false };
   ST.proj.master ||= { vol: 1, limiter: true };
+  ST.proj.comps = (ST.proj.comps || []).filter(c => ST.d.takes.some(t => t.name === c.take));  // takes deleted since
   document.body.classList.add('studio-full');
   const s = song.song;
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">

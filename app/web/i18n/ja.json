@@ -1618,5 +1618,13 @@
  "Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).": "遅いとしゃくりやビブラートが残り、速いと常に音にぴったり合わせます（100％ではロボット声になります）。",
  "Tuning": "補正中",
  "Tuning: {x}": "ピッチ補正：{x}",
- "Tuned": "ピッチ補正済み"
+ "Tuned": "ピッチ補正済み",
+ "Take": "テイク",
+ "{n} takes kept. Under the track, click a part of a take to use it there.": "{n}テイクを残しました。トラックの下で、テイクの一部をクリックするとそこに使われます。",
+ "Notes of the melody hit": "メロディーの音に合った割合",
+ "Use this take all through the loop": "ループ全体でこのテイクを使う",
+ "Remove this take": "このテイクを削除",
+ "Takes: pick the best parts of each time round": "テイク：各周の良いところを選ぶ",
+ "Recording round the loop: every time round is kept as a take. R or Space stops.": "ループ録音中：一周ごとにテイクとして残ります。R かスペースで停止。",
+ "Take {n}": "テイク{n}"
 }
