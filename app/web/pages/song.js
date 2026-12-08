@@ -33,7 +33,8 @@ function loadSong(d, scrollFn) {
   const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   p._want = t == null ? null : { t, playing };
-  if (voice) voiceSource(vo, voice); else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
+  if (voice) voiceSource(vo, voice); else {
+    if (IOS) { voiceStop(); VB.key = VB.buf = null; } vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
   if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
