@@ -8,9 +8,9 @@
 const ST = { pps: 40, grid: true };  // pixels per second on the timeline
 // row heights, each one resizable by its handle (kept on this computer): sections, lyrics, words, notes (or the piano
 // roll's row height), and every track
-const ROW_DEF = { sec: 30, lyr: 34, word: 30, note: 120, row: 12, lane: 76 };
+const ROW_DEF = { sec: 30, lyr: 34, word: 30, note: 120, row: 12, lane: 76, roll: 300 };
 const hRow = k => ((ST.hs ||= stPref('heights') || {})[k] ?? ROW_DEF[k]);
-const laneH = key => { const hs = (ST.hs ||= stPref('heights') || {}); return hs['lane:' + key] ?? ROW_DEF.lane; };
+const laneH = key => { const hs = (ST.hs ||= stPref('heights') || {}); return rollOpen(key) ? hRow('roll') : hs['lane:' + key] ?? ROW_DEF.lane; };
 const SECTION_NAMES = ['Intro', 'Verse 1', 'Pre-chorus', 'Chorus', 'Verse 2', 'Bridge', 'Chorus 2', 'Final chorus', 'Interlude', 'Rap', 'Post-chorus'];
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const noteName = m => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
@@ -30,7 +30,7 @@ async function pageStudio({ id }) {
   S.song = song;
   Object.assign(ST, { id, d, song, proj: d.project, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], notesEdited: false,
     sel: null, selPitch: null, scores: {}, selClip: null, selNotes: new Set(), undo: [], redo: [], melEdit: false, midiRec: null,
-    click: !!stPref('click'), preview: !!stPref('preview'), countin: stPref('countin') ?? true, hearMel: !!stPref('hearMel') });
+    click: !!stPref('click'), preview: !!stPref('preview'), countin: stPref('countin') ?? true });
   let secs = []; try { secs = JSON.parse(song.song.sections || '[]'); } catch (e) { }
   const js = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch (e) { return d; } };
   ST.meta = { bpm: song.song.bpm || 0, beat0: song.song.beat0 || 0, key: song.song.song_key || '', outro: song.song.outro ?? null, sections: secs,
@@ -40,15 +40,17 @@ async function pageStudio({ id }) {
   buildBeats();
   ST.proj.layers.forEach((l, i) => { if (l.name === 'Main vocal') l.name = tr('Main vocal'); if (!l.lane) l.lane = 'L' + i + '-' + Math.random().toString(36).slice(2, 6); });
   syncLanes();
+  ensureMelodyLane();
   ST.proj.singer ||= { vol: 1, pan: 0, mute: true, solo: false };
   ST.proj.master ||= { vol: 1, limiter: true };
+  ST.proj.comps = (ST.proj.comps || []).filter(c => ST.d.takes.some(t => t.name === c.take));  // takes deleted since
   document.body.classList.add('studio-full');
   const s = song.song;
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
-      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
+      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-takes" title="${tr('Everything recorded for this song: add, lock or delete takes')}">${icon('record', 18)} ${tr('Takes')}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>
     <div class="st-transport card">
@@ -59,7 +61,7 @@ async function pageStudio({ id }) {
         <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('headphones')}</button></span>
         <button class="icon-btn rec" id="s-rec" title="Record a new layer from here (R)">${icon('record')}</button></span>
       <button class="st-tog ${ST.click ? 'on' : ''}" id="st-click" title="${tr('A click on every beat (K)')}">${icon('metronome', 17)} ${tr('Click')}</button>
-      <button class="st-tog ${ST.loop?.on ? 'on' : ''}" id="st-loop" title="${tr('Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip')}">${icon('loop', 17)} ${tr('Loop')}</button>
+      <button class="st-tog ${ST.loop?.on ? 'on' : ''}" id="st-loop" title="${tr('Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip. Right-click here: the run-up before each time round')}">${icon('loop', 17)} ${tr('Loop')}</button>
       <button class="st-tog ${ST.countin ? 'on' : ''}" id="st-countin" title="${tr('One bar of clicks before recording starts')}">${tr('Count-in')}</button>
       <span class="st-sep"></span>
       <button class="icon-btn" id="st-undo" title="${tr('Undo')} (Ctrl+Z)">${icon('undo', 20)}</button>
@@ -119,9 +121,12 @@ async function pageStudio({ id }) {
     menu(e.currentTarget, [
       { icon: 'plus', label: tr('Empty track (to record into)'), run: () => { snapshot(); const ln = newLane(); ST.arm = ln.key; drawStudio(); saveProject(); } },
       { icon: 'download', label: tr('Import an audio file…'), run: () => importAudio(null) },
+      { icon: 'piano', label: tr('Instrument track: the melody on piano'), run: () => instNew(true) },
+      { icon: 'piano', label: tr('Empty instrument track (draw notes or play a MIDI keyboard)'), run: () => instNew(false) },
       ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString()} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
   };
   $('#st-fs').onclick = () => studioFull();
+  $('#st-takes').onclick = studioTakesSheet;
   fillRange($('#st-mvol'));
   $('#st-mvol').addEventListener('pointerdown', snapshot);
   $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };
@@ -146,6 +151,7 @@ async function pageStudio({ id }) {
     saveMeta({ tempos: ST.meta.tempos }); gridChanged();
   };
   $('#st-loop').onclick = loopToggle;
+  $('#st-loop').oncontextmenu = loopMenu;
   $('#st-ruler-mode').onclick = () => { ST.ruler = ST.ruler === 'bars' ? 'time' : 'bars'; stPref('ruler', ST.ruler); $('#st-ruler-mode').classList.toggle('on', ST.ruler === 'bars'); drawStudio(); };
   $('#st-tap').onclick = tapTempo;
   $('#st-detect').onclick = () => detectGrid(true);
@@ -158,6 +164,7 @@ async function pageStudio({ id }) {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const sc = $('#st-scroll'), r = sc.getBoundingClientRect(), at = (sc.scrollLeft + e.clientX - r.left) / ST.pps;
+    if (e.target.closest('.st-roll')) rollZoomY(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientY);  // over a piano roll: the keys too
     zoomTo(ST.pps * (e.deltaY < 0 ? 1.2 : 1 / 1.2), at, e.clientX - r.left);
   }, { passive: false });
   undoButtons();
@@ -173,6 +180,7 @@ function zoomTo(pps, at = ST.t, px = null) {
   const sc = $('#st-scroll'); if (sc) sc.scrollLeft = Math.max(0, at * ST.pps - (px ?? sc.clientWidth / 3));
 }
 async function loadNotes() {
+  ST.noteTarget = null; ST.melodyNotes = null;
   try { const r = await api('notes_of', { id: ST.id }); ST.rawNotes = r.detected || []; ST.notes = r.notes || []; ST.notesEdited = !!r.edited; } catch (e) { ST.notes = []; ST.rawNotes = []; }
   retidy();
   if (S.page === 'studio') drawStudio();
@@ -181,15 +189,19 @@ async function loadNotes() {
 // ---------- undo / redo: the clips and lanes, sections and outro, and the melody ----------
 // the lyric lines as undo sees them: their text, times, and words timed by hand
 const linesNow = () => ST.song.lines.map(l => ({ idx: l.idx, text: l.text, start: l.start, end: l.end, words: l.kt_hand ? wordSpans(l) : null }));
-function stateNow() { return JSON.stringify({ proj: ST.proj, sections: ST.meta.sections, outro: ST.meta.outro, notes: ST.notes, tempos: ST.meta.tempos, beat0: ST.meta.beat0, lines: linesNow() }); }
+function stateNow() { return JSON.stringify({ proj: ST.proj, sections: ST.meta.sections, outro: ST.meta.outro, notes: melodyNotes(), tempos: ST.meta.tempos, beat0: ST.meta.beat0, lines: linesNow() }); }
 function snapshot() { ST.undo.push(stateNow()); if (ST.undo.length > 60) ST.undo.shift(); ST.redo = []; undoButtons(); }
 function undoButtons() { const u = $('#st-undo'), r = $('#st-redo'); if (u) u.disabled = !ST.undo?.length; if (r) r.disabled = !ST.redo?.length; }
 function restore(json) {
-  const x = JSON.parse(json), notesBefore = JSON.stringify(ST.notes);
-  ST.proj = x.proj; ST.meta.sections = x.sections; ST.meta.outro = x.outro; ST.notes = x.notes;
+  const x = JSON.parse(json), notesBefore = JSON.stringify(melodyNotes());
+  ST.proj = x.proj; ST.meta.sections = x.sections; ST.meta.outro = x.outro;
+  if (ST.noteTarget) {  // a track's notes are being edited: they come back with its lane; the melody waits aside
+    ST.melodyNotes = x.notes; const ln = laneObj(ST.noteTarget);
+    if (ln) ST.notes = ln.notes ||= []; else { ST.notes = x.notes; ST.noteTarget = null; ST.melEdit = false; }
+  } else ST.notes = x.notes;
   if (x.tempos) { ST.meta.tempos = x.tempos; ST.meta.beat0 = x.beat0; buildBeats(); }
   saveMeta({ sections: ST.meta.sections, outro: ST.meta.outro, tempos: ST.meta.tempos, beat0: ST.meta.beat0 });
-  if (JSON.stringify(ST.notes) !== notesBefore) saveNotes();
+  if (JSON.stringify(melodyNotes()) !== notesBefore) saveMelody();
   ST.selClip = null; ST.selNotes = new Set();
   if (x.lines) restoreLines(x.lines);
   drawStudio(); studioRefresh(); loadBuffers();
@@ -330,7 +342,7 @@ function peaksOf(buf, per = 0.02) {
   return out;
 }
 const heardTracks = () => {
-  const solo = ST.proj.music.solo || ST.proj.singer?.solo || ST.proj.layers.some(l => l.solo);
+  const solo = ST.proj.music.solo || ST.proj.singer?.solo || ST.proj.layers.some(l => l.solo) || (ST.proj.lanes || []).some(l => l.inst && l.solo);
   return x => !x.mute && (!solo || x.solo);
 };
 // the master: every track goes through it (volume, then a limiter), with a level meter on the way out
@@ -398,15 +410,15 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
   const m = ST.proj.music;
   if (heard(m) && ST.bufs.music && from < ST.bufs.music.duration) {
     const src = ctx.createBufferSource(); src.buffer = ST.bufs.music;
-    const g = ctx.createGain(); g.gain.value = m.vol; src.connect(g); g.connect(masterIn());
+    const g = ctx.createGain(); g.gain.value = m.vol; src.connect(g); const ag = autoNode(ctx, m, from, t0); g.connect(ag); ag.connect(masterIn());
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   // the singer's own voice (taken out of the song), with its pan and effects
   const sg = ST.proj.singer;
   if (sg && heard(sg) && ST.bufs.singer && from < ST.bufs.singer.duration) {
     const src = ctx.createBufferSource(); src.buffer = ST.bufs.singer;
-    const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g);
-    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; const ch = toneChain(ctx, g, sg); ch.connect(out); out.connect(masterIn());
+    const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g); const ag = autoNode(ctx, sg, from, t0); g.connect(ag);
+    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; const ch = toneChain(ctx, ag, sg); ch.connect(out); out.connect(masterIn());
     fxTaps(ctx, ch, out, sg);
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
@@ -427,10 +439,21 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     src.connect(g);
     const out = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
     if (out.pan) out.pan.value = l.pan || 0;
-    const ch = toneChain(ctx, g, l); ch.connect(out); out.connect(masterIn());
+    const ag = autoNode(ctx, l, from, t0); g.connect(ag);  // the track's volume line
+    const ch = toneChain(ctx, ag, l); ch.connect(out); out.connect(masterIn());
     fxTaps(ctx, ch, out, l);
     src.start(when, ts + late, len - late);
     ST.srcs.push({ src });
+  }
+  // instrument tracks: their notes on their sound, through the track's volume, line, effects and pan
+  for (const ln of ST.proj.lanes || []) {
+    if (!ln.inst || !laneNotes(ln).length || !heard(ln)) continue;
+    const g = ctx.createGain(); g.gain.value = ln.vol ?? 1;
+    const ag = autoNode(ctx, ln, from, t0); g.connect(ag);
+    const out = ctx.createStereoPanner(); out.pan.value = ln.pan || 0;
+    const ch = toneChain(ctx, ag, ln); ch.connect(out); out.connect(masterIn());
+    fxTaps(ctx, ch, out, ln);
+    instPlay(ctx, ln, g, from, t0).forEach(o => ST.srcs.push({ src: o }));
   }
   // the click: every beat from here (and the bar before, for a count-in)
   if (ST.beats && (ST.click || countIn)) {
@@ -438,15 +461,6 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     for (let i = Math.max(0, beatIndex(from - 1e-3)); i < ST.beats.length; i++) {
       const t = ST.beats[i]; if (t < from - 1e-3) continue; if (t > until) break;
       ST.srcs.push({ src: clickAt(t0 + (t - from), isDownbeat(i)) });
-    }
-  }
-  // the melody, on the synth
-  if (ST.hearMel && ST.notes.length) {
-    for (const n of ST.notes) {
-      if (n[1] <= from) continue;
-      const st = Math.max(n[0], from);
-      const v = synthNote(n[2], t0 + (st - from), n[1] - st, 0.22 * (ST.proj.melVol ?? 1));
-      v.oscs.forEach(o => ST.srcs.push({ src: o }));
     }
   }
   ST.playing = true; ST.start = { ctx: t0, t: from };

@@ -86,9 +86,9 @@ async function takesSheet(id, play) {
   const list = await api('takes', { id });
   const sh = sheet(`<h2>Your takes</h2>
     ${list.length ? `<div class="takes">${list.map(t => `<div class="take" data-n="${esc(t.name)}">
-      <div class="row" style="gap:10px"><b>${esc(new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
+      <div class="row" style="gap:10px"><b>${esc(t.label || new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
         ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
-        <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button><button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button></div>
+        <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button>${t.locked ? `<span class="faint" title="${tr('Locked in the Studio: unlock it there to delete it')}">${icon('lock', 18)}</span>` : `<button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button>`}</div>
       <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>` :
       `<p class="muted">No takes yet. Press the record button (or R) while singing: your voice is recorded with its echo, then mixed with the music.</p>`}
     <div class="actions">${list.length ? `<button class="btn tonal" id="tk-studio">${icon('sliders', 18)} ${tr('Open in Studio')}</button>` : ''}<button class="btn primary" data-close>Close</button></div>`, { wide: true, onClose: () => $$('.take audio').forEach(a => a.pause()) });
@@ -97,7 +97,7 @@ async function takesSheet(id, play) {
     const t = list.find(x => x.name === el.dataset.n), a = $('audio', el);
     a.onplay = () => { player().pause(); $$('.take audio', sh.el).forEach(x => x !== a && x.pause()); };
     $('[data-show]', el).onclick = () => api('show_in_folder', { path: t.path });
-    $('[data-del]', el).onclick = async () => { if (await confirmSheet('Delete this take?', 'The recording is removed from your computer.', 'Delete', true)) { await call('delete_take', { name: t.name }); el.remove(); } };
+    if ($('[data-del]', el)) $('[data-del]', el).onclick = async () => { if (await confirmSheet('Delete this take?', 'The recording is removed from your computer.', 'Delete', true)) { await call('delete_take', { name: t.name }); el.remove(); } };
     if (t.name === play) a.play().catch(() => { });
   });
 }

@@ -104,7 +104,8 @@ function exportSheet(id) {
   $('#ex-go', sh.el).onclick = async () => {
     const b = $('#ex-go', sh.el); b.disabled = true; b.innerHTML = busy(ex.stems ? 'Making the tracks…' : 'Making the mix…');
     try {
-      const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm }, fmt: ex.fmt, loudness: ex.stems ? '' : ex.loud, stems: !!ex.stems });
+      const renders = await instRenders(heardTracks());  // instrument tracks, played into files first
+      const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm, renders }, fmt: ex.fmt, loudness: ex.stems ? '' : ex.loud, stems: !!ex.stems });
       sh.close();
       toast(ex.stems ? tr('{n} tracks saved.').replace('{n}', r.stems) : tr('The mix is saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
     } catch (e) { toast(e.message, 'bad'); b.disabled = false; b.innerHTML = `${icon('download', 18)} ${tr('Export')}`; }
@@ -165,7 +166,7 @@ function clipPaste(after) {
 // ---------- the loop: a part played again and again (ST.loop {a, b, on}, kept in the project) ----------
 function loopBandHtml() {
   const lp = ST.loop = ST.loop || ST.proj.loop || null;
-  return lp && lp.b > lp.a ? `<i class="st-loopband ${lp.on ? 'on' : ''}" style="left:${lp.a * ST.pps}px;width:${(lp.b - lp.a) * ST.pps}px" title="${tr('The loop: L turns it on or off')}"></i>` : '';
+  return lp && lp.b > lp.a ? `<i class="st-loopband ${lp.on ? 'on' : ''}" style="left:${lp.a * ST.pps}px;width:${(lp.b - lp.a) * ST.pps}px" title="${tr('The loop: L turns it on or off')}"><b class="lh l" data-e="a" title="${tr('Drag to change where the loop starts')}"></b><b class="lh r" data-e="b" title="${tr('Drag to change where the loop ends')}"></b></i>` : '';
 }
 function setLoop(a, b, on = true) {
   if (!(b - a > 0.2)) return;
@@ -183,6 +184,19 @@ function loopToggle() {
   }
   setLoop(ST.loop.a, ST.loop.b, !ST.loop.on);
 }
+// a run-up before each time round: the bars before the loop's start are played first (ST.proj.loopLead bars,
+// 1 by default; 0 = straight back to the start), so there's time to breathe and come in
+const loopLeadBars = () => ST.proj.loopLead ?? 1;
+function loopLead() {
+  const n = loopLeadBars(); if (!n || !ST.loop) return 0;
+  const b = beatLen(Math.max(0, ST.loop.a - 0.01)) || beatLen(ST.loop.a);
+  return n * (b ? b * (meter().bpb || 4) : 2);
+}
+function loopMenu(e) {
+  e.preventDefault();
+  const n = loopLeadBars(), item = (k, label) => ({ icon: n === k ? 'check' : null, label, run: () => { ST.proj.loopLead = k; saveProject(); } });
+  menu({ x: e.clientX, y: e.clientY }, [item(0, tr('Straight back to the start')), item(1, tr('One bar before, each time round')), item(2, tr('Two bars before, each time round')), item(4, tr('Four bars before, each time round'))]);
+}
 // Shift-drag on the ruler: a new loop
 function bindLoopDrag() {
   const r = $('#st-ruler'); if (!r) return;
@@ -194,6 +208,17 @@ function bindLoopDrag() {
     const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t1 = snap((ev.clientX - box.left) / ST.pps, 1); if (ST.loopDrag) setLoop(Math.min(t0, t1), Math.max(t0, t1)); };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   };
+  // its edges: drag to make the loop shorter or longer (on the grid; Alt for free)
+  $$('.st-loopband .lh', r).forEach(h => h.onpointerdown = e => {
+    if (ST.rec || e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const box = $('#st-canvas').getBoundingClientRect(), band = h.parentElement, edge = h.dataset.e, lp = { ...ST.loop };
+    const at = ev => { const t = snap((ev.clientX - box.left) / ST.pps, 1, ev.altKey); return edge === 'a' ? Math.max(0, Math.min(t, lp.b - 0.25)) : Math.min(ST.dur, Math.max(t, lp.a + 0.25)); };
+    let moved = false;
+    const mv = ev => { moved = true; lp[edge] = at(ev); Object.assign(band.style, { left: lp.a * ST.pps + 'px', width: (lp.b - lp.a) * ST.pps + 'px' }); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); ST.loopDrag = true; setTimeout(() => { ST.loopDrag = false; }, 60); if (moved) setLoop(lp.a, lp.b, ST.loop.on); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
 }
 
 // ---------- tuning a clip: its pitch pulled towards the melody (made by the app: core/tune.py) ----------
@@ -204,7 +229,7 @@ const TUNE_PRESETS = [['Gentle', 0.5, 0.15], ['Natural', 0.8, 0.35], ['Tight', 1
 function tuneScale() { const s = scaleOf(ST.meta.key); return s ? s.map(p => (p + (ST.proj.key || 0) + 120) % 12) : null; }
 function tuneNotes(l) {
   const off = l.at - (l.trim_start || 0), end = off + (ST.d.takes.find(t => t.name === l.take)?.duration || 1e6);  // as the app picks them
-  return ST.notes.filter(n => n[1] > off - 1 && n[0] < end + 1).map(n => n.slice(0, 3));
+  return melodyNotes().filter(n => n[1] > off - 1 && n[0] < end + 1).map(n => n.slice(0, 3));
 }
 const tuneBasis = l => JSON.stringify([+(l.at - (l.trim_start || 0)).toFixed(2), ST.proj.key || 0, tuneScale(), l.tune.amt, l.tune.speed, tuneNotes(l)]);
 const voiceOf = l => l.tune?.file && ST.bufs[l.tune.file] && l.tune.basis === tuneBasis(l) ? l.tune.file : l.voice;

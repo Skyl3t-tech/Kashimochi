@@ -12,7 +12,7 @@ from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
-from .fx import studio_fx
+from .fx import studio_auto, studio_fx
 
 
 class StudioApi:
@@ -124,24 +124,35 @@ class StudioApi:
         if not s:
             raise UserError("This song is no longer in the library.")
         fmt = fmt if fmt in self.EXPORT_FORMATS else "m4a"
+        renders = {k: self.uploads.pop(v, None) for k, v in (project.pop("renders", None) or {}).items()}  # instrument tracks, played by the window
+        try:
+            return self._studio_export(id, s, project, fmt, loudness, stems, {k: v["path"] for k, v in renders.items() if v})
+        finally:
+            for v in renders.values():
+                if v:
+                    fs.delete(Path(v["path"]))
+
+    def _studio_export(self, id, s, project, fmt, loudness, stems, renders):
         self.studio_save(id, project)
         music_p, singer_p, master = project.get("music") or {}, project.get("singer") or {"mute": True}, project.get("master") or {}
         layers = [dict(l, voice=self._tuned_voice(l)) for l in project.get("layers", []) if (TAKES_DIR / l.get("voice", "")).is_file()]
         singer_f = self._studio_singer(id, s, int(project.get("key") or 0))
-        solo = any(l.get("solo") for l in layers) or music_p.get("solo") or (singer_f and singer_p.get("solo"))
+        insts = [ln for ln in project.get("lanes") or [] if ln.get("inst") and renders.get(ln.get("key"))]
+        solo = any(x.get("solo") for x in layers + insts) or music_p.get("solo") or (singer_f and singer_p.get("solo"))
         heard = lambda x: not x.get("mute") and (not solo or x.get("solo"))  # noqa: E731
         bpm = float(project.get("bpm") or 0)
         ins, parts = [], []  # parts: (filter, its label, the track it belongs to)
         end = float(s.get("duration") or 0)
         if heard(music_p):
             ins += ["-i", str(self._studio_music(id, s, int(project.get("key") or 0)))]
-            parts.append((f"[0:a]aformat=channel_layouts=stereo,volume={float(music_p.get('vol', 0.85)):.3f}[a0]", "[a0]", "Music"))
+            parts.append((f"[0:a]aformat=channel_layouts=stereo,volume={float(music_p.get('vol', 0.85)):.3f}{studio_auto(music_p.get('auto'))}[a0]",
+                          "[a0]", "Music"))
         if singer_f and heard(singer_p):
             i = len(ins) // 2
             ins += ["-i", str(singer_f)]
             pan = max(-1.0, min(1.0, float(singer_p.get("pan") or 0)))
             fx = studio_fx(singer_p, bpm, 1e9)
-            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{fx},"
+            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{studio_auto(singer_p.get('auto'))}{fx},"
                           f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]", f"[a{i}]", "Singer"))
         lane_names = {ln.get("key"): ln.get("name") for ln in project.get("lanes") or []}
         for l in layers:
@@ -159,7 +170,7 @@ class StudioApi:
             length = (float(te) if te else 1e9) - ts
             if te:
                 end = max(end, at + length)
-            fx = studio_fx(l, bpm, length)
+            fx = studio_auto(l.get("auto"), at) + studio_fx(l, bpm, length)
             vol = float(l.get("vol", 1)) * 10 ** (max(-24.0, min(12.0, float(l.get("cgain") or 0))) / 20)  # track × the clip's own
             if l.get("stereo"):  # an imported file: kept in stereo, at its own level
                 f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,volume={vol:.3f}{fx},"
@@ -168,6 +179,15 @@ class StudioApi:
                 f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={vol * 1.6:.3f}{fx},"
                      f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c0,adelay={ms}|{ms}[a{i}]")
             parts.append((f, f"[a{i}]", lane_names.get(l.get("lane")) or l.get("name") or "Track"))
+        for ln in insts:  # an instrument track: its notes played into a file by the window, from the song's start
+            if not heard(ln):
+                continue
+            i = len(ins) // 2
+            ins += ["-i", renders[ln["key"]]]
+            pan = max(-1.0, min(1.0, float(ln.get("pan") or 0)))
+            fx = studio_auto(ln.get("auto")) + studio_fx(ln, bpm, 1e9)
+            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(ln.get('vol', 1)):.3f}{fx},"
+                          f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]", f"[a{i}]", ln.get("name") or "Instrument"))
         if not parts:
             raise UserError("Nothing to hear: every track is muted.")
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
@@ -228,18 +248,21 @@ class StudioApi:
             raise UserError("Couldn't make the tracks.")
         return {"path": str(folder), "stems": len(groups)}
 
-    def studio_midi(self, id, notes, bpm=0, beat0=0, meter="4/4"):
-        """The melody as a MIDI file next to the mixes (bar 1 on the song's first downbeat)."""
+    def studio_midi(self, id, notes, bpm=0, beat0=0, meter="4/4", name=""):
+        """A track's notes (the melody's or an instrument track's) as a MIDI file next to the mixes (bar 1 on the
+        song's first downbeat)."""
         from core.midi import melody_midi
         s = self.store.song(id)
         if not s:
             raise UserError("This song is no longer in the library.")
         notes = [n[:3] for n in notes or [] if len(n) >= 3 and float(n[1]) > float(n[0])]
         if not notes:
-            raise UserError("There's no melody to save yet.")
-        data, pad = melody_midi(notes, float(bpm or 0), float(beat0 or 0), meter or "4/4", s.get("title") or "Melody")
+            raise UserError("There are no notes to save yet.")
+        name = " ".join(str(name or "").split())[:60]
+        data, pad = melody_midi(notes, float(bpm or 0), float(beat0 or 0), meter or "4/4", name or s.get("title") or "Melody")
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
-        out = TAKES_DIR / f"{id}-melody-{time.strftime('%Y%m%d-%H%M%S')}.mid"
+        tag = "".join(c if c.isalnum() else "-" for c in name).strip("-")[:30] or "melody"
+        out = TAKES_DIR / f"{id}-{tag}-{time.strftime('%Y%m%d-%H%M%S')}.mid"
         fs.atomic_write(out, data)
         return {"path": str(out), "pad": pad}
 

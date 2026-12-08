@@ -54,3 +54,29 @@ def studio_tone(l):
         out += (f",acompressor=threshold={max(0.000976563, lin(th)):.5f}:ratio={ratio:.2f}:attack=5:release=150:knee=2"
                 f":makeup={min(64.0, lin(mk)):.4f}")
     return out
+
+
+# The volume line of a track (automation): points [[song time, dB]], the level between two points changing in a
+# straight line (in gain, as the window's linearRampToValueAtTime does), the first point's level before it and the
+# last one's after it. -36 dB or less = silent.
+AUTO_FLOOR = -36.0
+
+
+def auto_gain(db):
+    db = max(AUTO_FLOOR, min(6.0, float(db)))
+    return 0.0 if db <= AUTO_FLOOR else 10 ** (db / 20)
+
+
+def studio_auto(points, offset=0.0):
+    """An ffmpeg volume filter following a track's volume line ("" when it has none); offset: the song time of the
+    stream's time 0 (a clip's place in the song)."""
+    pts = sorted(([float(t), auto_gain(d)] for t, d in (p[:2] for p in points or [] if len(p) >= 2)), key=lambda p: p[0])[:400]
+    if not pts:
+        return ""
+    T = f"(t+{float(offset):.4f})"
+    expr = f"{pts[-1][1]:.5f}"
+    for (t0, g0), (t1, g1) in reversed(list(zip(pts, pts[1:]))):
+        seg = f"{g0:.5f}" if t1 - t0 < 1e-4 else f"{g0:.5f}+{g1 - g0:.5f}*({T}-{t0:.4f})/{t1 - t0:.4f}"
+        expr = f"if(lt({T},{t1:.4f}),{seg},{expr})"
+    expr = f"if(lt({T},{pts[0][0]:.4f}),{pts[0][1]:.5f},{expr})"
+    return f",volume='{expr}':eval=frame"

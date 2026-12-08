@@ -426,3 +426,41 @@ h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-a
 [data-kstyle="outline"] #vsub.kara .vsub-line { text-shadow: none; }
 [data-kstyle="fill"] #vsub.kara .vsub-line .ks { -webkit-text-stroke: .06em var(--k-edge, #1b2a6b); paint-order: stroke fill; }
 .look-sync .sync-ctl { margin: 0; }
+/* loop recording: a row per take under its track; the parts in use are lit, the cuts marked */
+.st-take-h { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 28px; box-sizing: border-box; border-top: 1px dashed var(--line); font-size: 12px; }
+.st-take-n { font-weight: 700; }
+.st-take-row { position: relative; border-top: 1px dashed var(--line); color: color-mix(in srgb, var(--c, var(--accent)) 70%, var(--text)); }
+.st-take { position: absolute; top: 4px; bottom: 4px; border-radius: 6px; overflow: hidden; cursor: pointer; touch-action: none;
+  background: color-mix(in srgb, var(--text) 5%, transparent); }
+.st-take canvas { opacity: .45; }
+.st-take:hover canvas { opacity: .7; }
+.st-take canvas { position: absolute; left: 0; top: 1px; pointer-events: none; z-index: 1; }
+.st-take-h { border-left: 4px solid color-mix(in srgb, var(--c, var(--accent)) 40%, transparent); }
+.st-take-on { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c, var(--accent)) 30%, transparent); border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent); border-radius: 6px; box-sizing: border-box; }
+.st-take-cut { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed color-mix(in srgb, var(--text) 45%, transparent); z-index: 2; }
+.st-take-sw { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--c, var(--accent)) 25%, transparent); z-index: 2; pointer-events: none; }
+/* the volume line over a track (automation) */
+.st-auto { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; overflow: visible; }
+.st-auto path { fill: none; stroke: color-mix(in srgb, var(--c, var(--accent)) 55%, var(--text)); stroke-width: 1.5; opacity: .55; }
+.st-auto.on { pointer-events: all; cursor: crosshair; background: color-mix(in srgb, var(--surface, transparent) 35%, transparent); }
+.st-auto.on path { opacity: 1; stroke-width: 2; }
+.st-auto .zero { stroke: color-mix(in srgb, var(--text) 25%, transparent); stroke-dasharray: 3 4; }
+.st-auto circle { fill: var(--surface); stroke: color-mix(in srgb, var(--c, var(--accent)) 70%, var(--text)); stroke-width: 2; cursor: grab; }
+.st-auto circle:hover { r: 7; }
+.st-btn.auto.has:not(.on) { color: var(--accent); }
+/* the Studio's takes sheet */
+.st-takes { margin-top: 12px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.st-take-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+.st-take-item:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.st-take-item.sel { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.st-take-item .grow { flex: 1; min-width: 0; }
+.st-take-ic { color: var(--text-3); display: inline-flex; }
+.st-take-use { margin-left: 6px; font-size: 11px; padding: 1px 8px; }
+.st-take-item [data-lock].on { color: var(--accent); }
+.st-takes-act { flex-wrap: wrap; }
+.st-take-name { cursor: text; }
+.st-take-ren { font: inherit; font-weight: 700; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--text); width: min(320px, 50%); }
+/* instrument tracks */
+.st-inst { position: absolute; left: 0; top: 0; pointer-events: none; }
+.st-inst rect { fill: color-mix(in srgb, var(--c, var(--accent)) 75%, var(--text)); }
+.st-inst-sel { font: inherit; font-size: 11px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); max-width: 74px; }

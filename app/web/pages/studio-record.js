@@ -5,11 +5,16 @@
 async function studioRecStart(opts = {}) {
   if (!S.mic && !(await micOn())) return;
   if (ST.playing) studioPause();
-  const from = opts.from ?? ST.t, b = beatLen(from), pre = ST.countin && b ? meter().bpb * b : 0;
-  const recFrom = Math.max(0, from - pre);  // the take starts here (the count-in is trimmed off)
-  const playFrom = from - pre;              // below 0: the count-in plays before the song
-  const rec = ST.rec = { from, recFrom, stopAt: opts.to ?? null, t0: 0, started: false };
-  const markOn = () => { $('#s-rec').classList.add('on'); };
+  // with the loop on (and no section asked for): round and round the loop, every time round kept as a take
+  const loopRec = opts.from == null && opts.to == null && ST.loop?.on && ST.loop.b - ST.loop.a >= 1;
+  const from = loopRec ? ST.loop.a : opts.from ?? ST.t, b = beatLen(from), pre = ST.countin && b ? meter().bpb * b : 0;
+  const lead = loopRec ? Math.max(pre, loopLead()) : pre;  // round the loop: its run-up comes first time round too
+  const recFrom = Math.max(0, from - lead);  // the take starts here (the count-in is trimmed off)
+  const playFrom = from - lead;              // below 0: the count-in plays before the song
+  const rec = ST.rec = { from, recFrom, stopAt: opts.to ?? null, t0: 0, started: false, loop: loopRec ? { a: ST.loop.a, b: ST.loop.b, passes: [] } : null };
+  // the audio clock's time when the loop's start is heard, first time round (the next ones are added as it loops)
+  const firstPass = () => { if (rec.loop) rec.loop.passes = [ST.start.ctx + (from - ST.start.t)]; };
+  const markOn = () => { $('#s-rec').classList.add('on'); if (rec.loop) toast(tr('Recording round the loop: every time round is kept as a take. R or Space stops.')); };
   if (S.mic.native) {
     rec.native = true;
     rec.begin = async (start = Math.max(0, studioNow()), lead = 0) => {  // lead: playback starts this much after
@@ -18,8 +23,9 @@ async function studioRecStart(opts = {}) {
       try { await api('mic_record_start', { id: ST.id, start, lead, out_latency: (ctx.baseLatency || 0) + (ctx.outputLatency || 0) + lead }); }
       catch (e) { ST.rec = null; studioPause(); toast(e.message, 'bad'); }
     };
-    if (playFrom >= 0) { await rec.begin(recFrom, STUDIO_LEAD); if (!ST.rec) return; studioPlay(playFrom, pre); }
-    else { rec.startAt = 0; studioPlay(playFrom, pre); }
+    if (playFrom >= 0) { await rec.begin(recFrom, STUDIO_LEAD); if (!ST.rec) return; studioPlay(playFrom, pre && lead); }
+    else { rec.startAt = 0; studioPlay(playFrom, pre && lead); }
+    firstPass();
     markOn();
     return;
   }
@@ -28,18 +34,24 @@ async function studioRecStart(opts = {}) {
   Object.assign(rec, { rec: mr, chunks });
   const lat = () => (m.ctx.baseLatency || 0) + (m.ctx.outputLatency || 0) + (ST.ctx?.baseLatency || 0) + (ST.ctx?.outputLatency || 0) + (m.stream.getAudioTracks()[0]?.getSettings().latency || 0.01);
   if (playFrom >= 0) {
-    mr.onstart = () => { rec.started = true; rec.t0 = performance.now(); rec.offset = lat(); studioPlay(playFrom, pre); };
+    mr.onstart = () => { rec.started = true; rec.t0 = performance.now(); rec.offset = lat(); studioPlay(playFrom, pre && lead); firstPass(); };
     mr.start(1000);
   } else {  // the count-in comes before the song: start writing when the song starts
     rec.startAt = 0;
     rec.begin = () => { rec.started = true; mr.onstart = () => { rec.t0 = performance.now(); rec.recFrom = Math.max(0, studioNow()); rec.offset = lat(); }; mr.start(1000); };
-    studioPlay(playFrom, pre);
+    studioPlay(playFrom, pre && lead); firstPass();
   }
   markOn();
 }
+function recPassNote() { toast(tr('Take {n}').replace('{n}', ST.rec.loop.passes.length)); }
 async function studioRecStop() {
   const r = ST.rec; if (!r) return;
   ST.rec = null;
+  if (r.loop) {  // only the time rounds sung right through are kept
+    const end = ST.ctx?.currentTime ?? 0, L = r.loop.b - r.loop.a;
+    r.loop.passes = r.loop.passes.filter(p => end >= p + L - 0.05);
+    if (!r.loop.passes.length) r.loop = null;
+  }
   $('#s-rec')?.classList.remove('on');
   if (ST.playing) { ST.t = Math.max(0, studioNow()); studioStopSources(); ST.playing = false; if ($('#st-pp')) $('#st-pp').innerHTML = icon('play', 26); }
   if (!r.started) return;
@@ -54,6 +66,7 @@ async function studioRecStop() {
       const t = await api('mic_record_stop'); if (!t) return toast('Too short to keep.');
       if (t.bleed > 0.25) bleedWarn();
       ST.d.takes.unshift(t);
+      if (r.loop && await compFromTake(t, r, into)) return;
       await addLayer(t.name, name, place, into);
       toast('New layer added.');
     } catch (e) { toast(e.message, 'bad'); }
@@ -68,6 +81,7 @@ async function studioRecStop() {
     const t = await api('save_take', { id: ST.id, token, start: r.recFrom, offset: r.offset, duration: dur });
     if (t.bleed > 0.25) bleedWarn();
     ST.d.takes.unshift(t);
+    if (r.loop && await compFromTake(t, r, into)) return;
     await addLayer(t.name, name, place, into);
     toast('New layer added.');
   } catch (e) { toast(e.message, 'bad'); }

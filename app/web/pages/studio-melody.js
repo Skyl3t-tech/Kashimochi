@@ -29,7 +29,7 @@ function melodyFor(song, raw) {
     return tidyNotes(raw);
   } finally { Object.assign(ST, keep); }
 }
-function retidy() { if (!ST.notesEdited && ST.rawNotes) ST.notes = tidyNotes(ST.rawNotes); }
+function retidy() { if (!ST.notesEdited && ST.rawNotes) { if (ST.noteTarget) ST.melodyNotes = tidyNotes(ST.rawNotes); else ST.notes = tidyNotes(ST.rawNotes); } }
 function tidyNotes(src, o = ST.meta.tidy) {
   const step = t => gridStep(t) || 0.125, beat = t => beatLen(t) || 0.5;
   const scale = o.key !== false ? scaleOf(ST.meta.key) : null, flow = o.flow !== false;
@@ -176,17 +176,18 @@ function snapTo(t, size, dir) {
   const k = (t - a) / (L / per);
   return a + (dir < 0 ? Math.floor(k + 1e-6) : Math.ceil(k - 1e-6)) * (L / per);
 }
-function tidyPop(anchor) {
+function tidyPop(anchor, ln = laneObj('melody')) {  // the melody's tidying (kept up to date while it isn't changed by hand), or a track's notes tidied once
+  const mel = !!ln?.melody;
   $$('.vlook-pop').forEach(x => x.remove());
   const o = ST.meta.tidy, pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
-  pop.innerHTML = `<div class="t">${tr('Tidy the melody')}</div>
+  pop.innerHTML = `<div class="t">${mel ? tr('Tidy the melody') : tr('Tidy the notes')}</div>
     <div class="faint" style="margin:2px 0 10px">${tr('The notes heard in the voice, put in time with the song: whole notes, no blips, on the grid.')}</div>
     <div class="t">${tr('On the grid')} <span class="mono faint" id="td-sv">${Math.round((o.strength ?? 1) * 100)}%</span></div><input type="range" id="td-s" min="0" max="100" step="10" value="${Math.round((o.strength ?? 1) * 100)}">
     <div class="faint" style="margin:2px 0 8px">${tr('100%: right on the grid. Less: only partway, more like it was sung.')}</div>
     <label class="row rp-row" style="padding:6px 2px"><span style="flex:1">${tr('A note per syllable')}<div class="faint" style="font-size:12px">${tr('Notes start where the words are sung')}</div></span><label class="switch"><input type="checkbox" id="td-w" ${o.words ? 'checked' : ''}><span></span></label></label>
     <label class="row rp-row" style="padding:6px 2px"><span style="flex:1">${tr('Follow the melody')}<div class="faint" style="font-size:12px">${tr('No sudden spikes, octave slips or stray off-beat notes: each note fits the line around it')}</div></span><label class="switch"><input type="checkbox" id="td-f" ${o.flow !== false ? 'checked' : ''}><span></span></label></label>
     <label class="row rp-row" style="padding:6px 2px"><span style="flex:1">${tr('Keep in the key')}${ST.meta.key ? ` <span class="faint">(${esc(ST.meta.key)})</span>` : ''}<div class="faint" style="font-size:12px">${tr('Notes outside it go to the nearest one in it')}</div></span><label class="switch"><input type="checkbox" id="td-k" ${o.key !== false ? 'checked' : ''} ${ST.meta.key ? '' : 'disabled'}><span></span></label></label>
-    ${ST.notesEdited ? `<div class="faint" style="margin:8px 0">${tr('Your melody was changed by hand, so these settings don\'t change it on their own.')}</div><button class="btn tonal small" id="td-apply">${tr('Tidy my melody now')}</button>` : ''}`;
+    ${!mel ? `<button class="btn tonal small" id="td-apply" style="margin-top:8px">${tr('Tidy these notes now')}</button>` : ST.notesEdited ? `<div class="faint" style="margin:8px 0">${tr('Your melody was changed by hand, so these settings don\'t change it on their own.')}</div><button class="btn tonal small" id="td-apply">${tr('Tidy my melody now')}</button>` : ''}`;
   document.body.appendChild(pop);
   const r = anchor.getBoundingClientRect();
   Object.assign(pop.style, { position: 'fixed', left: Math.min(innerWidth - 330, r.left) + 'px', top: (r.bottom + 6) + 'px', bottom: 'auto', transform: 'none', width: '310px', zIndex: 60 });
@@ -196,40 +197,48 @@ function tidyPop(anchor) {
   $('#td-w', pop).onchange = e => { o.words = e.target.checked; save(); };
   $('#td-k', pop).onchange = e => { o.key = e.target.checked; save(); };
   $('#td-f', pop).onchange = e => { o.flow = e.target.checked; save(); };
-  if ($('#td-apply', pop)) $('#td-apply', pop).onclick = () => { snapshot(); ST.notes = tidyNotes(ST.notes); saveNotes(); drawMelody(); pop.remove(); };
+  if ($('#td-apply', pop)) $('#td-apply', pop).onclick = () => {
+    snapshot();
+    if (mel) { const t = tidyNotes(melodyNotes()); if (ST.noteTarget) ST.melodyNotes = t; else ST.notes = t; saveMelody(); }
+    else { ln.notes = tidyNotes(ln.notes || []); if (ST.noteTarget === ln.key) ST.notes = ln.notes; saveProject(); }
+    drawStudio(); pop.remove();
+  };
   pop.onclick = e => e.stopPropagation();
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
 
 // ---------- the melody: a piano roll ----------
 let notesT;
-function saveNotes() { tuneCheck(); clearTimeout(notesT); notesT = setTimeout(async () => { try { const r = await api('notes_save', { id: ST.id, notes: ST.notes }); ST.notesEdited = r.edited; } catch (e) { toast(e.message, 'bad'); } }, 400); }
+// the notes in the piano roll changed: the melody's are saved with the song; an instrument track's with the project
+function saveNotes() {
+  if (ST.noteTarget) { const ln = laneObj(ST.noteTarget); if (ln) ln.notes = ST.notes; clearTimeout(notesT); notesT = setTimeout(() => { saveProject(); if (!ST.dragging) drawStudio(); }, 300); return; }
+  saveMelody();
+}
+function saveMelody() { tuneCheck(); clearTimeout(notesT); notesT = setTimeout(async () => { try { const r = await api('notes_save', { id: ST.id, notes: melodyNotes() }); ST.notesEdited = r.edited; } catch (e) { toast(e.message, 'bad'); } }, 400); }
+// ---------- what a MIDI track's notes menu does (the melody's track, or any instrument track) ----------
+async function notesMidi(ln) {
+  try {
+    const r = await api('studio_midi', { id: ST.id, notes: laneNotes(ln), bpm: ST.meta.bpm, beat0: ST.meta.beat0 || 0, meter: ST.meta.meter || '4/4', name: ln.name });
+    toast(tr('The notes are saved as MIDI.') + (r.pad ? ' ' + tr('Bar 1 is the song\'s first downbeat; {n} bar(s) before it hold the pickup.').replace('{n}', r.pad) : ''), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function melRedetect() {
+  if (ST.notesEdited && !(await confirmSheet(tr('Detect the melody again?'), tr('Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.'), tr('Detect again')))) return;
+  toast(tr('Listening to the singer again…'));
+  try {
+    snapshot();
+    const r = await api('redetect_melody', { id: ST.id });
+    ST.rawNotes = r.detected || []; ST.notesEdited = false;
+    if (r.key) { ST.meta.key = r.key; const k = $('#st-keyname'); if (k) k.textContent = r.key; }
+    retidy(); drawStudio();
+    toast(tr('Melody detected again: {n} notes.').replace('{n}', melodyNotes().length) + (r.key ? ' · ' + r.key : ''));
+  } catch (e) { toast(e.message, 'bad'); drawStudio(); }
+}
+async function melReset() {
+  if (!(await confirmSheet(tr('Go back to the detected melody?'), tr('Your changes to the notes are removed.'), tr('Go back'), true))) return;
+  snapshot(); const r = await api('notes_save', { id: ST.id, notes: null }); ST.rawNotes = r.detected || r.notes; ST.notesEdited = false; retidy(); drawStudio();
+}
 function bindNotes() {
-  $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNotes = new Set(); if (ST.melEdit) midiOn(); drawStudio(); });
-  $('#st-mel-tidy') && ($('#st-mel-tidy').onclick = e => { e.stopPropagation(); tidyPop(e.currentTarget); });
-  $('#st-mel-midi') && ($('#st-mel-midi').onclick = async () => {
-    try {
-      const r = await api('studio_midi', { id: ST.id, notes: ST.notes, bpm: ST.meta.bpm, beat0: ST.meta.beat0 || 0, meter: ST.meta.meter || '4/4' });
-      toast(tr('The melody is saved as MIDI.') + (r.pad ? ' ' + tr('Bar 1 is the song\'s first downbeat; {n} bar(s) before it hold the pickup.').replace('{n}', r.pad) : ''), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
-    } catch (e) { toast(e.message, 'bad'); }
-  });
-  $('#st-mel-hear') && ($('#st-mel-hear').onclick = () => { ST.hearMel = !ST.hearMel; stPref('hearMel', ST.hearMel); drawStudio(); if (ST.playing && !ST.rec) studioPlay(studioNow()); });
-  $('#st-mel-redo') && ($('#st-mel-redo').onclick = async () => {
-    if (ST.notesEdited && !(await confirmSheet(tr('Detect the melody again?'), tr('Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.'), tr('Detect again')))) return;
-    const b = $('#st-mel-redo'); b.disabled = true; b.innerHTML = '…';
-    try {
-      snapshot();
-      const r = await api('redetect_melody', { id: ST.id });
-      ST.rawNotes = r.detected || []; ST.notesEdited = false;
-      if (r.key) { ST.meta.key = r.key; const k = $('#st-keyname'); if (k) k.textContent = r.key; }
-      retidy(); drawStudio();
-      toast(tr('Melody detected again: {n} notes.').replace('{n}', ST.notes.length) + (r.key ? ' · ' + r.key : ''));
-    } catch (e) { toast(e.message, 'bad'); drawStudio(); }
-  });
-  $('#st-mel-reset') && ($('#st-mel-reset').onclick = async () => {
-    if (!(await confirmSheet(tr('Go back to the detected melody?'), tr('Your changes to the notes are removed.'), tr('Go back'), true))) return;
-    snapshot(); const r = await api('notes_save', { id: ST.id, notes: null }); ST.rawNotes = r.detected || r.notes; ST.notesEdited = false; retidy(); drawMelody();
-  });
   $('#st-midi-rec') && ($('#st-midi-rec').onclick = () => { ST.midiRec = ST.midiRec ? null : {}; drawStudio(); if (ST.midiRec && !ST.midi) toast(tr('No MIDI keyboard found. Plug one in, then turn Edit off and on.')); });
   $$('.st-piano .pk').forEach(k => k.onpointerdown = e => { e.preventDefault(); const v = synthNote(+k.dataset.k); k.classList.add('down'); const up = () => { v.stop(); k.classList.remove('down'); removeEventListener('pointerup', up); }; addEventListener('pointerup', up); });
   const lane = $('.st-noteslane.edit'); if (!lane) return;
@@ -363,7 +372,7 @@ async function midiOn() {
 // ---------- scoring a lane: how much of the melody its clips hit ----------
 async function scoreLane(key) {
   const clips = laneOf(key); if (!clips.length) return;
-  if (!ST.notes.length) return toast(tr('The melody shows once the song has a karaoke version.'));
+  if (!melodyNotes().length) return toast(tr('The melody shows once the song has a karaoke version.'));
   const b = $(`#st-heads .st-head[data-lane="${CSS.escape(key)}"] [data-sc]`); if (b) b.textContent = '…';
   try {
     let pts = [];
@@ -375,7 +384,7 @@ async function scoreLane(key) {
     pts.sort((a, c) => a[0] - c[0]);
     const spans = clips.map(l => [l.at, l.at + ((l.trim_end ?? (ST.bufs[l.voice]?.duration || 1e9)) - (l.trim_start || 0))]);
     let want = 0, hit = 0;
-    for (const n of ST.notes) {
+    for (const n of melodyNotes()) {
       if (!spans.some(([a, c]) => n[1] >= a && n[0] <= c)) continue;  // only where the lane has clips
       for (const [t, m] of pts) {
         if (t < n[0] || t > n[1]) continue;

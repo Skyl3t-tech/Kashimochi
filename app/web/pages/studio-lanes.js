@@ -76,7 +76,12 @@ function studioTick() {
   if (!ST.playing || S.page !== 'studio') return;
   const t = studioNow();
   if (t >= ST.dur) { studioPause(); ST.t = 0; drawHead(); return; }
-  if (ST.loop?.on && !ST.rec && t >= ST.loop.b && ST.start.t < ST.loop.b) { studioPlay(ST.loop.a); return; }  // the loop: back to its start
+  if (ST.loop?.on && (!ST.rec || ST.rec.loop) && t >= ST.loop.b && ST.start.t < ST.loop.b) {  // the loop: back to its start
+    const lead = loopLead();
+    studioPlay(ST.loop.a - lead, ST.loop.a - lead < 0 || (ST.rec && ST.countin) ? lead : 0);  // the run-up: the bars before the loop, with clicks when counting in (or before the song)
+    if (ST.rec?.loop) { ST.rec.loop.passes.push(ST.start.ctx + (ST.loop.a - ST.start.t)); recPassNote(); }  // loop recording: another time round
+    return;
+  }
   if (ST.rec?.stopAt != null && t >= ST.rec.stopAt) studioRecStop();
   if (ST.rec?.startAt != null && !ST.rec.started && t >= ST.rec.startAt) ST.rec.begin();
   ST.t = Math.max(0, t); drawHead(); followHead(); drawMeter();
@@ -91,7 +96,7 @@ function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('stud
 // The project's lanes (tracks) in order: {key, name, color, vol, pan, mute, solo, echo, reverb}; a lane can be empty.
 // The clips (layers) carry their lane's settings too: the exported mix reads them there.
 const LANE_COLORS = ['#e4587a', '#f08c3a', '#d6a700', '#4cae5b', '#22a6a0', '#3d8bdb', '#8a63d2', '#c95bb5'];
-const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', ...TONE_KEYS];
+const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', 'auto', ...TONE_KEYS];
 function syncLanes() {
   ST.proj.lanes ||= [];
   for (const l of ST.proj.layers) {
@@ -133,43 +138,65 @@ function trackHead(x, i, ln) {
   const fixed = i < 0 && !ln, sc = ln && ST.scores[ln.key], isSinger = x === ST.proj.singer;
   const color = ln ? ln.lane.color : isSinger ? '#9a7bd1' : null;
   const name = ln ? ln.lane.name : isSinger ? tr('Singer') : tr('Music');
-  const rk = 'lane:' + (ln ? ln.key : isSinger ? 'singer' : 'music');
-  return `<div class="st-head ${ln && ST.arm === ln.key ? 'armed' : ''}" data-i="${i}" ${ln ? `data-lane="${esc(ln.key)}"` : ''} ${isSinger ? 'data-singer' : ''} data-row="${esc(rk)}" style="height:${laneH(rk.slice(5))}px;${color ? `--c:${color}` : ''}">
+  const open = ln && rollOpen(ln.key), rk = open ? 'roll' : 'lane:' + (ln ? ln.key : isSinger ? 'singer' : 'music');
+  return `<div class="st-head ${ln && ST.arm === ln.key ? 'armed' : ''} ${open ? 'roll' : ''}" data-i="${i}" ${ln ? `data-lane="${esc(ln.key)}"` : ''} ${isSinger ? 'data-singer' : ''} data-row="${esc(rk)}" style="height:${open ? hRow('roll') : laneH(rk.slice(5))}px;${color ? `--c:${color}` : ''}">
     <div class="row" style="gap:5px">${color ? `<button class="st-color" data-col title="${tr('Colour')}"></button>` : ''}${ln ? `<input class="st-name" value="${esc(name)}" spellcheck="false">` : `<b class="st-fixed">${esc(name)}</b>`}
       <span class="spacer"></span>
       ${fixed && !isSinger ? '' : `<button class="st-btn fx ${fxOn(x) ? 'on' : ''}" data-fx title="${tr('Effects: tone, evening out, echo and reverb')}">FX</button>`}
+      <button class="st-btn auto ${ST.autoOn?.has(autoKeyOf(x)) ? 'on' : ''} ${x.auto?.length ? 'has' : ''}" data-autob title="${tr('Volume line: draw how loud this track is over time')}">${icon('chart', 13)}</button>
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
-      ${ln ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button><button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
-    <div class="row st-knobs"><span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
+      ${ln?.lane.inst ? instHead(ln.lane) + `<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}${ln && !ln.lane.inst ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button>${compsOf(ln.key).length ? `<button class="st-btn ${ST.compOpen?.has(ln.key) ? 'on' : ''}" data-takes title="${tr('Takes: pick the best parts of each time round')}">≡</button>` : ''}<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
+    <div class="row st-knobs">${ln?.lane.inst ? instKnobs(ln.lane) : ''}<span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
       ${fixed && !isSinger ? '' : `<span class="faint" title="Left / right">L</span><input type="range" data-p min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
+    ${open ? rollTools() + keysHtml() : ''}
     <i class="st-rs" data-rs="${esc(rk)}" title="${tr('Drag to resize; double-click for the usual size')}"></i>
   </div>`;
 }
-function melRange() {
-  if (ST.melEdit && ST.mr) return ST.mr;
-  const ms = ST.notes.map(x => x[2]);
+// the piano roll: every key of a piano (A0 to C8), in a box of its own height that scrolls up and down; the keys'
+// height (hRow('row')) is zoomed with − and + in the head. It opens in the track being edited: the melody's row, or
+// an instrument track (ST.noteTarget); one at a time.
+const KEY_LO = 21, KEY_HI = 108;
+const keyH = () => hRow('row');
+const rollOpen = key => !!ST.melEdit && (key === 'melody' ? !ST.noteTarget : ST.noteTarget === key);
+const rollFullH = () => (KEY_HI - KEY_LO + 1) * keyH() + 8;
+function keysHtml() {
+  let keys = '';
+  for (let m = KEY_HI; m >= KEY_LO; m--) keys += `<div class="pk ${isBlack(m) ? 'b' : 'w'}" data-k="${m}" style="height:${keyH()}px">${m % 12 === 0 ? noteName(m) : ''}</div>`;
+  return `<div class="st-piano-wrap"><div class="st-piano">${keys}</div></div>`;
+}
+const rollTools = () => `<div class="row st-mel-tools"><button class="st-tog small ${ST.midiRec ? 'rec' : ''}" id="st-midi-rec" title="${tr('Play notes on a MIDI keyboard while the song plays: they are added here')}">${icon('record', 14)} ${tr('MIDI notes')}</button>
+  <button class="st-tog small" data-kz="-1" title="${tr('Smaller keys')}">−</button><button class="st-tog small" data-kz="1" title="${tr('Bigger keys')}">+</button>
+  <span class="faint" id="st-midi-name" style="font-size:11px">${esc(ST.midiName || '')}</span></div>`;
+const rollHtml = W => `<div class="st-roll"><div class="st-noteslane edit" style="height:${rollFullH()}px">${notesSvg(W, true)}</div></div>`;
+function rollBind() {
+  const r = $('#st-canvas .st-roll'), keys = $('#st-heads .st-piano-wrap'); if (!r) return;
+  const kh = keyH();
+  if (ST.rollTop == null) {  // first opened: the middle of its notes in the middle (or middle C)
+    const ms = ST.notes.map(n => n[2]).sort((a, b) => a - b), mid = ms.length ? ms[ms.length >> 1] : 60;
+    ST.rollTop = 4 + (KEY_HI - mid) * kh - r.clientHeight / 2;
+  }
+  r.scrollTop = ST.rollTop; if (keys) keys.scrollTop = r.scrollTop;
+  r.onscroll = () => { ST.rollTop = r.scrollTop; if (keys) keys.scrollTop = r.scrollTop; };
+  if (keys) keys.onwheel = e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) { rollZoomY(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientY); drawStudio(); } else r.scrollTop += e.deltaY; };
+  $$('#st-heads [data-kz]').forEach(b => b.onclick = () => {
+    const mid = (r.scrollTop + r.clientHeight / 2 - 4) / kh;
+    ST.hs.row = Math.max(6, Math.min(32, kh + 2 * +b.dataset.kz)); stPref('heights', ST.hs);
+    ST.rollTop = mid * ST.hs.row + 4 - r.clientHeight / 2; drawStudio();
+  });
+}
+// the keys bigger or smaller (Ctrl+wheel over the roll), the note under the pointer staying under it; drawn by the caller
+function rollZoomY(f, clientY) {
+  const r = $('#st-canvas .st-roll'); if (!r) return;
+  const kh = keyH(), nk = Math.max(6, Math.min(32, Math.round(kh * f) === kh ? kh + Math.sign(f - 1) : Math.round(kh * f)));
+  const py = clientY - r.getBoundingClientRect().top, at = (r.scrollTop + py - 4) / kh;
+  ST.hs.row = nk; stPref('heights', ST.hs);
+  ST.rollTop = at * nk + 4 - py;
+}
+function melRange(edit = ST.melEdit, ns = ST.notes) {
+  if (edit) return { lo: KEY_LO, hi: KEY_HI };
+  const ms = ns.map(x => x[2]);
   const lo = ms.length ? Math.max(24, Math.min(...ms) - 3) : 55, hi = ms.length ? Math.min(108, Math.max(...ms) + 3) : 79;
   return { lo, hi: Math.max(hi, lo + 12) };
-}
-const noteH = () => ST.melEdit ? (melRange().hi - melRange().lo + 1) * hRow('row') + 8 : hRow('note');
-function notesHead() {
-  const sc = ST.sel != null ? ST.scores[ST.sel] : null, H = noteH();
-  const info = sc != null ? `<div class="st-score"><b>${sc}%</b> ${tr('of the notes hit')}</div><div class="faint" style="font-size:11px">${esc(laneOf(ST.sel)[0]?.name || '')}</div>`
-    : `<div class="faint" style="font-size:11px">${ST.melEdit ? tr('Drag across the roll to pick notes (Shift adds). Drag picked notes to move or re-pitch them all, a right edge to lengthen them all; double-click adds one. Delete, arrows, Ctrl+A, Ctrl+D (copy).') : tr('The melody to sing. Score a layer to see your voice over it.')}</div>`;
-  const tools = `<div class="row st-mel-tools">
-      <button class="st-tog small ${ST.melEdit ? 'on' : ''}" id="st-mel-edit" title="${tr('Fix the melody: a piano roll, with a MIDI keyboard if one is plugged in')}">${icon('piano', 15)} ${tr('Edit')}</button>
-      <button class="st-tog small" id="st-mel-tidy" title="${tr('Tidy the melody: on the grid, a note per syllable, in the key')}">${icon('sparkle', 14)} ${tr('Tidy')}</button>
-      <button class="st-tog small ${ST.hearMel ? 'on' : ''}" id="st-mel-hear" title="${tr('Hear the melody on a piano while it plays')}">${icon('speaker', 14)} ${tr('Hear')}</button>
-      <button class="st-tog small" id="st-mel-redo" title="${tr('Detect the melody again from the singer\'s voice')}">${icon('sync', 14)}</button>
-      <button class="st-tog small" id="st-mel-midi" title="${tr('Save the melody as a MIDI file, for another music app')}">${icon('download', 14)}</button>
-      ${ST.notesEdited ? `<button class="st-tog small" id="st-mel-reset" title="${tr('Go back to the melody worked out from the singer')}">${icon('undo', 14)}</button>` : ''}</div>
-    ${ST.melEdit ? `<div class="row st-mel-tools"><button class="st-tog small ${ST.midiRec ? 'rec' : ''}" id="st-midi-rec" title="${tr('Play notes on a MIDI keyboard while the song plays: they are added to the melody')}">${icon('record', 14)} ${tr('MIDI notes')}</button><span class="faint" id="st-midi-name" style="font-size:11px">${esc(ST.midiName || '')}</span></div>` : ''}`;
-  let keys = '';
-  if (ST.melEdit) {
-    const { lo, hi } = melRange();
-    for (let m = hi; m >= lo; m--) keys += `<div class="pk ${isBlack(m) ? 'b' : 'w'}" data-k="${m}" style="height:${hRow('row')}px">${m % 12 === 0 ? noteName(m) : ''}</div>`;
-  }
-  return `<div class="st-lyr-h st-notes-h" data-row="note" style="height:${H}px"><i class="st-rs" data-rs="note" title="${tr('Drag to resize; double-click for the usual size')}"></i><div style="flex:1;min-width:0">${tools}<div style="margin-top:6px">${tr('Notes')} ${info}</div></div>${ST.melEdit ? `<div class="st-piano">${keys}</div>` : ''}</div>`;
 }
 function drawStudio() {
   if (!$('#st-canvas')) return;
@@ -178,27 +205,29 @@ function drawStudio() {
   const rs = k => `<i class="st-rs" data-rs="${k}" title="${tr('Drag to resize; double-click for the usual size')}"></i>`;
   $('#st-heads').innerHTML = `<div class="st-ruler-h"></div><div class="st-lyr-h faint" data-row="sec" style="height:${hRow('sec')}px">${tr('Sections')}${rs('sec')}</div>
     <div class="st-lyr-h faint" data-row="lyr" style="height:${hRow('lyr')}px">${tr('Lyrics')}${rs('lyr')}</div>
-    <div class="st-lyr-h faint" data-row="word" style="height:${hRow('word')}px">${tr('Words')}${rs('word')}</div>
-    ${notesHead()}`
-    + trackHead(ST.proj.music, -1) + (ST.d.singer_url ? trackHead(ST.proj.singer, -2) : '') + LN.map(ln => trackHead(ln.lane, ln.clips[0] ?? -3, ln)).join('');
+    <div class="st-lyr-h faint" data-row="word" style="height:${hRow('word')}px">${tr('Words')}${rs('word')}</div>`
+    + trackHead(ST.proj.music, -1) + (ST.d.singer_url ? trackHead(ST.proj.singer, -2) : '') + LN.map(ln => trackHead(ln.lane, ln.clips[0] ?? -3, ln) + compHeads(ln.key)).join('');
   $('#st-canvas').style.width = W + 'px';
   $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${rulerHtml()}${loopBandHtml()}</div>
     ${gridHtml(W)}
     <div class="st-secs" data-row="sec" style="height:${hRow('sec')}px">${ST.meta.sections.map((x, i) => `<div class="st-sec" data-i="${i}" style="left:${x.t * ST.pps}px">${esc(x.name)}</div>`).join('')}${ST.meta.outro != null ? `<div class="st-sec outro" style="left:${ST.meta.outro * ST.pps}px">${tr('Outro')}</div>` : ''}${ST.meta.tempos.map((x, i) => `<div class="st-tempo" data-i="${i}" style="left:${x.t * ST.pps}px" title="${tr('Tempo change')}">♩ ${Math.round(x.bpm * 10) / 10}</div>`).join('')}</div>
     <div class="st-lyr" data-row="lyr" style="height:${hRow('lyr')}px">${lines.map(l => `<div class="st-line" data-idx="${l.idx}" style="left:${l.start * ST.pps}px;width:${Math.max(8, (l.end - l.start) * ST.pps)}px" title="${esc(l.text)}"><span lang="${ST.song.song.lang}">${esc(l.text)}</span><i class="edge l"></i><i class="edge r"></i></div>`).join('')}</div>
     <div class="st-words" data-row="word" style="height:${hRow('word')}px">${wordsHtml(lines)}</div>
-    <div class="st-noteslane ${ST.melEdit ? 'edit' : ''}" data-row="note" style="height:${noteH()}px">${notesSvg(W)}</div>
-    <div class="st-lane" data-row="lane:music" style="height:${laneH('music')}px"><div class="st-clip music" style="left:0;width:${ST.dur * ST.pps}px"><canvas data-k="music"></canvas></div></div>
-    ${ST.d.singer_url ? `<div class="st-lane" data-row="lane:singer" style="height:${laneH('singer')}px"><div class="st-clip music singer ${ST.proj.singer.mute ? 'muted' : ''}" style="left:0;width:${(ST.bufs.singer?.duration || ST.dur) * ST.pps}px"><canvas data-k="singer"></canvas></div></div>` : ''}
-    ${LN.map(ln => `<div class="st-lane ${ST.arm === ln.key ? 'armed' : ''}" data-lane="${esc(ln.key)}" data-row="lane:${esc(ln.key)}" style="height:${laneH(ln.key)}px;--c:${ln.lane.color}">${ln.clips.length ? '' : `<span class="st-empty-lane faint">${ST.arm === ln.key ? tr('Recording goes here: press R') : tr('Empty track: record into it (●) or import a file (⋯)')}</span>`}${ln.clips.map(i => {
+    <div class="st-lane" data-row="lane:music" style="height:${laneH('music')}px"><div class="st-clip music" style="left:0;width:${ST.dur * ST.pps}px"><canvas data-k="music"></canvas></div>${autoSvg(ST.proj.music, 'music', W)}</div>
+    ${ST.d.singer_url ? `<div class="st-lane" data-row="lane:singer" style="height:${laneH('singer')}px"><div class="st-clip music singer ${ST.proj.singer.mute ? 'muted' : ''}" style="left:0;width:${(ST.bufs.singer?.duration || ST.dur) * ST.pps}px"><canvas data-k="singer"></canvas></div>${autoSvg(ST.proj.singer, 'singer', W)}</div>` : ''}
+    ${LN.map(ln => `<div class="st-lane ${ST.arm === ln.key ? 'armed' : ''}" data-lane="${esc(ln.key)}" data-row="${rollOpen(ln.key) ? 'roll' : 'lane:' + esc(ln.key)}" style="height:${laneH(ln.key)}px;--c:${ln.lane.color}">${ln.lane.inst ? (rollOpen(ln.key) ? rollHtml(W) : instLaneHtml(ln.lane, W)) : ln.clips.length ? '' : `<span class="st-empty-lane faint">${ST.arm === ln.key ? tr('Recording goes here: press R') : tr('Empty track: record into it (●) or import a file (⋯)')}</span>`}${ln.clips.map(i => {
       const l = ST.proj.layers[i], b = ST.bufs[l.voice], full = b ? b.duration : 0, te = l.trim_end ?? full, len = Math.max(0.2, te - (l.trim_start || 0));
       return `<div class="st-clip ${l.mute ? 'muted' : ''} ${ST.selClip === i ? 'sel' : ''}" data-i="${i}" style="left:${l.at * ST.pps}px;width:${len * ST.pps}px;--c:${l.color || 'var(--accent)'}">
-        <span class="st-cname">${esc(l.name)}${l.tune ? ` <span class="st-ctune" title="${tr('Tuned')}">♪ ${Math.round(l.tune.amt * 100)}%</span>` : ''}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
+        <span class="st-cname">${esc(l.name)}${l.group ? ` · ${tr('Take')} ${(l.pass ?? 0) + 1}` : ''}${l.tune ? ` <span class="st-ctune" title="${tr('Tuned')}">♪ ${Math.round(l.tune.amt * 100)}%</span>` : ''}</span><canvas data-k="${esc(l.voice)}" data-i="${i}"></canvas><i class="edge l"></i><i class="edge r"></i>
         <i class="fh in" title="${tr('Fade in')}" style="left:${Math.min(len, l.fade_in || 0) * ST.pps}px"></i><i class="fh out" title="${tr('Fade out')}" style="right:${Math.min(len, l.fade_out || 0) * ST.pps}px"></i></div>`;
-    }).join('')}</div>`).join('')}
+    }).join('')}${autoSvg(ln.lane, ln.key, W)}</div>${compRows(ln.key)}`).join('')}
     <div class="st-head-line" id="st-head"></div>`;
-  $$('#st-canvas canvas').forEach(drawWave);
+  $$('#st-canvas .st-lane canvas').forEach(drawWave);
   bindStudio();
+  compBind();
+  autoBind();
+  instBind();
+  rollBind();
   bindTimeline();
   bindWords();
   bindNotes();
@@ -235,19 +264,20 @@ function rulerHtml() {
   for (let t = 0; t <= ST.dur; t += tick) ruler += `<span style="left:${t * ST.pps}px">${tick < 1 && t % 1 ? '' : fmtTime(t)}</span>`;
   return ruler;
 }
-function notesSvg(W) {
-  const n = ST.notes;
-  if (!n.length && !ST.melEdit) return `<div class="faint st-empty-lane">${ST.song.song.kara ? tr('Working out the melody…') : tr('The melody shows once the song has a karaoke version.')}</div>`;
-  const { lo, hi } = melRange(), H = noteH() - 8;
+// the notes: edit = the open piano roll (every key, rows to drop notes on), else the melody's row (its notes fitted
+// to the row's height, and your voice over them once a layer is scored)
+function notesSvg(W, edit = false, n = ST.notes, h = ROW_DEF.lane, voice = false, empty = '') {
+  if (!n.length && !edit) return `<div class="faint st-empty-lane">${empty}</div>`;
+  const { lo, hi } = melRange(edit, n), H = h - 8;
   let y, rh, out = '';
-  if (ST.melEdit) {
+  if (edit) {
     y = m => 4 + (hi - m) * hRow('row') + hRow('row') / 2; rh = hRow('row') - 2;
     for (let m = hi; m >= lo; m--) if (isBlack(m) || m % 12 === 0) out += `<rect class="${isBlack(m) ? 'row-b' : 'row-c'}" x="0" y="${4 + (hi - m) * hRow('row')}" width="${W}" height="${hRow('row')}"/>`;
   } else {
     y = m => 4 + (hi - m) / (hi - lo) * H; rh = Math.max(3, H / (hi - lo) * 0.8);
   }
   out += n.map((x, i) => `<rect class="nt ${ST.selNotes?.has(x) ? 'sel' : ''}" data-n="${i}" x="${(x[0] * ST.pps).toFixed(1)}" y="${(y(x[2]) - rh / 2).toFixed(1)}" width="${Math.max(3, (x[1] - x[0]) * ST.pps).toFixed(1)}" height="${rh.toFixed(1)}" rx="${Math.min(4, rh / 2).toFixed(1)}"><title>${noteName(x[2])}</title></rect>`).join('');
-  if (ST.selPitch && !ST.melEdit) {  // your voice, moved to the octave of the melody where it is
+  if (ST.selPitch && voice && !edit) {  // your voice, moved to the octave of the melody where it is
     const pts = [];
     let seg = [];
     for (const [t, m] of ST.selPitch) {
@@ -259,7 +289,7 @@ function notesSvg(W) {
     if (seg.length > 1) pts.push(seg);
     out += pts.map(p => `<polyline class="you" points="${p.join(' ')}"/>`).join('');
   }
-  return `<svg width="${W}" height="${noteH()}" class="st-notes">${out}</svg>`;
+  return `<svg width="${W}" height="${edit ? rollFullH() : h}" class="st-notes ${edit ? '' : 'st-inst'}">${out}</svg>`;
 }
 // The wave is drawn in tiles of at most 4000 pixels: one canvas as wide as a long clip zoomed in would be past what
 // a browser can draw (it would come out blank)
@@ -307,12 +337,10 @@ function drawWave(cv, keep) {
 }
 function refreshWaves() { $$('#st-canvas canvas[data-k]').forEach(cv => drawWave(cv, true)); }
 // only the melody's row, after a change to the notes (not the whole timeline)
-function drawMelody() {
-  const lane = $('#st-canvas .st-noteslane'), head = $('#st-heads .st-notes-h');
-  if (!lane || !head || Math.round(parseFloat(lane.style.height)) !== Math.round(noteH())) return drawStudio();
-  lane.innerHTML = notesSvg(Math.ceil(ST.dur * ST.pps) + 200);
-  head.outerHTML = notesHead();
-  bindNotes(); bindRowResize();
+function drawMelody() {  // the notes changed: the open roll (or the melody's row) drawn again, staying where it was scrolled
+  const svg = $('#st-canvas .st-noteslane svg.st-notes'), W = Math.ceil(ST.dur * ST.pps) + 200;
+  if (svg && ST.melEdit) { svg.outerHTML = notesSvg(W, true); bindNotes(); return; }
+  drawStudio();
 }
 function drawHead() {
   const h = $('#st-head'); if (!h) return;
@@ -329,15 +357,14 @@ function followHead(center) {
 function bindRowResize() {
   $$('#st-heads .st-rs').forEach(hd => {
     const k = hd.dataset.rs, isLane = k.startsWith('lane:');
-    hd.ondblclick = e => { e.stopPropagation(); delete ST.hs[k === 'note' && ST.melEdit ? 'row' : k]; stPref('heights', ST.hs); drawStudio(); };
+    hd.ondblclick = e => { e.stopPropagation(); delete ST.hs[k]; stPref('heights', ST.hs); drawStudio(); };
     hd.onpointerdown = e => {
       e.preventDefault(); e.stopPropagation();
       const row = hd.parentElement, y0 = e.clientY, h0 = row.offsetHeight;
       hd.setPointerCapture(e.pointerId);
       const set = ev => {
-        const h = Math.max(isLane ? 36 : k === 'note' ? 60 : 22, Math.min(600, h0 + ev.clientY - y0));
-        if (k === 'note' && ST.melEdit) { const { lo, hi } = melRange(); ST.hs.row = Math.max(6, Math.min(32, Math.round((h - 8) / (hi - lo + 1)))); }
-        else ST.hs[k] = Math.round(h);
+        const h = Math.max(isLane ? 36 : k === 'roll' ? 100 : k === 'note' ? 60 : 22, Math.min(k === 'roll' ? 900 : 600, h0 + ev.clientY - y0));
+        ST.hs[k] = Math.round(h);
         $$(`[data-row="${CSS.escape(k)}"]`).forEach(el => { el.style.height = h + 'px'; });
       };
       hd.onpointermove = set;
@@ -354,10 +381,10 @@ function bindStudio() {
     if ($('[data-col]', h)) $('[data-col]', h).onclick = e => { e.stopPropagation(); colorPick(e.currentTarget, key, x); };
     if ($('[data-arm]', h)) $('[data-arm]', h).onclick = () => { ST.arm = ST.arm === key ? null : key; drawStudio(); };
     if ($('[data-more]', h)) $('[data-more]', h).onclick = e => menu(e.currentTarget, [
-      { icon: 'record', label: ST.arm === key ? tr('Stop recording into this track') : tr('Record into this track'), run: () => { ST.arm = ST.arm === key ? null : key; drawStudio(); } },
-      { icon: 'download', label: tr('Import an audio file here…'), run: () => importAudio(key) },
+      ...(x?.inst ? [] : [{ icon: 'record', label: ST.arm === key ? tr('Stop recording into this track') : tr('Record into this track'), run: () => { ST.arm = ST.arm === key ? null : key; drawStudio(); } },
+        { icon: 'download', label: tr('Import an audio file here…'), run: () => importAudio(key) }]),
       { icon: 'edit', label: tr('Rename'), run: () => $('.st-name', h).select() },
-      { icon: 'trash', label: tr('Delete this track'), danger: true, run: () => { snapshot(); ST.proj.layers = ST.proj.layers.filter(l => l.lane !== key); ST.proj.lanes = ST.proj.lanes.filter(l => l.key !== key); if (ST.arm === key) ST.arm = null; delete ST.scores[key]; if (ST.sel === key) { ST.sel = null; ST.selPitch = null; } ST.selClip = null; drawStudio(); studioRefresh(); } }]);
+      ...(x?.melody ? [] : [{ icon: 'trash', label: tr('Delete this track'), danger: true, run: () => { snapshot(); ST.proj.layers = ST.proj.layers.filter(l => l.lane !== key); ST.proj.lanes = ST.proj.lanes.filter(l => l.key !== key); if (ST.arm === key) ST.arm = null; delete ST.scores[key]; if (ST.sel === key) { ST.sel = null; ST.selPitch = null; } ST.selClip = null; drawStudio(); studioRefresh(); } }])]);
     $('[data-m]', h).onclick = () => { snapshot(); set({ mute: !x.mute }); drawStudio(); studioRefresh(); };
     $('[data-s]', h).onclick = () => { snapshot(); set({ solo: !x.solo }); drawStudio(); studioRefresh(); };
     $$('input[type=range]', h).forEach(r => { fillRange(r); r.addEventListener('pointerdown', snapshot); });
