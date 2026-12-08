@@ -97,8 +97,8 @@ class Engine:
             if d["max_input_channels"] > 0 and d["hostapi"] in keep:
                 out.append({"id": i, "name": d["name"], "api": apis[d["hostapi"]]["name"], "channels": d["max_input_channels"],
                             "rate": d["default_samplerate"]})
-        outs = [{"id": i, "name": d["name"]} for i, d in enumerate(sd.query_devices())
-                if os.name == "nt" and d["max_output_channels"] > 0 and "WASAPI" in apis[d["hostapi"]]["name"]]
+        outs = [{"id": i, "name": d["name"], "api": apis[d["hostapi"]]["name"]} for i, d in enumerate(sd.query_devices())
+                if os.name == "nt" and d["max_output_channels"] > 0 and d["hostapi"] in keep]
         try:
             default = sd.default.device[0]
         except Exception:
@@ -109,6 +109,22 @@ class Engine:
             print("audio: ASIO is on but no ASIO input was found (host APIs:", ", ".join(a["name"] for a in apis) + ")")
         return {"available": bool(out), "devices": out, "outputs": outs, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ,
                 "asio_api": bool(asio), "asio_inputs": found}
+
+    @staticmethod
+    def device_key(i):
+        """'name|host API' of a device: device numbers move when ASIO is turned on or off, names don't."""
+        d = sd.query_devices(i)
+        return f"{d['name']}|{sd.query_hostapis(d['hostapi'])['name']}"
+
+    @staticmethod
+    def device_index(key, kind="input"):
+        """The device number for a device_key now, or None."""
+        name, _, api = (key or "").partition("|")
+        apis = sd.query_hostapis()
+        for i, d in enumerate(sd.query_devices()):
+            if d["name"] == name and apis[d["hostapi"]]["name"] == api and d[f"max_{kind}_channels"] > 0:
+                return i
+        return None
 
     # ---------- the real-time process ----------
     def _ask(self, **cmd):

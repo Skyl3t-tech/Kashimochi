@@ -172,9 +172,12 @@ class Worker:
             dev_out = api.get("default_output_device", -1)
             if dev_out is None or dev_out < 0:
                 dev_out = sd.default.device[1]
-            if c.get("out_name"):  # hearing yourself through another output than Windows' default (by name: indexes move)
+            if c.get("out_name"):  # hearing yourself through another output than Windows' default (by name: numbers move)
+                # "name|host API"; the same host API as the microphone, or an ASIO output (two streams only)
+                name, _, oapi = c["out_name"].partition("|")
                 for i, d in enumerate(sd.query_devices()):
-                    if d["name"] == c["out_name"] and d["hostapi"] == din["hostapi"] and d["max_output_channels"] > 0:
+                    a = sd.query_hostapis(d["hostapi"])["name"]
+                    if d["name"] == name and d["max_output_channels"] > 0 and (a == oapi if oapi else d["hostapi"] == din["hostapi"]):
                         dev_out = i
                         break
         nin = din["max_input_channels"]

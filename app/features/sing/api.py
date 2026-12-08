@@ -45,6 +45,17 @@ class SingApi:
             return {"available": False, "error": str(e), "devices": []}
 
     def mic_start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
+        eng = self._engine()
+        try:  # the microphone by its name (its number moves when ASIO is turned on or off)
+            key = self.settings.get("mic_dev_key")
+            if key and device is not None:
+                found = eng.device_index(key)
+                if found is not None:
+                    device = found
+            elif device is not None:
+                self.settings.update({"mic_dev_key": eng.device_key(device)})
+        except Exception as e:
+            print("mic: device by name:", e)
         self._mic_args = (device, channels, monitor, echo, vol)  # for mic_compare
         try:
             return self._engine().start(device, channels, monitor, echo, vol, exclusive=bool(self.settings.get("mic_exclusive")),

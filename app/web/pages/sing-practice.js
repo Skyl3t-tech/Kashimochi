@@ -201,7 +201,7 @@ async function micOn() {
     micOff(true);
     const st = S.boot.settings, ms = micSettings();
     try {
-      const info = await api('mic_start', { device: st.mic_dev_app ?? null, channels: st.mic_chans || [0], monitor: ms.monitor, echo: ms.echo, vol: ms.vol });
+      const info = await api('mic_start', { device: (st.mic_dev_key && (S.micApp?.devices || []).find(d => d.name + '|' + d.api === st.mic_dev_key)?.id) ?? st.mic_dev_app ?? null, channels: st.mic_chans || [0], monitor: ms.monitor, echo: ms.echo, vol: ms.vol });
       S.mic = { native: true, info, level: 0, pitch: 0 };
     } catch (e) {
       if (st.mic_dev_app != null) { saveMic({ mic_dev_app: null }); toast("The chosen microphone isn't available: using the default one."); return micOn(); }
