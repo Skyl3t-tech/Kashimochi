@@ -37,6 +37,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - When Mochi finished his messages while you were in the Studio, he went missing from his spot at the top left until the window was resized. He now finds his spot from any page.
 - Studio: the loop goes round without a gap. The music used to restart a moment late each time round; the next time round is now set to start exactly where the last one ends.
 - French and Spanish: every line read again. The app now says "tu" / "tú" everywhere (French mixed "vous" in most screens with "tu" in Mochi's messages), and uses the same words throughout (Réglages, l'app, vídeo, menu paths with ›).
+- Word meanings in Spanish (and French, Japanese, Korean, Chinese): many more Korean and Chinese words have them, taken from the English Wiktionary's translation tables, where the same meaning is listed in many languages. The app fetches the bigger dictionaries by itself.
 
 ## 1.9.0
 
