@@ -24,6 +24,7 @@ function loadSong(d, scrollFn) {
   const p = player(), vo = voiceEl();
   const st = (d.karaoke_view && d.stems_key) || d.stems;
   let music = st ? st.music : d.audio, voice = st ? st.voice : '';
+  const plain = music;
   if (IOS) { music = iosSource(d, music, voice); voice = ''; }  // one sound on iPhones (parts/media-mix.js)
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) {  // same music: only the voice may have changed
@@ -33,6 +34,12 @@ function loadSong(d, scrollFn) {
   const same = p.dataset.song === d.song.id, w = same && p._want;  // _want: a reload still on its way
   const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
+  if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone
+    if (p.dataset.key !== key) return;
+    phoneLog('mixed sound unavailable, the music alone instead');
+    const at = p.currentTime || 0; p.src = media(plain); p.dataset.key = `${d.song.id}|${plain}`;
+    p.addEventListener('loadedmetadata', () => { p.currentTime = at; }, { once: true });
+  }, { once: true });
   p._want = t == null ? null : { t, playing };
   if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
   if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
