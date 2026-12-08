@@ -85,7 +85,8 @@ class PartyApi:
         g["seen"] = time.time()
         return g["name"]
 
-    GUEST_CALLS = ("state", "library", "add", "remove", "move", "search", "add_link", "rename")
+    GUEST_CALLS = ("state", "library", "add", "remove", "move", "search", "add_link", "rename",
+                   "next", "sing", "key", "playlists", "playlist_add", "playlist_new")  # (the app's queue menu too)
 
     def party_call(self, key, call, args):
         """A guest's call: one of GUEST_CALLS, with the name tag the computer knows for its key (never one it sends)."""
@@ -95,7 +96,7 @@ class PartyApi:
         if call not in self.GUEST_CALLS:
             raise UserError("Not something a guest can do.")
         fn = getattr(self, f"_guest_{call}")
-        return fn(name, key=key, **{k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag")})
+        return fn(name, key=key, **{k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag", "semi", "pl", "plname")})
 
     # the queue: Settings' kara_queue (song ids, in order) and who added each (kara_queue_by: {id: name tag})
     def _queue(self):
@@ -125,7 +126,7 @@ class PartyApi:
             "failed" if s.get("status") == "failed" else "making"
         return {"id": sid, "title": s.get("title_native") or s.get("title") or "", "artist": s.get("artist_native") or s.get("artist") or "",
                 "latin": " ".join(x for x in (s.get("title_latin"), s.get("artist_latin")) if x),
-                "cover": f"/media/covers/{s['thumb']}" if s.get("thumb") else "", "status": status,
+                "cover": f"/media/covers/{s['thumb']}" if s.get("thumb") else "", "status": status, "key": s.get("kara_key") or 0,
                 "step": live.get("step") or ""}
 
     def _guest_state(self, name, key=None):
@@ -220,3 +221,37 @@ class PartyApi:
         by[sid] = name
         self._queue_save(q, by)
         return self._guest_state(name)
+
+    # the app's queue menu (Karaoke › the queue's ⋯): play next, sing now, the key, a playlist
+    def _guest_next(self, name, id=None, key=None):
+        """Plays next: to the top of the queue (added from the library if it wasn't in it)."""
+        if id not in self._queue()[0]:
+            self._guest_add(name, id=id)
+        return self._guest_move(name, id=id, to=0)
+
+    def _guest_sing(self, name, id=None, key=None):
+        """Sing now: the computer starts it (the window opens it, parts/party-host.js)."""
+        s = self.store.song(id or "")
+        if not s or not self._karaoke_ready(id, s):
+            raise UserError("Its karaoke version isn't ready yet.")
+        q, by = self._queue()
+        if id in q:
+            q.remove(id)
+            self._queue_save(q, by)
+        self.events.emit("party_sing", id=id)
+        return self._guest_state(name)
+
+    def _guest_key(self, name, id=None, semi=0, key=None):
+        r = self.set_key(id, semi)
+        return {"key": r.get("key", semi), "ready": bool(r.get("ready")), "state": self._guest_state(name)}
+
+    def _guest_playlists(self, name, key=None):
+        return [{"id": p["id"], "name": p["name"], "n": len(p["songs"]), "songs": p["songs"]} for p in self.playlists()]
+
+    def _guest_playlist_add(self, name, id=None, pl=None, key=None):
+        self.playlist_add(int(pl), id)
+        return True
+
+    def _guest_playlist_new(self, name, id=None, plname=None, key=None):
+        self.playlist_save(str(plname or "")[:60], [id] if id else [])
+        return True

@@ -6,6 +6,6 @@ are signed out when the party ends. Started and ended on the computer (Karaoke â
 FEATURE = dict(
     name="party",
     routes=["party_start", "party_stop", "party_status", "party_now"],
-    emits=["party", "queue"],
+    emits=["party", "queue", "party_sing"],
     tier="core",
 )

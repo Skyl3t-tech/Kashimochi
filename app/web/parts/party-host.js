@@ -26,6 +26,8 @@ async function partySheet() {
 addEventListener('DOMContentLoaded', () => {
   // a guest joined, or the party started or ended: the sheet, if it's open
   S.listeners.party = [() => { if ($('.party-sheet')) partySheet(); }];
+  // a guest chose Sing now: it starts here
+  S.listeners.party_sing = [m => { S.autoplay = m.id; go('sing', { id: m.id }); }];
   // the queue changed on a guest's phone: here too
   S.listeners.queue = [m => {
     S.boot.settings.kara_queue = m.queue; S.boot.settings.kara_queue_by = m.by || {};

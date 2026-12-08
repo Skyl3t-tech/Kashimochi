@@ -84,6 +84,7 @@ function drawQueue(s) {
   if (!s.queue.length) return now + `<div class="pt-card"><div class="pt-empty">${tr('Nothing in the queue yet. Add a song!')}<br><br><button class="btn primary" data-tab="add">${tr('Add songs')}</button></div></div>`;
   return now + `<div class="pt-card">${s.queue.map((x, i) => `<div class="pt-row" data-id="${esc(x.id)}">${cover(x.cover)}
     <div class="pt-t"><b>${i + 1}. ${esc(x.title)}</b><span class="a">${esc(x.artist)}</span>${x.by ? `<span class="pt-by">${esc(tr('added by {x}', { x: x.by }))}</span>` : ''}${status(x)}</div>
+    <button class="pt-btn" data-more title="${tr('More')}">⋯</button>
     <button class="pt-btn" data-rm title="${tr('Remove')}">✕</button>
     <span class="pt-grip" data-grip title="${tr('Drag to change the order')}">⠿</span></div>`).join('')}</div>`;
 }
@@ -92,6 +93,7 @@ function drawAdd(s) {
   const lib = P.lib || [];
   const hits = (q ? lib.filter(x => `${x.title} ${x.artist} ${x.latin}`.toLowerCase().includes(q)) : lib).slice(0, 80);
   const row = x => `<div class="pt-row" data-id="${esc(x.id)}">${cover(x.cover)}<div class="pt-t"><b>${esc(x.title)}</b><span class="a">${esc(x.artist)}</span>${x.status === 'ready' ? '' : `<span class="pt-st">${tr('No karaoke version yet: it’ll be made')}</span>`}</div>
+    <button class="pt-btn" data-more title="${tr('More')}">⋯</button>
     <button class="pt-btn add" data-add ${inQ.has(x.id) ? 'disabled' : ''} title="${inQ.has(x.id) ? tr('Already in the queue') : tr('Add')}">${inQ.has(x.id) ? '✓' : '+'}</button></div>`;
   const yt = P.yt && P.ytQ === P.q.trim() ? (P.yt.length ? `<div class="pt-sec">YouTube</div><div class="pt-card">${P.yt.map((x, i) => `<div class="pt-row">${cover(x.thumb, true)}
       <div class="pt-t"><b>${esc(x.title)}</b><span class="a">${esc(x.channel)}${x.duration ? ` · ${fmt(x.duration)}` : ''}</span></div>
@@ -106,6 +108,7 @@ function bindRows() {
   };
   document.querySelectorAll('.pt-row').forEach(r => {
     const id = r.dataset.id;
+    r.querySelector('[data-more]')?.addEventListener('click', () => songMenu(id));
     const grip = r.querySelector('[data-grip]'); if (grip) grip.onpointerdown = e => dragRow(e, r, act);
     r.querySelector('[data-rm]')?.addEventListener('click', () => act('remove', { id }));
     r.querySelector('[data-add]')?.addEventListener('click', () => act('add', { id }, tr('Added to the queue.')));
@@ -125,6 +128,60 @@ function bindRows() {
     P.busy = false; draw();
   });
 }
+// a song's menu, like the app's queue menu: play next, sing now, the key, a playlist, out of the queue
+function songMenu(id) {
+  const s = P.state, inQ = s.queue.findIndex(x => x.id === id), song = s.queue[inQ] || (P.lib || []).find(x => x.id === id);
+  if (!song) return;
+  const ready = song.status === 'ready';
+  const close = () => $('.pt-scrim')?.remove();
+  close();
+  const el = document.createElement('div'); el.className = 'pt-scrim';
+  const items = () => `<div class="pt-sheet"><div class="pt-sh-h">${cover(song.cover)}<div class="pt-t"><b>${esc(song.title)}</b><span class="a">${esc(song.artist)}</span></div></div>
+    ${inQ !== 0 ? `<button class="pt-item" data-a="next">⏭️ ${tr('Play next')}</button>` : ''}
+    ${inQ < 0 ? `<button class="pt-item" data-a="add">➕ ${tr('Add to the queue')}</button>` : ''}
+    <button class="pt-item" data-a="sing" ${ready ? '' : 'disabled'}>🎤 ${tr('Sing now')}</button>
+    <div class="pt-item pt-key ${ready ? '' : 'off'}">🎵 ${tr('Key')}<span class="spacer"></span><button class="pt-btn" data-k="-1" ${ready ? '' : 'disabled'}>−</button><b class="mono" id="pk-v">${song.key > 0 ? '+' + song.key : song.key || 0}</b><button class="pt-btn" data-k="1" ${ready ? '' : 'disabled'}>+</button></div>
+    <button class="pt-item" data-a="pl">📃 ${tr('Add to a playlist')}</button>
+    ${inQ >= 0 ? `<button class="pt-item bad" data-a="rm">🗑️ ${tr('Remove from the queue')}</button>` : ''}
+    <button class="pt-item cancel" data-a="x">${tr('Cancel')}</button></div>`;
+  el.innerHTML = items(); document.body.appendChild(el);
+  el.onclick = async e => {
+    if (e.target === el) return close();
+    const k = e.target.closest('[data-k]');
+    if (k) {
+      const semi = Math.max(-6, Math.min(6, (song.key || 0) + +k.dataset.k));
+      try {
+        const r = await call('key', { id, semi }); song.key = r.key; P.state = r.state;
+        $('#pk-v').textContent = song.key > 0 ? '+' + song.key : song.key;
+        if (!r.ready) toast(tr('Getting this key ready…'));
+      } catch (err) { toast(err.message, true); }
+      return;
+    }
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    const act = async (name, args, msg) => { try { const r = await call(name, args); if (r && r.queue) P.state = r; if (msg) toast(msg); draw(); } catch (err) { toast(err.message, true); } };
+    if (a === 'x') return close();
+    if (a === 'next') { close(); return act('next', { id }, tr('It plays next.')); }
+    if (a === 'add') { close(); return act('add', { id }, tr('Added to the queue.')); }
+    if (a === 'sing') { close(); return act('sing', { id }, tr('It starts on the computer.')); }
+    if (a === 'rm') { close(); return act('remove', { id }); }
+    if (a === 'pl') {  // the playlists, then back
+      let pls = [];
+      try { pls = await call('playlists'); } catch (err) { return toast(err.message, true); }
+      $('.pt-sheet', el).innerHTML = `<div class="pt-sh-h"><div class="pt-t"><b>${tr('Add to a playlist')}</b><span class="a">${esc(song.title)}</span></div></div>
+        ${pls.map(p => `<button class="pt-item" data-pl="${p.id}">${p.songs.includes(id) ? '✓' : '📃'} ${esc(p.name)} <span class="faint">(${p.n})</span></button>`).join('')}
+        <button class="pt-item" data-pl="new">➕ ${tr('New playlist…')}</button><button class="pt-item cancel" data-a="x">${tr('Cancel')}</button>`;
+      $$('[data-pl]', el).forEach(b => b.onclick = async ev => {
+        ev.stopPropagation();
+        if (b.dataset.pl === 'new') {
+          const plname = (prompt(tr('New playlist…')) || '').trim(); if (!plname) return;
+          await call('playlist_new', { id, plname }).then(() => toast(tr('Added to the playlist.'))).catch(err => toast(err.message, true));
+        } else await call('playlist_add', { id, pl: +b.dataset.pl }).then(() => toast(tr('Added to the playlist.'))).catch(err => toast(err.message, true));
+        close();
+      });
+    }
+  };
+}
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 // the queue's order by dragging a song by its handle: it follows the finger, the others make room
 function dragRow(e, row, act) {
   e.preventDefault();
