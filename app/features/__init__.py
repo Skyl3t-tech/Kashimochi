@@ -13,6 +13,7 @@ from .library.api import LibraryApi
 from .lyrics.api import LyricsApi
 from .models.api import ModelsApi
 from .processing.align import AlignApi
+from .processing.missed import MissedSingingApi
 from .processing.api import ProcessingApi
 from .review.api import ReviewApi
 from .settings.api import SettingsApi
@@ -26,5 +27,5 @@ from .video.api import VideoApi
 
 MIXINS = (
     SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
-    SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi,
+    SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
 )

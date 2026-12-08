@@ -401,6 +401,11 @@ class ProcessingApi:
         lines = lyr.lines_from_transcript(words)
         if not lines:
             raise UserError("No singing was found in this song. You can paste the lyrics instead.")
+        try:  # singing no line covers (fast, quiet...): listened to again, slowed down (needs the separated voice)
+            self.progress(sid, "Listening again to the parts without lyrics...", 0.96)
+            lines = self.fill_missed_singing(sid, lines) or lines
+        except Exception:
+            traceback.print_exc()
         self.store.save_lines(sid, lines)
         self.store.save_song(sid, lyrics_source=f"Transcription ({model})")
         self.analyze(sid)
@@ -423,6 +428,16 @@ class ProcessingApi:
         result = self._run_whisper(sid, s, model, quiet=True, voice=voice if clean else None)
         if result.get("words"):
             self.store.save_transcript(sid, result["words"], model)
+        if clean and (s.get("lyrics_source") or "").startswith("Transcription"):
+            try:  # the separated voice is new: singing no line covers is listened to again
+                lines = self.fill_missed_singing(sid)
+                if lines:
+                    self.store.save_lines(sid, lines)
+                    self.analyze(sid)
+                    threading.Thread(target=self._auto_translate, args=(sid,), daemon=True).start()
+                    self.events.emit("song", id=sid, status="ready")
+            except Exception:
+                traceback.print_exc()
         self.events.emit("timing", id=sid)
         if clean:
             self._queue_align(sid, force=True)
