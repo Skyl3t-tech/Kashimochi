@@ -6,6 +6,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -338,6 +339,16 @@ class AnkiConnect:
 
     def close(self):
         pass
+
+    def listening(self):
+        """Is anything answering at the address? Quick: on Windows a refused connection to a closed port takes ~2 s."""
+        import socket
+        u = urllib.parse.urlsplit(self.url)
+        try:
+            with socket.create_connection((u.hostname or "127.0.0.1", u.port or 8765), timeout=0.4):
+                return True
+        except OSError:
+            return False
 
     def __call__(self, action, _timeout=30, **params):
         body = json.dumps({"action": action, "version": 6, "params": params}).encode()

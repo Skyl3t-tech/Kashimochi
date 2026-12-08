@@ -1730,5 +1730,8 @@
  "Couldn't find Anki on this computer. Install Anki and open it once, or set the AnkiConnect address in Settings › Anki.": "이 컴퓨터에서 Anki를 찾을 수 없어요. Anki를 설치하고 한 번 열거나, 설정 › Anki에서 AnkiConnect 주소를 설정하세요.",
  "Anki is open, but its AnkiConnect add-on didn't answer. Close Anki (かしもち then writes to it directly), or install AnkiConnect (code 2055492159).": "Anki는 열려 있지만 AnkiConnect 부가 기능이 응답하지 않았어요. Anki를 닫거나(かしもち가 직접 기록해요) AnkiConnect(코드 2055492159)를 설치하세요.",
  "Microphone and speakers apart": "마이크와 스피커 따로",
- "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "Windows로 내 목소리를 들을 때 지연이 줄어요. 지직거리는 소리가 나면 꺼 주세요."
+ "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "Windows로 내 목소리를 들을 때 지연이 줄어요. 지직거리는 소리가 나면 꺼 주세요.",
+ "Hear yourself through": "내 목소리를 들을 출력",
+ "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "오디오 인터페이스나 컴퓨터에 꽂은 헤드폰이 화면이나 TV(HDMI)보다 지연이 훨씬 적어요.",
+ "Windows' default output": "Windows 기본 출력"
 }

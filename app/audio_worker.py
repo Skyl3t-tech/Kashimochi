@@ -172,6 +172,11 @@ class Worker:
             dev_out = api.get("default_output_device", -1)
             if dev_out is None or dev_out < 0:
                 dev_out = sd.default.device[1]
+            if c.get("out_name"):  # hearing yourself through another output than Windows' default (by name: indexes move)
+                for i, d in enumerate(sd.query_devices()):
+                    if d["name"] == c["out_name"] and d["hostapi"] == din["hostapi"] and d["max_output_channels"] > 0:
+                        dev_out = i
+                        break
         nin = din["max_input_channels"]
         chans = [ch for ch in (c.get("chans") or [0]) if 0 <= ch < nin] or [0]
         sr = int(din["default_samplerate"] or 48000)
@@ -345,12 +350,44 @@ class Worker:
                 exclusive = False
                 ins = None
                 if c.get("exclusive"):
-                    try:  # the microphone for this app alone, at its own rate: no Windows mixer in the way
-                        ins = sd.InputStream(device=dev_in, samplerate=sr, blocksize=BLOCK, latency="low", channels=nin,
-                                             dtype="float32", callback=cb_in, extra_settings=sd.WasapiSettings(exclusive=True))
-                        exclusive = True
-                    except Exception as e:
-                        print("audio worker: exclusive microphone refused:", e, file=sys.stderr)
+                    # the microphone for this app alone: no Windows mixer in the way. A microphone takes only the
+                    # formats it has (a USB one is often 16-bit at 48 or 44.1 kHz), so those are tried in turn.
+                    scale = {"float32": None, "int16": 1 / 32768, "int32": 1 / 2147483648}
+                    fb = np.zeros((MAXF, nin), np.float32)
+                    tries = [(r, d, n) for r in dict.fromkeys((sr, 48000, 44100, 96000)) for d in ("float32", "int16", "int32")
+                             for n in dict.fromkeys((nin, 1, 2))]
+                    for rate, dt, n in tries:
+                        try:
+                            k = scale[dt]
+
+                            def cb_conv(indata, frames, t, status, k=k, n=n):
+                                # to float, and to as many channels as the shared microphone had (the same voice)
+                                if frames > MAXF:
+                                    return
+                                f = fb[:frames]
+                                m = min(n, nin)
+                                if k is None:
+                                    f[:, :m] = indata[:, :m]
+                                else:
+                                    np.multiply(indata[:, :m], k, out=f[:, :m], casting="unsafe")
+                                if m < nin:
+                                    f[:, m:] = f[:, :1]
+                                cb_in(f, frames, t, status)
+                            sr, fx = rate, Effects(rate)
+                            ratio0 = sr / out_sr
+                            ins = sd.InputStream(device=dev_in, samplerate=rate, blocksize=BLOCK, latency="low", channels=n,
+                                                 dtype=dt, callback=cb_in if (k is None and n == nin) else cb_conv,
+                                                 extra_settings=sd.WasapiSettings(exclusive=True))
+                            exclusive = True
+                            print(f"audio worker: exclusive microphone at {rate} Hz, {dt}, {n} channel(s)", file=sys.stderr)
+                            break
+                        except Exception as e:
+                            last = e
+                    if not exclusive:
+                        print("audio worker: exclusive microphone refused in every format:", last, file=sys.stderr)
+                    if not exclusive:
+                        sr, fx = int(din["default_samplerate"] or 48000), Effects(int(din["default_samplerate"] or 48000))
+                        ratio0 = sr / out_sr
                 if ins is None:
                     ins = sd.InputStream(device=dev_in, samplerate=sr, blocksize=BLOCK, latency="low", channels=nin,
                                          dtype="float32", callback=cb_in)
@@ -364,7 +401,7 @@ class Worker:
                 depth = (BLOCK + 48) / sr + 0.010  # the ring (with a 10 ms speaker block, Windows' shared period)
                 return {"rate": sr, "in": ins.latency, "out": outs.latency + depth, "block": BLOCK / sr, "device": din["name"],
                         "channels": nin, "monitor": True, "pid": os.getpid(), "exclusive": exclusive, "split": True,
-                        "out_rate": out_sr}
+                        "out_rate": out_sr, "out_device": sd.query_devices(dev_out)["name"]}
             except Exception as e:
                 print("audio worker: separate streams failed, one stream for both:", e, file=sys.stderr)
                 self.stop_streams()

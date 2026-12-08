@@ -97,6 +97,8 @@ class Engine:
             if d["max_input_channels"] > 0 and d["hostapi"] in keep:
                 out.append({"id": i, "name": d["name"], "api": apis[d["hostapi"]]["name"], "channels": d["max_input_channels"],
                             "rate": d["default_samplerate"]})
+        outs = [{"id": i, "name": d["name"]} for i, d in enumerate(sd.query_devices())
+                if os.name == "nt" and d["max_output_channels"] > 0 and "WASAPI" in apis[d["hostapi"]]["name"]]
         try:
             default = sd.default.device[0]
         except Exception:
@@ -105,7 +107,7 @@ class Engine:
         found = sum(1 for d in out if d["api"] == "ASIO")
         if "SD_ENABLE_ASIO" in os.environ and not found:
             print("audio: ASIO is on but no ASIO input was found (host APIs:", ", ".join(a["name"] for a in apis) + ")")
-        return {"available": bool(out), "devices": out, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ,
+        return {"available": bool(out), "devices": out, "outputs": outs, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ,
                 "asio_api": bool(asio), "asio_inputs": found}
 
     # ---------- the real-time process ----------
@@ -152,7 +154,7 @@ class Engine:
         return W.layout(self.shm.buf, RING)
 
     # ---------- running ----------
-    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False, split=True):
+    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False, split=True, out_name=""):
         if sd is None:
             raise RuntimeError(ERROR or "no audio library")
         self.stop()
@@ -161,12 +163,12 @@ class Engine:
         self.hdr, self.st, self.raw, self.wet = self._views()
         self.hdr[:] = 0
         self.st[:] = 0
-        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive, split=split,
+        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive, split=split, out_name=out_name,
                          shm=self.shm.name, ring=RING)
         self.info, self.sr, self.t0 = info, info["rate"], time.monotonic()
         self.cfg_monitor = bool(monitor)
         ms = (info["in"] + info["out"]) * 1000
-        how = (" (exclusive)" if info.get("exclusive") else "") + (f" (separate streams, speakers at {info.get('out_rate')} Hz)" if info.get("split") else "")
+        how = (" (exclusive)" if info.get("exclusive") else "") + (f" (separate streams, heard through {info.get('out_device')} at {info.get('out_rate')} Hz)" if info.get("split") else "")
         print(f"audio: {info['device']}{how} at {self.sr} Hz in its own process (pid {info['pid']}), block "
               f"{info['block'] * 1000:.1f} ms; sound card delay in {info['in'] * 1000:.1f} ms + out {info['out'] * 1000:.1f} ms "
               f"= {ms:.1f} ms (target {TARGET_MS} ms){'' if ms <= TARGET_MS else ' - over the target'}")

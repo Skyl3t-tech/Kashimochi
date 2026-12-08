@@ -1730,5 +1730,8 @@
  "Couldn't find Anki on this computer. Install Anki and open it once, or set the AnkiConnect address in Settings › Anki.": "このパソコンに Anki が見つかりません。Anki をインストールして一度開くか、設定 › Anki で AnkiConnect のアドレスを設定してください。",
  "Anki is open, but its AnkiConnect add-on didn't answer. Close Anki (かしもち then writes to it directly), or install AnkiConnect (code 2055492159).": "Anki は開いていますが、AnkiConnect アドオンが応答しませんでした。Anki を閉じる(かしもちが直接書き込みます)か、AnkiConnect(コード 2055492159)をインストールしてください。",
  "Microphone and speakers apart": "マイクとスピーカーを別々に",
- "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "Windows 経由で自分の声を聞くときの遅れが減ります。プチプチ音がするならオフにしてください。"
+ "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "Windows 経由で自分の声を聞くときの遅れが減ります。プチプチ音がするならオフにしてください。",
+ "Hear yourself through": "自分の声を聞く出力",
+ "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "オーディオインターフェースやパソコンにつないだヘッドホンなら、画面やテレビ(HDMI)よりずっと遅れが少なくなります。",
+ "Windows' default output": "Windows の既定の出力"
 }

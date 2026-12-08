@@ -1730,5 +1730,8 @@
  "Couldn't find Anki on this computer. Install Anki and open it once, or set the AnkiConnect address in Settings › Anki.": "在这台电脑上找不到 Anki。安装 Anki 并打开一次，或在 设置 › Anki 里设置 AnkiConnect 地址。",
  "Anki is open, but its AnkiConnect add-on didn't answer. Close Anki (かしもち then writes to it directly), or install AnkiConnect (code 2055492159).": "Anki 已打开，但它的 AnkiConnect 插件没有响应。关闭 Anki(かしもち 会直接写入)，或安装 AnkiConnect(代码 2055492159)。",
  "Microphone and speakers apart": "麦克风和扬声器分开",
- "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "通过 Windows 听自己时延迟更小。如果听到噼啪声，请关掉它。"
+ "Less delay when hearing yourself through Windows. Turn it off if you hear crackles.": "通过 Windows 听自己时延迟更小。如果听到噼啪声，请关掉它。",
+ "Hear yourself through": "从这里听自己",
+ "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "声卡上或插在电脑上的耳机：比显示器或电视(HDMI)延迟小得多。",
+ "Windows' default output": "Windows 默认输出"
 }

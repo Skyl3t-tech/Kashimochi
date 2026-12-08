@@ -17,6 +17,9 @@ class AnkiApi:
         """AnkiConnect when Anki is open with it; else Anki's collection itself (Anki closed). close() it when done."""
         a = AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
         try:
+            if not a.listening():
+                raise ConnectionError("Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on "
+                                      "(code 2055492159) is installed.")
             a("version", _timeout=2)
             return a
         except ConnectionError as e:
@@ -35,6 +38,9 @@ class AnkiApi:
         found = [n for n, _ in profiles()] if anki_engine() else []
         a = AnkiConnect(self.settings.get("anki_url") or "http://127.0.0.1:8765")
         try:
+            if not a.listening():
+                raise ConnectionError("Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on "
+                                      "(code 2055492159) is installed.")
             return {"ok": True, "via": "ankiconnect", "version": a("version", _timeout=3), "decks": a("deckNames"), "profiles": found}
         except Exception as e:
             if not found:
