@@ -14,6 +14,7 @@ import media
 import video as vid
 from core.fmt import fmt_clock
 from infra import fs
+from infra.plain import plain
 from infra.errors import UserError
 from paths import AUDIO, COVERS, NO_WINDOW
 
@@ -290,8 +291,8 @@ class VideoApi:
             self.events.emit("source", id=sid, status="failed", error=str(e))
         except Exception as e:
             traceback.print_exc()
-            self._save_source(sid, status="failed", error=f"Something went wrong: {e}", step="")
-            self.events.emit("source", id=sid, status="failed", error=str(e))
+            self._save_source(sid, status="failed", error=plain(e), step="")
+            self.events.emit("source", id=sid, status="failed", error=plain(e))
 
     def source_proxy(self, id):
         """The window can't play this file as it is: make a light copy to pick the parts from."""

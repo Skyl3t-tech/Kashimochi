@@ -33,3 +33,19 @@ the callback's slowest time and lost blocks; "Measure the delay" in the micropho
 - Scarlett through Windows (WASAPI shared): 84.9 ms. Razer Seiren Mini (USB, shared): about 180 ms.
 - Takes sit on the music with the window-click measure (160 ms Scarlett ASIO, 195 ms Razer, plus Studio's 50 ms lead).
 - Still open: hearing yourself through a USB microphone (exclusive mode not confirmed yet; next idea: microphone and speakers in separate streams, each at its own rate), and the 25 ms target on ASIO (a smaller ASIO buffer in Focusrite Control 2).
+
+## Separate streams on Windows (2026-12-08)
+- Through WASAPI, the microphone and the speakers now run in two streams, each at its own rate; the input's callback
+  passes the voice to the output's through a small ring (one block of each plus 48 samples), resampled with a rate
+  nudged by at most 0.5% to follow the two clocks' drift. The microphone can be exclusive at its own rate.
+- Simulated with 48/44.1 kHz and ±0.3% drift: a continuous sound, one empty block at start. To measure on V's PC
+  (Razer Seiren Mini, Scarlett through Windows). Off switch: microphone menu › Microphone and speakers apart.
+
+## Measured on V's PC (2026-12-08), Razer Seiren Mini as the microphone (alone, two streams)
+Hearing yourself (round trip) by output, and the take offset measured with the window's beeps:
+- Focusrite USB ASIO: 45 ms (12 ms of it between the two streams), takes 221 ms
+- ASUS VG289 (NVIDIA HDMI/DP): 75 ms, takes 123 ms · Pebble V3: 81 ms, takes 127 ms
+- Odyssey G85SD (NVIDIA): 125 ms, takes 175 ms · Focusrite through Windows: 173 ms, takes 214 ms
+- One stream vs two vs microphone alone made no reliable difference (run-to-run spread 20-50 ms): the output decides.
+- Scarlett input + output on ASIO: 27 ms, takes 200 ms, no lost blocks.
+The window's sound (music, Studio, beeps) follows the chosen output (an ASIO choice: the same box's Windows output).

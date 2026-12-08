@@ -162,6 +162,7 @@ async function pageSing({ id, practice }) {
   if (back && S.songs?.length) d = back;
   else try { [d] = await Promise.all([api('song', { id }), S.songs?.length ? null : loadSongs()]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
   if (navAt !== S.nav) return;
+  api('party_now', { id }).catch(() => { });  // (KM remote shows it: parts/party-host.js)
   if (isClip(d) || !d.song.audio) return go('song', { id });
   // practice tools (practise a part, A–B loop) only when the song is opened from the Practice tab
   const pracMode = !!practice || (S.prac?.on && S.prac.song === id) || (!!back && S.pracSong === id);
@@ -182,7 +183,7 @@ async function pageSing({ id, practice }) {
     </div>
     <div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
-        ${d.video ? `<video id="vv" src="${media(d.video)}" preload="auto" muted></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
+        ${d.video ? `<video id="vv" ${IOS ? '' : `src="${media(d.video)}"`} preload="auto" muted playsinline></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
         <div class="vsub kara away ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}"></div>
         <div class="sing-title" id="s-title" hidden><div class="t">${nmH(s)}</div><div class="a">${nmH(s, 'artist')}</div>${titleNext()}</div>
         <div class="sing-count" id="s-count" hidden><span></span><span></span><span></span></div>
@@ -197,7 +198,7 @@ async function pageSing({ id, practice }) {
       </div>
       <div class="vcontrols">
         <button class="icon-btn filled" id="v-pp" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
-        <button class="icon-btn" id="s-restart" title="From the start">${icon('replay')}</button>
+        <button class="icon-btn" id="s-restart" title="From the start"><svg class="ic" viewBox="0 0 24 24" width="22" height="22"><path d="M6 5h2.2v14H6zM19 5v14L9 12z" fill="currentColor"/></svg></button>${stepBtns()}
         <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
         <input type="range" id="v-seek" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
@@ -215,13 +216,16 @@ async function pageSing({ id, practice }) {
   $('#to-study').onclick = () => go('song', { id });
   if ($('#sing-make')) $('#sing-make').onclick = () => karaokeSheet(id);
   bindKara();
+  iosAdopt();  // an iPhone: the page's video plays the song, with its sound (parts/media-mix.js)
   const p = player(), seek = $('#v-seek'), pp = $('#v-pp');
   // a song is sung from the start (from Study, the same song goes on where it is)
   loadSong({ ...d, song: { ...s, position: 0 } });
   pp.onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
   if ($('#vv')) { $('#vv').onclick = () => pp.click(); $('#vv').ondblclick = e => { e.preventDefault(); videoFull(); }; }
   $('#s-restart').onclick = () => { p.currentTime = 0; S.vid.ka = undefined; singLyrics(true); };
+  bindStep(p);
   $('#v-full').onclick = () => videoFull();
+  if (S.keepFull) { S.keepFull = false; videoFull(true); }  // the next song of the queue, still in full screen (app.js go)
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));
   applySubLook(); bindSubDrag(); bindGuide(); bindKey();
   $('#v-look').onclick = e => { e.stopPropagation(); lookPop(); };
@@ -244,8 +248,9 @@ async function pageSing({ id, practice }) {
   $('#s-more').onclick = e => karaSongMenu(e.currentTarget, S.songs.find(x => x.id === id) || s, 'page');  // the same menu as its card
   $('#s-save').onclick = e => menu(e.currentTarget, [
     { icon: 'music', label: 'The instrumental (.m4a)', run: () => saveInstrumental(id) },
+    { icon: 'subtitles', label: tr('The instrumental with timed lyrics (.m4a + .lrc)'), run: () => saveKaraokePack(id) },
     { icon: 'film', label: 'A karaoke video (.mp4)', run: () => saveKaraokeVideo(id) },
-    { icon: 'record', label: 'My takes', run: () => go('kstudio', { tab: 'takes', id }) },
+    ...(isPhone() ? [] : [{ icon: 'record', label: 'My takes', run: () => go('kstudio', { tab: 'takes', id }) }]),  // in the Studio
   ]);
   if (S.autoplay === id) { S.autoplay = null; setTimeout(() => { if (S.page === 'sing' && S.song?.song?.id === id && ready) p.play().catch(() => { }); }, 1200); }
   p.ontimeupdate = () => {
@@ -320,6 +325,8 @@ function singLoop() {
   // skip the intro or a long break: lands 3 seconds before the line, on the countdown
   const sk = $('#s-skip'), canSkip = gap && gap.to - gap.from >= SING_SKIP && left > 5;
   sk.hidden = !canSkip;
+  const skip = canSkip ? (gap.intro ? 'intro' : 'break') : null;  // for KM remote's phones (features/party)
+  if (sg.pSkip !== skip) { sg.pSkip = skip; api('party_now', { id: S.song.song.id, skip }).catch(() => { }); }
   if (canSkip) {
     const label = gap.intro ? tr('Skip the intro') : tr('Skip to the next line');
     if (sk.dataset.l !== label) { sk.dataset.l = label; sk.innerHTML = `${icon('next', 18)} ${esc(label)}`; }
@@ -379,12 +386,12 @@ document.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') subSize(1);
   else if (k === 's' && !$('#s-skip')?.hidden) $('#s-skip').click();
   else if (k === 'm') $('#s-mic')?.click();
-  else if (k === 'p') togglePitch();
+  else if (k === 'p' && !S.partyOn) togglePitch();
   else if (e.key === '?') shortcutsSheet();
   else if (k === 'n' && queue().length) queueNext();
   else if (k === 'q') sqToggle();
   else if (k === 't') $('#s-prac')?.click();
-  else if (k === 'r') { if (S.take) takeStop(); else if (S.song?.karaoke_view) takeStart(); }
+  else if (k === 'r' && !S.partyOn) { if (S.take) takeStop(); else if (S.song?.karaoke_view) takeStart(); }  // (no recording at a party)
   else if (e.key === 'ArrowLeft') p.currentTime -= 5;
   else if (e.key === 'ArrowRight') p.currentTime += 5;
   else return;

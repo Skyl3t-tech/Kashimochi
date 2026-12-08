@@ -114,3 +114,18 @@
 @keyframes sp-sway { 0%, 100% { transform: translateX(-50%) rotate(-3deg); } 50% { transform: translateX(-50%) rotate(3deg); } }
 @keyframes sp-in { from { transform: translateY(30px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #splash *, #splash { animation: none !important; } }
+
+/* first-line help: Mochi in the error message, with what to do */
+.toast.mochi-help { border-radius: 18px; padding: 10px 14px 10px 10px; align-items: flex-start; gap: 12px; max-width: min(640px, 92vw); }
+.mochi-help .mh-fig { flex: none; width: 54px; margin-top: 2px; }
+.mochi-help .mh-fig svg { width: 100%; height: auto; display: block; }
+.mochi-help .mh-body { flex: 1; min-width: 0; padding-top: 4px; }
+.mochi-help .mh-say { line-height: 1.4; }
+.mochi-help .mh-acts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+.mochi-help .mh-acts:empty { display: none; }
+.mochi-help .mh-acts button { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.mochi-help .mh-detail { margin-top: 6px; font: 12px/1.35 ui-monospace, Consolas, monospace; opacity: .85; max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.mochi-help .mh-x { color: inherit; opacity: .7; font-weight: 400; padding: 2px 4px; }
+.mochi-help .mh-x:hover { opacity: 1; }
+.section-title.flash { animation: mh-flash 1.6s ease; }
+@keyframes mh-flash { 0%, 60% { color: var(--accent); } }

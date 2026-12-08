@@ -2,13 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- opened from a phone's home screen: full screen, without the browser's bars -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="かしもち">
 <title>かしもち</title>
 <link rel="stylesheet" href="tokens/tokens.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="css/pages.css">
 <link rel="stylesheet" href="css/touches.css">
 <link rel="stylesheet" href="css/mochi.css">
+<link rel="stylesheet" href="css/phone.css">
 </head>
 <body>
 <div id="splash" aria-label="Loading"></div>
@@ -40,16 +46,23 @@
 <audio id="clip" preload="auto"></audio>
 <script src="icons.js"></script>
 <script src="i18n.js"></script>
+<script src="parts/out-sink.js"></script>
+<script src="parts/touch.js"></script>
+<script src="parts/phone-pair.js"></script>
+<script src="parts/party-host.js"></script>
+<script src="parts/media-mix.js"></script>
 <script src="tokens/palettes.js"></script>
 <script src="app.js"></script>
 <script src="pages/home.js"></script>
 <script src="pages/library.js"></script>
 <script src="pages/song.js"></script>
+<script src="parts/follow-sound.js"></script>
 <script src="pages/song-tools.js"></script>
 <script src="pages/review.js"></script>
 <script src="pages/decks.js"></script>
 <script src="pages/stats.js"></script>
 <script src="pages/settings.js"></script>
+<script src="pages/dev.js"></script>
 <script src="parts/settings-more.js"></script>
 <script src="parts/labels.js"></script>
 <script src="pages/welcome.js"></script>

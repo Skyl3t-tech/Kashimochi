@@ -32,7 +32,7 @@ async function ankiCard() {
   const anki = await api('anki_status').catch(() => ({ ok: false }));
   if (!card.isConnected) return;
   card.innerHTML = `<div class="row"><div><h2>${anki.ok ? 'Connected to Anki' : 'Anki isn\'t connected'}</h2>
-      <div class="muted">${anki.ok ? `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.` : 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.'}</div></div>
+      <div class="muted">${anki.ok ? (anki.via === 'direct' ? tr('Anki is closed: かしもち writes to its profile "{x}" directly.').replace('{x}', anki.profile) + ' ' + tr('Open a deck to sync it, or bring words you already know from Anki.') : `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.`) : esc(anki.error || 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.')}</div></div>
       <span class="spacer"></span>${anki.ok ? `<button class="btn tonal" id="from-anki">${icon('download', 18)} Bring words from Anki</button>` : `<button class="btn" id="anki-retry">${icon('sync', 18)} Check again</button>`}</div>`;
   hydrate(card);
   $('#anki-retry') && ($('#anki-retry').onclick = () => { card.innerHTML = `<div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div>`; ankiCard(); });

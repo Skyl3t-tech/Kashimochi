@@ -66,7 +66,11 @@ function studioFull(on = !ST.full) {
   const b = $('#st-fs'); if (b) { b.innerHTML = icon(on ? 'shrink' : 'expand', 20); b.title = on ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)'); }
 }
 window.addEventListener('lyricards:page', () => { if (S.page !== 'studio') { if (ST.full) studioFull(false); document.body.classList.remove('studio-full'); $('#st-pv')?.remove(); if (ST.playing) studioPause(); } });
-const studioNow = () => ST.playing ? ST.start.t + (ST.ctx.currentTime - ST.start.ctx) : ST.t;
+function studioNow() {
+  if (!ST.playing) return ST.t;
+  if (ST.next && ST.ctx.currentTime >= ST.next.ctx) { ST.start = ST.next; ST.next = null; }  // the loop's next time round has begun
+  return ST.start.t + (ST.ctx.currentTime - ST.start.ctx);
+}
 function studioSeek(t, keepScroll) {
   ST.t = Math.max(0, Math.min(ST.dur, t));
   if (ST.playing && !ST.rec) studioPlay(ST.t); else drawHead();
@@ -76,11 +80,13 @@ function studioTick() {
   if (!ST.playing || S.page !== 'studio') return;
   const t = studioNow();
   if (t >= ST.dur) { studioPause(); ST.t = 0; drawHead(); return; }
-  if (ST.loop?.on && (!ST.rec || ST.rec.loop) && t >= ST.loop.b && ST.start.t < ST.loop.b) {  // the loop: back to its start
-    const lead = loopLead();
-    studioPlay(ST.loop.a - lead, ST.loop.a - lead < 0 || (ST.rec && ST.countin) ? lead : 0);  // the run-up: the bars before the loop, with clicks when counting in (or before the song)
-    if (ST.rec?.loop) { ST.rec.loop.passes.push(ST.start.ctx + (ST.loop.a - ST.start.t)); recPassNote(); }  // loop recording: another time round
-    return;
+  // the loop: its next time round (with its run-up) is set to start exactly where this one ends, a moment before
+  if (ST.loop?.on && (!ST.rec || ST.rec.loop) && !ST.next && ST.start.t < ST.loop.b && t >= ST.loop.b - 0.25) {
+    const lead = loopLead(), from = ST.loop.a - lead, clicks = from < 0 || (ST.rec && ST.countin) ? lead : 0;
+    const at = ST.start.ctx + (ST.loop.b - ST.start.t), late = at < ST.ctx.currentTime + 0.01;  // too late to line up: start now
+    if (late) studioPlay(from, clicks); else studioPlay(from, clicks, at);
+    if (ST.rec?.loop) { ST.rec.loop.passes.push((late ? ST.start.ctx : at) + lead); recPassNote(); }  // loop recording: another time round
+    if (late) return;
   }
   if (ST.rec?.stopAt != null && t >= ST.rec.stopAt) studioRecStop();
   if (ST.rec?.startAt != null && !ST.rec.started && t >= ST.rec.startAt) ST.rec.begin();
@@ -96,7 +102,7 @@ function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('stud
 // The project's lanes (tracks) in order: {key, name, color, vol, pan, mute, solo, echo, reverb}; a lane can be empty.
 // The clips (layers) carry their lane's settings too: the exported mix reads them there.
 const LANE_COLORS = ['#e4587a', '#f08c3a', '#d6a700', '#4cae5b', '#22a6a0', '#3d8bdb', '#8a63d2', '#c95bb5'];
-const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', 'auto', ...TONE_KEYS];
+const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', 'room', 'auto', ...TONE_KEYS];
 function syncLanes() {
   ST.proj.lanes ||= [];
   for (const l of ST.proj.layers) {

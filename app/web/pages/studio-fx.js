@@ -53,7 +53,8 @@ function fxPop(anchor, x, set) {
       <div class="t">${tr('Echo')} <span class="mono faint" data-lab="echo">${pct(x.echo)}%</span></div><input type="range" data-pc="echo" min="0" max="100" step="5" value="${pct(x.echo)}">
       <div class="faint" style="margin:2px 0 10px">${tr('Two repeats, a beat apart')}</div>
       <div class="t">${tr('Reverb')} <span class="mono faint" data-lab="reverb">${pct(x.reverb)}%</span></div><input type="range" data-pc="reverb" min="0" max="100" step="5" value="${pct(x.reverb)}">
-      <div class="faint" style="margin-top:2px">${tr('A room around the voice. The exported mix has the same effects.')}</div>`;
+      <div class="chips st-fx-presets" style="margin-top:6px">${ROOMS.map(([k, n]) => `<button class="chip ${(x.room || 'hall') === k ? 'on' : ''}" data-room="${k}">${tr(n)}</button>`).join('')}</div>
+      <div class="faint" style="margin-top:2px">${tr('The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.')}</div>`;
     $$('input[type=range]', pop).forEach(fillRange);
     bind();
   };
@@ -64,6 +65,7 @@ function fxPop(anchor, x, set) {
   const bind = () => {
     $$('[data-pre]', pop).forEach(b => b.onclick = () => { const v = TONE_PRESETS.find(([n]) => n === b.dataset.pre)[1]; changed({ ...v }); draw(); done(); });
     $('#fx-lc', pop).onchange = e => { changed({ lowcut: e.target.checked }); draw(); done(); };
+    $$('[data-room]', pop).forEach(b => b.onclick = () => { changed({ room: b.dataset.room }); draw(); done(); });
     $$('[data-band]', pop).forEach(r => {
       r.oninput = () => { const k = r.dataset.band; changed({ [k]: +r.value }); fillRange(r); $(`[data-lab="${k}"]`, pop).textContent = db(+r.value); };
       r.onchange = () => { draw(); done(); };

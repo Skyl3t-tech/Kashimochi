@@ -176,6 +176,9 @@ body.studio-full .st-heads { width: 380px; }
 #vsub .vsub-line, #vsub .vsub-tr, #vsub .vsub-ro { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, var(--sh))) drop-shadow(0 1px 2px rgba(0, 0, 0, var(--sh)))
   drop-shadow(0 2px calc(5px * var(--k-sh, 1)) rgba(0, 0, 0, calc(var(--sh) * .5))); }
 /* Study lyrics on the video: a plain outline, as thick as the Outline slider */
+/* (filtered words with readings above them are inline blocks: Safari cuts a filtered inline word to its own line box,
+   and loses the furigana, pinyin or romanization above it; only those, as a space alone in an inline block vanishes) */
+#vsub .vsub-line > :has(ruby), #vsub .vsub-line .ks:has(ruby) { display: inline-block; }
 #vsub:not(.kara) .vsub-line > * { --w: calc(.03em * var(--k-ol, 1)); --c: var(--k-edge, #1b2a6b);
   filter: drop-shadow(var(--w) 0 0 var(--c)) drop-shadow(calc(-1 * var(--w)) 0 0 var(--c)) drop-shadow(0 var(--w) 0 var(--c)) drop-shadow(0 calc(-1 * var(--w)) 0 var(--c)); }
 [data-kstyle="outline"] #vsub.kara .vsub-line .ks { -webkit-text-stroke-width: calc(.17em * var(--k-ol, 1)); }
@@ -219,6 +222,7 @@ body.studio-full .st-heads { width: 380px; }
 .set-nav .set-g span { flex: 1; }
 .set-nav .set-g svg:last-child { opacity: .5; transition: transform .2s; }
 .set-grp.open .set-g svg:last-child { transform: rotate(90deg); }
+.set-subrow { display: none; }
 .set-subs { display: none; flex-direction: column; gap: 2px; margin: 2px 0 8px 18px; padding-left: 10px; border-left: 2px solid var(--surface-3); }
 .set-grp.open .set-subs { display: flex; }
 .set-nav .set-sub { padding: 8px 12px; font-size: 14px; }

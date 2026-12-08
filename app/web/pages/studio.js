@@ -15,20 +15,21 @@ const SECTION_NAMES = ['Intro', 'Verse 1', 'Pre-chorus', 'Chorus', 'Verse 2', 'B
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const noteName = m => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 const isBlack = m => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
-// the same room and echo as the exported mix (server.py: REVERB_TAPS, studio_fx)
-const REVERB_TAPS = [[0.023, 0.50], [0.037, 0.44], [0.051, 0.40], [0.067, 0.35], [0.083, 0.31], [0.101, 0.27],
-  [0.127, 0.23], [0.151, 0.19], [0.179, 0.16], [0.211, 0.13], [0.251, 0.10], [0.293, 0.08]];
+// the rooms for reverb, the same files and numbers as the exported mix (features/studio/fx.py: ROOM_GAIN, ROOM_WET)
+const ROOMS = [['room', 'Small room'], ['hall', 'Hall'], ['plate', 'Plate']];
+const ROOM_GAIN = { room: 0.0811, hall: 0.0503, plate: 0.0513 }, ROOM_WET = 0.6;
 const stPref = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('lyricards.st.' + k)); localStorage.setItem('lyricards.st.' + k, JSON.stringify(v)); } catch (e) { return null; } };
 
 async function pageStudio({ id }) {
   const navAt = S.nav;
   let d, song;
-  try { [d, song] = await Promise.all([api('studio', { id }), api('song', { id })]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
+  let vers;
+  try { [d, song, vers] = await Promise.all([api('studio', { id }), api('song', { id }), api('studio_versions', { id })]); } catch (e) { toast(e.message, 'bad'); return go('karaoke'); }
   if (navAt !== S.nav) return;
   player().pause();
   studioStop();
   S.song = song;
-  Object.assign(ST, { id, d, song, proj: d.project, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], notesEdited: false,
+  Object.assign(ST, { id, d, song, proj: d.project, versions: vers, bufs: {}, peaks: {}, t: 0, playing: false, dur: song.song.duration || 60, notes: [], notesEdited: false,
     sel: null, selPitch: null, scores: {}, selClip: null, selNotes: new Set(), undo: [], redo: [], melEdit: false, midiRec: null,
     click: !!stPref('click'), preview: !!stPref('preview'), countin: stPref('countin') ?? true });
   let secs = []; try { secs = JSON.parse(song.song.sections || '[]'); } catch (e) { }
@@ -49,8 +50,8 @@ async function pageStudio({ id }) {
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
-      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}</div></div>
-      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-takes" title="${tr('Everything recorded for this song: add, lock or delete takes')}">${icon('record', 18)} ${tr('Takes')}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
+      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}${ST.versions?.current ? `<span class="st-vername"> · ${esc(ST.versions.current)}</span>` : ''}</div></div>
+      <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-vers" title="${tr('Versions: named copies of this project, to switch between')}">${icon('copy', 18)} ${tr('Versions')}</button><button class="btn tonal" id="st-takes" title="${tr('Everything recorded for this song: add, lock or delete takes')}">${icon('record', 18)} ${tr('Takes')}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>
     <div class="st-transport card">
@@ -127,6 +128,7 @@ async function pageStudio({ id }) {
   };
   $('#st-fs').onclick = () => studioFull();
   $('#st-takes').onclick = studioTakesSheet;
+  $('#st-vers').onclick = versionsSheet;
   fillRange($('#st-mvol'));
   $('#st-mvol').addEventListener('pointerdown', snapshot);
   $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };
@@ -325,6 +327,10 @@ async function decode(url) {
   return await studioCtx().decodeAudioData(await r.arrayBuffer());
 }
 async function loadBuffers() {
+  if (!ST.irs || ST.irsRate !== studioCtx().sampleRate) {  // the reverb rooms (made once for this audio clock's rate)
+    ST.irs = {}; ST.irsRate = studioCtx().sampleRate;
+    ROOMS.forEach(async ([k]) => { try { ST.irs[k] = await decode(`/ir/${k}.wav`); } catch (e) { console.warn('room', k, e); } });
+  }
   const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`]),
     ...ST.proj.layers.filter(l => l.tune?.file).map(l => [l.tune.file, `/media/takes/${l.tune.file}`])];
   await Promise.all(jobs.map(async ([k, url]) => {
@@ -402,10 +408,13 @@ function clickAt(when, accent) {
 }
 // plays from song time `from` (below 0: the count-in before the song); clicks over the countIn bar when asked
 const STUDIO_LEAD = 0.05;  // playback is scheduled this far ahead (takes recorded from a stop count it in their delay)
-function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks from `from` (a count-in)
+// at: an audio clock time to start at instead of now, the sounds playing until then stopping exactly there (the loop
+// going round without a gap)
+function studioPlay(from = ST.t, countIn = 0, at = null) {  // countIn: seconds of clicks from `from` (a count-in)
   const ctx = studioCtx(); ctx.resume();
-  studioStopSources();
-  const heard = heardTracks(), t0 = ctx.currentTime + STUDIO_LEAD;
+  if (at == null) studioStopSources();
+  else { (ST.oldSrcs || []).forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.oldSrcs = ST.srcs || []; ST.oldSrcs.forEach(x => { try { x.src.stop(at); } catch (e) { } }); }
+  const heard = heardTracks(), t0 = at ?? ctx.currentTime + STUDIO_LEAD;
   ST.srcs = [];
   const m = ST.proj.music;
   if (heard(m) && ST.bufs.music && from < ST.bufs.music.duration) {
@@ -463,14 +472,21 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
       ST.srcs.push({ src: clickAt(t0 + (t - from), isDownbeat(i)) });
     }
   }
-  ST.playing = true; ST.start = { ctx: t0, t: from };
+  if (at != null) { ST.next = { ctx: t0, t: from }; return; }  // the clock moves over to it when it starts (studioNow)
+  ST.playing = true; ST.start = { ctx: t0, t: from }; ST.next = null;
   $('#st-pp').innerHTML = icon('pause', 26);
   studioTick();
 }
-function fxTaps(ctx, from, to, l) {  // echo and reverb: delayed copies, as in the exported mix
+// echo (delayed copies, from the voice chain into the track's output) and reverb (the output, panned, played in its room)
+function fxTaps(ctx, from, to, l) {
   const taps = [];
   if (l.echo > 0.01) { const d = ST.meta.bpm > 0 ? 60 / ST.meta.bpm : 0.375; taps.push([d, 0.5 * l.echo], [2 * d, 0.25 * l.echo]); }
-  if (l.reverb > 0.01) REVERB_TAPS.forEach(([t, k]) => taps.push([t, k * l.reverb]));
   for (const [t, k] of taps) { const dl = ctx.createDelay(1.5); dl.delayTime.value = t; const tg = ctx.createGain(); tg.gain.value = k; from.connect(dl); dl.connect(tg); tg.connect(to); }
+  const room = ROOM_GAIN[l.room] ? l.room : 'hall', ir = ST.irs?.[room];
+  if (l.reverb > 0.01 && ir && ir.sampleRate === ctx.sampleRate) {
+    const cv = ctx.createConvolver(); cv.normalize = false; cv.buffer = ir;
+    const g = ctx.createGain(); g.gain.value = l.reverb * ROOM_WET * ROOM_GAIN[room];
+    to.connect(cv); cv.connect(g); g.connect(masterIn());
+  }
 }
-function studioStopSources() { (ST.srcs || []).forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.srcs = []; }
+function studioStopSources() { [...(ST.srcs || []), ...(ST.oldSrcs || [])].forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.srcs = []; ST.oldSrcs = []; ST.next = null; }

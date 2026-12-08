@@ -45,8 +45,22 @@ class SingApi:
             return {"available": False, "error": str(e), "devices": []}
 
     def mic_start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
+        eng = self._engine()
+        try:  # the microphone by its name (its number moves when ASIO is turned on or off)
+            key = self.settings.get("mic_dev_key")
+            if key and device is not None:
+                found = eng.device_index(key)
+                if found is not None:
+                    device = found
+            elif device is not None:
+                self.settings.update({"mic_dev_key": eng.device_key(device)})
+        except Exception as e:
+            print("mic: device by name:", e)
+        self._mic_args = (device, channels, monitor, echo, vol)  # for mic_compare
         try:
-            return self._engine().start(device, channels, monitor, echo, vol, exclusive=bool(self.settings.get("mic_exclusive")))
+            return self._engine().start(device, channels, monitor, echo, vol, exclusive=bool(self.settings.get("mic_exclusive")),
+                                        split=self.settings.get("mic_split") is not False,
+                                        out_name=self.settings.get("mic_out_name") or "")
         except Exception as e:
             print("mic start:", e)
             raise UserError(f"Couldn't open the microphone: {e}")
@@ -66,6 +80,29 @@ class SingApi:
         if measure and r.get("ms"):  # kept per microphone: takes are lined up with it (mic_record_start)
             self.settings.update({"mic_roundtrip": {**(self.settings.get("mic_roundtrip") or {}), self._eng.info["device"]: r["ms"]}})
         return r
+
+    def _mic_compare(self):
+        """The round trip measured in each way the microphone can open on Windows (one stream or two, shared or the
+        microphone alone), the same microphone and output; then back to the chosen way. All in the log too."""
+        if not getattr(self, "_eng", None) or not self._eng.running or not getattr(self, "_mic_args", None):
+            raise UserError("Turn the app's microphone on first.")
+        device, channels, monitor, echo, vol = self._mic_args
+        out_name = self.settings.get("mic_out_name") or ""
+        ways = [("One stream, shared", False, False), ("Two streams, shared", True, False), ("Two streams, microphone alone", True, True)]
+        rows = []
+        try:
+            for label, split, excl in ways:
+                try:
+                    info = self._eng.start(device, channels, False, echo, vol, exclusive=excl, split=split, out_name=out_name)
+                    r = self._eng.measure()
+                    rows.append({"way": label, "ms": r.get("ms"), "reported": round((info["in"] + info["out"]) * 1000, 1),
+                                 "exclusive": bool(info.get("exclusive")), "split": bool(info.get("split"))})
+                except Exception as e:
+                    rows.append({"way": label, "ms": None, "error": str(e)})
+                print(f"audio: compare: {rows[-1]}")
+        finally:
+            self.mic_start(device, channels, monitor, echo, vol)
+        return {"rows": rows}
 
     def mic_sync(self, step, lead=0.0):
         """Lining takes up: step "begin" just before the window plays its clicks, "end" once they've played. The

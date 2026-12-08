@@ -140,7 +140,7 @@ const SET_GROUPS = [
   ['lyrics', 'Lyrics & languages', 'translate', ['languages', 'lyrics', 'sites', 'translations', 'standout', 'dicts']],
   ['media', 'Audio and video', 'mic', ['karaoke', 'video', 'transcription']],
   ['study', 'Study', 'decks', ['review', 'anki']],
-  ['app', 'App', 'settings', ['storage', 'backup', 'about']],
+  ['app', 'App', 'settings', ['phone', 'storage', 'backup', 'about']],
 ];
 function settingsTabs() {
   const page = $('#main .page'); if (!page) return;
@@ -156,7 +156,7 @@ function settingsTabs() {
   const lay = document.createElement('div'); lay.className = 'set-layout';
   lay.innerHTML = `<nav class="set-nav">${groups.filter(g => g.list.length).map(g => `<div class="set-grp" data-g="${g.k}">
       <button class="set-g" data-g="${g.k}">${icon(g.ic, 18)}<span>${tr(g.label)}</span>${icon('chevron', 16)}</button>
-      <div class="set-subs">${g.list.map(x => `<button class="set-sub" data-s="${x}">${secs[x].title.innerHTML}</button>`).join('')}</div></div>`).join('')}</nav><div class="set-body"></div>`;
+      <div class="set-subs">${g.list.map(x => `<button class="set-sub" data-s="${x}">${secs[x].title.innerHTML}</button>`).join('')}</div></div>`).join('')}</nav><div class="set-subrow"></div><div class="set-body"></div>`;
   const body = $('.set-body', lay);
   order.forEach(x => { const p = document.createElement('div'); p.className = 'set-panel'; p.dataset.s = x; p.append(secs[x].title, ...secs[x].els); body.append(p); });
   page.append(lay);
@@ -168,9 +168,18 @@ function settingsTabs() {
     $$('.set-grp', lay).forEach(e => e.classList.toggle('open', e.dataset.g === g?.k));
     $$('.set-sub', lay).forEach(b => b.classList.toggle('on', b.dataset.s === x));
     $$('.set-panel', lay).forEach(p => p.hidden = p.dataset.s !== x);
+    // a phone: the open group's sections on a row of their own under the groups, from the left (css/phone.css)
+    const row = $('.set-subrow', lay);
+    if (row.dataset.g !== g?.k) {
+      row.dataset.g = g?.k || '';
+      row.innerHTML = (g?.list || []).map(s => `<button class="set-sub" data-s="${s}">${secs[s].title.innerHTML}</button>`).join('');
+      $$('.set-sub', row).forEach(b => b.onclick = () => { show(b.dataset.s); $('#main').scrollTop = 0; });
+      row.scrollLeft = 0;
+    }
+    $$('.set-sub', row).forEach(b => b.classList.toggle('on', b.dataset.s === x));
   };
   $$('.set-g', lay).forEach(b => b.onclick = () => { const g = groups.find(y => y.k === b.dataset.g); show(g.list.includes(S.setTab) ? S.setTab : g.list[0]); $('#main').scrollTop = 0; });
-  $$('.set-sub', lay).forEach(b => b.onclick = () => { show(b.dataset.s); $('#main').scrollTop = 0; });
+  $$('.set-nav .set-sub', lay).forEach(b => b.onclick = () => { show(b.dataset.s); $('#main').scrollTop = 0; });
   show(typeof S.setTab === 'string' ? S.setTab : order[0]);
 }
 
@@ -230,6 +239,7 @@ function updateSheet(r) {
 // After the window turned black last time because another program hooked into it (support.window_crash): what
 // happened, and how to keep it out of かしもち's window.
 async function crashNote() {
+  if (REMOTE) return;  // the computer's window, not a phone's
   const c = await api('window_crash').catch(() => null); if (!c) return;
   sheet(`<h2>${tr('Last time, the window turned black')}</h2>
     <p class="muted">${tr('{app} hooked into the window and made it crash. It shows its overlay in games, and does the same to apps that draw with the graphics card.').replace('{app}', `<b>${esc(c.by)}</b>`)}</p>

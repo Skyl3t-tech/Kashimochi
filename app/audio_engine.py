@@ -97,6 +97,8 @@ class Engine:
             if d["max_input_channels"] > 0 and d["hostapi"] in keep:
                 out.append({"id": i, "name": d["name"], "api": apis[d["hostapi"]]["name"], "channels": d["max_input_channels"],
                             "rate": d["default_samplerate"]})
+        outs = [{"id": i, "name": d["name"], "api": apis[d["hostapi"]]["name"]} for i, d in enumerate(sd.query_devices())
+                if os.name == "nt" and d["max_output_channels"] > 0 and d["hostapi"] in keep]
         try:
             default = sd.default.device[0]
         except Exception:
@@ -105,8 +107,24 @@ class Engine:
         found = sum(1 for d in out if d["api"] == "ASIO")
         if "SD_ENABLE_ASIO" in os.environ and not found:
             print("audio: ASIO is on but no ASIO input was found (host APIs:", ", ".join(a["name"] for a in apis) + ")")
-        return {"available": bool(out), "devices": out, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ,
+        return {"available": bool(out), "devices": out, "outputs": outs, "default": default, "asio": "SD_ENABLE_ASIO" in os.environ,
                 "asio_api": bool(asio), "asio_inputs": found}
+
+    @staticmethod
+    def device_key(i):
+        """'name|host API' of a device: device numbers move when ASIO is turned on or off, names don't."""
+        d = sd.query_devices(i)
+        return f"{d['name']}|{sd.query_hostapis(d['hostapi'])['name']}"
+
+    @staticmethod
+    def device_index(key, kind="input"):
+        """The device number for a device_key now, or None."""
+        name, _, api = (key or "").partition("|")
+        apis = sd.query_hostapis()
+        for i, d in enumerate(sd.query_devices()):
+            if d["name"] == name and apis[d["hostapi"]]["name"] == api and d[f"max_{kind}_channels"] > 0:
+                return i
+        return None
 
     # ---------- the real-time process ----------
     def _ask(self, **cmd):
@@ -152,7 +170,7 @@ class Engine:
         return W.layout(self.shm.buf, RING)
 
     # ---------- running ----------
-    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False):
+    def start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0, exclusive=False, split=True, out_name=""):
         if sd is None:
             raise RuntimeError(ERROR or "no audio library")
         self.stop()
@@ -161,18 +179,37 @@ class Engine:
         self.hdr, self.st, self.raw, self.wet = self._views()
         self.hdr[:] = 0
         self.st[:] = 0
-        info = self._ask(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive,
-                         shm=self.shm.name, ring=RING)
+        cmd = dict(cmd="start", device=device, chans=channels or [0], monitor=monitor, echo=echo, vol=vol, exclusive=exclusive,
+                   split=split, out_name=out_name, shm=self.shm.name, ring=RING)
+        info = self._ask(**cmd)
+        # a stream can open and then never call back (seen on V's PC after reopening a microphone taken alone a moment
+        # before, the driver still letting go): no sound at all. Wait for the first blocks; if none, open it again
+        # after a pause, then shared as a last resort.
+        for attempt in range(3):
+            t = time.monotonic()
+            while time.monotonic() - t < 0.6 and int(self.hdr[3]) == 0:
+                time.sleep(0.02)
+            if int(self.hdr[3]):
+                break
+            print(f"audio: no sound from the microphone after opening it (attempt {attempt + 1}), opening it again"
+                  + (" shared" if attempt == 1 and exclusive else ""))
+            self._ask(cmd="stop")
+            time.sleep(0.4)
+            self.hdr[:] = 0
+            if attempt == 1:
+                cmd["exclusive"] = False
+            info = self._ask(**cmd)
         self.info, self.sr, self.t0 = info, info["rate"], time.monotonic()
         self.cfg_monitor = bool(monitor)
         ms = (info["in"] + info["out"]) * 1000
-        print(f"audio: {info['device']}{' (exclusive)' if info.get('exclusive') else ''} at {self.sr} Hz in its own process (pid {info['pid']}), block "
+        how = (" (exclusive)" if info.get("exclusive") else "") + (f" (separate streams, heard through {info.get('out_device')} at {info.get('out_rate')} Hz)" if info.get("split") else "")
+        print(f"audio: {info['device']}{how} at {self.sr} Hz in its own process (pid {info['pid']}), block "
               f"{info['block'] * 1000:.1f} ms; sound card delay in {info['in'] * 1000:.1f} ms + out {info['out'] * 1000:.1f} ms "
               f"= {ms:.1f} ms (target {TARGET_MS} ms){'' if ms <= TARGET_MS else ' - over the target'}")
         self.running = True
         self.watch = threading.Thread(target=self._report, daemon=True, name="mic-report")
         self.watch.start()
-        return {k: info.get(k) for k in ("rate", "in", "out", "device", "channels", "monitor", "exclusive")}
+        return {k: info.get(k) for k in ("rate", "in", "out", "device", "channels", "monitor", "exclusive", "split", "out_device")}
 
     def set(self, monitor=None, echo=None, vol=None):
         if monitor is not None:
@@ -255,13 +292,23 @@ class Engine:
         if not self.running:
             raise RuntimeError("the microphone isn't on")
         got = []
+        n0 = int(self.hdr[3])
+        time.sleep(0.15)
+        if int(self.hdr[3]) == n0:
+            print("audio: round trip not measured: no sound is coming from the microphone")
+            raise RuntimeError("No sound is coming from the microphone. Turn it off and on again.")
         self._ask(cmd="set", monitor=False)  # hearing yourself through the speakers would feed back into the clicks
         try:
             got = self._clicks(clicks)
         finally:
             self._ask(cmd="set", monitor=self.cfg_monitor)
         heard = [m for m in got if m]
+        # two streams (Windows): the click goes straight out, but your voice also waits between the two streams
+        ring = round(float(self.hdr[7]) / self.sr * 1000, 1) if self.info.get("split") else 0.0
+        heard = [m + ring for m in heard]
         ms = round(sum(heard) / len(heard), 1) if heard else None
+        if ring:
+            print(f"audio: + {ring} ms between the two streams")
         print(f"audio: measured round trip {ms} ms (clicks: {got})" if ms else f"audio: round trip not measured (clicks: {got})")
         return {"ms": ms, "clicks": got, "heard": len(heard), "target_ms": TARGET_MS,
                 **{k: v for k, v in self.latency_report().items() if k != "text"}}

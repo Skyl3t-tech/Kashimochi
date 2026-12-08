@@ -1,6 +1,6 @@
 // Settings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SETTINGS
-async function reloadBoot() { S.boot = await api('boot'); applyTheme(); langLabels(); }
+async function reloadBoot() { S.boot = await api('boot'); applyTheme(); langLabels(); outSinkRefresh(); }
 async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
   const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;
@@ -98,7 +98,8 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="anki">Anki</div>
     <div class="card">
-      <div class="setting"><div><div class="t">AnkiConnect address</div><div class="d">Anki needs to be open with the AnkiConnect add-on</div></div><div class="c"><input class="input" id="aurl" value="${esc(st.anki_url)}" style="width:260px"><button class="btn" id="atest">Test</button></div></div>
+      <div class="setting"><div><div class="t">AnkiConnect address</div><div class="d">When Anki is open, it needs the AnkiConnect add-on. When it's closed, かしもち writes to it directly.</div></div><div class="c"><input class="input" id="aurl" value="${esc(st.anki_url)}" style="width:260px"><button class="btn" id="atest">Test</button></div></div>
+      <div class="setting" id="aprof" hidden><div><div class="t">Anki profile</div><div class="d">The one written to while Anki is closed</div></div><div class="c"><select class="input notr" id="aprof-s" style="width:220px"></select></div></div>
       <div class="setting"><div><div class="t">Count a word as known in Anki after</div><div class="d">Used when syncing and when bringing words from Anki</div></div><div class="c"><select class="input" id="akd" style="width:160px">${[7, 14, 21, 30, 60].map(n => `<option ${+st.anki_known_days === n ? 'selected' : ''} value="${n}">${n} days</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Save exported decks to</div><div class="d mono">${esc(st.export_folder || 'Downloads')}</div></div><div class="c"><button class="btn" id="expf">${icon('folder', 18)} Change</button></div></div>
     </div>
@@ -113,6 +114,7 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="storage">Storage</div>
     <div class="card" id="storage-set"><div class="muted">Measuring…</div></div>
+    ${REMOTE ? '' : `<div class="section-title" data-sec="phone">${tr('Your phone')}</div><div class="card" id="phone-set"></div>`}
     <div class="section-title" data-sec="backup">Backup</div>
     <div class="card">
       <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
@@ -123,6 +125,7 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="about">About</div>
     <div class="card">
+      ${S.boot.dev ? `<div class="setting notr"><div><div class="t">Developer tools</div><div class="d">Only on this computer (data/dev.txt). Ctrl+Shift+D</div></div><div class="c"><button class="btn" id="dev-open">Open</button></div></div>` : ''}
       <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">かしもち ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
       <div class="setting"><div class="row" style="gap:12px;align-items:center"><img src="mochi.svg" alt="" style="width:40px"><div><div class="t">Mochi</div><div class="d">${tr('A tour of the app, and what changed in the latest version.')}</div></div></div><div class="c"><button class="btn small" id="mochi-tour">${tr('Take the tour')}</button><button class="btn small" id="mochi-news">${tr("What's new")}</button></div></div>
       <div class="setting"><div><div class="t">${tr("Mochi's messages")}</div><div class="d">${tr('A few kind words in a corner when かしもち opens.')}</div></div><div class="c"><div class="seg" id="mochi-cheer">${[['always', 'Every time'], ['random', 'Sometimes'], ['off', 'Never']].map(([k, l]) => `<button data-v="${k}" class="${(S.boot.settings.mochi_cheer || 'always') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
@@ -209,7 +212,15 @@ async function pageSettings() {
   $$('#gpu button').forEach(b => b.onclick = () => { $$('#gpu button').forEach(x => x.classList.toggle('on', x === b)); save({ gpu: b.dataset.v }); });
   $('#aurl').onchange = e => save({ anki_url: e.target.value.trim() });
   $('#akd').onchange = e => save({ anki_known_days: +e.target.value });
-  $('#atest').onclick = async () => { await save({ anki_url: $('#aurl').value.trim() }); const r = await api('anki_status'); toast(r.ok ? `Connected (AnkiConnect ${r.version}).` : r.error, r.ok ? '' : 'bad'); };
+  const ankiSaid = r => r.via === 'direct' ? tr('Anki is closed: かしもち writes to its profile "{x}" directly.').replace('{x}', r.profile) : `Connected (AnkiConnect ${r.version}).`;
+  $('#atest').onclick = async () => { await save({ anki_url: $('#aurl').value.trim() }); const r = await api('anki_status'); toast(r.ok ? ankiSaid(r) : r.error, r.ok ? '' : 'bad'); };
+  api('anki_status').then(r => {  // several Anki profiles: which one to write to while Anki is closed
+    if ((r.profiles || []).length < 2 || !$('#aprof')) return;
+    const cur = S.boot.settings.anki_profile || '';
+    $('#aprof-s').innerHTML = `<option value="">${esc(tr('The one used last'))}</option>` + r.profiles.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    $('#aprof').hidden = false;
+    $('#aprof-s').onchange = e => save({ anki_profile: e.target.value });
+  }).catch(() => { });
   $$('[data-dict-dl]').forEach(b => b.onclick = async () => { await call('dict_download', { lang: b.dataset.dictDl }); b.disabled = true; $('#dict-step-' + b.dataset.dictDl).textContent = 'Starting…'; });
   $$('[data-dict-rm]').forEach(b => b.onclick = async () => { await call('dict_remove', { lang: b.dataset.dictRm }); await reloadBoot(); pageSettings(); });
   $$('[data-dict-imp]').forEach(b => b.onclick = () => {
@@ -219,9 +230,11 @@ async function pageSettings() {
     inp.click(); });
   $('#expf').onclick = async () => { const f = await api('pick_folder'); if (f) { await save({ export_folder: f }); pageSettings(); } };
   // back to where you were in the section you came from
+  $('#dev-open') && ($('#dev-open').onclick = () => go('dev'));
   $('#set-back').onclick = () => { const l = (S.lastPage || {})[S.sec]; go(l ? l.page : (S.sec === 'karaoke' ? 'karaoke' : 'home'), l ? l.params : {}); };
   drawMicSettings();
   drawStorage();
+  drawPhone();
   $('#bk-make').onclick = async () => { $('#bk-make').disabled = true; $('#bk-step').textContent = tr('Making the backup…'); try { await api('export_backup', { media: $('#bk-media').checked }); } catch (e) { toast(e.message, 'bad'); $('#bk-make').disabled = false; } };
   $('#bk-restore').onclick = () => $('#bk-file').click();
   $('#bk-file').onchange = async e => {

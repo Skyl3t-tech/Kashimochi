@@ -27,6 +27,7 @@ import lang as languages
 import ollama_engine as oe
 import video as vid
 from infra import fs, ops
+from infra.plain import plain
 from infra.errors import UserError
 from infra.events import Events
 from paths import (AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, KARAOKE_DIR, NO_WINDOW, RESTORE, ROOT,
@@ -220,9 +221,17 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("X-Token") == self.token or \
             urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] == self.token
 
+    def _drain(self):
+        """Reads the request's body before refusing it: on a kept-alive connection it would otherwise be read as the
+        start of the next request."""
+        n = int(self.headers.get("Content-Length") or 0)
+        if n:
+            self.rfile.read(n)
+
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
         if not self._authorized():
+            self._drain()
             return self._send(403, '{"error":"forbidden"}')
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b""
@@ -250,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
         except Exception as e:
             traceback.print_exc()
-            self._send(200, json.dumps({"ok": False, "error": f"Something went wrong: {e}"}, ensure_ascii=False))
+            self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
 
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
@@ -264,6 +273,9 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "local":
                 path = self.api.local_files.get(name.split(".")[0])
                 return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
+            if kind in ("mix", "iosv"):  # iPhones: one file with everything in it (features/karaoke/ios.py)
+                path = self.api._mix_file(name) if kind == "mix" else self.api._ios_video(name)
+                return self._file(path) if path else self._send(404, "not found", "text/plain")
             base = {"audio": AUDIO, "clips": CLIPS, "covers": COVERS, "videos": vid.VIDEOS, "sources": vid.SOURCES, "fonts": FONTS_DIR,
                     "frames": vid.FRAMES, "karaoke": KARAOKE_DIR, "takes": TAKES_DIR}.get(kind)
             if not base or "/" in name or "\\" in name or name.startswith("."):
@@ -299,6 +311,10 @@ class Handler(BaseHTTPRequestHandler):
                     start = max(0, size - int(m.group(2)))
                 end = min(end, size - 1)
         length = max(0, end - start + 1)
+        try:  # opened before the answer starts: once its length is announced, a file that can't be read leaves the reader waiting
+            f = open(p, "rb")
+        except OSError:
+            return self._send(503, "busy", "text/plain")
         self.send_response(206 if rng else 200)
         self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
@@ -308,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         try:
-            with open(p, "rb") as f:
+            with f:
                 f.seek(start)
                 left = length
                 while left > 0:
@@ -317,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     left -= len(chunk)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
     def _events(self):
@@ -349,6 +365,104 @@ class LocalServer(ThreadingHTTPServer):
         import socketserver
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+
+from features.party.lan import PartyLan  # noqa: E402 (needs nothing from here)
+
+# ====================================================================== phones on the same Wi-Fi
+# Settings › Your phone (features/phone). A second server on the local network: it answers only local addresses, a
+# phone must have been paired (its own key, sent like the window's token), and the computer's own controls are not
+# offered to it.
+PHONE_REFUSED = ("phone_", "dev_", "quit_now", "window_", "show_in_folder", "open_url", "open_logs", "pick_", "install_update",
+                 "download_update", "mic_")  # the computer's own: windows, folders, its microphone, updating it
+
+
+class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/party/lan.py)
+    def _local(self):
+        import ipaddress
+        try:
+            a = ipaddress.ip_address(self.client_address[0].split("%")[0])
+            a = getattr(a, "ipv4_mapped", None) or a
+            return a.is_private or a.is_loopback or a.is_link_local
+        except ValueError:
+            return False
+
+    COOKIE = "km_key"
+
+    def _cookie_key(self):
+        from http.cookies import SimpleCookie
+        try:
+            c = SimpleCookie(self.headers.get("Cookie") or "")
+            return c[self.COOKIE].value if self.COOKIE in c else ""
+        except Exception:
+            return ""
+
+    def _key(self):
+        """A phone's key: sent by the page (X-Token, or ?t= for media), else the cookie the phone got when it joined, so
+        it stays joined when the browser forgets the page's storage or reloads it differently ("desktop site")."""
+        return self.headers.get("X-Token") or urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] \
+            or self._cookie_key()
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        key = getattr(self, "_give_cookie", None)
+        if key:  # the key as a cookie too (a year; only this site, and not readable by scripts)
+            self._give_cookie = None
+            extra = {**(extra or {}), "Set-Cookie": f"{self.COOKIE}={key}; Max-Age=31536000; Path=/; SameSite=Strict; HttpOnly"}
+        return super()._send(code, body, ctype, extra)
+
+    def _authorized(self):
+        return self.api._phone_device(self._key()) is not None
+
+    def do_GET(self):
+        if not self._local():
+            return self._send(403, "forbidden", "text/plain")
+        path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        if path.startswith("/media/") and not self._authorized():
+            if not (path.startswith("/media/covers/") and self.api._party_guest(self._party_key())):
+                return self._send(403, "forbidden", "text/plain")
+        return super().do_GET()
+
+    def do_POST(self):
+        if not self._local():
+            self._drain()
+            return self._send(403, '{"error":"forbidden"}')
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/party/join" or path.startswith("/party/api/"):
+            return self._party(path)
+        if path == "/pair":  # a phone that scanned the QR code: its code for a key of its own
+            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(length) if length else b"{}")
+            except ValueError:
+                body = {}
+            if self._authorized():  # already joined (the QR code's link opened again): keep the key it has
+                self._give_cookie = self._key() if not self._cookie_key() else None
+                return self._send(200, json.dumps({"token": self._key(), "joined": True}))
+            token = self.api._phone_join(body.get("code"), body.get("name"))
+            self._give_cookie = token
+            return self._send(200 if token else 403, json.dumps({"token": token} if token else {"error": "This code is used or too old. Show a new one on the computer."}))
+        if path.startswith("/api/") and path[5:].startswith(PHONE_REFUSED):
+            self._drain()
+            return self._send(403, '{"error":"forbidden"}')
+        if not self._cookie_key() and self._authorized():  # joined before the cookie existed: give it now
+            self._give_cookie = self._key()
+        return super().do_POST()
+
+
+def lan_server(api, port):
+    """The phones' server on every address of this computer, on port (or the next free one of the 10 after it)."""
+    LanHandler.api = api
+    last = None
+    for p in range(port, port + 10):
+        try:
+            srv = LocalServer(("0.0.0.0", p), LanHandler)
+            srv.daemon_threads = True
+            threading.Thread(target=srv.serve_forever, daemon=True, name="phones").start()
+            print(f"phones: serving on port {p}")
+            return srv
+        except OSError as e:
+            last = e
+    raise last
 
 
 def apply_restore():
@@ -443,6 +557,8 @@ def start(port=0, hooks=None, token=None):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=api._cleanup_voice_tries, daemon=True).start()
     threading.Thread(target=api._repair_missing, daemon=True).start()
+    if api.settings.get("phone_on"):  # Settings › Your phone was left on
+        threading.Thread(target=api.phone_status, daemon=True).start()
     t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from
     t.daemon = True
     t.start()

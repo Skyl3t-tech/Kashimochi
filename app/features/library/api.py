@@ -249,6 +249,7 @@ class LibraryApi:
             files.append(AUDIO / s["audio"])
         if s.get("video"):
             files.append(vid.VIDEOS / s["video"])
+            files += list(vid.VIDEOS.glob(f"{id}.*ios-*.mp4"))  # its copies for iPhones (features/karaoke/ios.py)
         return files
 
     def delete_song(self, id):

@@ -1,8 +1,11 @@
 // A song's page: lyrics, the sound, translations, readings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SONG
-const player = () => $('#player');
+const player = () => (IOS && S.iosVv?.isConnected) ? S.iosVv : $('#player');  // (an iPhone's video page: its video, parts/media-mix.js)
 const voiceEl = () => $('#voice');
-function stopPlayer() { const p = player(); p.pause(); S.loopLine = null; savePosition(true); }
+function stopPlayer() {
+  const p = player(); p.pause(); S.loopLine = null; savePosition(true);
+  p.ontimeupdate = p.onplay = p.onpause = p.onended = p.onseeking = null;  // the page that set them is gone
+}
 // lets go of a song's files (Windows keeps a playing file locked): before it's deleted or started over
 function releaseSong(id) {
   savePosition(true);
@@ -23,15 +26,23 @@ const songClock = () => (S.song && !isClip(S.song) && playingPage()) ? player() 
 function loadSong(d, scrollFn) {
   const p = player(), vo = voiceEl();
   const st = (d.karaoke_view && d.stems_key) || d.stems;
-  const music = st ? st.music : d.audio, voice = st ? st.voice : '';
+  let music = st ? st.music : d.audio, voice = st ? st.voice : '';
+  const plain = music;
+  if (IOS) { music = iosSource(d, music, voice); voice = ''; }  // one sound on iPhones (parts/media-mix.js)
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) {  // same music: only the voice may have changed
     if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
     applyMix(); return false;
   }
-  const same = p.dataset.song === d.song.id, w = same && p._want;  // _want: a reload still on its way
+  const same = p.dataset.song === d.song.id, w = same ? p._want : p._carry;  // _want: a reload still on its way; _carry: an iPhone's sound taken over by the page's video
+  p._carry = null;
   const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
+  if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone
+    if (p.dataset.key !== key) return;
+    const at = p.currentTime || 0; p.src = media(plain); p.dataset.key = `${d.song.id}|${plain}`;
+    p.addEventListener('loadedmetadata', () => { p.currentTime = at; }, { once: true });
+  }, { once: true });
   p._want = t == null ? null : { t, playing };
   if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
   if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
@@ -45,7 +56,7 @@ function loadSong(d, scrollFn) {
 // Karaoke: how much of the singer's voice to keep (0 = none), to help while learning a song
 function guideCtl(d) {
   const g = Math.round((S.boot.settings.guide_vocal ?? 0) * 100);
-  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${g}"><span class="mono faint guide-v">${g}%</span></span>`;
+  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(g > 0) : `<input type="range" class="guide-range" min="0" max="100" step="5" value="${g}"><span class="mono faint guide-v">${g}%</span>`}</span>`;
 }
 // Karaoke key: −6 to +6 semitones, each made once and kept
 const keyText = k => k > 0 ? `+${k}` : `${k}`;
@@ -92,46 +103,27 @@ function bindGuide() {
     $$('.guide-range').forEach(x => { x.value = r.value; fillRange(x); }); $$('.guide-v').forEach(x => x.textContent = r.value + '%');
     clearTimeout(guideT); guideT = setTimeout(() => api('settings_update', { values: { guide_vocal: S.boot.settings.guide_vocal } }), 400);
   });
+  $$('.guide-sw').forEach(c => c.onchange = () => {  // an iPhone: on or off
+    S.boot.settings.guide_vocal = c.checked ? 1 : 0; applyMix();
+    $$('.guide-sw').forEach(x => { x.checked = c.checked; });
+    api('settings_update', { values: { guide_vocal: S.boot.settings.guide_vocal } }).catch(() => { });
+  });
 }
 function applyMix() {
+  // an iPhone plays one file: guide vocal on or off is another file (loadSong switches at the same moment)
+  if (IOS && S.song && !isClip(S.song) && player().dataset.song === S.song.song.id) {
+    const st0 = (S.song.karaoke_view && S.song.stems_key) || S.song.stems;
+    if (st0 && player().dataset.key !== `${S.song.song.id}|${iosSource(S.song, st0.music, st0.voice)}`) { loadSong(S.song); return; }
+  }
   const vo = voiceEl(), st = S.boot.settings, kara = !!S.song?.karaoke_view;
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
-  player().volume = music;
+  mediaVolume(player(), music);  // (parts/media-mix.js: iPhones set it through Web Audio)
   // the guide vocal follows the music's volume, so the Music slider is the song's overall level
-  vo.volume = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
+  mediaVolume(vo, kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1);
 }
-// a music video found for the song runs ahead of (or behind) the song's sound: video time = song time + offset, with
-// a new offset from each point where the video adds a scene or a pause (song.video_map: [[song time, offset], ...])
-function videoAt(t) {
-  const s = S.song?.song; if (!s?.video_map) return t;
-  let map = s._vmap; if (!map) try { map = s._vmap = JSON.parse(s.video_map) || []; } catch (e) { map = s._vmap = []; }
-  let off = 0; for (const [t0, o] of map) { if (t0 <= t) off = o; else break; }
-  return t + off;
-}
-// the voice and the video keep up with the music
-function followSound() {
-  requestAnimationFrame(followSound);
-  if (typeof S === 'undefined' || !S.boot) return;
-  const p = player(), vo = voiceEl();
-  if (vo.getAttribute('src')) {
-    if (p.paused !== vo.paused) p.paused ? vo.pause() : vo.play().catch(() => { });
-    if (vo.playbackRate !== p.playbackRate) vo.playbackRate = p.playbackRate;
-    if (!p.seeking && Math.abs(vo.currentTime - p.currentTime) > (p.paused ? 0.02 : 0.08)) vo.currentTime = p.currentTime;
-  }
-  const vv = $('#vv');
-  if (vv && playingPage() && S.song && !isClip(S.song) && p.dataset.song === S.song.song.id) {
-    vv.muted = true;
-    if (vv.playbackRate !== p.playbackRate) vv.playbackRate = p.playbackRate;
-    if (p.paused && !vv.paused) vv.pause();
-    if (!p.paused && vv.paused && vv.readyState >= 2) vv.play().catch(() => { });
-    const want = videoAt(p.currentTime), dt = vv.currentTime - want;
-    if (want < 0) { if (!vv.paused) vv.pause(); if (vv.currentTime > 0.01) vv.currentTime = 0; }  // the song starts before the video
-    else if (!vv.seeking && Math.abs(dt) > (p.paused ? 0.04 : 0.25)) vv.currentTime = want;
-  }
-}
-requestAnimationFrame(followSound);
 // remembers where you were in a song or clip (saved every few seconds, on pause and when leaving)
 function savePosition(now) {
+  if (!player()) return;  // the page isn't there (a phone's join page)
   const vvClock = $('#vv') && S.song && isClip(S.song);
   const el = vvClock ? $('#vv') : (player().dataset.song && player());
   const id = vvClock ? S.song?.song.id : player().dataset.song;
@@ -196,7 +188,7 @@ async function pageSong({ id, preload }) {
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(s.id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div>
       <div class="hint" style="margin-top:16px">The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span>
-      <button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
+      ${mochiSection(s.error) ? `<button class="btn small tonal" id="fail-set">${esc(tr('Open Settings'))} › ${esc(tr(mochiSection(s.error).name))}</button>` : ''}<button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
     ${data.lines.length ? `<div class="song-body">
       <div>
         <div class="card lyrics ${topOn(s.lang) ? '' : 'no-ruby'}" id="lyrics" lang="${s.lang}"></div>
@@ -221,6 +213,7 @@ async function pageSong({ id, preload }) {
   $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
+  $('#fail-set') && ($('#fail-set').onclick = () => mochiOpenSettings(mochiSection(s.error).sec));
   if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
   if ($('#add-lyrics')) $('#add-lyrics').onclick = () => lyricsSheet('paste');
   bindTrChip(data);
@@ -350,7 +343,8 @@ async function refreshWords() {
 }
 function setupPlayer(d) {
   const p = player(), seek = $('#seek');
-  loadSong(d, () => { highlightNow(true); $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  // a song played partly before: its line lit up; on a computer the page goes to it, on a phone it stays on the player
+  loadSong(d, () => { highlightNow(true); if (!isPhone()) $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   const lines = $$('#lyrics .line');
   const pp = $('#pp');
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
@@ -591,3 +585,4 @@ function retranscribeSheet(id) {
   $('#ok', sh.el).onclick = async () => { await call('retranscribe', { id, model: $('#m', sh.el).value }); sh.close(); pageSong({ id }); };
 }
 function modelLabel(m) { return ({ turbo: 'Turbo — accurate and fast (recommended)', small: 'Small — quickest, less accurate', medium: 'Medium', 'large-v3': 'Large — most accurate, slowest' }[m.id] || m.id) + ` · ${m.size}`; }
+

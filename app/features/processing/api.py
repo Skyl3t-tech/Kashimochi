@@ -13,6 +13,7 @@ import lyrics as lyr
 import media
 import video as vid
 from infra import fs
+from infra.plain import plain
 from infra.errors import UserError
 from paths import APP, AUDIO, COVERS, KARAOKE_DIR, NO_WINDOW, PARTIAL, VOCALS_DIR, VOCAL_MODEL, env, python
 
@@ -145,7 +146,7 @@ class ProcessingApi:
                 self._fail(sid, str(e))
             except Exception as e:
                 traceback.print_exc()
-                self._fail(sid, f"Something went wrong: {e}")
+                self._fail(sid, plain(e))
 
     def _done(self, sid):
         self.live.pop(sid, None)
@@ -233,7 +234,7 @@ class ProcessingApi:
             except Exception as e:
                 traceback.print_exc()
                 if model not in ("timing", "retime", "relisten"):
-                    self._fail(sid, f"Something went wrong: {e}")
+                    self._fail(sid, plain(e))
             finally:
                 with self.tcond:
                     self.running.discard(sid)
@@ -272,11 +273,13 @@ class ProcessingApi:
                     self.store.delete_song(sid)
                     self.events.emit("songs")
                     self.events.emit("song", id=sid, status="duplicate", replaced_by=real)
+                    self._queue_rename(sid, real)  # (a party guest's song keeps its place in the queue: features/party)
                     return
                 self.store.delete_song(sid)
                 self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working", hint=s.get("hint"),
                                      tags=json.dumps(tags, ensure_ascii=False), auto_kara=s.get("auto_kara") or 0)
                 self.events.emit("song", id=sid, status="renamed", replaced_by=real)
+                self._queue_rename(sid, real)
                 self.live[real] = self.live.pop(sid, {"started": time.time()})
                 sid = real
             try:  # the song's own names, when it came from a Spotify list

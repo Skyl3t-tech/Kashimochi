@@ -181,9 +181,18 @@ function micSettings() {
   const st = S.boot.settings;
   return { monitor: !!st.mic_monitor, echo: st.mic_echo ?? 0.3, clean: st.mic_clean ?? true, device: st.mic_device || '', vol: st.mic_vol ?? 1, channel: st.mic_channel || 'both' };
 }
+// microphone settings: kept at once in the window, saved a moment later in one go (sliders send many). micOn saves
+// what's waiting first, since the microphone opens with the saved settings (the output to hear yourself through, …)
 function saveMic(v) {
   Object.assign(S.boot.settings, v);
-  clearTimeout(S.micT); S.micT = setTimeout(() => api('settings_update', { values: v }).then(x => S.boot.settings = x).catch(() => { }), 400);
+  S.micPending = { ...(S.micPending || {}), ...v };
+  clearTimeout(S.micT); S.micT = setTimeout(micFlush, 400);
+}
+async function micFlush() {
+  clearTimeout(S.micT);
+  const v = S.micPending; S.micPending = null;
+  if (!v) return;
+  try { const x = await api('settings_update', { values: v }); S.boot.settings = { ...x, ...(S.micPending || {}) }; } catch (e) { }
 }
 function impulse(ctx, secs = 2.2, decay = 2.6) {
   const n = Math.round(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -191,17 +200,18 @@ function impulse(ctx, secs = 2.2, decay = 2.6) {
   return b;
 }
 // the app's own microphone (low delay, one input of an interface), when it's available and chosen
-const micNative = () => S.boot.settings.mic_engine !== 'window' && !!S.micApp?.available;
-async function micAppLoad() { try { S.micApp = await api('mic_devices'); } catch (e) { S.micApp = { available: false, devices: [] }; } return S.micApp; }
+const micNative = () => !REMOTE && S.boot.settings.mic_engine !== 'window' && !!S.micApp?.available;  // a phone's own microphone isn't the computer's
+async function micAppLoad() { if (REMOTE) return S.micApp = { available: false, devices: [] }; try { S.micApp = await api('mic_devices'); } catch (e) { S.micApp = { available: false, devices: [] }; } return S.micApp; }
 setTimeout(micAppLoad, 1200);
 S.listeners.mic = [m => { if (S.mic?.native) { S.mic.level = m.level; S.mic.pitch = m.pitch; } }];
 async function micOn() {
+  await micFlush();
   if (!S.micApp) await micAppLoad();
   if (micNative()) {
     micOff(true);
     const st = S.boot.settings, ms = micSettings();
     try {
-      const info = await api('mic_start', { device: st.mic_dev_app ?? null, channels: st.mic_chans || [0], monitor: ms.monitor, echo: ms.echo, vol: ms.vol });
+      const info = await api('mic_start', { device: (st.mic_dev_key && (S.micApp?.devices || []).find(d => d.name + '|' + d.api === st.mic_dev_key)?.id) ?? st.mic_dev_app ?? null, channels: st.mic_chans || [0], monitor: ms.monitor, echo: ms.echo, vol: ms.vol });
       S.mic = { native: true, info, level: 0, pitch: 0 };
     } catch (e) {
       if (st.mic_dev_app != null) { saveMic({ mic_dev_app: null }); toast("The chosen microphone isn't available: using the default one."); return micOn(); }
@@ -253,6 +263,7 @@ async function micOn() {
 async function windowClicks() {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   try {
+    await outSinkCtx(ctx);  // the same output as hearing yourself and the music (parts/out-sink.js)
     await ctx.resume();
     const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(sr * 2.2), sr), d = buf.getChannelData(0);
     for (const t of [0.5, 1.0, 1.5]) for (let i = 0; i < sr * 0.012; i++) d[Math.round(t * sr) + i] = Math.sin(2 * Math.PI * 1000 * i / sr);
@@ -290,7 +301,7 @@ function micOff(quiet) {
 // the level of your voice, under the microphone button
 function micLoop() {
   requestAnimationFrame(micLoop);
-  if (S.mic && !['sing', 'studio', 'settings'].includes(S.page) && !S.take) return micOff();
+  if (S.mic && !['sing', 'studio', 'settings', 'dev'].includes(S.page) && !S.take) return micOff();  // only where it's used
   const el = document.getElementById('s-level'); if (!el || !S.mic) return;
   let peak = 0;
   if (S.mic.native) peak = S.mic.level || 0;
@@ -300,6 +311,23 @@ function micLoop() {
   if (S.take) { const t = (performance.now() - S.take.t0) / 1000; const x = document.getElementById('s-rect'); if (x) x.textContent = fmtTime(t); }
 }
 requestAnimationFrame(micLoop);
+// Measure the delay (written to the log too): first how late you hear yourself (clicks from the microphone's own
+// process), then how much takes must move to sit on the grid: clicks played by the window, as it plays the music.
+// From the microphone menu and from Settings › Karaoke and microphone (which turns the microphone on for it).
+async function measureDelay(btn, out) {
+  btn.disabled = true; out.textContent = tr('Measuring…');
+  try {
+    if (!S.mic) await micOn();
+    const r = await api('mic_latency', { measure: true });
+    const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
+    if (r.ms) {
+      const t = await windowClicks();
+      lines.push(t.ms != null ? tr('Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).').replace('{n}', t.ms).replace('{k}', t.heard) : tr("The window's clicks weren't heard: takes keep the delay the sound card reports."));
+    }
+    out.textContent = lines.join(' · ');
+  } catch (e) { out.textContent = e.message; }
+  btn.disabled = false;
+}
 async function micPop(refresh) {
   const old = $('.mic-pop');
   if (old && !refresh) { old.remove(); return; }
@@ -331,20 +359,7 @@ async function micPop(refresh) {
   // Measure the delay (written to the log too): first how late you hear yourself (clicks from the microphone's own
   // process), then how much takes must move to sit on the grid: clicks played by the window, as it plays the music
   const meas = $('#mp-meas', pop);
-  if (meas) meas.onclick = async () => {
-    const out = $('#mp-mres', pop);
-    meas.disabled = true; out.textContent = tr('Measuring…');
-    try {
-      const r = await api('mic_latency', { measure: true });
-      const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
-      if (r.ms) {
-        const t = await windowClicks();
-        lines.push(t.ms != null ? tr('Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).').replace('{n}', t.ms).replace('{k}', t.heard) : tr("The window's clicks weren't heard: takes keep the delay the sound card reports."));
-      }
-      out.textContent = lines.join(' · ');
-    } catch (e) { out.textContent = e.message; }
-    meas.disabled = false;
-  };
+  if (meas) meas.onclick = () => measureDelay(meas, $('#mp-mres', pop));
   $('#mp-echo', pop).oninput = e => { $('#mp-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
   $('#mp-vol', pop).oninput = e => { $('#mp-vv').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_vol: +e.target.value / 100 }); micApply(); };
   $('#mp-clean', pop).onchange = e => { saveMic({ mic_clean: e.target.checked }); if (S.mic && !S.take) micOn(); };

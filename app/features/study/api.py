@@ -248,8 +248,9 @@ class StudyApi:
         return {"base": bases.base_of(self.settings), "pairs": out}
 
     def meanings_get(self):
-        """Downloads the meaning dictionaries the languages learnt and the language learnt from need (a few MB each)."""
-        want = [p for p in self._pairs_wanted() if not (MEANINGS_DIR / f"{p}.db").exists()]
+        """Downloads the meaning dictionaries the languages learnt and the language learnt from need (a few MB each),
+        and again when the release has a bigger one than the one here (the dictionaries grow as sources are added)."""
+        want = self._pairs_wanted()
         busy = self.__dict__.setdefault("_mean_busy", set())
         want = [p for p in want if p not in busy]
         if not want:
@@ -261,9 +262,10 @@ class StudyApi:
             try:
                 avail = self._pairs_available()
                 MEANINGS_DIR.mkdir(parents=True, exist_ok=True)
+                have = {x["pair"]: x["words"] for x in self.meanings_status()["pairs"]}
                 for pair in want:
-                    if pair not in avail:
-                        continue
+                    if pair not in avail or (have.get(pair) and have[pair] >= int(avail[pair] or 0)):
+                        continue  # not built, or the one here is as big as the release's
                     part = MEANINGS_DIR / f"{pair}.db.zip.part"
                     try:
                         req = urllib.request.Request(MEANINGS_URL + f"{pair}.db.zip", headers={"User-Agent": "Kashimochi"})
@@ -272,6 +274,8 @@ class StudyApi:
                         with zipfile.ZipFile(part) as z:
                             tmp = MEANINGS_DIR / f"{pair}.db.tmp"
                             tmp.write_bytes(z.read(f"{pair}.db"))
+                        for k in [k for k in (getattr(self, "_pairs", None) or {}) if f"{k[0]}-{k[1]}" == pair]:
+                            self._pairs.pop(k).close()  # the old one is open: Windows won't replace an open file
                         fs.move(tmp, MEANINGS_DIR / f"{pair}.db")
                         self.events.emit("meanings", pair=pair, done=True)
                     except Exception as e:

@@ -1,5 +1,6 @@
 // Kashimochi window. Talks to server.py over /api, /upload and /events.
-const TOKEN = new URLSearchParams(location.search).get('t') || '';
+// the window's key: in the address on this computer; a phone keeps the one it got when it joined (parts/phone-pair.js)
+const TOKEN = new URLSearchParams(location.search).get('t') || (() => { try { return localStorage.getItem('km_key') || ''; } catch (e) { return ''; } })();
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -146,12 +147,12 @@ const S = { live: {}, boot: null, page: 'home', params: {}, songs: [], decks: []
 async function api(name, args = {}) {
   const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
   const j = await r.json();
-  if (!j.ok) throw new Error(j.error || 'Something went wrong');
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '' });
   return j.result;
 }
 async function call(name, args, okMsg) {
   try { const r = await api(name, args); if (okMsg) toast(okMsg); return r; }
-  catch (e) { toast(e.message, 'bad'); throw e; }
+  catch (e) { mochiHelp(e.message, { detail: e.detail }); throw e; }
 }
 async function upload(file) {
   const r = await fetch('/upload', { method: 'POST', headers: { 'X-Token': TOKEN, 'X-Name': encodeURIComponent(file.name) }, body: file });
@@ -161,6 +162,7 @@ function media(url) { return url ? url + (url.includes('?') ? '&' : '?') + 't=' 
 
 // ---------------------------------------------------------------- ui helpers
 function toast(msg, kind = '', action = null, ms = 4200) {
+  if (kind === 'bad') return mochiHelp(msg, { action, ms });  // when something fails, Mochi says it (parts/mochi.js)
   const t = document.createElement('div');
   t.className = 'toast ' + kind;
   t.innerHTML = `<span>${esc(msg)}</span>`;
@@ -316,12 +318,21 @@ function applyTheme() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.boot && applyTheme());
 
 // ---------------------------------------------------------------- navigation
+// a phone-sized window (css/phone.css uses the same sizes): the Studio isn't offered there, it's made for a computer
+const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse), (pointer: coarse) and (max-width: 1100px)');
+const isPhone = () => PHONE_MQ.matches;
 function go(page, params = {}) {
-  if (S.vid?.full) videoFull(false);
+  if (isPhone() && (page === 'studio' || page === 'kstudio')) return toast(tr('The Studio is on the computer.'));
+  if (S.partyOn && ['studio', 'kstudio', 'ktakes'].includes(page)) return toast(tr('The Studio and recording are off during a karaoke party.'));
+  // from one song to the next while singing (the queue moving on): full screen stays (pageSing puts it back)
+  S.keepFull = !!S.vid?.full && S.page === 'sing' && page === 'sing';
+  if (S.vid?.full && !S.keepFull) videoFull(false);
   if (playingPage() && page !== 'song' && page !== 'sing') {
     // still playing: it goes on in the mini player (not into the Studio, which plays on its own)
     if (S.page === 'sing') takeStop();
-    if (page !== 'studio' && !player().paused && S.song && !isClip(S.song)) miniOpen(); else stopPlayer();
+    const mini = page !== 'studio' && !player().paused && S.song && !isClip(S.song);
+    if (IOS) iosRelease(mini);  // an iPhone: the video page's sound goes on in #player (parts/media-mix.js), if it plays on
+    if (mini) miniOpen(); else stopPlayer();
   }
   // back to the song from the mini player: its page opens at once from what's already loaded
   S.backFrom = (page === 'song' || page === 'sing') && S.mini?.d?.song?.id === params.id ? S.mini.d : null;
@@ -337,7 +348,7 @@ function go(page, params = {}) {
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, sreview: pageSongReview, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, sreview: pageSongReview, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist, dev: pageDev }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
@@ -363,6 +374,7 @@ function connectEvents() {
     if (m.type === 'decks') refreshBadge();
     if (m.type === 'lrclib' && S.song && S.song.song.id === m.id)
       toast('Synced lyrics for this song were found on LRCLIB.', '', { label: 'Have a look', run: () => lyricsSheet('lrclib') });
+    if (m.type === 'phone') drawPhone();  // a phone joined
     if (m.type === 'dict') { const el = $('#dict-step-' + m.lang); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
     if (m.type === 'gpu') { const el = $('#gpu-step'); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
   };
@@ -397,3 +409,6 @@ function onSongEvent(m) {
   }
   if (S.page === 'song' && S.params.id && m.status === 'renamed' && S.params.id === m.id) go('song', { id: m.replaced_by });
 }
+
+// developer tools (only where data/dev.txt exists): Ctrl+Shift+D
+document.addEventListener('keydown', e => { if (S.boot?.dev && e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { e.preventDefault(); go('dev'); } });

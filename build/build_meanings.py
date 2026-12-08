@@ -8,6 +8,10 @@ Sources (all CC BY-SA):
   - Wiktionary in French, Spanish, Japanese, Korean and Chinese, extracted by kaikki.org (wiktextract): the
     Japanese, Korean, Chinese and English words each of these editions describes, with meanings in its language.
     Chinese meanings are put into Simplified and Traditional characters with OpenCC.
+  - The English Wiktionary's translation tables (kaikki.org's raw wiktextract data, streamed, not kept): each
+    table lists one English meaning's words in many languages, so a Japanese, Korean or Chinese word and the
+    French, Spanish… words in the same table mean the same thing. This fills the words the editions above don't
+    describe (Spanish especially: its edition has few Korean and no Chinese words). Ranked after the editions.
 
 usage: python build_meanings.py OUT_DIR [--work DIR]     (downloads what it needs; run by .github/workflows/meanings.yml)
 """
@@ -167,6 +171,73 @@ def from_wiktionary(path, learn, conv=None):
     return out
 
 
+# ---------------------------------------------------------------- the English Wiktionary's translation tables
+RAW = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
+TR_CODE = {"ja": ("ja",), "ko": ("ko",), "zh": ("cmn", "zh")}   # the languages learnt, as the tables name them
+TR_BASE = {"fr": ("fr",), "es": ("es",), "ja": ("ja",), "ko": ("ko",), "zh-Hans": ("cmn", "zh"), "zh-Hant": ("cmn", "zh")}
+
+
+def table_groups(lines):
+    """For each English word's translation tables: {code: [words]} per meaning."""
+    for line in lines:
+        if b'"translations"' not in line or (b'"lang_code": "en"' not in line and b'"lang_code":"en"' not in line):
+            continue  # only English entries with translations (most of the 25 GB is skipped without parsing)
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("lang_code") != "en":
+            continue
+        trs = list(e.get("translations") or [])
+        for sense in e.get("senses") or []:
+            trs += sense.get("translations") or []
+        groups = {}
+        for t in trs:
+            w, code = (t.get("word") or "").strip(), t.get("code") or t.get("lang_code") or ""
+            if w and code:
+                g = groups.setdefault(t.get("sense") or "", {}).setdefault(code, [])
+                if w not in g:
+                    g.append(w)
+        yield from groups.values()
+
+
+def from_tables(groups, t2s, s2t):
+    """{pair: {head: [glosses]}}: each learnt-language word of a table gets the base language's words of that table."""
+    out = {}
+    for g in groups:
+        for learn, codes in TR_CODE.items():
+            heads = [w for c in codes for w in g.get(c, []) if " " not in w and len(w) <= 12]
+            if learn == "zh":
+                heads = [t2s(w) for w in heads]
+            if not heads:
+                continue
+            for base, bcodes in TR_BASE.items():
+                if SAME.get(base) == learn:
+                    continue
+                words = [w for c in bcodes for w in g.get(c, [])]
+                if base == "zh-Hans":
+                    words = [t2s(w) for w in words]
+                elif base == "zh-Hant":
+                    words = [s2t(w) for w in words]
+                words = list(dict.fromkeys(w for w in words if len(w) < 60))[:4]
+                if not words:
+                    continue
+                gloss = "; ".join(words)
+                for h in dict.fromkeys(heads):
+                    got = out.setdefault(f"{learn}-{base}", {}).setdefault(h, [])
+                    if gloss not in got and len(got) < 6:
+                        got.append(gloss)
+    return out
+
+
+def raw_lines(url):
+    """The raw data's lines, streamed and unzipped on the way (nothing kept on disk)."""
+    import gzip
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=300) as r, gzip.GzipFile(fileobj=r) as z:
+        yield from z
+
+
 def write(out_dir, pair, rows, sources):
     path = Path(out_dir) / f"{pair}.db"
     path.unlink(missing_ok=True)
@@ -225,6 +296,17 @@ def main():
                 rows[f"{learn}-{b}"] += got
                 sources[f"{learn}-{b}"].append(f"{ed}.wiktionary.org via kaikki.org")
                 print(f"{ed} wiktionary {learn} → {b}: {len(got)}", flush=True)
+
+    try:
+        n = 0
+        for pair, heads in from_tables(table_groups(raw_lines(RAW)), t2s.convert, s2t.convert).items():
+            if pair in rows:
+                rows[pair] += [(h, "", g, 100) for h, g in heads.items()]
+                sources[pair].append("en.wiktionary.org translation tables via kaikki.org")
+                n += len(heads)
+        print(f"translation tables: {n} words", flush=True)
+    except Exception as e:  # the rest is still worth publishing
+        print("translation tables failed:", e, flush=True)
 
     made = {}
     for pair, r in rows.items():

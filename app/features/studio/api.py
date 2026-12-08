@@ -12,7 +12,7 @@ from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
-from .fx import studio_auto, studio_fx
+from .fx import studio_auto, studio_fx, studio_room
 
 
 class StudioApi:
@@ -96,14 +96,89 @@ class StudioApi:
     def studio_delete(self, id):
         """Removes a song's Studio project (its layers, sections, mix settings); the takes and mixes stay."""
         fs.delete(TAKES_DIR / f"{id}.studio.json")
+        fs.delete(TAKES_DIR / f"{id}.studio-versions.json")
         return True
 
     def studio_save(self, id, project):
+        """The project as it is now; with versions, the version you're on is kept up to date too."""
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         tmp = TAKES_DIR / f"{id}.studio.tmp"
         tmp.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
         fs.move(tmp, TAKES_DIR / f"{id}.studio.json")
+        v = self._versions(id)
+        cur = next((x for x in v["items"] if x["name"] == v.get("current")), None)
+        if cur:
+            cur["project"], cur["saved"] = project, time.time()
+            self._versions_write(id, v)
         return True
+
+    # ---------- versions: named copies of a song's project ("Final", "Version for Mum"), one of them the one you're on.
+    # Kept in takes/<id>.studio-versions.json: {current, items: [{name, saved, project}]}; the project you're working on
+    # (<id>.studio.json) is the current version's, saved into it as you go.
+    def _versions(self, id):
+        try:
+            v = json.loads((TAKES_DIR / f"{id}.studio-versions.json").read_text(encoding="utf-8"))
+            return v if isinstance(v.get("items"), list) else {"current": None, "items": []}
+        except (OSError, ValueError):
+            return {"current": None, "items": []}
+
+    def _versions_write(self, id, v):
+        fs.atomic_write_json(TAKES_DIR / f"{id}.studio-versions.json", v, indent=None)
+
+    def studio_versions(self, id):
+        """The project's versions: {current, items: [{name, saved}]}, the latest saved first."""
+        v = self._versions(id)
+        items = sorted(({"name": x["name"], "saved": x.get("saved", 0)} for x in v["items"]), key=lambda x: -x["saved"])
+        return {"current": v.get("current"), "items": items}
+
+    def studio_version_new(self, id, name, project, first=""):
+        """The project as it is now kept as a new version (or over the one with that name), which becomes the one
+        you're on. first: with no versions yet, the name to keep it under before that too (so nothing is lost)."""
+        name = " ".join(str(name or "").split())[:60]
+        if not name:
+            raise UserError("Give the version a name.")
+        v = self._versions(id)
+        now = time.time()
+        if first and not v["items"]:
+            v["items"].append({"name": " ".join(str(first).split())[:60], "saved": now - 1, "project": project})
+        v["items"] = [x for x in v["items"] if x["name"] != name] + [{"name": name, "saved": now, "project": project}]
+        v["current"] = name
+        self._versions_write(id, v)
+        return self.studio_versions(id)
+
+    def studio_version_open(self, id, name):
+        """Switches to a version: its project becomes the one you work on."""
+        v = self._versions(id)
+        x = next((x for x in v["items"] if x["name"] == name), None)
+        if not x:
+            raise UserError("This version is gone.")
+        v["current"] = name
+        self._versions_write(id, v)
+        TAKES_DIR.mkdir(parents=True, exist_ok=True)
+        fs.atomic_write_json(TAKES_DIR / f"{id}.studio.json", x["project"], indent=None)
+        return True
+
+    def studio_version_rename(self, id, name, new):
+        new = " ".join(str(new or "").split())[:60]
+        v = self._versions(id)
+        if not new or any(x["name"] == new for x in v["items"]):
+            raise UserError("Another version already has that name." if new else "Give the version a name.")
+        for x in v["items"]:
+            if x["name"] == name:
+                x["name"] = new
+        if v.get("current") == name:
+            v["current"] = new
+        self._versions_write(id, v)
+        return self.studio_versions(id)
+
+    def studio_version_delete(self, id, name):
+        """Removes a version (not the one you're on)."""
+        v = self._versions(id)
+        if v.get("current") == name:
+            raise UserError("Open another version first: this is the one you're on.")
+        v["items"] = [x for x in v["items"] if x["name"] != name]
+        self._versions_write(id, v)
+        return self.studio_versions(id)
 
     def studio_layer(self, id, take, name="Layer"):
         """A take as a new layer, where it was sung."""
@@ -152,8 +227,9 @@ class StudioApi:
             ins += ["-i", str(singer_f)]
             pan = max(-1.0, min(1.0, float(singer_p.get("pan") or 0)))
             fx = studio_fx(singer_p, bpm, 1e9)
-            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{studio_auto(singer_p.get('auto'))}{fx},"
-                          f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]", f"[a{i}]", "Singer"))
+            f = (f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{studio_auto(singer_p.get('auto'))}{fx},"
+                 f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]")
+            parts.append((studio_room(singer_p, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", "Singer"))
         lane_names = {ln.get("key"): ln.get("name") for ln in project.get("lanes") or []}
         for l in layers:
             if not heard(l):
@@ -178,7 +254,7 @@ class StudioApi:
             else:
                 f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={vol * 1.6:.3f}{fx},"
                      f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c0,adelay={ms}|{ms}[a{i}]")
-            parts.append((f, f"[a{i}]", lane_names.get(l.get("lane")) or l.get("name") or "Track"))
+            parts.append((studio_room(l, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", lane_names.get(l.get("lane")) or l.get("name") or "Track"))
         for ln in insts:  # an instrument track: its notes played into a file by the window, from the song's start
             if not heard(ln):
                 continue
@@ -186,8 +262,9 @@ class StudioApi:
             ins += ["-i", renders[ln["key"]]]
             pan = max(-1.0, min(1.0, float(ln.get("pan") or 0)))
             fx = studio_auto(ln.get("auto")) + studio_fx(ln, bpm, 1e9)
-            parts.append((f"[{i}:a]aformat=channel_layouts=stereo,volume={float(ln.get('vol', 1)):.3f}{fx},"
-                          f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]", f"[a{i}]", ln.get("name") or "Instrument"))
+            f = (f"[{i}:a]aformat=channel_layouts=stereo,volume={float(ln.get('vol', 1)):.3f}{fx},"
+                 f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]")
+            parts.append((studio_room(ln, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", ln.get("name") or "Instrument"))
         if not parts:
             raise UserError("Nothing to hear: every track is muted.")
         TAKES_DIR.mkdir(parents=True, exist_ok=True)

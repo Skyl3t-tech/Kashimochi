@@ -25,7 +25,7 @@ function pageVideo(data) {
     ${data.video ? `<div class="video-body">
       <div id="vstage">
         <div class="vbox" id="vbox">
-          <video id="vv" src="${media(data.video)}" preload="auto" ${isSong ? 'muted' : ''}></video>
+          <video id="vv" ${IOS && isSong ? '' : `src="${media(data.video)}"`} preload="auto" playsinline ${isSong ? 'muted' : ''}></video>
           <div class="vsub ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}" title="Drag to move the lyrics"></div>
         </div>
         <div class="vcontrols">
@@ -38,7 +38,7 @@ function pageVideo(data) {
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
-          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span><input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span></span>${keyCtl(data)}
+          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(st.guide_vocal > 0) : `<input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span>`}</span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('subtitles')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${lk('show_translation') ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
@@ -160,7 +160,7 @@ function highlightVideoLine(force) {
     S.vid.cur = idx;
     $$('#vlines .vline').forEach(el => el.classList.toggle('now', +el.dataset.idx === idx));
     const el = $(`#vlines .vline[data-idx="${idx}"]`);
-    if (el && !v.paused) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (el && !v.paused) lineInView(el, 'nearest');
   }
 }
 function playLine(idx) {
@@ -170,12 +170,22 @@ function playLine(idx) {
   v.currentTime = Math.max(0, l.start - 0.05);
   v.play();
 }
+// a line brought into view in the list of lines; on a phone only the list moves, the page stays on the player
+function lineInView(el, block) {
+  if (!el) return;
+  const box = el.closest('.vlines');
+  if (!isPhone() || !box) return el.scrollIntoView({ block, behavior: 'smooth' });
+  const top = el.offsetTop - box.offsetTop, want = block === 'center' ? top - box.clientHeight / 2 + el.clientHeight / 2 : null;
+  if (want != null) box.scrollTo({ top: want, behavior: 'smooth' });
+  else if (top < box.scrollTop || top + el.clientHeight > box.scrollTop + box.clientHeight) box.scrollTo({ top: top - 8, behavior: 'smooth' });
+}
 function setupVideo(d) {
   // a song's clock is its sound (#player), its video follows; a clip plays from its own video
+  iosAdopt();  // an iPhone: the page's video plays the song, with its sound (parts/media-mix.js)
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
-  const scroll = () => { highlightVideoLine(true); $('#vlines .vline.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const scroll = () => { highlightVideoLine(true); lineInView($('#vlines .vline.now'), 'center'); };
   if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
-  else if (!loadSong(d, scroll)) { vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
+  else if (!loadSong(d, scroll)) { if (vv !== player()) vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
   vv.onclick = () => pp.click();
   $('#v-full').onclick = () => videoFull();
@@ -337,14 +347,17 @@ function videoFull(on = !S.vid?.full) {
   st?.classList.toggle('vfull', on);
   document.body.classList.toggle('vfull-on', on);
   if ($('#v-full')) { $('#v-full').innerHTML = icon(on ? 'shrink' : 'expand'); $('#v-full').title = on ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)'); }
-  api('window_fullscreen', { on }).catch(() => {});
+  if (REMOTE) {  // a phone's browser: its own full screen hides the address bar (not on iPhones: Safari only does it for a bare video)
+    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => { });
+    if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => { });
+  } else api('window_fullscreen', { on }).catch(() => {});
   clearTimeout(S.vid.idleT);
   const wake = () => {
     st?.classList.remove('idle');
     clearTimeout(S.vid.idleT);
     S.vid.idleT = setTimeout(() => { if (S.vid.full && !songClock()?.paused && !st.querySelector('.vcontrols:hover')) st.classList.add('idle'); }, 2500);
   };
-  if (on) { st.onmousemove = wake; wake(); } else if (st) { st.onmousemove = null; st.classList.remove('idle'); }
+  if (on) { st.onmousemove = st.onpointerdown = wake; wake(); } else if (st) { st.onmousemove = st.onpointerdown = null; st.classList.remove('idle'); }  // a tap shows the controls again
   setTimeout(() => highlightVideoLine(true), 50);
 }
 
@@ -355,3 +368,6 @@ function subSize(dir) {
   saveSubLook({ sub_scale: val });
   if ($('.vlook-pop.look')) lookPop(true);
 }
+
+// the phone's own full screen left with its back gesture: the page's full screen too
+document.addEventListener('fullscreenchange', () => { if (REMOTE && !document.fullscreenElement && S.vid?.full) videoFull(false); });

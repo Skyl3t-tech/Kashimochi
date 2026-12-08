@@ -123,7 +123,8 @@ function chanChoices(n) {
 }
 function appDevice() {
   const st = S.boot.settings, list = S.micApp?.devices || [];
-  return list.find(d => d.id === st.mic_dev_app) || list.find(d => d.id === S.micApp?.default) || list[0];
+  return (st.mic_dev_key && list.find(d => d.name + '|' + d.api === st.mic_dev_key)) || list.find(d => d.id === st.mic_dev_app)
+    || list.find(d => d.id === S.micApp?.default) || list[0];
 }
 async function drawMicSettings() {
   const box = $('#mic-set'); if (!box) return;
@@ -140,20 +141,23 @@ async function drawMicSettings() {
     ${S.micApp?.available ? `<div class="setting"><div><div class="t">Microphone handled by</div><div class="d">かしもち takes the sound straight from the sound card: less delay when you hear yourself, and only the input you sing into. The window's microphone is the simpler way, if the other doesn't work for you.</div></div>
       <div class="c"><div class="seg" id="ms-eng">${[['app', 'かしもち (less delay)'], ['window', 'The window']].map(([k, l]) => `<button data-e="${k}" class="${(st.mic_engine || 'app') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>` : ''}
     <div class="setting"><div><div class="t">Microphone</div><div class="d">${native || named ? 'The one you sing into' : 'Allow the microphone once to see the names of your microphones'}</div></div>
-      <div class="c">${native ? `<select class="input notr" id="ms-dev" style="width:340px"><option value="">${tr('Default microphone')}</option>${(S.micApp.devices || []).map(d => `<option value="${d.id}" ${d.id === st.mic_dev_app ? 'selected' : ''}>${esc(d.name)} · ${esc(d.api.replace('Windows ', ''))}</option>`).join('')}</select>`
+      <div class="c">${native ? `<select class="input notr" id="ms-dev" style="width:340px"><option value="">${tr('Default microphone')}</option>${(S.micApp.devices || []).map(d => `<option value="${d.id}" ${(st.mic_dev_key ? st.mic_dev_key === d.name + '|' + d.api : d.id === st.mic_dev_app) ? 'selected' : ''}>${esc(d.name)} · ${esc(d.api.replace('Windows ', ''))}</option>`).join('')}</select>`
         : named ? `<select class="input notr" id="ms-dev" style="width:320px"><option value="">${tr('Default microphone')}</option>${devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === ms.device ? 'selected' : ''}>${esc(d.label || 'Microphone ' + (i + 1))}</option>`).join('')}</select>`
         : `<button class="btn tonal" id="ms-allow">${icon('mic', 18)} Show my microphones</button>`}</div></div>
     <div class="setting"><div><div class="t">Test it</div><div class="d">Sing or speak: the bar moves with your voice</div>${S.mic ? `<div class="d">${tr('Delay when hearing yourself: about {n} ms').replace('{n}', micDelay())}${!native && ms.clean ? ' · ' + tr('Remove the music adds some') : ''}</div>` : ''}</div>
       <div class="c"><span class="mic-ctl ${S.mic ? 'on' : ''}" style="gap:10px"><button class="btn small tonal" id="ms-test">${S.mic ? tr('Stop') : tr('Test')}</button><span class="mic-meter" style="width:180px"><i id="s-level"></i></span></span></div></div>
+    ${native ? `<div class="setting"><div><div class="t">${tr('Measure the delay')}</div><div class="d">${tr('A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.')}</div><div class="d" id="ms-mres"></div></div><div class="c" style="gap:8px"><button class="btn small" id="ms-meas">${tr('Measure')}</button></div></div>` : ''}
     <div class="setting"><div><div class="t">Microphone input</div><div class="d">${native ? (dev ? tr('{x} has {n} inputs: pick the one your microphone is plugged into.').replace('{x}', dev.name).replace('{n}', dev.channels) : '') : 'With an audio interface (two inputs), pick the one your microphone is plugged into.'}</div></div>
       <div class="c">${native ? `<div class="seg" id="ms-chn">${chanChoices(dev?.channels).map(([c, l]) => `<button data-c='${JSON.stringify(c)}' class="${JSON.stringify(c) === chans ? 'on' : ''}">${l}</button>`).join('')}</div>`
         : `<div class="seg" id="ms-ch">${[['both', 'Both'], ['1', 'Input 1'], ['2', 'Input 2']].map(([k, l]) => `<button data-c="${k}" class="${ms.channel === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}</div></div>
     ${native ? '' : `<div class="setting"><div><div class="t">Remove the music from the microphone</div><div class="d">For speakers. With headphones, turn it off for a cleaner voice.</div></div><div class="c">${sw('ms-clean', ms.clean)}</div></div>`}
     <div class="setting"><div><div class="t">Hear yourself</div><div class="d">With headphones. Through speakers the microphone hears them too.</div></div><div class="c">${sw('ms-mon', ms.monitor)}</div></div>
+    ${native && !isMac() && (S.micApp?.outputs || []).length && appDevice()?.api !== 'ASIO' ? `<div class="setting"><div><div class="t">${tr('Hear yourself through')}</div><div class="d">${tr('The music and your voice both play here, so they stay together. Some outputs add more delay than others: Measure the delay tells.')}</div></div><div class="c"><select class="input notr" id="ms-out" style="width:340px"><option value="">${tr("Windows' default output")}</option>${S.micApp.outputs.filter(o => o.api.includes('WASAPI') || o.api.includes('ASIO')).map(o => { const k = o.name + '|' + o.api; return `<option value="${esc(k)}" ${k === st.mic_out_name || o.name === st.mic_out_name ? 'selected' : ''}>${esc(o.name)}${o.api.includes('ASIO') ? ' · ASIO' : ''}</option>`; }).join('')}</select>${S.micApp.asio ? '' : `<div class="d" style="margin-top:6px">${tr('To hear yourself through an ASIO output (the least delay), turn on Use ASIO below.')}</div>`}</div></div>` : ''}
     <div class="setting"><div><div class="t">Echo</div></div><div class="c" style="width:260px"><input type="range" id="ms-echo" min="0" max="100" step="5" value="${Math.round(ms.echo * 100)}"><span class="mono" id="ms-ev" style="width:46px">${Math.round(ms.echo * 100)}%</span></div></div>
     <div class="setting"><div><div class="t">Microphone volume</div></div><div class="c" style="width:260px"><input type="range" id="ms-vol" min="20" max="300" step="10" value="${Math.round(ms.vol * 100)}"><span class="mono" id="ms-vv" style="width:46px">${Math.round(ms.vol * 100)}%</span></div></div>
     ${native && !isMac() ? `<div class="setting"><div><div class="t">Use ASIO</div><div class="d">For audio interfaces with an ASIO driver (Focusrite, Steinberg, Behringer…): the least delay. You hear yourself through the interface's own outputs. Takes effect when かしもち starts again.</div>${st.mic_asio && S.micApp?.asio && !S.micApp?.asio_inputs ? `<div class="d" style="color:var(--warn)">${tr("ASIO is on, but no ASIO driver was found. Install your interface's driver (Focusrite: Focusrite Control 2 or the Focusrite USB ASIO driver), then start かしもち again.")}</div>` : ''}</div><div class="c">${sw('ms-asio', !!st.mic_asio)}</div></div>` : ''}
-    ${native && !isMac() ? `<div class="setting"><div><div class="t">${tr('Microphone for かしもち alone')}</div><div class="d">${tr('For USB microphones without ASIO: much less delay when hearing yourself. Other apps can\'t use the microphone while it\'s on here.')}</div></div><div class="c">${sw('ms-excl', !!st.mic_exclusive)}</div></div>` : ''}`;
+    ${native && !isMac() ? `<div class="setting"><div><div class="t">${tr('Microphone for かしもち alone')}</div><div class="d">${tr('For USB microphones without ASIO: much less delay when hearing yourself. Other apps can\'t use the microphone while it\'s on here.')}</div></div><div class="c">${sw('ms-excl', !!st.mic_exclusive)}</div></div>
+    <div class="setting"><div><div class="t">${tr('Microphone and speakers apart')}</div><div class="d">${tr('Less delay when hearing yourself through Windows. Turn it off if you hear crackles.')}</div></div><div class="c">${sw('ms-split', st.mic_split !== false)}</div></div>` : ''}`;
   hydrate(box);
   $$('input[type=range]', box).forEach(fillRange);
   const restart = () => { if (S.mic) micOn().then(() => drawMicSettings()); };
@@ -162,13 +166,16 @@ async function drawMicSettings() {
     try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return toast('No microphone available (or it was not allowed).', 'bad'); }
     drawMicSettings();
   };
-  if ($('#ms-dev')) $('#ms-dev').onchange = e => { native ? saveMic({ mic_dev_app: e.target.value === '' ? null : +e.target.value, mic_chans: [0] }) : saveMic({ mic_device: e.target.value }); native ? (S.mic ? restart() : drawMicSettings()) : restart(); };
+  if ($('#ms-dev')) $('#ms-dev').onchange = e => { native ? saveMic((() => { const d = (S.micApp.devices || []).find(x => x.id === +e.target.value); return { mic_dev_app: e.target.value === '' ? null : +e.target.value, mic_dev_key: e.target.value === '' || !d ? '' : d.name + '|' + d.api, mic_chans: [0] }; })()) : saveMic({ mic_device: e.target.value }); native ? (S.mic ? restart() : drawMicSettings()) : restart(); };
   $$('#ms-next button').forEach(b => b.onclick = () => { saveMic({ next_offset: +b.dataset.n }); $$('#ms-next button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#ms-test').onclick = async () => { if (S.mic) micOff(); else await micOn(); drawMicSettings(); };
+  if ($('#ms-meas')) $('#ms-meas').onclick = () => measureDelay($('#ms-meas'), $('#ms-mres'));
   $$('#ms-ch button').forEach(b => b.onclick = () => { saveMic({ mic_channel: b.dataset.c }); $$('#ms-ch button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
   $$('#ms-chn button').forEach(b => b.onclick = () => { saveMic({ mic_chans: JSON.parse(b.dataset.c) }); $$('#ms-chn button').forEach(x => x.classList.toggle('on', x === b)); restart(); });
   if ($('#ms-clean')) $('#ms-clean').onchange = e => { saveMic({ mic_clean: e.target.checked }); restart(); };
   if ($('#ms-excl')) $('#ms-excl').onchange = e => { saveMic({ mic_exclusive: e.target.checked }); restart(); };
+  if ($('#ms-out')) $('#ms-out').onchange = e => { saveMic({ mic_out_name: e.target.value }); outSinkRefresh(); restart(); };  // the music follows (parts/out-sink.js)
+  if ($('#ms-split')) $('#ms-split').onchange = e => { saveMic({ mic_split: e.target.checked }); restart(); };
   if ($('#ms-asio')) $('#ms-asio').onchange = e => { saveMic({ mic_asio: e.target.checked }); toast('Takes effect when かしもち starts again.'); };
   $('#ms-mon').onchange = e => { saveMic({ mic_monitor: e.target.checked }); micApply(); };
   $('#ms-echo').oninput = e => { $('#ms-ev').textContent = e.target.value + '%'; fillRange(e.target); saveMic({ mic_echo: +e.target.value / 100 }); micApply(); };
@@ -290,6 +297,10 @@ S.listeners.timing.push(m => {
 // ---------------------------------------------------------------- saving files
 async function saveInstrumental(id) {
   try { const r = await api('export_instrumental', { id }); toast('The instrumental is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+async function saveKaraokePack(id) {  // for other karaoke players: the music and its .lrc, side by side
+  try { const r = await api('export_karaoke_pack', { id }); toast(tr('The instrumental and its timed lyrics are saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) }); }
   catch (e) { toast(e.message, 'bad'); }
 }
 async function saveKaraokeVideo(id) {

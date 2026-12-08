@@ -18,7 +18,9 @@ function queueAdd(id, next) {
 }
 function queueNext() {
   const q = queue(); if (!q.length) return;
-  const [id, ...rest] = q; saveQueue(rest);
+  // the first song that's ready to sing (a party guest's song may still be downloading or getting its karaoke version)
+  const id = q.find(x => (S.songs || []).find(s => s.id === x)?.kara) || q[0], rest = q.filter(x => x !== id);
+  saveQueue(rest);
   S.autoplay = id; go('sing', { id });
 }
 // the end of a song: the next one in the queue after a few seconds (unless you cancel), or sing it again;
@@ -50,9 +52,9 @@ function mixPop(refresh) {
   const old = $('.mix-pop'); if (old && !refresh) { old.remove(); return; } old?.remove();
   const st = S.boot.settings, mv = Math.round((st.music_vol ?? 1) * 100), gv = Math.round((st.guide_vocal ?? 0) * 100);
   const pop = document.createElement('div'); pop.className = 'vlook-pop mix-pop';
-  pop.innerHTML = `<div class="t">Music <span class="mono faint" id="mx-mv">${mv}%</span></div><input type="range" id="mx-m" min="0" max="100" step="5" value="${mv}">
-    <div class="t" style="margin-top:14px">Guide vocal <span class="mono faint" id="mx-gv">${gv}%</span></div><input type="range" id="mx-g" min="0" max="100" step="5" value="${gv}">
-    <div class="faint" style="margin-top:4px">How much of the singer's voice to keep</div>
+  pop.innerHTML = `<div ${IOS ? 'hidden' : ''}><div class="t">Music <span class="mono faint" id="mx-mv">${mv}%</span></div><input type="range" id="mx-m" min="0" max="100" step="5" value="${mv}"></div>
+    ${IOS ? `<div class="t row" style="margin-top:14px;justify-content:space-between;align-items:center">Guide vocal ${guideSwitch(gv > 0, 'mx-g')}</div>` : `<div class="t" style="margin-top:14px">Guide vocal <span class="mono faint" id="mx-gv">${gv}%</span></div><input type="range" id="mx-g" min="0" max="100" step="5" value="${gv}">`}
+    <div class="faint" style="margin-top:4px" ${IOS ? 'hidden' : ''}>How much of the singer's voice to keep</div>
     <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="mx-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="mx-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
     <div class="faint" style="margin-top:4px">${tr('Slower to practise; the key stays the same')}</div>`;
   $('.mix-wrap').appendChild(pop); hydrate(pop);
@@ -60,7 +62,8 @@ function mixPop(refresh) {
   pop.onclick = e => e.stopPropagation();
   const save = v => { Object.assign(S.boot.settings, v); applyMix(); clearTimeout(S.mixT); S.mixT = setTimeout(() => api('settings_update', { values: v }).catch(() => { }), 400); };
   $('#mx-m', pop).oninput = e => { fillRange(e.target); $('#mx-mv').textContent = e.target.value + '%'; save({ music_vol: +e.target.value / 100 }); };
-  $('#mx-g', pop).oninput = e => { fillRange(e.target); $('#mx-gv').textContent = e.target.value + '%'; save({ guide_vocal: +e.target.value / 100 }); };
+  if (IOS) $('#mx-g', pop).onchange = e => save({ guide_vocal: e.target.checked ? 1 : 0 });  // an iPhone: on or off
+  else $('#mx-g', pop).oninput = e => { fillRange(e.target); $('#mx-gv').textContent = e.target.value + '%'; save({ guide_vocal: +e.target.value / 100 }); };
   $('#mx-s', pop).oninput = e => { fillRange(e.target); $('#mx-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
@@ -79,16 +82,17 @@ async function pageQueue() {
   if (q.length !== queue().length) saveQueue(q);
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Queue</h1><div class="sub">The songs to sing next, in order. When a song ends, the next one starts.</div></div>
-      <div class="row" style="gap:8px;margin-left:auto;align-self:center">${q.length ? `<button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go">${icon('play', 18)} Start</button>` : ''}</div></div>
+      <div class="row" style="gap:8px;margin-left:auto;align-self:center"><button class="btn tonal" id="q-party">🎉 ${tr('Party')}</button>${q.length ? `<button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go">${icon('play', 18)} Start</button>` : ''}</div></div>
     ${q.length ? `<div class="card q-list">${q.map((id, i) => { const s = S.songs.find(x => x.id === id);
       return `<div class="q-row" data-id="${esc(id)}"><span class="mono faint" style="width:24px">${i + 1}</span>
         <div class="q-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
-        <div style="flex:1;min-width:0"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div></div>
-        ${s.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`}
+        <div style="flex:1;min-width:0"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div>${qBar(s)}</div>
+        ${byTag(id)}
         <button class="icon-btn" data-up title="Move up" ${i ? '' : 'disabled'}>↑</button><button class="icon-btn" data-down title="Move down" ${i < q.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="icon-btn" data-rm title="Remove">${icon('close', 16)}</button></div>`; }).join('')}</div>`
       : `<div class="card empty"><div class="big">🎤</div>The queue is empty. In Sing, open a song's menu (⋯ or right-click) and choose Add to the queue.</div>`}
   </div>`;
+  $('#q-party').onclick = () => partySheet();
   if (!q.length) return;
   $('#q-go').onclick = () => queueNext();
   $('#q-clear').onclick = () => { saveQueue([]); pageQueue(); };
@@ -336,8 +340,9 @@ function sqPanel() {
       <button class="icon-btn" id="sq-skip" title="${tr('Skip to the next song')} (N)">${icon('next', 18)}</button>
       <button class="icon-btn" id="sq-x" title="${tr('Close')} (Q)">${icon('close', 18)}</button></div>
     <div class="sq-search">${icon('search', 16)}<input class="notr" id="sq-q" placeholder="${tr('Search your songs')}" autocomplete="off"></div>
-    <div class="sq-body" id="sq-body"></div>`;
+    <div class="sq-body" id="sq-body"></div><div class="sq-party" id="sq-party" hidden></div>`;
   $('#vbox').appendChild(el); $('#vbox').classList.add('sq-open');
+  partyQr();  // a karaoke party: its QR code stays here, so others can join while singing (parts/party-host.js)
   $('#s-q')?.classList.add('on');
   ['keydown', 'keyup', 'keypress'].forEach(t => $('#sq-q', el).addEventListener(t, e => e.stopPropagation()));
   $('#sq-q', el).oninput = () => sqDraw();
@@ -359,7 +364,7 @@ function sqRow(s, kind, i) {
   const cover = s.cover ? `background-image:url('${media(s.cover)}')` : '';
   return `<div class="sq-row ${kind}" data-id="${esc(s.id)}" ${kind === 'q' ? 'draggable="true"' : ''}>
     ${kind === 'q' ? `<span class="sq-n mono faint">${i + 1}</span>` : ''}<div class="q-cover" style="${cover}"></div>
-    <div class="sq-t"><b class="notr ellipsis">${nmH(s)}</b><div class="faint notr ellipsis">${nmH(s, 'artist')}${s.kara_key ? ` · ${tr('Key')} ${keyText(s.kara_key)}` : ''}</div></div>
+    <div class="sq-t"><b class="notr ellipsis">${nmH(s)}</b><div class="faint notr ellipsis">${nmH(s, 'artist')}${s.kara_key ? ` · ${tr('Key')} ${keyText(s.kara_key)}` : ''}</div>${kind === 'q' ? byTag(s.id) + qBar(s) : ''}</div>
     ${kind === 'q' ? `<button class="icon-btn" data-more title="${tr('More')}">${icon('more', 18)}</button>`
       : `<button class="icon-btn" data-next title="${tr('Play next')}">${icon('next', 17)}</button><button class="icon-btn" data-add title="${tr('Add to the queue')}">${icon('plus', 17)}</button>`}</div>`;
 }
@@ -445,3 +450,40 @@ function sqDrag(list) {
     saveQueue([...shown, ...q.filter(id => !shown.includes(id))]);
   });
 }
+// a song in the queue that isn't ready to sing yet: a bar with what's being done (downloading it, then making its
+// karaoke version), kept up to date from the computer's progress (the 'song' and 'kara' events)
+function qBarParts(s) {
+  const b = s.kara_busy || (s.status !== 'ready' ? s.live : null);
+  const pct = b && b.progress != null ? Math.round(b.progress * 100) : null;
+  const what = b?.step ? tr(b.step) : s.status !== 'ready' ? tr('Downloading…') : s.kara_busy ? tr('Making the karaoke version…') : tr('Needs a karaoke version');
+  return { pct, label: what + (pct != null ? ` · ${pct}%` : '') };
+}
+function qBar(s) {
+  if (!s || s.kara || s.status === 'failed') return '';
+  const { pct, label } = qBarParts(s);
+  return `<div class="q-prog ${pct == null ? 'indet' : ''}" data-qp="${esc(s.id)}"><i style="width:${pct ?? 30}%"></i></div><div class="q-pt faint" data-qpt="${esc(s.id)}">${label}</div>`;
+}
+function qBarUpdate(id) {
+  const s = (S.songs || []).find(x => x.id === id); if (!s) return;
+  const { pct, label } = qBarParts(s);
+  $$(`[data-qp="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('indet', pct == null); b.firstElementChild.style.width = (pct ?? 30) + '%'; });
+  $$(`[data-qpt="${CSS.escape(id)}"]`).forEach(t => { t.textContent = label; });
+}
+addEventListener('DOMContentLoaded', () => {
+  (S.listeners.kara ||= []).push(m => {
+    const s = (S.songs || []).find(x => x.id === m.id);
+    if (m.done || m.error || m.stopped) {  // ready (or not): the queue drawn again, whatever order the news came in
+      if (s) s.kara_busy = null;
+      loadSongs().then(() => { if (S.page === 'kqueue') pageQueue(); if ($('#sq')) sqDraw(); });
+      return;
+    }
+    if (!s) return;
+    s.kara_busy = { progress: m.progress, step: m.step }; qBarUpdate(m.id);
+  });
+  (S.listeners.song ||= []).push(m => {
+    if (!queue().includes(m.id) && !queue().includes(m.replaced_by)) return;
+    const s = (S.songs || []).find(x => x.id === m.id);
+    if (m.status === 'working' && s) { s.live = { progress: m.progress, step: m.step }; qBarUpdate(m.id); }
+    else if (m.status !== 'working') loadSongs().then(() => { if (S.page === 'kqueue') pageQueue(); if ($('#sq')) sqDraw(); });
+  });
+});
