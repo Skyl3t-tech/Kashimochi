@@ -1793,5 +1793,10 @@
  "Getting this key ready…": "Préparation de cette tonalité…",
  "The Studio and recording are off during a karaoke party.": "Le Studio et l’enregistrement sont désactivés pendant une soirée karaoké.",
  "Join the party": "Rejoindre la soirée",
- "Scan with a phone on the same Wi-Fi.": "Scanne avec un téléphone sur le même Wi-Fi."
+ "Scan with a phone on the same Wi-Fi.": "Scanne avec un téléphone sur le même Wi-Fi.",
+ "{x} joined the party": "{x} a rejoint la soirée",
+ "Back {n} s (hold to change)": "Reculer de {n} s (maintenir pour changer)",
+ "Forward {n} s (hold to change)": "Avancer de {n} s (maintenir pour changer)",
+ "Back and forward": "Reculer et avancer",
+ "How far a tap jumps": "De combien un appui fait sauter"
 }

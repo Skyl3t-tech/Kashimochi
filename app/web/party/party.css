@@ -59,9 +59,17 @@ body { overflow: auto; background: var(--bg); padding: env(safe-area-inset-top) 
 .pt-ctl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; }
 .pt-ctl .pt-btn { background: var(--surface); }
 .pt-ctl .pt-btn.on { background: var(--accent); color: var(--on-accent); }
-.pt-ctl .pt-btn.big { width: 52px; height: 52px; font-size: 22px; background: var(--accent); color: var(--on-accent); }
 .pt-pair { display: inline-flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--surface) 55%, transparent); border-radius: 999px; padding: 2px; }
 .pt-pair b { min-width: 26px; text-align: center; font-size: 14px; }
 .pt-sl { padding: 10px 8px; }
 .pt-sl .row { display: flex; justify-content: space-between; margin-bottom: 6px; }
 .pt-sl input { width: 100%; accent-color: var(--accent); }
+.pt-step { position: relative; }
+.pt-step b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -42%); font-size: 9.5px; font-weight: 800; }
+/* the playback buttons: front and center, bigger; the rest under them */
+.pt-main { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; }
+.pt-main .pt-btn { width: 50px; height: 50px; background: var(--surface); }
+.pt-main .pt-btn.big { width: 66px; height: 66px; background: var(--accent); color: var(--on-accent); }
+.pt-main .pt-btn.big svg { width: 30px; height: 30px; }
+.pt-ctl { margin-top: 12px; }
+.pt-ctl .pt-btn { width: 36px; height: 36px; font-size: 15px; }

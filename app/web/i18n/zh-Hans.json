@@ -1793,5 +1793,10 @@
  "Getting this key ready…": "正在准备这个调…",
  "The Studio and recording are off during a karaoke party.": "卡拉OK派对期间，录音室和录音不可用。",
  "Join the party": "加入派对",
- "Scan with a phone on the same Wi-Fi.": "用同一 Wi-Fi 下的手机扫码。"
+ "Scan with a phone on the same Wi-Fi.": "用同一 Wi-Fi 下的手机扫码。",
+ "{x} joined the party": "{x} 加入了派对",
+ "Back {n} s (hold to change)": "后退 {n} 秒（长按可更改）",
+ "Forward {n} s (hold to change)": "前进 {n} 秒（长按可更改）",
+ "Back and forward": "后退和前进",
+ "How far a tap jumps": "点一下跳多远"
 }

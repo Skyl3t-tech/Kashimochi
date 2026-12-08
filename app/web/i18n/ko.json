@@ -1793,5 +1793,10 @@
  "Getting this key ready…": "이 키를 준비 중…",
  "The Studio and recording are off during a karaoke party.": "노래방 파티 중에는 스튜디오와 녹음을 쓸 수 없어요.",
  "Join the party": "파티 참여하기",
- "Scan with a phone on the same Wi-Fi.": "같은 Wi-Fi의 휴대폰으로 스캔하세요."
+ "Scan with a phone on the same Wi-Fi.": "같은 Wi-Fi의 휴대폰으로 스캔하세요.",
+ "{x} joined the party": "{x} 님이 파티에 참여했어요",
+ "Back {n} s (hold to change)": "{n}초 뒤로 (길게 눌러 바꾸기)",
+ "Forward {n} s (hold to change)": "{n}초 앞으로 (길게 눌러 바꾸기)",
+ "Back and forward": "뒤로 · 앞으로",
+ "How far a tap jumps": "한 번 누를 때 이동하는 시간"
 }

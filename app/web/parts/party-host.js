@@ -25,7 +25,7 @@ async function partySheet() {
 // (registered once the app's state exists: app.js loads after this file)
 addEventListener('DOMContentLoaded', () => {
   // a guest joined, or the party started or ended: the sheet, if it's open
-  S.listeners.party = [() => { partyCheck(); if ($('.party-sheet')) partySheet(); }];
+  S.listeners.party = [m => { if (m.joined) partyHello(m.joined); partyCheck(); if ($('.party-sheet')) partySheet(); }];
   // the phones' control bar (the Sing page's own, but the queue and recording)
   S.listeners.party_ctl = [m => { partyControl(m.what, m.value); setTimeout(partyReport, 300); }];
   partyCheck();
@@ -56,7 +56,7 @@ function partyReport() {
   const p = player(); if (!p) return;
   const st = S.boot.settings, k = parseInt(($('.key-v')?.textContent || '0').replace('+', ''), 10) || 0;
   api('party_player', { playing: !p.paused, t: p.currentTime || 0, dur: p.duration || S.song.song.duration || 0, rate: p.playbackRate,
-    guide: +(st.guide_vocal ?? 0), music: +(st.music_vol ?? 1), key: k, mic: !!S.mic, subsz: +(lk('sub_scale') || 1), full: !!S.vid?.full }).catch(() => { });
+    guide: +(st.guide_vocal ?? 0), music: +(st.music_vol ?? 1), key: k, mic: !!S.mic, subsz: +(lk('sub_scale') || 1), full: !!S.vid?.full, step: stepSecs() }).catch(() => { });
 }
 setInterval(partyReport, 1500);
 function partyControl(what, v) {
@@ -71,6 +71,8 @@ function partyControl(what, v) {
   else if (what === 'key') $(v > 0 ? '.key-up' : '.key-dn')?.click();
   else if (what === 'mic') $('#s-mic')?.click();
   else if (what === 'subsz') subSize(v > 0 ? 1 : -1);
+  else if (what === 'back' || what === 'fwd') stepBy(what === 'back' ? -1 : 1);
+  else if (what === 'stepsize' && STEPS.includes(v)) stepSet(v);
   $('.mix-pop') && mixPop(true);  // an open sound panel shows the new values
 }
 // the party's QR code at the bottom of the Sing page's queue panel, while a party is on
@@ -83,4 +85,37 @@ async function partyQr() {
   box.innerHTML = `<div class="sq-pqr" id="sq-pqr"></div><div><b>${tr('Join the party')}</b><div class="faint">${tr('Scan with a phone on the same Wi-Fi.')}</div><div class="mono notr" style="margin-top:4px">${esc(st.code)}</div></div>`;
   try { await qrScript(); const q = window.qrcode(0, 'M'); q.addData(st.join[0]); q.make(); $('#sq-pqr', box).innerHTML = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }); }
   catch (e) { $('#sq-pqr', box).remove(); }
+}
+// someone joined: a note in the top left corner of the computer's screen
+function partyHello(name) {
+  let box = $('#party-hello');
+  if (!box) { box = document.createElement('div'); box.id = 'party-hello'; document.body.appendChild(box); }
+  const el = document.createElement('div'); el.className = 'party-hello notr';
+  el.innerHTML = `<span class="ph-e">🎉</span><span>${esc(tr('{x} joined the party').replace('{x}', name))}</span>`;
+  box.appendChild(el);
+  setTimeout(() => el.classList.add('out'), 4500); setTimeout(() => el.remove(), 5000);
+}
+// back and forward (the Sing page and KM remote): a tap jumps by the step (Settings: step_secs, 10 s to start); a long
+// press or a right-click picks it (5 to 60 s), the same for both buttons
+const STEPS = [5, 10, 15, 30, 60];
+const stepSecs = () => +(S.boot.settings.step_secs || 10);
+const STEP_SVG = d => `<svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d < 0 ? '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/>' : '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M18 2v5h-5"/>'}</svg>`;
+const stepBtns = () => `<span class="step-ctl"><button class="icon-btn step-btn" id="s-back" title="${tr('Back {n} s (hold to change)').replace('{n}', stepSecs())}">${STEP_SVG(-1)}<b class="step-n">${stepSecs()}</b></button><button class="icon-btn step-btn" id="s-fwd" title="${tr('Forward {n} s (hold to change)').replace('{n}', stepSecs())}">${STEP_SVG(1)}<b class="step-n">${stepSecs()}</b></button></span>`;
+function stepBy(dir) { const p = player(); if (p) p.currentTime = Math.max(0, Math.min((p.duration || 1e9) - 0.5, p.currentTime + dir * stepSecs())); }
+function stepSet(v) {
+  S.boot.settings.step_secs = v; api('settings_update', { values: { step_secs: v } }).catch(() => { });
+  $$('.step-n').forEach(x => x.textContent = v);
+  $('#s-back') && ($('#s-back').title = tr('Back {n} s (hold to change)').replace('{n}', v));
+  $('#s-fwd') && ($('#s-fwd').title = tr('Forward {n} s (hold to change)').replace('{n}', v));
+}
+function stepMenu(btn) { menu(btn, STEPS.map(n => ({ label: `${n} s`, icon: n === stepSecs() ? 'check' : 'sync', run: () => stepSet(n) }))); }
+function bindStep() {
+  [['#s-back', -1], ['#s-fwd', 1]].forEach(([sel, dir]) => {
+    const b = $(sel); if (!b) return;
+    let t = null, held = false;
+    b.onpointerdown = () => { held = false; t = setTimeout(() => { held = true; stepMenu(b); }, 500); };
+    b.onpointerup = b.onpointerleave = () => clearTimeout(t);
+    b.onclick = () => { if (!held) stepBy(dir); };
+    b.oncontextmenu = e => { e.preventDefault(); clearTimeout(t); held = true; stepMenu(b); };
+  });
 }

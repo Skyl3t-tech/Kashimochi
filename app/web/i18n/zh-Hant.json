@@ -1793,5 +1793,10 @@
  "Getting this key ready…": "正在準備這個調…",
  "The Studio and recording are off during a karaoke party.": "卡拉OK派對期間，錄音室和錄音不可用。",
  "Join the party": "加入派對",
- "Scan with a phone on the same Wi-Fi.": "用同一 Wi-Fi 下的手機掃描。"
+ "Scan with a phone on the same Wi-Fi.": "用同一 Wi-Fi 下的手機掃描。",
+ "{x} joined the party": "{x} 加入了派對",
+ "Back {n} s (hold to change)": "倒退 {n} 秒（長按可更改）",
+ "Forward {n} s (hold to change)": "快轉 {n} 秒（長按可更改）",
+ "Back and forward": "倒退和快轉",
+ "How far a tap jumps": "點一下跳多遠"
 }

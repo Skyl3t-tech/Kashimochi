@@ -61,7 +61,7 @@ class PartyApi:
         return True
 
     PLAYER_KEYS = {"playing": bool, "t": float, "dur": float, "rate": float, "guide": float, "music": float, "key": int,
-                   "mic": bool, "subsz": float, "full": bool}
+                   "mic": bool, "subsz": float, "full": bool, "step": float}
 
     def party_player(self, **st):
         """The Sing page's player as it is now (the window sends it every second or so while a party is on): shown on
@@ -91,7 +91,7 @@ class PartyApi:
                 return None
             key = secrets.token_urlsafe(24)
             p["guests"][key] = {"name": name, "joined": time.time(), "seen": time.time()}
-        self.events.emit("party")
+        self.events.emit("party", joined=name)  # (the window says hello: parts/party-host.js)
         return key
 
     def _party_guest(self, key):
@@ -283,7 +283,7 @@ class PartyApi:
             self.events.emit("party_skip")
         return self._guest_state(name)
 
-    CONTROLS = ("pp", "restart", "seek", "guide", "music", "speed", "key", "mic", "subsz")
+    CONTROLS = ("pp", "restart", "seek", "guide", "music", "speed", "key", "mic", "subsz", "back", "fwd", "stepsize")
 
     def _guest_control(self, name, what=None, value=None, key=None):
         """The Sing page's control bar from a phone (play or pause, from the start, a time, the sound, the key, the

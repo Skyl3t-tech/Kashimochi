@@ -1793,5 +1793,10 @@
  "Getting this key ready…": "このキーを準備中…",
  "The Studio and recording are off during a karaoke party.": "カラオケパーティー中はスタジオと録音を使えません。",
  "Join the party": "パーティーに参加",
- "Scan with a phone on the same Wi-Fi.": "同じ Wi-Fi のスマホで読み取ってください。"
+ "Scan with a phone on the same Wi-Fi.": "同じ Wi-Fi のスマホで読み取ってください。",
+ "{x} joined the party": "{x} がパーティーに参加しました",
+ "Back {n} s (hold to change)": "{n} 秒戻る（長押しで変更）",
+ "Forward {n} s (hold to change)": "{n} 秒進む（長押しで変更）",
+ "Back and forward": "戻る・進む",
+ "How far a tap jumps": "1 回のタップで動く秒数"
 }

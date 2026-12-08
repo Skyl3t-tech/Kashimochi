@@ -198,7 +198,7 @@ async function pageSing({ id, practice }) {
       </div>
       <div class="vcontrols">
         <button class="icon-btn filled" id="v-pp" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
-        <button class="icon-btn" id="s-restart" title="From the start">${icon('replay')}</button>
+        <button class="icon-btn" id="s-restart" title="From the start">${icon('replay')}</button>${stepBtns()}
         <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
         <input type="range" id="v-seek" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
@@ -223,6 +223,7 @@ async function pageSing({ id, practice }) {
   pp.onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
   if ($('#vv')) { $('#vv').onclick = () => pp.click(); $('#vv').ondblclick = e => { e.preventDefault(); videoFull(); }; }
   $('#s-restart').onclick = () => { p.currentTime = 0; S.vid.ka = undefined; singLyrics(true); };
+  bindStep(p);
   $('#v-full').onclick = () => videoFull();
   if (S.keepFull) { S.keepFull = false; videoFull(true); }  // the next song of the queue, still in full screen (app.js go)
   $$('[data-subsz]').forEach(b => b.onclick = () => subSize(+b.dataset.subsz));

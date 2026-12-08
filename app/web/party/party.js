@@ -80,6 +80,13 @@ function draw() {
   bindRows();
   document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => control(b.dataset.c, b.dataset.v != null ? +b.dataset.v : null));
   $('#pc-sound')?.addEventListener('click', soundSheet);
+  document.querySelectorAll('[data-step]').forEach(b => {  // a tap jumps; holding picks how far (the computer keeps it)
+    let t = null, held = false;
+    b.onpointerdown = () => { held = false; t = setTimeout(() => { held = true; stepSheet(); }, 500); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t);
+    b.oncontextmenu = e => e.preventDefault();
+    b.onclick = () => { if (!held) control(b.dataset.step); };
+  });
   const seek = $('#pc-seek');
   if (seek) {
     seek.onpointerdown = () => { P.seeking = true; };
@@ -101,6 +108,8 @@ function drawQueue(s) {
 const SVG = {
   play: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
   pause: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/></svg>',
+  fwd: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M18 2v5h-5"/></svg>',
   restart: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg>',
 };
 // the Sing page's control bar (but the queue, which is right here, recording, and full screen): sent to the computer, which does it
@@ -108,13 +117,18 @@ function controls(pl) {
   if (!pl) return '';
   const k = pl.key || 0, on = (x, cls = 'on') => x ? cls : '';
   return `<div class="pt-seek"><span class="mono" id="pc-t">${fmt(plTime())}</span><input type="range" id="pc-seek" min="0" max="${Math.round((pl.dur || 0) * 10)}" value="${Math.round(plTime() * 10)}"><span class="mono">${fmt(pl.dur)}</span></div>
-    <div class="pt-ctl">
+    <div class="pt-main">
       <button class="pt-btn" data-c="restart" title="${tr('From the start')}">${SVG.restart}</button>
+      <button class="pt-btn pt-step" data-step="back" title="${tr('Back {n} s (hold to change)', { n: pl.step || 10 })}">${SVG.back}<b>${pl.step || 10}</b></button>
       <button class="pt-btn big" data-c="pp" title="${tr('Play or pause')}">${pl.playing ? SVG.pause : SVG.play}</button>
+      <button class="pt-btn pt-step" data-step="fwd" title="${tr('Forward {n} s (hold to change)', { n: pl.step || 10 })}">${SVG.fwd}<b>${pl.step || 10}</b></button>
+    </div>
+    <div class="pt-ctl">
       <button class="pt-btn" id="pc-sound" title="${tr('Music and guide vocal volume')}">🔊</button>
       <span class="pt-pair"><button class="pt-btn" data-c="key" data-v="-1" title="${tr('Key')} −">−</button><b class="mono" title="${tr('Key')}">${k > 0 ? '+' + k : k}</b><button class="pt-btn" data-c="key" data-v="1" title="${tr('Key')} +">+</button></span>
       <button class="pt-btn ${on(pl.mic)}" data-c="mic" title="${tr('Microphone on or off')}">🎤</button>
-      <span class="pt-pair"><button class="pt-btn" data-c="subsz" data-v="-1" title="${tr('Smaller')}">A−</button><button class="pt-btn" data-c="subsz" data-v="1" title="${tr('Bigger')}">A+</button></span></div>`;
+      <span class="pt-pair"><button class="pt-btn" data-c="subsz" data-v="-1" title="${tr('Smaller')}">A−</button><button class="pt-btn" data-c="subsz" data-v="1" title="${tr('Bigger')}">A+</button></span>
+    </div>`;
 }
 // the computer's time, moved on since it said it (it says it every second or so)
 function plTime() {
@@ -137,6 +151,21 @@ function soundSheet() {
     const r = $('#' + id, el); let t;
     r.oninput = () => { $('#' + id + '-v', el).textContent = r.value + '%'; clearTimeout(t); t = setTimeout(() => control(what, +r.value / 100), 200); };
   });
+}
+// how far back and forward jump: 5 to 60 s
+function stepSheet() {
+  const cur = P.state?.player?.step || 10;
+  $('.pt-scrim')?.remove();
+  const el = document.createElement('div'); el.className = 'pt-scrim';
+  el.innerHTML = `<div class="pt-sheet"><div class="pt-sh-h"><div class="pt-t"><b>${tr('Back and forward')}</b><span class="a">${tr('How far a tap jumps')}</span></div></div>
+    ${[5, 10, 15, 30, 60].map(n => `<button class="pt-item" data-n="${n}">${n === cur ? '✓' : '⏱️'} ${n} s</button>`).join('')}
+    <button class="pt-item cancel" data-x>${tr('Cancel')}</button></div>`;
+  document.body.appendChild(el);
+  el.onclick = e => {
+    const n = e.target.closest('[data-n]');
+    if (n) { control('stepsize', +n.dataset.n); if (P.state.player) P.state.player.step = +n.dataset.n; draw(); }
+    if (n || e.target === el || e.target.closest('[data-x]')) el.remove();
+  };
 }
 function drawAdd(s) {
   const inQ = new Set(s.queue.map(x => x.id)), q = P.q.trim().toLowerCase();
