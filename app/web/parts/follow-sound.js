@@ -21,10 +21,19 @@ function followSound() {
     if (g && g.gain.value !== want) g.gain.value = want;
     vo.loop = true;
     if (vo.paused && now - (vo._tryAt || 0) > 1000) { vo._tryAt = now; vo.play().catch(e => { if (!vo._told) { vo._told = true; phoneLog('singer voice stopped by iOS: ' + e.name); } }); }
-    if (Math.abs(vo.playbackRate - p.playbackRate) > 0.001) vo.playbackRate = p.playbackRate;
-    if (!p.paused && !p.seeking && !vo.seeking && Math.abs(vo.currentTime - p.currentTime) > 0.08 && now - (vo._seekAt || 0) > 300) {
-      vo._seekAt = now; vo.currentTime = p.currentTime;
+    // in step like the video: small gaps closed by playing a little faster or slower (iOS lands a jump only roughly in
+    // this kind of file, so jumping again and again for small gaps made the voice stutter), a jump for gaps over 0.4 s
+    // at most every 1.5 s
+    const dt = vo.currentTime - p.currentTime;
+    let rate = p.playbackRate;
+    if (!p.paused && !p.seeking && !vo.seeking) {
+      if (Math.abs(dt) > 0.4 && now - (vo._seekAt || 0) > 1500) {
+        vo._seekAt = now; vo.currentTime = p.currentTime;
+        vo.addEventListener('seeked', () => setTimeout(() => phoneLog(`voice moved by ${dt.toFixed(2)} s; now ${(vo.currentTime - p.currentTime).toFixed(2)} s off`), 300), { once: true });
+      } else if (Math.abs(dt) > 0.03) rate = p.playbackRate * (1 - Math.max(-0.06, Math.min(0.06, dt * 0.6)));
+      if (now - (vo._gapAt || 0) > 10000 && Math.abs(dt) > 0.12) { vo._gapAt = now; phoneLog(`voice ${dt.toFixed(2)} s off`); }
     }
+    if (Math.abs(vo.playbackRate - rate) > 0.002) vo.playbackRate = rate;
   } else if (vo.getAttribute('src')) {
     // started at most once a second (a refused start, on an iPhone before any tap, isn't asked again every frame)
     if (p.paused && !vo.paused) vo.pause();
