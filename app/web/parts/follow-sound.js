@@ -46,33 +46,41 @@ function followSound() {
   }
 }
 requestAnimationFrame(followSound);
-// an iPhone's video: Safari stalls the picture when its speed changes often, and after a jump it freezes for a moment
-// while it decodes the new spot (the music going on meanwhile). So the speed changes at most once a second, in small
-// steps, and a jump is made while paused: the video goes a little ahead of the music (vv._lead), waits there, and
-// starts again when the music gets to it. If the music got there first, the next jumps aim further ahead.
+// an iPhone's video: Safari stalls the picture when its speed changes often, and each time the video starts or lands
+// after a jump it stays still for a moment (0.5–1 s) while it decodes. Jumping to catch up therefore made it fall behind
+// again, over and over. So: small gaps are only closed by playing the video a little faster or slower (changed at most
+// once a second); a real skip (over 1.5 s) is jumped while paused, a little ahead of the music, and the video starts
+// again that long before the music gets there (vv._lag, learnt from each start).
 function iosVideo(vv, p, want, dt, now) {
   if (want < 0) { vv._hold = null; if (!vv.paused) vv.pause(); if (vv.currentTime > 0.01) vv.currentTime = 0; return; }
   if (vv.seeking) return;
-  if (p.paused) { vv._hold = null; if (!vv.paused) vv.pause(); if (Math.abs(dt) > 0.04) vv.currentTime = want; return; }
+  if (p.paused) { vv._hold = null; vv._start = null; if (!vv.paused) vv.pause(); if (Math.abs(dt) > 0.04) vv.currentTime = want; return; }
   if (vv._hold != null) {  // waiting ahead of the music
-    if (want > vv._hold + 0.15) {  // the music passed it while it got there: aim further ahead
-      vv._lead = Math.min(4, (vv._lead || 1) * 1.5); return iosJump(vv, want, now, 'late');
-    }
-    if (want >= vv._hold - 0.03) { vv._hold = null; vv._seekAt = now; vv.play().catch(e => phoneLog(`video start refused: ${e.name}`)); }
+    if (want > vv._hold + 0.15) { vv._lead = Math.min(4, (vv._lead || 1) * 1.5); return iosJump(vv, want, now); }  // the music got there first
+    if (want >= vv._hold - (vv._lag ?? 0.5)) { vv._hold = null; iosStart(vv, now); }
     return;
   }
-  if (vv.paused && now - (vv._tryAt || 0) > 500) { vv._tryAt = now; vv.play().catch(e => phoneLog(`video start refused: ${e.name}`)); }
-  if (Math.abs(dt) > 0.6 && now - (vv._seekAt || 0) > 2000) return iosJump(vv, want, now, '');
+  if (vv.paused) { if (now - (vv._tryAt || 0) > 500) { vv._tryAt = now; iosStart(vv, now); } return; }
+  if (vv._start != null) {  // started: once it moves, how early it should have been started
+    if (vv.currentTime <= vv._start.at + 0.01) return;
+    if (now - vv._start.t < 3000) vv._lag = Math.max(0, Math.min(1.5, (vv._lag ?? 0.5) - dt * 0.8));
+    vv._start = null;
+  }
+  if (Math.abs(dt) > 1.5 && now - (vv._seekAt || 0) > 2000) return iosJump(vv, want, now);
   if (now - (vv._rateAt || 0) < 1000) return;
-  const step = Math.abs(dt) < 0.06 ? 0 : Math.abs(dt) < 0.25 ? 0.02 : 0.05;
+  const step = Math.abs(dt) < 0.06 ? 0 : Math.abs(dt) < 0.25 ? 0.02 : 0.08;
   const rate = p.playbackRate * (1 - Math.sign(dt) * step);
   if (Math.abs(vv.playbackRate - rate) > 0.001) { vv._rateAt = now; vv.playbackRate = rate; }
 }
-function iosJump(vv, want, now, why) {
-  const lead = vv._lead || 1;
-  vv.pause(); vv._hold = want + lead; vv.currentTime = vv._hold; vv._seekAt = now;
+function iosStart(vv, now) {
+  vv._start = { at: vv.currentTime, t: now };
+  vv.play().catch(e => phoneLog(`video start refused: ${e.name}`));
+}
+function iosJump(vv, want, now) {
+  const lead = Math.max(vv._lead || 1, (vv._lag ?? 0.5) + 0.6);  // ahead by more than it takes to start
+  vv.pause(); vv._start = null; vv._hold = want + lead; vv.currentTime = vv._hold; vv._seekAt = now;
   S.vidJumps = (S.vidJumps || 0) + 1;
-  if ((S.vidLands = (S.vidLands || 0) + 1) <= 6) phoneLog(`video jump ${why} ${(lead * 1000).toFixed(0)} ms ahead`);
+  if ((S.vidLands = (S.vidLands || 0) + 1) <= 6) phoneLog(`video jump ${(lead * 1000).toFixed(0)} ms ahead, starting ${((vv._lag ?? 0.5) * 1000).toFixed(0)} ms early`);
   vidTrace(vv, player());
 }
 // the first jumps on an iPhone: every second for 8 s, what the video is doing (playing, waiting for data, how much is
