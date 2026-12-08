@@ -214,7 +214,10 @@ def main():
     import warnings
     warnings.filterwarnings("ignore", category=SyntaxWarning)  # old escapes in jieba's source: harmless, only noise in the log
     import faulthandler
-    faulthandler.enable(file=log)  # a crash inside a compiled library (no Python error) still leaves its trace in the log
+    # a crash inside a compiled library (no Python error) still leaves its trace in the log. Only the crashing thread:
+    # on Windows it also reports exceptions that are handled (0x8001010d while the window opens, on about half the
+    # starts), and walking every other thread while they run crashed the app once (access violation mid-dump)
+    faulthandler.enable(file=log, all_threads=False)
     import logging
     import platform
     for h in logging.getLogger("pywebview").handlers:  # pywebview's messages (it set them up before the log was open)
