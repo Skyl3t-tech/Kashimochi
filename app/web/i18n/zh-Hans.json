@@ -1801,5 +1801,19 @@
  "How far a tap jumps": "点一下跳多远",
  "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "欢迎来到卡拉OK派对！起个昵称吧：大家会在你添加的歌旁边看到它。",
  "“{x}” isn’t in the library. Let’s look for it on YouTube!": "曲库里没有“{x}”。去 YouTube 上找找吧！",
- "Search YouTube": "在 YouTube 上搜索"
+ "Search YouTube": "在 YouTube 上搜索",
+ "かしもち on your phone": "在手机上用 かしもち",
+ "Settings › Your phone: scan the QR code and your phone opens かしもち from this computer, on the same Wi-Fi. Nothing goes through the internet.": "设置 › 你的手机：扫描二维码，手机就能在同一 Wi-Fi 下打开这台电脑上的 かしもち。不经过互联网。",
+ "Karaoke › Queue › Party: friends join from their phones with a QR code, add songs to the queue, and can even find new ones on YouTube.": "卡拉OK › 队列 › 派对：朋友们用手机扫二维码加入，往队列里加歌，还能在 YouTube 上找新歌。",
+ "By the play button while singing: a tap jumps 10 seconds, a long press picks how far.": "唱歌时播放按钮旁：点一下跳 10 秒，长按可以选跳多远。",
+ "Hear yourself sooner": "更快听到自己的声音",
+ "Much less delay with USB microphones. Pick where you hear yourself, and measure the delay, in Settings › Karaoke and microphone.": "USB 麦克风的延迟大大减少。在设置 › 卡拉OK与麦克风里选择在哪里听到自己，并测量延迟。",
+ "A voice chain on each track": "每条音轨都有人声链",
+ "In the Studio, under FX: presets like Clear voice or Warm, three tone bands, and a real reverb (Small room, Hall, Plate).": "在录音室的 FX 里：清晰人声、温暖等预设，三个音色频段，还有真实的混响（小房间、大厅、板式）。",
+ "Loop recording": "循环录音",
+ "In the Studio, with the Loop on, recording goes round and round: every full time round is kept as a take to pick from.": "在录音室开启循环后，录音会一圈圈进行：每完整唱完一圈都会保存为一个可选的录音。",
+ "Instrument tracks": "乐器音轨",
+ "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "添加音轨 › 乐器音轨可用钢琴、弦乐、合成器或贝斯演奏旋律。旋律也能保存为 MIDI 文件。",
+ "Anki, even when closed": "即使 Anki 关着",
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki 关着也能同步：かしもち 直接写入你的牌组集合，并先保留一份副本。"
 }

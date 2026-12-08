@@ -9,6 +9,16 @@
 
 // what's new, per version (the newest first); shown once after updating to that version or later
 const MOCHI_NEWS = [
+  { v: '1.10.0', cards: [
+    { icon: 'link', title: "かしもち on your phone", text: "Settings › Your phone: scan the QR code and your phone opens かしもち from this computer, on the same Wi-Fi. Nothing goes through the internet." },
+    { icon: 'sparkle', title: "Karaoke party", text: "Karaoke › Queue › Party: friends join from their phones with a QR code, add songs to the queue, and can even find new ones on YouTube." },
+    { icon: 'redo', title: "Back and forward", text: "By the play button while singing: a tap jumps 10 seconds, a long press picks how far." },
+    { icon: 'headphones', title: "Hear yourself sooner", text: "Much less delay with USB microphones. Pick where you hear yourself, and measure the delay, in Settings › Karaoke and microphone." },
+    { icon: 'sliders', title: "A voice chain on each track", text: "In the Studio, under FX: presets like Clear voice or Warm, three tone bands, and a real reverb (Small room, Hall, Plate)." },
+    { icon: 'loop', title: "Loop recording", text: "In the Studio, with the Loop on, recording goes round and round: every full time round is kept as a take to pick from." },
+    { icon: 'piano', title: "Instrument tracks", text: "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too." },
+    { icon: 'sync', title: "Anki, even when closed", text: "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first." },
+  ] },
   { v: '1.9.0', cards: [
     { icon: 'practice', title: 'Practice has its own tab', text: 'Open a song from Karaoke › Practice: the practice tools are on its singing screen. "What can you do here?" lists them all.' },
     { icon: 'next', title: 'Line drill', text: 'Each line plays a few times (2, 3 or 5), then the next one.' },

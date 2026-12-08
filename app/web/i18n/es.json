@@ -1801,5 +1801,19 @@
  "How far a tap jumps": "Cuánto salta un toque",
  "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "¡Bienvenido a la fiesta de karaoke! Elige un apodo: todos lo verán junto a las canciones que añadas.",
  "“{x}” isn’t in the library. Let’s look for it on YouTube!": "«{x}» no está en la biblioteca. ¡Busquémosla en YouTube!",
- "Search YouTube": "Buscar en YouTube"
+ "Search YouTube": "Buscar en YouTube",
+ "かしもち on your phone": "かしもち en tu teléfono",
+ "Settings › Your phone: scan the QR code and your phone opens かしもち from this computer, on the same Wi-Fi. Nothing goes through the internet.": "Ajustes › Tu teléfono: escanea el código QR y tu teléfono abre かしもち desde este ordenador, en la misma Wi-Fi. Nada pasa por internet.",
+ "Karaoke › Queue › Party: friends join from their phones with a QR code, add songs to the queue, and can even find new ones on YouTube.": "Karaoke › Cola › Fiesta: tus amigos se unen desde su teléfono con un código QR, añaden canciones a la cola e incluso pueden buscar nuevas en YouTube.",
+ "By the play button while singing: a tap jumps 10 seconds, a long press picks how far.": "Junto al botón de reproducir al cantar: un toque salta 10 segundos, una pulsación larga elige cuánto.",
+ "Hear yourself sooner": "Escúchate antes",
+ "Much less delay with USB microphones. Pick where you hear yourself, and measure the delay, in Settings › Karaoke and microphone.": "Mucho menos retraso con micrófonos USB. Elige dónde te escuchas, y mide el retraso, en Ajustes › Karaoke y micrófono.",
+ "A voice chain on each track": "Una cadena de voz en cada pista",
+ "In the Studio, under FX: presets like Clear voice or Warm, three tone bands, and a real reverb (Small room, Hall, Plate).": "En el Estudio, en FX: ajustes como Voz clara o Cálido, tres bandas de tono y una reverb real (Sala pequeña, Auditorio, Placa).",
+ "Loop recording": "Grabación en bucle",
+ "In the Studio, with the Loop on, recording goes round and round: every full time round is kept as a take to pick from.": "En el Estudio, con el bucle activado, la grabación da vueltas: cada vuelta completa se guarda como una toma para elegir.",
+ "Instrument tracks": "Pistas de instrumento",
+ "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "Añadir una pista › Pista de instrumento toca la melodía con piano, cuerdas, sintetizador o bajo. La melodía también se puede guardar como archivo MIDI.",
+ "Anki, even when closed": "Anki, incluso cerrado",
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "La sincronización con Anki funciona con Anki cerrado: かしもち escribe directamente en tu colección y guarda una copia antes."
 }

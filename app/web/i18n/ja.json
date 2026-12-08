@@ -1801,5 +1801,19 @@
  "How far a tap jumps": "1 回のタップで動く秒数",
  "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "カラオケパーティーへようこそ！名前を決めてね。追加した曲の横にみんなに表示されるよ。",
  "“{x}” isn’t in the library. Let’s look for it on YouTube!": "「{x}」はライブラリにないよ。YouTube で探してみよう！",
- "Search YouTube": "YouTube で探す"
+ "Search YouTube": "YouTube で探す",
+ "かしもち on your phone": "スマホで かしもち",
+ "Settings › Your phone: scan the QR code and your phone opens かしもち from this computer, on the same Wi-Fi. Nothing goes through the internet.": "設定 › スマホ：QR コードを読み取ると、同じ Wi-Fi でこのパソコンの かしもち がスマホで開きます。インターネットは通りません。",
+ "Karaoke › Queue › Party: friends join from their phones with a QR code, add songs to the queue, and can even find new ones on YouTube.": "カラオケ › 予約リスト › パーティー：友だちがスマホで QR コードから参加して、キューに曲を追加したり、YouTube で新しい曲を探したりできます。",
+ "By the play button while singing: a tap jumps 10 seconds, a long press picks how far.": "歌っているときの再生ボタンの横：タップで 10 秒移動、長押しで秒数を選べます。",
+ "Hear yourself sooner": "自分の声がすぐ聞こえる",
+ "Much less delay with USB microphones. Pick where you hear yourself, and measure the delay, in Settings › Karaoke and microphone.": "USB マイクの遅れがぐっと減りました。自分の声を聞く出力の選択と遅れの測定は、設定 › カラオケとマイクで。",
+ "A voice chain on each track": "トラックごとのボイスチェーン",
+ "In the Studio, under FX: presets like Clear voice or Warm, three tone bands, and a real reverb (Small room, Hall, Plate).": "スタジオの FX：クリアな声や温かいなどのプリセット、3 つの音色バンド、本物のリバーブ（小部屋・ホール・プレート）。",
+ "Loop recording": "ループ録音",
+ "In the Studio, with the Loop on, recording goes round and round: every full time round is kept as a take to pick from.": "スタジオでループをオンにすると録音がくり返し続き、通して歌えた回はすべてテイクとして残り、あとから選べます。",
+ "Instrument tracks": "楽器トラック",
+ "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "トラックを追加 › 楽器トラックで、メロディをピアノ・ストリングス・シンセ・ベースで鳴らせます。メロディは MIDI ファイルにも保存できます。",
+ "Anki, even when closed": "Anki を閉じていても",
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki を閉じたままでも同期できます。かしもち がコレクションに直接書き込み、先にコピーを残します。"
 }

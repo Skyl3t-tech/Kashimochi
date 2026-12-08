@@ -1801,5 +1801,19 @@
  "How far a tap jumps": "한 번 누를 때 이동하는 시간",
  "Welcome to the karaoke party! Pick a name tag: everyone will see it next to the songs you add.": "노래방 파티에 온 걸 환영해요! 이름표를 정해 주세요. 추가한 노래 옆에 모두에게 보여요.",
  "“{x}” isn’t in the library. Let’s look for it on YouTube!": "“{x}”은(는) 라이브러리에 없어요. YouTube에서 찾아봐요!",
- "Search YouTube": "YouTube에서 찾기"
+ "Search YouTube": "YouTube에서 찾기",
+ "かしもち on your phone": "휴대폰에서 かしもち",
+ "Settings › Your phone: scan the QR code and your phone opens かしもち from this computer, on the same Wi-Fi. Nothing goes through the internet.": "설정 › 내 휴대폰: QR 코드를 스캔하면 같은 Wi-Fi에서 이 컴퓨터의 かしもち가 휴대폰에서 열려요. 인터넷을 거치지 않아요.",
+ "Karaoke › Queue › Party: friends join from their phones with a QR code, add songs to the queue, and can even find new ones on YouTube.": "노래방 › 대기열 › 파티: 친구들이 휴대폰으로 QR 코드를 스캔해 참여하고, 대기열에 노래를 추가하고, YouTube에서 새 노래도 찾을 수 있어요.",
+ "By the play button while singing: a tap jumps 10 seconds, a long press picks how far.": "노래할 때 재생 버튼 옆: 한 번 누르면 10초 이동, 길게 누르면 얼마나 이동할지 골라요.",
+ "Hear yourself sooner": "내 목소리가 더 빨리 들려요",
+ "Much less delay with USB microphones. Pick where you hear yourself, and measure the delay, in Settings › Karaoke and microphone.": "USB 마이크의 지연이 훨씬 줄었어요. 내 목소리를 들을 출력 선택과 지연 측정은 설정 › 노래방과 마이크에서 할 수 있어요.",
+ "A voice chain on each track": "트랙마다 보이스 체인",
+ "In the Studio, under FX: presets like Clear voice or Warm, three tone bands, and a real reverb (Small room, Hall, Plate).": "스튜디오의 FX: 맑은 목소리, 따뜻하게 같은 프리셋, 세 개의 톤 밴드, 진짜 리버브(작은 방, 홀, 플레이트).",
+ "Loop recording": "루프 녹음",
+ "In the Studio, with the Loop on, recording goes round and round: every full time round is kept as a take to pick from.": "스튜디오에서 루프를 켜면 녹음이 계속 반복되고, 끝까지 부른 회차마다 테이크로 남아서 고를 수 있어요.",
+ "Instrument tracks": "악기 트랙",
+ "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "트랙 추가 › 악기 트랙으로 멜로디를 피아노, 현악기, 신스, 베이스로 연주해요. 멜로디는 MIDI 파일로도 저장할 수 있어요.",
+ "Anki, even when closed": "Anki가 닫혀 있어도",
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki가 닫혀 있어도 동기화돼요. かしもち가 컬렉션에 직접 쓰고, 먼저 사본을 남겨요."
 }
