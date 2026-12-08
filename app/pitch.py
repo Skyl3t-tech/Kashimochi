@@ -1,8 +1,17 @@
-"""The melody of a song's voice (the separated singer), as a pitch every 20 ms, for scoring how you sing it.
+"""The melody of a song's voice (the separated singer) or of a take, as a pitch every 20 ms: for the melody, notes,
+scoring and pitch correction.
 
-YIN (de Cheveigné & Kawahara, 2002): for each frame, how much the sound differs from itself shifted by each
+SwiftF0 (Lars Nieradzik, 2025; MIT, models/swiftf0.onnx, 135 KB, on the onnxruntime the app already has): a small
+network that reads a spectrogram and gives a pitch and a confidence every 16 ms. Measured with build/pitch_eval
+(synthetic sung phrases with an exact pitch): 98 % of the sung frames right within 50 cents (YIN: 95 %), 97 % with
+music leaking in as after separating the voice (YIN: 60 %), 85 % with a room's reverb (YIN: 76 %).
+
+YIN, kept for when the model can't run (de Cheveigné & Kawahara, 2002): for each frame, how much the sound differs from itself shifted by each
 possible period; the first period where it nearly repeats is the pitch. Frames that don't repeat well, or are
 too quiet, have no pitch (breaths, consonants, silence)."""
+import threading
+from pathlib import Path
+
 import numpy as np
 
 SR = 16000
@@ -11,8 +20,72 @@ WIN = 1024           # 64 ms: room for two periods of the lowest note
 FMIN, FMAX = 70.0, 1000.0
 
 
+VERSION = 2  # of the analysis: cached pitch files made by an older one are made again
+MODEL = Path(__file__).resolve().parent / "models" / "swiftf0.onnx"
+S_HOP = 256          # the model's frame: 16 ms at SR, frame j centred on sample j * S_HOP
+S_LEFT, S_AHEAD, S_WINDOW = 11, 10, 1875  # frames of context it needs on each side; frames per run (30 s)
+CONF = 0.5           # the model's confidence for a frame to count as sung
+_session = None
+_lock = threading.Lock()
+
+
+def _model():
+    global _session
+    with _lock:
+        if _session is None:
+            import onnxruntime as ort
+            o = ort.SessionOptions()
+            o.add_session_config_entry("session.intra_op.allow_spinning", "0")
+            _session = ort.InferenceSession(str(MODEL), o, providers=["CPUExecutionProvider"])
+        return _session
+
+
+def _swift(x):
+    """(MIDI per model frame, 0 = no pitch). Long audio in runs of 30 s, each with the context it needs."""
+    sess = _model()
+    n = max(1, len(x) // S_HOP)
+    out = np.zeros(n, np.float32)
+    for start in range(0, n, S_WINDOW):
+        end = min(start + S_WINDOW, n)
+        left = max(0, start - S_LEFT)
+        w = x[left * S_HOP:(end + S_AHEAD) * S_HOP] if end < n else x[left * S_HOP:]
+        hz, conf = sess.run(["pitch", "confidence"], {"audio": np.ascontiguousarray(w[None, :], np.float32),
+                                                      "fmin": np.asarray(FMIN, np.float32), "fmax": np.asarray(FMAX, np.float32)})
+        hz, conf = hz[0][start - left:end - left], conf[0][start - left:end - left].copy()
+        k = len(conf)
+        seg = x[start * S_HOP:(start + k) * S_HOP]
+        if len(seg) == k * S_HOP:  # digital silence: the model wasn't trained on it (and may answer anything)
+            conf[np.abs(seg.reshape(k, S_HOP)).max(1) < 1e-3] = 0
+        out[start:start + k] = np.where((conf >= CONF) & (hz > 0), 69 + 12 * np.log2(np.maximum(hz, 1e-3) / 440.0), 0)
+    return out
+
+
 def track(x):
-    """MIDI note numbers (float, 0 = no pitch), one per HOP of x (mono, SR)."""
+    """MIDI note numbers (float, 0 = no pitch), one per HOP of x (mono, SR); frame i is centred on i * HOP + WIN / 2."""
+    x = np.asarray(x, np.float32)
+    if len(x) < WIN:
+        return np.zeros(0, np.float32)
+    try:
+        s = _swift(x)
+    except Exception as e:  # no model or no onnxruntime: the older way
+        print("pitch: SwiftF0 unavailable, YIN instead:", e)
+        return track_yin(x)
+    n = 1 + (len(x) - WIN) // HOP
+    pos = (np.arange(n) * HOP + WIN / 2) / S_HOP  # each of our frames, in model frames
+    j0 = np.clip(np.floor(pos).astype(int), 0, len(s) - 1)
+    j1 = np.clip(j0 + 1, 0, len(s) - 1)
+    f = (pos - np.floor(pos)).astype(np.float32)
+    a, b = s[j0], s[j1]
+    near = np.where(f < 0.5, a, b)
+    out = np.where((a > 0) & (b > 0), a + (b - a) * f, near).astype(np.float32)
+    # a lone voiced frame between unvoiced ones is noise
+    lone = (out > 0) & (np.r_[0, out[:-1]] == 0) & (np.r_[out[1:], 0] == 0)
+    out[lone] = 0
+    return out
+
+
+def track_yin(x):
+    """track(), the older way (YIN): MIDI per HOP of x."""
     x = np.asarray(x, np.float32)
     if len(x) < WIN:
         return np.zeros(0, np.float32)
