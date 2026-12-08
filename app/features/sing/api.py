@@ -70,7 +70,7 @@ class SingApi:
             self.settings.update({"mic_roundtrip": {**(self.settings.get("mic_roundtrip") or {}), self._eng.info["device"]: r["ms"]}})
         return r
 
-    def mic_compare(self):
+    def _mic_compare(self):
         """The round trip measured in each way the microphone can open on Windows (one stream or two, shared or the
         microphone alone), the same microphone and output; then back to the chosen way. All in the log too."""
         if not getattr(self, "_eng", None) or not self._eng.running or not getattr(self, "_mic_args", None):

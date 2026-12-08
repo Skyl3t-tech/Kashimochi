@@ -338,7 +338,7 @@ function go(page, params = {}) {
   render();
 }
 function render() {
-  const fn = { home: pageHome, library: pageLibrary, song: pageSong, sreview: pageSongReview, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist }[S.page];
+  const fn = { home: pageHome, library: pageLibrary, song: pageSong, sreview: pageSongReview, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist, dev: pageDev }[S.page];
   fn(S.params);
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
@@ -398,3 +398,6 @@ function onSongEvent(m) {
   }
   if (S.page === 'song' && S.params.id && m.status === 'renamed' && S.params.id === m.id) go('song', { id: m.replaced_by });
 }
+
+// developer tools (only where data/dev.txt exists): Ctrl+Shift+D
+document.addEventListener('keydown', e => { if (S.boot?.dev && e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { e.preventDefault(); go('dev'); } });

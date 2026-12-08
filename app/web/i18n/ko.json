@@ -1735,12 +1735,5 @@
  "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "오디오 인터페이스나 컴퓨터에 꽂은 헤드폰이 화면이나 TV(HDMI)보다 지연이 훨씬 적어요.",
  "Windows' default output": "Windows 기본 출력",
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "스피커에서 클릭 소리를 내고 마이크가 그 소리를 들어요: 내 목소리가 얼마나 늦게 들리는지, 테이크를 음악에 맞추려면 얼마나 옮겨야 하는지 알 수 있어요. 스피커 소리를 조금 키워 주세요.",
- "Measure": "측정",
- "Compare ways": "방식 비교",
- "Measures each way the microphone can open (about 15 s), to find the fastest": "마이크를 여는 방식을 하나씩 측정해(약 15초) 가장 빠른 방식을 찾아요",
- "One stream, shared": "스트림 하나, 공유",
- "Two streams, shared": "스트림 둘, 공유",
- "Two streams, microphone alone": "스트림 둘, 마이크 전용",
- "not heard": "안 들림",
- "(the microphone refused)": "(마이크가 거부함)"
+ "Measure": "측정"
 }

@@ -1735,12 +1735,5 @@
  "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "声卡上或插在电脑上的耳机：比显示器或电视(HDMI)延迟小得多。",
  "Windows' default output": "Windows 默认输出",
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "扬声器发出一声咔嗒，麦克风去听它：能知道你听到自己的声音晚了多少，以及录音要移动多少才能对上音乐。请把扬声器音量调大一点。",
- "Measure": "测量",
- "Compare ways": "比较方式",
- "Measures each way the microphone can open (about 15 s), to find the fastest": "逐一测量打开麦克风的每种方式(约 15 秒)，找出最快的",
- "One stream, shared": "一个流，共享",
- "Two streams, shared": "两个流，共享",
- "Two streams, microphone alone": "两个流，麦克风独占",
- "not heard": "没听到",
- "(the microphone refused)": "(麦克风拒绝了)"
+ "Measure": "测量"
 }

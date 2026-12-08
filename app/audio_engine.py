@@ -175,7 +175,7 @@ class Engine:
         self.running = True
         self.watch = threading.Thread(target=self._report, daemon=True, name="mic-report")
         self.watch.start()
-        return {k: info.get(k) for k in ("rate", "in", "out", "device", "channels", "monitor", "exclusive")}
+        return {k: info.get(k) for k in ("rate", "in", "out", "device", "channels", "monitor", "exclusive", "split", "out_device")}
 
     def set(self, monitor=None, echo=None, vol=None):
         if monitor is not None:

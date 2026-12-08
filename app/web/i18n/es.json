@@ -1735,12 +1735,5 @@
  "Headphones on a sound card or plugged into the computer: much less delay than a screen or a TV (HDMI).": "Auriculares en una tarjeta de sonido o conectados al ordenador: mucho menos retraso que una pantalla o una tele (HDMI).",
  "Windows' default output": "La salida predeterminada de Windows",
  "A click goes out of the speakers and the microphone listens for it: how late you hear yourself, and how much takes move to sit on the music. Turn the speakers up a little.": "Sale un clic por los altavoces y el micrófono lo escucha: con cuánto retraso te oyes y cuánto se mueven las tomas para encajar con la música. Sube un poco los altavoces.",
- "Measure": "Medir",
- "Compare ways": "Comparar formas",
- "Measures each way the microphone can open (about 15 s), to find the fastest": "Mide cada forma de abrir el micrófono (unos 15 s) para encontrar la más rápida",
- "One stream, shared": "Un flujo, compartido",
- "Two streams, shared": "Dos flujos, compartidos",
- "Two streams, microphone alone": "Dos flujos, micrófono solo",
- "not heard": "no se oyó",
- "(the microphone refused)": "(el micrófono lo rechazó)"
+ "Measure": "Medir"
 }
