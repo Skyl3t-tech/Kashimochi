@@ -59,6 +59,7 @@ async function pageStudio({ id }) {
         <span class="vlook-wrap mic-wrap"><button class="icon-btn" id="s-micset" title="Hear yourself, echo, which microphone">${icon('headphones')}</button></span>
         <button class="icon-btn rec" id="s-rec" title="Record a new layer from here (R)">${icon('record')}</button></span>
       <button class="st-tog ${ST.click ? 'on' : ''}" id="st-click" title="${tr('A click on every beat (K)')}">${icon('metronome', 17)} ${tr('Click')}</button>
+      <button class="st-tog ${ST.loop?.on ? 'on' : ''}" id="st-loop" title="${tr('Play a part again and again (L). Shift-drag on the ruler to set it, or right-click a section or a clip')}">${icon('loop', 17)} ${tr('Loop')}</button>
       <button class="st-tog ${ST.countin ? 'on' : ''}" id="st-countin" title="${tr('One bar of clicks before recording starts')}">${tr('Count-in')}</button>
       <span class="st-sep"></span>
       <button class="icon-btn" id="st-undo" title="${tr('Undo')} (Ctrl+Z)">${icon('undo', 20)}</button>
@@ -125,14 +126,7 @@ async function pageStudio({ id }) {
   $('#st-mvol').addEventListener('pointerdown', snapshot);
   $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };
   $('#st-limit').onclick = () => { snapshot(); ST.proj.master.limiter = !ST.proj.master.limiter; $('#st-limit').classList.toggle('on', ST.proj.master.limiter); masterWire(); saveProject(); };
-  $('#st-export').onclick = async () => {
-    const b = $('#st-export'); b.disabled = true; const old = b.innerHTML; b.textContent = tr('Making the mix…');
-    try {
-      const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm } });
-      toast('The mix is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) });
-    } catch (e) { toast(e.message, 'bad'); }
-    b.disabled = false; b.innerHTML = old;
-  };
+  $('#st-export').onclick = () => exportSheet(id);
   $('#st-bpm').onchange = e => { ST.meta.bpm = Math.max(0, +e.target.value || 0); saveMeta({ bpm: ST.meta.bpm }); gridChanged(); };
   $('#st-meter').onchange = e => { ST.meta.meter = e.target.value; saveMeta({ meter: ST.meta.meter }); gridChanged(); };
   $('#st-div').onchange = e => { ST.meta.division = e.target.value; saveMeta({ division: ST.meta.division }); gridChanged(); };
@@ -151,6 +145,7 @@ async function pageStudio({ id }) {
     snapshot(); ST.meta.tempos = ST.meta.tempos.filter(x => Math.abs(x.t - t) > 0.05).concat({ t, bpm: +v }).sort((a, b) => a.t - b.t);
     saveMeta({ tempos: ST.meta.tempos }); gridChanged();
   };
+  $('#st-loop').onclick = loopToggle;
   $('#st-ruler-mode').onclick = () => { ST.ruler = ST.ruler === 'bars' ? 'time' : 'bars'; stPref('ruler', ST.ruler); $('#st-ruler-mode').classList.toggle('on', ST.ruler === 'bars'); drawStudio(); };
   $('#st-tap').onclick = tapTempo;
   $('#st-detect').onclick = () => detectGrid(true);
@@ -409,15 +404,15 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
   if (sg && heard(sg) && ST.bufs.singer && from < ST.bufs.singer.duration) {
     const src = ctx.createBufferSource(); src.buffer = ST.bufs.singer;
     const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g);
-    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; g.connect(out); out.connect(masterIn());
-    fxTaps(ctx, g, out, sg);
+    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; const ch = toneChain(ctx, g, sg); ch.connect(out); out.connect(masterIn());
+    fxTaps(ctx, ch, out, sg);
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   for (const l of ST.proj.layers) {
     const b = ST.bufs[l.voice]; if (!b || !heard(l)) continue;
     const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
     const late = Math.max(0, from - l.at); if (late >= len) continue;
-    const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6);
+    const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6) * Math.pow(10, (l.cgain || 0) / 20);
     const src = ctx.createBufferSource(); src.buffer = b;
     const g = ctx.createGain();
     if (!l.stereo) { g.channelCount = 1; g.channelCountMode = 'explicit'; g.channelInterpretation = 'speakers'; }
@@ -430,8 +425,8 @@ function studioPlay(from = ST.t, countIn = 0) {  // countIn: seconds of clicks f
     src.connect(g);
     const out = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
     if (out.pan) out.pan.value = l.pan || 0;
-    g.connect(out); out.connect(masterIn());
-    fxTaps(ctx, g, out, l);
+    const ch = toneChain(ctx, g, l); ch.connect(out); out.connect(masterIn());
+    fxTaps(ctx, ch, out, l);
     src.start(when, ts + late, len - late);
     ST.srcs.push({ src });
   }

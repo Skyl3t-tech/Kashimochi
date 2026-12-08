@@ -207,6 +207,12 @@ function saveNotes() { clearTimeout(notesT); notesT = setTimeout(async () => { t
 function bindNotes() {
   $('#st-mel-edit') && ($('#st-mel-edit').onclick = () => { ST.melEdit = !ST.melEdit; ST.mr = null; ST.mr = ST.melEdit ? melRange() : null; ST.selNotes = new Set(); if (ST.melEdit) midiOn(); drawStudio(); });
   $('#st-mel-tidy') && ($('#st-mel-tidy').onclick = e => { e.stopPropagation(); tidyPop(e.currentTarget); });
+  $('#st-mel-midi') && ($('#st-mel-midi').onclick = async () => {
+    try {
+      const r = await api('studio_midi', { id: ST.id, notes: ST.notes, bpm: ST.meta.bpm, beat0: ST.meta.beat0 || 0, meter: ST.meta.meter || '4/4' });
+      toast(tr('The melody is saved as MIDI.') + (r.pad ? ' ' + tr('Bar 1 is the song\'s first downbeat; {n} bar(s) before it hold the pickup.').replace('{n}', r.pad) : ''), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
+    } catch (e) { toast(e.message, 'bad'); }
+  });
   $('#st-mel-hear') && ($('#st-mel-hear').onclick = () => { ST.hearMel = !ST.hearMel; stPref('hearMel', ST.hearMel); drawStudio(); if (ST.playing && !ST.rec) studioPlay(studioNow()); });
   $('#st-mel-redo') && ($('#st-mel-redo').onclick = async () => {
     if (ST.notesEdited && !(await confirmSheet(tr('Detect the melody again?'), tr('Your changes to the notes are replaced by what is heard in the voice. Undo brings them back.'), tr('Detect again')))) return;

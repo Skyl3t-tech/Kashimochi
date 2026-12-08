@@ -69,6 +69,7 @@ function studioTick() {
   if (!ST.playing || S.page !== 'studio') return;
   const t = studioNow();
   if (t >= ST.dur) { studioPause(); ST.t = 0; drawHead(); return; }
+  if (ST.loop?.on && !ST.rec && t >= ST.loop.b && ST.start.t < ST.loop.b) { studioPlay(ST.loop.a); return; }  // the loop: back to its start
   if (ST.rec?.stopAt != null && t >= ST.rec.stopAt) studioRecStop();
   if (ST.rec?.startAt != null && !ST.rec.started && t >= ST.rec.startAt) ST.rec.begin();
   ST.t = Math.max(0, t); drawHead(); followHead(); drawMeter();
@@ -83,7 +84,7 @@ function saveProject() { clearTimeout(projT); projT = setTimeout(() => api('stud
 // The project's lanes (tracks) in order: {key, name, color, vol, pan, mute, solo, echo, reverb}; a lane can be empty.
 // The clips (layers) carry their lane's settings too: the exported mix reads them there.
 const LANE_COLORS = ['#e4587a', '#f08c3a', '#d6a700', '#4cae5b', '#22a6a0', '#3d8bdb', '#8a63d2', '#c95bb5'];
-const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb'];
+const LANE_KEYS = ['name', 'color', 'vol', 'pan', 'mute', 'solo', 'echo', 'reverb', ...TONE_KEYS];
 function syncLanes() {
   ST.proj.lanes ||= [];
   for (const l of ST.proj.layers) {
@@ -129,7 +130,7 @@ function trackHead(x, i, ln) {
   return `<div class="st-head ${ln && ST.arm === ln.key ? 'armed' : ''}" data-i="${i}" ${ln ? `data-lane="${esc(ln.key)}"` : ''} ${isSinger ? 'data-singer' : ''} data-row="${esc(rk)}" style="height:${laneH(rk.slice(5))}px;${color ? `--c:${color}` : ''}">
     <div class="row" style="gap:5px">${color ? `<button class="st-color" data-col title="${tr('Colour')}"></button>` : ''}${ln ? `<input class="st-name" value="${esc(name)}" spellcheck="false">` : `<b class="st-fixed">${esc(name)}</b>`}
       <span class="spacer"></span>
-      ${fixed && !isSinger ? '' : `<button class="st-btn fx ${x.echo > 0.01 || x.reverb > 0.01 ? 'on' : ''}" data-fx title="${tr('Echo and reverb')}">FX</button>`}
+      ${fixed && !isSinger ? '' : `<button class="st-btn fx ${fxOn(x) ? 'on' : ''}" data-fx title="${tr('Effects: tone, evening out, echo and reverb')}">FX</button>`}
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
       ${ln ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button><button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
     <div class="row st-knobs"><span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
@@ -153,6 +154,7 @@ function notesHead() {
       <button class="st-tog small" id="st-mel-tidy" title="${tr('Tidy the melody: on the grid, a note per syllable, in the key')}">${icon('sparkle', 14)} ${tr('Tidy')}</button>
       <button class="st-tog small ${ST.hearMel ? 'on' : ''}" id="st-mel-hear" title="${tr('Hear the melody on a piano while it plays')}">${icon('speaker', 14)} ${tr('Hear')}</button>
       <button class="st-tog small" id="st-mel-redo" title="${tr('Detect the melody again from the singer\'s voice')}">${icon('sync', 14)}</button>
+      <button class="st-tog small" id="st-mel-midi" title="${tr('Save the melody as a MIDI file, for another music app')}">${icon('download', 14)}</button>
       ${ST.notesEdited ? `<button class="st-tog small" id="st-mel-reset" title="${tr('Go back to the melody worked out from the singer')}">${icon('undo', 14)}</button>` : ''}</div>
     ${ST.melEdit ? `<div class="row st-mel-tools"><button class="st-tog small ${ST.midiRec ? 'rec' : ''}" id="st-midi-rec" title="${tr('Play notes on a MIDI keyboard while the song plays: they are added to the melody')}">${icon('record', 14)} ${tr('MIDI notes')}</button><span class="faint" id="st-midi-name" style="font-size:11px">${esc(ST.midiName || '')}</span></div>` : ''}`;
   let keys = '';
@@ -173,7 +175,7 @@ function drawStudio() {
     ${notesHead()}`
     + trackHead(ST.proj.music, -1) + (ST.d.singer_url ? trackHead(ST.proj.singer, -2) : '') + LN.map(ln => trackHead(ln.lane, ln.clips[0] ?? -3, ln)).join('');
   $('#st-canvas').style.width = W + 'px';
-  $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${rulerHtml()}</div>
+  $('#st-canvas').innerHTML = `<div class="st-ruler" id="st-ruler">${rulerHtml()}${loopBandHtml()}</div>
     ${gridHtml(W)}
     <div class="st-secs" data-row="sec" style="height:${hRow('sec')}px">${ST.meta.sections.map((x, i) => `<div class="st-sec" data-i="${i}" style="left:${x.t * ST.pps}px">${esc(x.name)}</div>`).join('')}${ST.meta.outro != null ? `<div class="st-sec outro" style="left:${ST.meta.outro * ST.pps}px">${tr('Outro')}</div>` : ''}${ST.meta.tempos.map((x, i) => `<div class="st-tempo" data-i="${i}" style="left:${x.t * ST.pps}px" title="${tr('Tempo change')}">♩ ${Math.round(x.bpm * 10) / 10}</div>`).join('')}</div>
     <div class="st-lyr" data-row="lyr" style="height:${hRow('lyr')}px">${lines.map(l => `<div class="st-line" data-idx="${l.idx}" style="left:${l.start * ST.pps}px;width:${Math.max(8, (l.end - l.start) * ST.pps)}px" title="${esc(l.text)}"><span lang="${ST.song.song.lang}">${esc(l.text)}</span><i class="edge l"></i><i class="edge r"></i></div>`).join('')}</div>
@@ -265,7 +267,8 @@ function drawWave(cv, keep) {
   const w = Math.max(1, Math.round((te - ts) * ST.pps)), h = Math.max(10, laneH(lk) - 12), dpr = window.devicePixelRatio || 1;
   const box = cv.parentElement, sc = $('#st-scroll');
   cv.width = 1; cv.height = 1; cv.style.display = 'none';
-  const sig = [w, h, ts, ST.pps, l?.fade_in, l?.fade_out, dpr].join('|');
+  const cg = l ? Math.pow(10, (l.cgain || 0) / 20) : 1;  // the clip's own volume
+  const sig = [w, h, ts, ST.pps, l?.fade_in, l?.fade_out, dpr, cg].join('|');
   if (!keep || box.dataset.sig !== sig) { $$('canvas.wt', box).forEach(x => x.remove()); box.dataset.sig = sig; }
   const left = box.offsetLeft, view0 = (sc ? sc.scrollLeft : 0) - left, view1 = view0 + (sc ? sc.clientWidth : 1600);
   const near0 = view0 - TILE, near1 = view1 + TILE;
@@ -284,7 +287,7 @@ function drawWave(cv, keep) {
       const X = x0 + x, a = Math.floor((ts + X / ST.pps) / PEAK), b = Math.max(a + 1, Math.floor((ts + (X + 1) / ST.pps) / PEAK));
       let m = 0; for (let j = a; j < b && j < pk.length; j++) if (pk[j] > m) m = pk[j];
       const sec = X / ST.pps, f = Math.min(fi > 0.01 && sec < fi ? sec / fi : 1, fo > 0.01 && sec > len - fo ? (len - sec) / fo : 1);
-      const y = Math.max(1, Math.sqrt(m) * h * 0.95 * f);
+      const y = Math.max(1, Math.min(h, Math.sqrt(m * cg) * h * 0.95 * f));
       c.fillRect(x, (h - y) / 2, 1, y);
     }
     if (fi > 0.01 || fo > 0.01) {  // the fade's line
@@ -356,11 +359,12 @@ function bindStudio() {
     if ($('[data-p]', h)) { $('[data-p]', h).oninput = e => { set({ pan: +e.target.value / 100 }); fillRange(e.target); saveProject(); }; $('[data-p]', h).onchange = () => studioRefresh(); }
     if ($('.st-name', h)) $('.st-name', h).onchange = e => { snapshot(); set({ name: e.target.value.trim() || x.name }); drawStudio(); saveProject(); };
     if ($('[data-sc]', h)) $('[data-sc]', h).onclick = () => scoreLane(key);
-    if ($('[data-fx]', h)) $('[data-fx]', h).onclick = e => fxPop(e.currentTarget, key);
+    if ($('[data-fx]', h)) $('[data-fx]', h).onclick = e => fxPop(e.currentTarget, x, set);
   });
   // the ruler and the lyrics: jump there
   const seekAt = e => { const r = $('#st-canvas').getBoundingClientRect(); studioSeek((e.clientX - r.left) / ST.pps, true); };
-  $('#st-ruler').onclick = seekAt;
+  $('#st-ruler').onclick = e => { if (!ST.loopDrag) seekAt(e); ST.loopDrag = false; };
+  bindLoopDrag();
   $('.st-lyr').onclick = seekAt;
   $$('#st-canvas .st-lane[data-lane]').forEach(ln => ln.onclick = e => { if (e.target === ln) { ST.selClip = null; $$('.st-clip.sel').forEach(c => c.classList.remove('sel')); seekAt(e); } });
   // clips: drag to move, an edge to trim, a top corner to fade; click selects; right-click for more
@@ -409,7 +413,11 @@ function clipMenu(i, e) {
     { icon: 'scissors', label: tr('Split here'), run: () => splitClip(i, snap(at, 4, e.altKey)) },
     { icon: 'plus', label: tr('Duplicate after it'), run: () => { snapshot(); const b = ST.bufs[l.voice], len = (l.trim_end ?? b.duration) - (l.trim_start || 0); ST.proj.layers.push({ ...l, at: l.at + len }); drawStudio(); studioRefresh(); } },
     { icon: 'close', label: tr('No fades'), run: () => { snapshot(); l.fade_in = 0; l.fade_out = 0; drawStudio(); studioRefresh(); } },
-    { icon: 'sliders', label: tr('Echo and reverb…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), l.lane) },
+    { icon: 'speaker', label: tr('Clip volume…'), run: () => clipGainPop(i, e) },
+    { icon: 'sparkle', label: tr('Even the clip\'s level (peak at −3 dB)'), run: () => clipNormalize(i) },
+    { icon: 'copy', label: tr('Copy (Ctrl+C)'), run: () => clipCopy(i) },
+    { icon: 'loop', label: tr('Loop over this clip'), run: () => { const b = ST.bufs[l.voice]; setLoop(l.at, l.at + (l.trim_end ?? b.duration) - (l.trim_start || 0)); } },
+    { icon: 'sliders', label: tr('Effects…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), laneObj(l.lane), v => setLane(l.lane, v)) },
     '-',
     { icon: 'trash', label: tr('Delete this clip'), danger: true, run: () => deleteClip(i) }]);
 }
@@ -432,27 +440,6 @@ function splitAt(t) {
 }
 function deleteClip(i) {
   snapshot(); ST.proj.layers.splice(i, 1); ST.selClip = null; drawStudio(); studioRefresh();
-}
-function fxPop(anchor, key) {
-  $$('.vlook-pop').forEach(x => x.remove());
-  if (!anchor) return;
-  const x = laneOf(key)[0]; if (!x) return;
-  const pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
-  pop.innerHTML = `<div class="t">${tr('Echo')} <span class="mono faint" id="fx-ev">${Math.round((x.echo || 0) * 100)}%</span></div><input type="range" id="fx-e" min="0" max="100" step="5" value="${Math.round((x.echo || 0) * 100)}">
-    <div class="faint" style="margin:2px 0 10px">${tr('Two repeats, a beat apart')}</div>
-    <div class="t">${tr('Reverb')} <span class="mono faint" id="fx-rv">${Math.round((x.reverb || 0) * 100)}%</span></div><input type="range" id="fx-r" min="0" max="100" step="5" value="${Math.round((x.reverb || 0) * 100)}">
-    <div class="faint" style="margin-top:2px">${tr('A room around the voice. The exported mix has the same.')}</div>`;
-  document.body.appendChild(pop);
-  const r = anchor.getBoundingClientRect();
-  Object.assign(pop.style, { position: 'fixed', left: Math.min(innerWidth - 280, r.left) + 'px', top: (r.bottom + 6) + 'px', bottom: 'auto', transform: 'none', width: '260px', zIndex: 60 });
-  $$('input[type=range]', pop).forEach(fillRange);
-  let snapped = false;
-  const ch = (k, el, lab) => { if (!snapped) { snapshot(); snapped = true; } setLane(key, { [k]: +el.value / 100 }); fillRange(el); $(lab, pop).textContent = el.value + '%'; saveProject(); };
-  $('#fx-e', pop).oninput = e => ch('echo', e.target, '#fx-ev');
-  $('#fx-r', pop).oninput = e => ch('reverb', e.target, '#fx-rv');
-  $$('input', pop).forEach(el => el.onchange = () => { studioRefresh(); const b = $(`#st-heads .st-head[data-lane="${CSS.escape(key)}"] [data-fx]`); if (b) b.classList.toggle('on', x.echo > 0.01 || x.reverb > 0.01); });
-  pop.onclick = e => e.stopPropagation();
-  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
 function liveGain() {  // a volume heard at once, without starting over
   if (!ST.playing || ST.rec) return;
