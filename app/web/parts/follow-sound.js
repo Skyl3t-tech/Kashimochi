@@ -59,14 +59,30 @@ function iosVideo(vv, p, want, dt, now) {
     if ((S.vidLands = (S.vidLands || 0) + 1) <= 5) phoneLog(`video jump landed ${(late * 1000).toFixed(0)} ms behind, aiming ${(vv._lead * 1000).toFixed(0)} ms ahead next`);
   }
   if (p.paused) { if (Math.abs(dt) > 0.04) { vv._jump = false; vv.currentTime = want; } return; }
+  if (vv.paused && now - (vv._tryAt || 0) > 500) {  // (followSound's start, here with Safari's reason when it refuses)
+    vv._tryAt = now; vv.play().catch(e => { if ((S.vidRefused = (S.vidRefused || 0) + 1) <= 3) phoneLog(`video start refused: ${e.name} ${e.message}`); });
+  }
   if (Math.abs(dt) > 0.6 && now - (vv._seekAt || 0) > 2000) {
     vv._seekAt = now; vv._jump = true; vv._landed = false; vv.currentTime = want + (vv._lead ?? 0.4);
-    S.vidJumps = (S.vidJumps || 0) + 1; return;
+    S.vidJumps = (S.vidJumps || 0) + 1; vidTrace(vv, p); return;
   }
   if (now - (vv._rateAt || 0) < 1000) return;
   const step = Math.abs(dt) < 0.06 ? 0 : Math.abs(dt) < 0.25 ? 0.02 : 0.05;
   const rate = p.playbackRate * (1 - Math.sign(dt) * step);
   if (Math.abs(vv.playbackRate - rate) > 0.001) { vv._rateAt = now; vv.playbackRate = rate; }
+}
+// the first jumps on an iPhone: every second for 8 s, what the video is doing (playing, waiting for data, how much is
+// loaded ahead), into the computer's log
+function vidTrace(vv, p) {
+  if ((S.vidTraces = (S.vidTraces || 0) + 1) > 3) return;
+  let n = 0, last = vv.currentTime;
+  const iv = setInterval(() => {
+    const want = videoAt(p.currentTime), b = vv.buffered;
+    let ahead = 0; for (let i = 0; i < b.length; i++) if (b.start(i) <= vv.currentTime + 0.1 && b.end(i) > vv.currentTime) ahead = b.end(i) - vv.currentTime;
+    phoneLog(`video +${n + 1}s: moved ${(vv.currentTime - last).toFixed(2)} s, ${(vv.currentTime - want).toFixed(2)} s off, ${vv.paused ? 'paused' : 'playing'}${vv.seeking ? ' seeking' : ''}, ready ${vv.readyState}, network ${vv.networkState}, ${ahead.toFixed(1)} s loaded ahead, speed ${vv.playbackRate.toFixed(3)}, music ${p.paused ? 'paused' : 'playing'}`);
+    last = vv.currentTime;
+    if (++n >= 8) clearInterval(iv);
+  }, 1000);
 }
 // on a phone, once a minute while a video plays, into the computer's log: the page, frames drawn per second, the video's
 // dropped pictures and how often it had to jump to keep up
