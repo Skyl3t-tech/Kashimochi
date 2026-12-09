@@ -12,6 +12,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 **Internal**
 - build/checks/test_phone_net.py: which address goes in the phone's QR code, with VPN and virtual adapters (task #64).
+- build/eval/: a lyric-timing test set (spoken and "sung" lines with known word times; espeak-ng only makes the test audio, nothing shipped) and a comparison of timing models (MMS, per-language wav2vec2, Whisper words).
 
 ## 1.10.1
 
