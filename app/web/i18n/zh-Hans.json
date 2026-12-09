@@ -1815,5 +1815,7 @@
  "Instrument tracks": "乐器音轨",
  "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "添加音轨 › 乐器音轨可用钢琴、弦乐、合成器或贝斯演奏旋律。旋律也能保存为 MIDI 文件。",
  "Anki, even when closed": "即使 Anki 关着",
- "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki 关着也能同步：かしもち 直接写入你的牌组集合，并先保留一份副本。"
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki 关着也能同步：かしもち 直接写入你的牌组集合，并先保留一份副本。",
+ "Phone can’t connect? Try another address of this computer:": "手机连不上？试试这台电脑的其他地址：",
+ "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "这台电脑或手机上的 VPN 可能会阻止连接：请在 VPN 应用中允许访问本地网络（常称为“局域网访问”或“本地网络共享”）。"
 }

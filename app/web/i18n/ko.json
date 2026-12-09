@@ -1815,5 +1815,7 @@
  "Instrument tracks": "악기 트랙",
  "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "트랙 추가 › 악기 트랙으로 멜로디를 피아노, 현악기, 신스, 베이스로 연주해요. 멜로디는 MIDI 파일로도 저장할 수 있어요.",
  "Anki, even when closed": "Anki가 닫혀 있어도",
- "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki가 닫혀 있어도 동기화돼요. かしもち가 컬렉션에 직접 쓰고, 먼저 사본을 남겨요."
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki가 닫혀 있어도 동기화돼요. かしもち가 컬렉션에 직접 쓰고, 먼저 사본을 남겨요.",
+ "Phone can’t connect? Try another address of this computer:": "휴대폰이 연결되지 않나요? 이 컴퓨터의 다른 주소를 시도해 보세요:",
+ "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "이 컴퓨터나 휴대폰의 VPN이 연결을 막을 수 있어요. VPN 앱에서 로컬 네트워크 접근을 허용하세요(보통 'LAN 접근' 또는 '로컬 네트워크 공유'라고 해요)."
 }

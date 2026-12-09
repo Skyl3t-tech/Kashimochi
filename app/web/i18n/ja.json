@@ -1815,5 +1815,7 @@
  "Instrument tracks": "楽器トラック",
  "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "トラックを追加 › 楽器トラックで、メロディをピアノ・ストリングス・シンセ・ベースで鳴らせます。メロディは MIDI ファイルにも保存できます。",
  "Anki, even when closed": "Anki を閉じていても",
- "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki を閉じたままでも同期できます。かしもち がコレクションに直接書き込み、先にコピーを残します。"
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki を閉じたままでも同期できます。かしもち がコレクションに直接書き込み、先にコピーを残します。",
+ "Phone can’t connect? Try another address of this computer:": "スマホがつながらないときは、このパソコンの別のアドレスを試してください:",
+ "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "このパソコンかスマホのVPNが接続をブロックすることがあります。VPNアプリでローカルネットワークへのアクセスを許可してください(「LANアクセス」「ローカルネットワーク共有」などと呼ばれます)。"
 }

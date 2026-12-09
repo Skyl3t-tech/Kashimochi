@@ -1815,5 +1815,7 @@
  "Instrument tracks": "Pistas de instrumento",
  "Add a track › Instrument track plays the melody on piano, strings, synth or bass. The melody can be saved as a MIDI file too.": "Añadir una pista › Pista de instrumento toca la melodía con piano, cuerdas, sintetizador o bajo. La melodía también se puede guardar como archivo MIDI.",
  "Anki, even when closed": "Anki, incluso cerrado",
- "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "La sincronización con Anki funciona con Anki cerrado: かしもち escribe directamente en tu colección y guarda una copia antes."
+ "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "La sincronización con Anki funciona con Anki cerrado: かしもち escribe directamente en tu colección y guarda una copia antes.",
+ "Phone can’t connect? Try another address of this computer:": "¿El teléfono no se conecta? Prueba otra dirección de este ordenador:",
+ "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "Una VPN en este ordenador o en el teléfono puede bloquear la conexión: en la app de la VPN, permite el acceso a la red local (a menudo llamado acceso LAN o compartir la red local)."
 }
