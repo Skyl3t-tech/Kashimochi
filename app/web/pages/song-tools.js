@@ -178,7 +178,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   }));
   const sh = sheet(`<h2>Add ${plural(rows.length, 'card')}</h2><p class="muted">Check the meanings. Each word gets the lyric line and its audio as an example.</p>
     <div class="row" style="margin:16px 0 6px"><div class="field" style="flex:1"><label>Deck</label><select class="input" id="deck">
-      ${decks.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
+      ${decks.map(x => `<option class="notr" value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
     <div class="list" style="max-height:46vh;overflow-y:auto">${rows.map((r, i) => `<div class="list-row" style="align-items:flex-start">
       <div style="width:170px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.form)}</div>${r.form !== r.lemma ? `<div class="faint" style="font-size:13px"><span lang="${lang}">${esc(r.lemma)}</span></div>` : ''}<div class="faint" style="font-size:13px">${esc(r.reading)}</div>${typeChips(r.pos, r.how)}${contrLine(r.parts, lang)}</div>
       <div style="flex:1" class="stack">

@@ -295,7 +295,7 @@ async function sentenceCardSheet(idx) {
   const sh = sheet(`<h2>Sentence card</h2><p class="muted">You'll get the line to read, and a still from the scene with its sound to recall what was said.</p>
     <div class="hint" lang="${lang}" style="font-size:20px;margin-top:14px">${esc(l.text)}</div>
     <div class="field" style="margin-top:14px"><label>Meaning</label><input class="input" id="sc-m" value="${esc(l.tr || '')}" placeholder="What it means (optional)"></div>
-    <div class="field" style="margin-top:12px"><label>Deck</label><select class="input" id="sc-d">${decks.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="">A new deck: ${esc(LANG_NAME[lang] || '')} lyrics</option></select></div>
+    <div class="field" style="margin-top:12px"><label>Deck</label><select class="input" id="sc-d">${decks.map(x => `<option class="notr" value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="">A new deck: ${esc(LANG_NAME[lang] || '')} lyrics</option></select></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sc-ok">${icon('plus', 18)} Add</button></div>`);
   const last = (S.boot.settings.last_deck || {})[lang];
   if (decks.some(x => x.id === last)) $('#sc-d', sh.el).value = String(last);

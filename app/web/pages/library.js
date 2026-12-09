@@ -74,7 +74,7 @@ async function pageLibrary() {
     ${tags.length || attention ? `<div class="chips" id="lib-tags" style="margin:0 6px 20px">
       <button class="chip ${!f.tag && f.status === 'all' ? 'on' : ''}" data-tag="">All</button>
       ${attention ? `<button class="chip ${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
-      ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} ${esc(t.name)} <span class="faint">${t.count}</span></button>`).join('')}
+      ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} <span class="notr">${esc(t.name)}</span> <span class="faint">${t.count}</span></button>`).join('')}
 </div>` : ''}
     <div class="proc-slot"></div><div id="song-grid"></div></div>`;
   bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });

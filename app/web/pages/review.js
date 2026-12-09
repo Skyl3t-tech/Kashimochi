@@ -11,7 +11,7 @@ async function pageReview(params = {}) {
     <div class="review-wrap">
       ${rlangs.length > 1 ? `<div class="chips" style="margin-bottom:12px" id="rv-langs"><button class="chip ${!S.review.lang ? 'on' : ''}" data-l="">${tr('All languages')}</button>${rlangs.map(c => `<button class="chip ${S.review.lang === c ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div>` : ''}
       <div class="chips" style="margin-bottom:18px" id="rv-decks"><button class="chip ${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
-        ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}">${esc(d.name)} <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
+        ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}"><span class="notr">${esc(d.name)}</span> <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
       <div class="chips" style="margin:-8px 0 18px" id="rv-groups">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.review.group || '') === k ? 'on' : ''}" data-g="${k}">${l} <span class="faint" data-gc="${k}"></span></button>`).join('')}</div>
       <div id="fmt-banner"></div>
       <div id="rv-card"></div></div></div>`;
