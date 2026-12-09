@@ -27,5 +27,6 @@ python build/checks/product.py
 python build/checks/imports.py
 python build/checks/test_infra.py > /tmp/kcheck/infra.log 2>&1 || { cat /tmp/kcheck/infra.log; exit 1; }
 tail -1 /tmp/kcheck/infra.log
+python build/checks/test_separate.py  # skipped without the vocals model (KM_VOCAL_MODEL or models/vocals)
 python build/checks/ratchet.py
 echo "checks ok"

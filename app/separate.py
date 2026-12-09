@@ -70,6 +70,23 @@ def onnxruntime(device):
     return ort, ["CPUExecutionProvider"]
 
 
+def session(ort, model, providers):
+    """The vocals model, ready to run. On the graphics card with every graph optimization; on the processor with none:
+    there, onnxruntime's optimizations (any level, 1.23 to 1.32) need over 7 GB just to load the model, and the
+    process is killed; without them it loads in about 350 MB and runs at the same speed."""
+    level = ort.GraphOptimizationLevel
+    if providers[0] == "CUDAExecutionProvider":
+        opts = ort.SessionOptions()
+        opts.graph_optimization_level = level.ORT_ENABLE_ALL
+        sess = ort.InferenceSession(model, sess_options=opts, providers=providers)
+        if sess.get_providers()[0] == "CUDAExecutionProvider":
+            return sess
+        del sess  # the graphics card wasn't usable after all: load it again for the processor
+    opts = ort.SessionOptions()
+    opts.graph_optimization_level = level.ORT_DISABLE_ALL
+    return ort.InferenceSession(model, sess_options=opts, providers=["CPUExecutionProvider"])
+
+
 def load(path):
     import numpy as np
     p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(path), "-f", "f32le", "-ac", "2",
@@ -89,9 +106,7 @@ def main():
     say(0, -1, "Separating the vocals: loading...")
     mix = load(src)
     ort, providers = onnxruntime(device)
-    opts = ort.SessionOptions()
-    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    sess = ort.InferenceSession(model, sess_options=opts, providers=providers)
+    sess = session(ort, model, providers)
     on_gpu = sess.get_providers()[0] == "CUDAExecutionProvider"
 
     total = mix.shape[1]
