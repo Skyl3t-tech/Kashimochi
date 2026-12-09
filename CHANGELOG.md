@@ -4,7 +4,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 Each change adds its line under **Unreleased** in the same commit, in the words a user would use. At release, the heading becomes the version number. Lines under **Internal** stay out of the release notes.
 
-## Unreleased
+## 1.10.1
 
 **Fixed**
 - Making the karaoke version (and the clean voice for lyrics) on computers without an NVIDIA graphics card: it needed over 7 GB of memory just to start, so on many computers it ran out of memory and stopped. It now needs about 1 GB, at the same speed.
