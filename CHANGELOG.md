@@ -9,9 +9,11 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Fixed**
 - Karaoke › New playlist: the name can be typed again (only Enter worked).
 - Your phone and KM remote with a VPN on the computer: the QR code now shows the computer's Wi-Fi or Ethernet address, not the VPN's (or a virtual adapter's), so the phone can connect. If it still can't, Settings › Your phone lets you try the computer's other addresses, and says how to let a VPN allow the local network.
+- French and Spanish: the same words for the same things everywhere (lyric timing, key, mix, delay, Tidy, the Studio), typographic apostrophes in French, and a few awkward lines reworded.
 
 **Internal**
 - build/checks/test_phone_net.py: which address goes in the phone's QR code, with VPN and virtual adapters (task #64).
+- docs/i18n-glossary.md: the French and Spanish terms to keep consistent.
 - build/eval/: a lyric-timing test set (spoken and "sung" lines with known word times; espeak-ng only makes the test audio, nothing shipped) and a comparison of timing models (MMS, per-language wav2vec2, Whisper words).
 
 ## 1.10.1
