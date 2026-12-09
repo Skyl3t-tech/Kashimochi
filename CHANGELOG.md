@@ -9,6 +9,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Fixed**
 - Karaoke › New playlist: the name can be typed again (only Enter worked).
 - Your phone and KM remote with a VPN on the computer: the QR code now shows the computer's Wi-Fi or Ethernet address, not the VPN's (or a virtual adapter's), so the phone can connect. If it still can't, Settings › Your phone lets you try the computer's other addresses, and says how to let a VPN allow the local network.
+- Empty pages show Mochi again (the picture's address was wrong).
 - French and Spanish: the same words for the same things everywhere (lyric timing, key, mix, delay, Tidy, the Studio), typographic apostrophes in French, and a few awkward lines reworded.
 
 **Internal**
