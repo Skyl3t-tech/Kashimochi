@@ -12,6 +12,8 @@ from infra.errors import UserError
 from paths import BUILD_FLAVOUR
 from translators import LocalLLM, Microsoft, TranslateError
 
+from . import split
+
 
 class TranslationApi:
     def _mt_key(self, choice):
@@ -163,35 +165,54 @@ class TranslationApi:
         return "off", "", ["" for _ in lines]
 
     def _fill(self, s, choice):
+        """Translations for the song's lines that don't have one yet, saved in mt (keyed by the line's text).
+        Sentences that run over several lines are translated whole and split across their lines, and a sentence
+        repeated under each of its lines is re-split (split.py, DW-15)."""
         lines = [l["text"] for l in self.store.lines(s["id"])]
         key = self._mt_key(choice)
-        have = {r["src"] for r in self.store.q(f"SELECT src FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})",
-                                               (key, *lines))} if lines else set()
+        have = {r["src"]: r["text"] for r in self.store.q(
+            f"SELECT src, text FROM mt WHERE target = ? AND src IN ({','.join('?' * len(lines))})",
+            (key, *lines))} if lines else {}
         todo = list(dict.fromkeys(t for t in lines if t not in have))
         if not todo:
             return 0
         prov, _, target = choice.partition(":")
-        st = self.settings
+        lang, st = s.get("lang"), self.settings
+        sent = 0
         try:
-            if prov == "deepl":
-                out = DeepL(st.get("deepl_key")).translate(todo, s.get("lang"), target, context="\n".join(lines))
-            elif prov == "ms":
-                out = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(todo, s.get("lang"), target)
+            if prov in ("deepl", "ms"):
+                # whole sentences (only the groups with a line still to do), then one part per line
+                groups = split.sentence_groups(lines, lang)
+                texts = [split.joiner(lang).join(lines[a:b + 1]) for a, b in groups]
+                need = [k for k, (a, b) in enumerate(groups) if any(lines[i] not in have for i in range(a, b + 1))]
+                ask = list(dict.fromkeys(texts[k] for k in need))
+                if prov == "deepl":
+                    got = DeepL(st.get("deepl_key")).translate(ask, lang, target, context="\n".join(lines))
+                else:
+                    got = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(ask, lang, target)
+                sent = sum(len(t) for t in ask)
+                done = dict(zip(ask, got))
+                per_group = [done.get(t, "") for t in texts]
+                fresh = split.split_groups(lines, lang, per_group, target)
             elif prov == "llm":
                 self.events.emit("song", id=s["id"], status="translating", step="The local AI is translating...")
                 # every line in order (not only the new ones): sentences run over lines, and the AI needs them whole
-                full = self._llm().translate(
-                    lines, s.get("lang"), target, context="\n".join(lines), kind="video" if s.get("kind") == "video" else "song")
-                first = {}
-                for a, b in zip(lines, full):
-                    first.setdefault(a, b)
-                out = [first.get(t, "") for t in todo]
+                fresh = self._llm().translate(
+                    lines, lang, target, context="\n".join(lines), kind="video" if s.get("kind") == "video" else "song")
+                sent = sum(len(t) for t in todo)
             else:
                 raise UserError("Unknown translation service.")
         except (DeepLError, TranslateError) as e:
             raise UserError(str(e))
-        self.store.many("INSERT OR REPLACE INTO mt VALUES(?,?,?)", [(key, a, b) for a, b in zip(todo, out) if b])
-        return sum(len(t) for t in todo)
+        # what each line shows: kept translations stay, new ones fill the rest; then the repeated-sentence check
+        full = [have[t] if t in have else (fresh[i] if i < len(fresh) else "") for i, t in enumerate(lines)]
+        full, changed = split.fix_repeats(lines, full, target)
+        first = {}
+        for i, t in enumerate(lines):  # a line that comes back (a chorus) keeps its first place's part
+            if t not in first and (t not in have or i in changed):
+                first[t] = full[i]
+        self.store.many("INSERT OR REPLACE INTO mt VALUES(?,?,?)", [(key, a, b) for a, b in first.items() if b])
+        return sent
 
     def deepl_usage(self):
         try:
