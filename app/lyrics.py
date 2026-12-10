@@ -379,6 +379,32 @@ def drop_not_sung(words):
     return out
 
 
+# a line that is only a held sound: one vowel (or interjection) drawn out, in any script
+HELD = re.compile(r"^(?:[あぁ]+|[いぃ]+|[うぅ]+|[えぇ]+|[おぉ]+|[アァ]+|[イィ]+|[ウゥ]+|[エェ]+|[オォ]+|[아]+|[오]+|[우]+|[啊]+|[哦]+|"
+                  r"(?:a+h*)+|(?:o+h*)+|(?:u+h*)+|(?:wo+h*)+|(?:la)+)$")
+
+
+def held_sound(text):
+    """The vowel a held-sound line is made of ("ああああ" -> "あ", "oh oh" -> "o"), or None when it's words."""
+    bare = re.sub(r"[\s,.!?、。！？~〜～ー…・\-]+", "", (text or "").lower())
+    return bare[0] if bare and HELD.match(bare) else None
+
+
+def join_held(lines, gap=0.3):
+    """Neighbouring lines that are only the same held sound with no real gap between them become one line: one long
+    sung "ああ" cut in two by the transcription's segments (Same Blue 1:52)."""
+    out = []
+    for l in lines:
+        p = out[-1] if out else None
+        if p and l.get("start") is not None and p.get("end") is not None and l["start"] - p["end"] <= gap \
+                and held_sound(p["text"]) and held_sound(p["text"]) == held_sound(l["text"]):
+            sep = " " if re.search(r"[a-z]", l["text"].lower()) else ""
+            out[-1] = {**p, "end": max(p["end"], l.get("end") or l["start"]), "text": p["text"] + sep + l["text"]}
+            continue
+        out.append(dict(l))
+    return out
+
+
 def lines_from_transcript(words, max_chars=28, gap=0.8):
     """Whisper words -> lyric lines, broken at pauses, punctuation, or when a line gets long."""
     words = drop_not_sung(words)
@@ -401,4 +427,4 @@ def lines_from_transcript(words, max_chars=28, gap=0.8):
     flush()
     for l in lines:
         l["text"] = re.sub(r"[,.、。]+$", "", l["text"]).strip()
-    return [l for l in lines if l["text"]]
+    return join_held([l for l in lines if l["text"]])
