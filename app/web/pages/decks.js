@@ -2,7 +2,21 @@
 // ================================================================ DECKS
 async function pageDecks() {
   const navAt = S.nav;
-  const decks = await api('decks');  // Anki's status comes after: reaching it can take a moment when it's closed
+  // loading: the page's own shape right away (ui-ux §8), so the previous page never stays on screen
+  $('#main').innerHTML = `<div class="page" aria-busy="true"><div class="hero"><div><h1>Decks</h1></div></div>
+    <div class="grid cols-3" aria-label="${tr('Loading decks')}">${'<div class="card skel"><i></i><i></i><i></i></div>'.repeat(3)}</div></div>`;
+  let decks;
+  try {
+    decks = await api('decks');  // Anki's status comes after: reaching it can take a moment when it's closed
+  } catch (e) {
+    if (navAt !== S.nav) return;
+    $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1></div></div>
+      <div class="card empty-error" role="alert"><h2>${tr('Couldn’t load your decks.')}</h2>
+      <div class="muted notr">${esc(e.message || String(e))}</div>
+      <div class="row" style="margin-top:16px;justify-content:center"><button class="btn primary" id="retry">${icon('sync', 18)} ${tr('Try again')}</button></div></div></div>`;
+    $('#retry').onclick = pageDecks;
+    return;
+  }
   S.decks = decks;
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
@@ -10,17 +24,23 @@ async function pageDecks() {
     ${decks.length ? `<div class="grid cols-3">${decks.map(d => d.deleting != null ? `<div class="card deck-del" data-del="${d.id}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span></div>
       <h2 class="notr" style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${tr('Deleting…')} <span class="mono" data-delv>${Math.round(d.deleting * 100)}%</span></div>
-      <div class="meter" style="margin-top:18px"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}">
+      <div class="meter" style="margin-top:18px"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}" role="link" tabindex="0" aria-label="${esc(d.name)}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span><span class="spacer"></span>${d.anki_deck ? `<span class="tag accent">${icon('sync', 13)} Anki</span>` : ''}</div>
       <h2 class="notr" style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
       <div class="row" style="margin-top:18px"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
       <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
-      `<div class="card empty"><div class="big">🗂️</div>No decks yet. Add words from a song, or import an Anki deck.</div>`}
+      `<div class="card empty"><div>${tr('Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.')}</div>
+      <div class="row" style="margin-top:16px;justify-content:center;gap:8px"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}
     <div id="fmt-banner"></div>
     <div class="section-title">Anki</div>
     <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>
   </div>`;
-  $$('[data-d]').forEach(c => c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); });
+  $$('[data-d]').forEach(c => {
+    c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); };
+    c.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); go('deck', { id: +c.dataset.d }); } };
+  });
+  $$('[data-nd]').forEach(b => b.onclick = newDeckSheet);
+  $$('[data-imp]').forEach(b => b.onclick = importApkg);
   $$('[data-review]').forEach(b => b.onclick = () => go('review', { deck: +b.dataset.review }));
   $('#nd').onclick = newDeckSheet;
   $('#imp').onclick = importApkg;
@@ -32,7 +52,7 @@ async function ankiCard() {
   const anki = await api('anki_status').catch(() => ({ ok: false }));
   if (!card.isConnected) return;
   card.innerHTML = `<div class="row"><div><h2>${anki.ok ? 'Connected to Anki' : 'Anki isn\'t connected'}</h2>
-      <div class="muted">${anki.ok ? (anki.via === 'direct' ? tr('Anki is closed: かしもち writes to its profile "{x}" directly.').replace('{x}', anki.profile) + ' ' + tr('Open a deck to sync it, or bring words you already know from Anki.') : `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.`) : esc(anki.error || 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.')}</div></div>
+      <div class="muted">${anki.ok ? (anki.via === 'direct' ? tr('Anki is closed: かしもち writes to its profile "{x}" directly.').replace('{x}', anki.profile) + ' ' + tr('Open a deck to sync it, or bring words you already know from Anki.') : `AnkiConnect ${anki.version}. Open a deck to sync it, or bring words you already know from Anki.`) : esc(tr(anki.error || 'To sync, open Anki with the AnkiConnect add-on (code 2055492159). Export and import of .apkg files work without it.'))}</div></div>
       <span class="spacer"></span>${anki.ok ? `<button class="btn tonal" id="from-anki">${icon('download', 18)} Bring words from Anki</button>` : `<button class="btn" id="anki-retry">${icon('sync', 18)} Check again</button>`}</div>`;
   hydrate(card);
   $('#anki-retry') && ($('#anki-retry').onclick = () => { card.innerHTML = `<div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div>`; ankiCard(); });

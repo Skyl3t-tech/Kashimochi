@@ -1817,5 +1817,9 @@
  "Anki, even when closed": "Anki, même fermé",
  "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "La synchro Anki marche même Anki fermé : かしもち écrit directement dans ta collection, et en garde d’abord une copie.",
  "Phone can’t connect? Try another address of this computer:": "Le téléphone n’arrive pas à se connecter ? Essaie une autre adresse de cet ordinateur :",
- "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "Un VPN sur cet ordinateur ou sur le téléphone peut bloquer la connexion : dans l’app du VPN, autorise l’accès au réseau local (souvent appelé accès LAN ou partage du réseau local)."
+ "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "Un VPN sur cet ordinateur ou sur le téléphone peut bloquer la connexion : dans l’app du VPN, autorise l’accès au réseau local (souvent appelé accès LAN ou partage du réseau local).",
+ "Loading decks": "Chargement des paquets",
+ "Couldn’t load your decks.": "Impossible de charger tes paquets.",
+ "Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.": "Tes paquets de mots vivront ici. Ajoute des mots depuis une chanson, crée un paquet toi-même ou importe-en un depuis Anki.",
+ "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "Impossible de joindre Anki. Ouvre Anki et vérifie que le module AnkiConnect (code 2055492159) est installé."
 }

@@ -1817,5 +1817,9 @@
  "Anki, even when closed": "即使 Anki 關著",
  "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki 關著也能同步：かしもち 直接寫入你的牌組集合，並先保留一份副本。",
  "Phone can’t connect? Try another address of this computer:": "手機連不上？試試這台電腦的其他網址：",
- "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "這台電腦或手機上的 VPN 可能會阻擋連線：請在 VPN App 中允許存取區域網路（常稱為「區域網路存取」或「本機網路分享」）。"
+ "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "這台電腦或手機上的 VPN 可能會阻擋連線：請在 VPN App 中允許存取區域網路（常稱為「區域網路存取」或「本機網路分享」）。",
+ "Loading decks": "正在載入單字本",
+ "Couldn’t load your decks.": "無法載入你的單字本。",
+ "Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.": "你的單字本會放在這裡。從歌曲中新增單字、自己建立單字本，或從 Anki 匯入。",
+ "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "無法連線到 Anki。請開啟 Anki，並確認已安裝 AnkiConnect 附加元件（代碼 2055492159）。"
 }

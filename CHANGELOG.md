@@ -9,6 +9,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Fixed**
 - Karaoke › New playlist: the name can be typed again (only Enter worked).
 - Your phone and KM remote with a VPN on the computer: the QR code now shows the computer's Wi-Fi or Ethernet address, not the VPN's (or a virtual adapter's), so the phone can connect. If it still can't, Settings › Your phone lets you try the computer's other addresses, and says how to let a VPN allow the local network.
+- Decks: the page shows its shape while it loads, says when it can't load (with Try again), and the empty page has New deck and Import buttons. Decks open with the keyboard (Enter or Space), every button and card shows a focus ring when you use the keyboard, and small buttons are 44 px tall on phones and touch screens. The "Couldn't reach Anki" message is translated.
 - Names you give your decks, tags and playlists are no longer translated when the app is in another language ("K-pop words" became "Mots en K-pop").
 - Empty pages show Mochi again (the picture's address was wrong).
 - French and Spanish: the same words for the same things everywhere (lyric timing, key, mix, delay, Tidy, the Studio), typographic apostrophes in French, and a few awkward lines reworded.

@@ -1817,5 +1817,9 @@
  "Anki, even when closed": "Anki を閉じていても",
  "Anki sync works with Anki closed: かしもち writes to your collection directly, and keeps a copy first.": "Anki を閉じたままでも同期できます。かしもち がコレクションに直接書き込み、先にコピーを残します。",
  "Phone can’t connect? Try another address of this computer:": "スマホがつながらないときは、このパソコンの別のアドレスを試してください:",
- "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "このパソコンかスマホのVPNが接続をブロックすることがあります。VPNアプリでローカルネットワークへのアクセスを許可してください(「LANアクセス」「ローカルネットワーク共有」などと呼ばれます)。"
+ "A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).": "このパソコンかスマホのVPNが接続をブロックすることがあります。VPNアプリでローカルネットワークへのアクセスを許可してください(「LANアクセス」「ローカルネットワーク共有」などと呼ばれます)。",
+ "Loading decks": "単語帳を読み込み中",
+ "Couldn’t load your decks.": "単語帳を読み込めませんでした。",
+ "Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.": "ここに単語帳が並びます。曲から単語を追加するか、自分で単語帳を作るか、Ankiから読み込んでください。",
+ "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "Ankiに接続できませんでした。Ankiを開き、AnkiConnectアドオン(コード 2055492159)がインストールされているか確認してください。"
 }
