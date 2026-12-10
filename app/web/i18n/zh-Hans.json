@@ -1821,5 +1821,14 @@
  "Loading decks": "正在加载单词本",
  "Couldn’t load your decks.": "无法加载你的单词本。",
  "Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.": "你的单词本会放在这里。从歌曲中添加单词、自己新建单词本，或从 Anki 导入。",
- "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "无法连接 Anki。请打开 Anki，并确认已安装 AnkiConnect 插件（代码 2055492159）。"
+ "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "无法连接 Anki。请打开 Anki，并确认已安装 AnkiConnect 插件（代码 2055492159）。",
+ "Rename deck": "重命名单词本",
+ "Delete “{x}”?": "删除“{x}”？",
+ "{x} and their review history are removed.": "{x}及其复习记录将被删除。",
+ "Clear search": "清除搜索",
+ "Filters are on: {x}.": "已开启筛选：{x}。",
+ "Show everything": "全部显示",
+ "search “{x}”": "搜索“{x}”",
+ "Needs attention": "需要处理",
+ "Name of the new deck": "新单词本的名称"
 }

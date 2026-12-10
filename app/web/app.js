@@ -173,18 +173,43 @@ function toast(msg, kind = '', action = null, ms = 4200) {
   $('#toasts').appendChild(t);
   setTimeout(() => t.remove(), action ? ms * 2 : ms);
 }
+// A dialog (docs/DESIGN.md): role=dialog and aria-modal, named by its first heading; focus moves into it, Tab stays
+// inside it, Escape or a click outside closes it, and focus goes back to whatever opened it.
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 function sheet(html, { wide = false, onClose } = {}) {
+  const opener = document.activeElement;
   const scrim = document.createElement('div');
   scrim.className = 'scrim';
-  scrim.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}">${html}</div>`;
-  const close = () => { scrim.remove(); document.removeEventListener('keydown', onKey); onClose && onClose(); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
+  scrim.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
+  const close = () => {
+    scrim.remove(); document.removeEventListener('keydown', onKey, true); onClose && onClose();
+    if (opener && opener.isConnected) opener.focus?.({ preventScroll: true });
+  };
+  const onKey = e => {
+    if (scrim !== $$('#sheet-root .scrim').pop()) return;  // only the dialog on top
+    if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = $$(FOCUSABLE, el).filter(x => x.offsetParent !== null);
+    if (!f.length) { e.preventDefault(); el.focus(); return; }
+    const first = f[0], last = f[f.length - 1];
+    if (!el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   scrim.addEventListener('mousedown', e => { if (e.target === scrim) close(); });
-  document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onKey, true);
   $('#sheet-root').appendChild(scrim);
   const el = $('.sheet', scrim);
+  const h = $('h1, h2, h3', el);
+  if (h) { h.id = h.id || 'sh-' + Math.random().toString(36).slice(2, 8); el.setAttribute('aria-labelledby', h.id); }
   $$('[data-close]', el).forEach(b => b.onclick = close);
   hydrate(el);
+  // focus the first text box (not on touch screens, where that opens the keyboard), else the main button, else the
+  // dialog itself; a caller can still focus something else after
+  const typing = matchMedia('(pointer: coarse)').matches ? null
+    : $$('input:not([type]), input[type=text], input[type=search], input[type=number], input[type=url], textarea', el).find(x => x.offsetParent !== null);
+  // a dangerous one (Delete…) starts on Cancel, so Enter never deletes by accident
+  (typing || $('.btn.primary', el) || ($('.btn.danger', el) && $('[data-close]', el)) || el).focus({ preventScroll: true });
   return { el, close };
 }
 // a line of text to type (a name…): the text, or null if cancelled
@@ -206,16 +231,24 @@ function confirmSheet(title, text, okLabel = 'OK', danger = false) {
     $('#ok', s.el).onclick = () => { res(true); s.close(); };
   });
 }
+// A menu (⋯ or right-click): arrow keys, Home/End and the first letter move between items; Enter runs one; Escape or
+// Tab closes it and focus goes back to the button that opened it.
 function menu(anchor, items) {
   $$('.menu').forEach(m => m.remove());
+  const opener = anchor instanceof Element ? anchor : document.activeElement;
   const m = document.createElement('div');
-  m.className = 'menu';
+  m.className = 'menu'; m.setAttribute('role', 'menu');
+  const close = (back = true) => {
+    m.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', onKey, true);
+    if (back && opener && opener.isConnected) opener.focus?.({ preventScroll: true });
+  };
   for (const it of items) {
     if (it === '-') { m.appendChild(document.createElement('hr')); continue; }
     const b = document.createElement('button');
+    b.setAttribute('role', 'menuitem'); b.tabIndex = -1;
     if (it.danger) b.className = 'danger';
     b.innerHTML = (it.icon ? icon(it.icon, 20) : '') + `<span>${it.html ? it.label : esc(it.label)}</span>`;
-    b.onclick = () => { m.remove(); it.run(); };
+    b.onclick = () => { close(false); it.run(); };
     m.appendChild(b);
   }
   document.body.appendChild(m);
@@ -223,9 +256,25 @@ function menu(anchor, items) {
   const w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.max(10, Math.min(r.right - w, innerWidth - w - 10)) + 'px';
   m.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
-  setTimeout(() => document.addEventListener('mousedown', function off(e) {
-    if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', off); }
-  }), 0);
+  const btns = $$('button', m), at = () => btns.indexOf(document.activeElement);
+  const onKey = e => {
+    if (!m.isConnected) { document.removeEventListener('keydown', onKey, true); return; }  // removed by other code
+    const i = at(), k = e.key;
+    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (k === 'Tab') close();
+    else if (k === 'ArrowDown') { e.preventDefault(); btns[(i + 1) % btns.length]?.focus(); }
+    else if (k === 'ArrowUp') { e.preventDefault(); btns[(i - 1 + btns.length) % btns.length]?.focus(); }
+    else if (k === 'Home') { e.preventDefault(); btns[0]?.focus(); }
+    else if (k === 'End') { e.preventDefault(); btns[btns.length - 1]?.focus(); }
+    else if (k.length === 1 && /\S/.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const from = i < 0 ? 0 : i + 1, n = btns.length, c = k.toLowerCase();
+      for (let j = 0; j < n; j++) { const b = btns[(from + j) % n]; if (b.textContent.trim().toLowerCase().startsWith(c)) { b.focus(); break; } }
+    }
+  };
+  const off = e => { if (!m.contains(e.target)) close(false); };
+  setTimeout(() => document.addEventListener('mousedown', off), 0);
+  document.addEventListener('keydown', onKey, true);
+  btns[0]?.focus({ preventScroll: true });
 }
 // Popups and menus stay inside the window (docs/DESIGN.md). Any .vlook-pop or .menu is fitted when it appears, when
 // its content changes size and when the window is resized: a popup opening upward that would be cut off at the top

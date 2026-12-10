@@ -1821,5 +1821,14 @@
  "Loading decks": "Chargement des paquets",
  "Couldn’t load your decks.": "Impossible de charger tes paquets.",
  "Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.": "Tes paquets de mots vivront ici. Ajoute des mots depuis une chanson, crée un paquet toi-même ou importe-en un depuis Anki.",
- "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "Impossible de joindre Anki. Ouvre Anki et vérifie que le module AnkiConnect (code 2055492159) est installé."
+ "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "Impossible de joindre Anki. Ouvre Anki et vérifie que le module AnkiConnect (code 2055492159) est installé.",
+ "Rename deck": "Renommer le paquet",
+ "Delete “{x}”?": "Supprimer « {x} » ?",
+ "{x} and their review history are removed.": "{x} et leur historique de révision seront supprimés.",
+ "Clear search": "Effacer la recherche",
+ "Filters are on: {x}.": "Filtres actifs : {x}.",
+ "Show everything": "Tout afficher",
+ "search “{x}”": "recherche « {x} »",
+ "Needs attention": "À vérifier",
+ "Name of the new deck": "Nom du nouveau paquet"
 }

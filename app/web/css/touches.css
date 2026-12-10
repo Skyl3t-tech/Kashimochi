@@ -359,6 +359,8 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 /* Keyboard focus, everywhere (ui-ux §5.5, §11): a visible ring for keyboard users only. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card[role="link"]:focus-visible { outline-offset: 3px; }
+.menu button:focus-visible { outline-offset: -2px; background: var(--surface-2); }
+.sheet:focus { outline: none; }
 /* Loading skeletons (ui-ux §8): the real layout's shape, no text, no movement. */
 .skel { display: grid; gap: 12px; min-height: 150px; }
 .skel i { display: block; height: 14px; border-radius: 7px; background: var(--surface-2); }
@@ -368,3 +370,7 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .empty-error { text-align: center; padding: 40px 20px; }
 /* Touch targets at least 44 px on phones and touch screens (ui-ux §10). */
 @media (pointer: coarse), (max-width: 600px) { .btn.small { min-height: 44px; } }
+/* A field's own error, under it (shown by aria-invalid). */
+.field-error { color: var(--bad); font-size: 13px; min-height: 0; }
+.field-error:empty { display: none; }
+.input[aria-invalid="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 60%, transparent); }

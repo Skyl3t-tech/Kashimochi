@@ -203,9 +203,9 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   $('#ok', sh.el).onclick = async () => {
     let deck = $('#deck', sh.el).value;
     if (deck === 'new') {
-      const name = prompt('Name of the new deck', `${LANG_NAME[lang]} lyrics`);
+      const name = await askText(tr('Name of the new deck'), `${LANG_NAME[lang]} lyrics`);
       if (!name) return;
-      deck = (await call('create_deck', { name, lang })).id;
+      try { deck = (await call('create_deck', { name, lang })).id; } catch (e) { return; }  // Mochi says why
     }
     $$('[data-f]', sh.el).forEach(inp => rows[+inp.dataset.i].meaning = inp.value.trim());
     $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding…';

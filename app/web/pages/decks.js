@@ -38,6 +38,10 @@ async function pageDecks() {
   $$('[data-d]').forEach(c => {
     c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); };
     c.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); go('deck', { id: +c.dataset.d }); } };
+    c.oncontextmenu = e => {
+      const d = decks.find(x => x.id === +c.dataset.d); if (!d) return;
+      e.preventDefault(); deckMenu({ x: e.clientX, y: e.clientY }, d, pageDecks);
+    };
   });
   $$('[data-nd]').forEach(b => b.onclick = newDeckSheet);
   $$('[data-imp]').forEach(b => b.onclick = importApkg);
@@ -60,12 +64,41 @@ async function ankiCard() {
 }
 function newDeckSheet() {
   let lang = S.boot.languages[0].code;
-  const sh = sheet(`<h2>New deck</h2><div class="stack" style="margin-top:14px"><div class="field"><label>Name</label><input class="input" id="n" placeholder="e.g. K-pop words"></div>
+  const sh = sheet(`<div class="row"><h2>New deck</h2><span class="spacer"></span><button class="icon-btn" data-close title="${tr('Close')}" aria-label="${tr('Close')}">${icon('close', 18)}</button></div>
+    <div class="stack" style="margin-top:14px"><div class="field"><label for="n">Name</label><input class="input" id="n" placeholder="e.g. K-pop words" aria-describedby="n-err">
+    <div class="field-error" id="n-err" role="alert"></div></div>
     <div class="field"><label>Language</label>${langChips(lang, false, 'nl')}</div></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`);
   bindChips(sh.el, '.nl .chip', b => lang = b.dataset.lang);
-  $('#n', sh.el).focus();
-  $('#ok', sh.el).onclick = async () => { const r = await call('create_deck', { name: $('#n', sh.el).value, lang }); sh.close(); go('deck', { id: r.id }); };
+  const inp = $('#n', sh.el), err = $('#n-err', sh.el);
+  const fail = msg => { err.textContent = tr(msg); inp.setAttribute('aria-invalid', 'true'); inp.focus(); };
+  inp.oninput = () => { err.textContent = ''; inp.removeAttribute('aria-invalid'); };
+  const ok = async () => {
+    const name = inp.value.trim();
+    if (!name) return fail('Give the deck a name.');
+    if ((S.decks || []).some(d => d.name.toLowerCase() === name.toLowerCase())) return fail('There\'s already a deck with that name.');
+    let r;
+    try { r = await api('create_deck', { name, lang }); } catch (e) { return fail(e.message); }
+    sh.close(); go('deck', { id: r.id });
+  };
+  $('#ok', sh.el).onclick = ok;
+  inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+  inp.focus();
+}
+// the deck menu (⋯ on the deck page, right-click on a deck card)
+function deckMenu(anchor, d, after) {
+  menu(anchor, [
+    { icon: 'edit', label: 'Rename', run: async () => {
+      const n = await askText(tr('Rename deck'), d.name);
+      if (n && n !== d.name) { await call('update_deck', { id: d.id, name: n }); after(); }
+    } },
+    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: async () => {
+      const what = (d.notes ? tr('{x} and their review history are removed.').replace('{x}', tr(plural(d.notes, 'word'))) : tr('This deck is empty.')) + ' ' + tr('This can\'t be undone.');
+      if (!await confirmSheet(tr('Delete “{x}”?').replace('{x}', d.name), what, 'Delete', true)) return;
+      await call('delete_deck', { id: d.id });
+      if (d.notes) toast(tr('Deleting the deck… You can keep using the app meanwhile.'));
+      go('decks');
+    } }]);
 }
 function mappingForm(model, root) {
   const roles = [['word', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['example', 'Example sentence']];
@@ -162,9 +195,7 @@ async function pageDeck({ id }) {
     try { const r = await call('anki_sync', { id }); toast(`Synced with "${r.deck}": ${r.sent} sent, ${r.updated} updated, ${r.pulled} brought back, ${r.known} known in Anki.`); pageDeck({ id }); }
     catch (e) { $('#sync').disabled = false; $('#sync').innerHTML = `${icon('sync', 18)} Sync with Anki`; }
   };
-  $('#dmore').onclick = e => menu(e.currentTarget, [
-    { icon: 'edit', label: 'Rename', run: async () => { const n = prompt('Deck name', d.name); if (n) { await call('update_deck', { id, name: n }); pageDeck({ id }); } } },
-    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: async () => { if (await confirmSheet('Delete this deck?', `${plural(d.notes, 'word')} and their review history are removed. This can't be undone.`, 'Delete', true)) { await call('delete_deck', { id }); toast(tr('Deleting the deck… You can keep using the app meanwhile.')); go('decks'); } } }]);
+  $('#dmore').onclick = e => deckMenu(e.currentTarget, { ...d, id }, () => pageDeck({ id }));
   $$('#kinds .chip').forEach(c => c.onclick = async () => {
     c.classList.toggle('on');
     const kinds = $$('#kinds .chip.on').map(x => x.dataset.k);

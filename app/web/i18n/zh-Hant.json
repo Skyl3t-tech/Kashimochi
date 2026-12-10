@@ -1821,5 +1821,14 @@
  "Loading decks": "正在載入單字本",
  "Couldn’t load your decks.": "無法載入你的單字本。",
  "Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.": "你的單字本會放在這裡。從歌曲中新增單字、自己建立單字本，或從 Anki 匯入。",
- "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "無法連線到 Anki。請開啟 Anki，並確認已安裝 AnkiConnect 附加元件（代碼 2055492159）。"
+ "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "無法連線到 Anki。請開啟 Anki，並確認已安裝 AnkiConnect 附加元件（代碼 2055492159）。",
+ "Rename deck": "重新命名單字本",
+ "Delete “{x}”?": "刪除「{x}」？",
+ "{x} and their review history are removed.": "{x}及其複習紀錄將被刪除。",
+ "Clear search": "清除搜尋",
+ "Filters are on: {x}.": "已開啟篩選：{x}。",
+ "Show everything": "全部顯示",
+ "search “{x}”": "搜尋「{x}」",
+ "Needs attention": "需要處理",
+ "Name of the new deck": "新單字本的名稱"
 }

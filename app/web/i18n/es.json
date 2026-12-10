@@ -1821,5 +1821,14 @@
  "Loading decks": "Cargando los mazos",
  "Couldn’t load your decks.": "No se pudieron cargar tus mazos.",
  "Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.": "Tus mazos de palabras vivirán aquí. Añade palabras desde una canción, crea un mazo tú mismo o importa uno desde Anki.",
- "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "No se pudo conectar con Anki. Abre Anki y comprueba que el complemento AnkiConnect (código 2055492159) está instalado."
+ "Couldn't reach Anki. Open Anki, and make sure the AnkiConnect add-on (code 2055492159) is installed.": "No se pudo conectar con Anki. Abre Anki y comprueba que el complemento AnkiConnect (código 2055492159) está instalado.",
+ "Rename deck": "Cambiar el nombre del mazo",
+ "Delete “{x}”?": "¿Eliminar «{x}»?",
+ "{x} and their review history are removed.": "Se eliminarán {x} y su historial de repaso.",
+ "Clear search": "Borrar la búsqueda",
+ "Filters are on: {x}.": "Filtros activos: {x}.",
+ "Show everything": "Mostrar todo",
+ "search “{x}”": "búsqueda «{x}»",
+ "Needs attention": "Requiere atención",
+ "Name of the new deck": "Nombre del nuevo mazo"
 }

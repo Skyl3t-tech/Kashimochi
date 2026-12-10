@@ -68,8 +68,9 @@ async function pageLibrary() {
       <div class="chips" id="lib-langs">${[...(learnsSome() ? ['mine'] : []), 'all', ...learnLangs(), ...allLangs().filter(c => !learnLangs().includes(c) && S.songs.some(x => x.lang === c))].map(c => `<button class="chip ${f.lang === c ? 'on' : ''} ${c !== 'mine' && c !== 'all' && !learnLangs().includes(c) ? 'faint' : ''}" data-lang="${c}">${c === 'all' ? tr('All') : c === 'mine' ? tr('My languages') : LANG_LABEL[c]}</button>`).join('')}</div>
       <div class="spacer"></div>
       <select class="input" id="lib-sort" style="width:auto">${[['recent', 'Recently opened'], ['added', 'Recently added'], ['title', 'Title'], ['artist', 'Artist'], ['known', 'Most words known'], ['unknown', 'Fewest words known']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div style="width:280px;position:relative"><input class="input" id="lib-q" placeholder="Search titles, artists, tags" value="${esc(f.q)}" style="padding-left:46px">
-        <span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span></div>
+      <div style="width:280px;position:relative"><input class="input" id="lib-q" type="search" placeholder="Search titles, artists, tags" value="${esc(f.q)}" style="padding-left:46px;padding-right:44px" aria-label="${tr('Search titles, artists, tags')}">
+        <span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span>
+        <button class="icon-btn" id="lib-qx" title="${tr('Clear search')}" aria-label="${tr('Clear search')}" style="position:absolute;right:8px;top:50%;transform:translateY(-50%)" ${f.q ? '' : 'hidden'}>${icon('close', 16)}</button></div>
     </div>
     ${tags.length || attention ? `<div class="chips" id="lib-tags" style="margin:0 6px 20px">
       <button class="chip ${!f.tag && f.status === 'all' ? 'on' : ''}" data-tag="">All</button>
@@ -78,7 +79,10 @@ async function pageLibrary() {
 </div>` : ''}
     <div class="proc-slot"></div><div id="song-grid"></div></div>`;
   bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });
-  $('#lib-q').oninput = e => { f.q = e.target.value; drawSongGrid(); };
+  const setQ = v => { f.q = v; $('#lib-q').value = v; $('#lib-qx').hidden = !v; drawSongGrid(); };
+  $('#lib-q').oninput = e => setQ(e.target.value);
+  $('#lib-q').onkeydown = e => { if (e.key === 'Escape' && f.q) { e.preventDefault(); e.stopPropagation(); setQ(''); } };
+  $('#lib-qx').onclick = () => { setQ(''); $('#lib-q').focus(); };
   $('#lib-sort').onchange = e => { f.sort = e.target.value; drawSongGrid(); };
   $$('#lib-tags .chip[data-tag], #lib-tags .chip[data-status]').forEach(b => b.onclick = () => {
     if (b.dataset.status) { f.status = f.status === 'attention' ? 'all' : 'attention'; f.tag = ''; }
@@ -120,6 +124,16 @@ function drawProcessing() {
   });
   tickLive();
 }
+// the filters that are on, in words ("" when none): shown when nothing matches, with a button to clear them all
+function libFiltered() {
+  const f = S.libFilter || {}, on = [];
+  if (f.q) on.push(tr('search “{x}”').replace('{x}', f.q));
+  if (f.kind && f.kind !== 'all') on.push(tr(f.kind === 'video' ? 'Videos' : 'Songs'));
+  if (f.lang && f.lang !== (learnsSome() ? 'mine' : 'all')) on.push(f.lang === 'mine' ? tr('My languages') : f.lang === 'all' ? tr('All') : LANG_LABEL[f.lang] || f.lang);
+  if (f.tag) on.push('#' + f.tag);
+  if (f.status === 'attention') on.push(tr('Needs attention'));
+  return on.join(', ');
+}
 function drawSongGrid() {
   drawProcessing();
   const g = $('#song-grid');
@@ -132,9 +146,13 @@ function drawSongGrid() {
   const by = { title: (a, b) => nm(a).localeCompare(nm(b)), artist: (a, b) => nm(a, 'artist').localeCompare(nm(b, 'artist')) || nm(a).localeCompare(nm(b)),
     added: (a, b) => (b.created || 0) - (a.created || 0), known: (a, b) => (b.known ?? -1) - (a.known ?? -1), unknown: (a, b) => (a.known ?? 2) - (b.known ?? 2) }[f.sort];
   if (by) list = [...list].sort(by);
-  g.innerHTML = list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` :
-    `<div class="card empty"><div class="big">🎵</div>${S.songs.length ? 'No songs match.' : 'No songs yet. Add one with its link, or paste several with Batch links.'}</div>`;
+  const filtered = libFiltered();
+  g.innerHTML = list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` : !S.songs.length
+    ? `<div class="card empty"><div class="big">🎵</div>No songs yet. Add one with its link, or paste several with Batch links.</div>`
+    : `<div class="card empty"><div class="big">🔍</div><div>No songs match.</div>${filtered ? `<div class="muted notr" style="margin-top:6px">${tr('Filters are on: {x}.').replace('{x}', filtered)}</div>
+      <div class="row" style="margin-top:16px;justify-content:center"><button class="btn primary" id="lib-clear">${tr('Show everything')}</button></div>` : ''}</div>`;
   bindTiles(g);
+  $('#lib-clear') && ($('#lib-clear').onclick = () => { S.libFilter = null; pageLibrary(); });
 }
 // the "Add a song or video" form, shared by the Home card and the Library sheet
 const ADD_DESC = 'Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.';

@@ -12,6 +12,11 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Decks: the page shows its shape while it loads, says when it can't load (with Try again), and the empty page has New deck and Import buttons. Decks open with the keyboard (Enter or Space), every button and card shows a focus ring when you use the keyboard, and small buttons are 44 px tall on phones and touch screens. The "Couldn't reach Anki" message is translated.
 - Names you give your decks, tags and playlists are no longer translated when the app is in another language ("K-pop words" became "Mots en K-pop").
 - Empty pages show Mochi again (the picture's address was wrong).
+- Dialogs work with the keyboard: focus moves into them and stays inside, Escape closes them, and focus goes back to the button that opened them. A Delete dialog starts on Cancel, so Enter never deletes by accident. Screen readers announce them as dialogs.
+- Menus (⋯ and right-click) work with the keyboard: arrow keys, Home and End, the first letter of an item, Enter, and Escape back to the button.
+- Decks: renaming a deck uses the app's own dialog, Enter creates a new deck, an empty or taken name is shown under the field (no more error), the Delete question names the deck, the "Deleting…" message only shows when there are words to remove, a right-click on a deck card opens its menu, and New deck has a ✕. Making a new deck from a song's words uses the app's dialog too.
+- Library: when nothing matches, it says which filters are on, with a button to show everything; the search box has a ✕, and Escape clears it.
+- What's new no longer appears on a brand-new install; it waits for the next update.
 - French and Spanish: the same words for the same things everywhere (lyric timing, key, mix, delay, Tidy, the Studio), typographic apostrophes in French, and a few awkward lines reworded.
 
 **Internal**
