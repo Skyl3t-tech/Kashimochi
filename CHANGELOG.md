@@ -10,6 +10,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Every page uses the same three text sizes and two weights (title, text, small), so pages look calmer and alike; the review card's word, Stats' per-language numbers and the empty-page pictures stay bigger on purpose.
 
 **Fixed**
+- Lyrics from a video's subtitles no longer keep the subtitle credit as a sung line ("한글자막 by …", "Subtitles by …", "翻訳：…"); a sung line that starts with "Subscribe" stays.
 - Translations: a sentence that runs over several lyric lines now shows its own part on each line, in order, instead of the whole sentence repeated under every line (DeepL, Microsoft and the local AI).
 - Karaoke › New playlist: the name can be typed again (only Enter worked).
 - Your phone and KM remote with a VPN on the computer: the QR code now shows the computer's Wi-Fi or Ethernet address, not the VPN's (or a virtual adapter's), so the phone can connect. If it still can't, Settings › Your phone lets you try the computer's other addresses, and says how to let a VPN allow the local network.

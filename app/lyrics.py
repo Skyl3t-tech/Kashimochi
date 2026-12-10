@@ -341,9 +341,19 @@ NOT_SUNG = [re.compile(p) for p in (
     r"^歌詞(です)?$", r"^(ご視聴|ご覧(いただき)?)(ありがとう|有難う)(ございました|ございます)?$", r"^チャンネル登録", r"^(字幕|作詞|作曲|編曲)[:：]",
     r"^다음영상에서만나요$", r"^(시청|구독)해?주셔서감사합니다$", r"^구독과좋아요", r"^자막[:：]?", r"^(한국어)?자막(제공|by)",
     r"^(谢谢|謝謝|感谢|感謝)(观看|觀看|收看)$", r"^字幕(由|提供|製作|制作|[:：])", r"请不吝点赞|請不吝點贊", r"明镜与点点|明鏡與點點",
-    r"^(thanks|thank you)( so much)? for watching$", r"^(please )?(like and )?subscribe", r"^subtitles by", r"amara\.org",
+    r"^(thanks|thank you)( so much)? for watching$", r"^(please )?(like and |don't forget to )?subscribe( to (my|our|the|this) channel| and like( the video)?| for more( videos)?)?$", r"^subtitles by", r"amara\.org",
     r"^subtítulos (realizados )?por", r"^gracias por ver$", r"^sous-titr", r"^merci d'avoir regardé$",
+    # subtitle and translation credits kept as a cue in a video's subtitles ("한글자막 by 한효주")
+    r"^(한국어|한글|영어|영문)?\s*자막\s*(제공|제작|번역|by\b)", r"^(자막\s*)?번역\s*(by\b|[:：])", r"^(翻訳|字幕翻訳|訳)[:：]",
+    r"^(翻译|翻譯)[:：]", r"^(english |korean |japanese |chinese )?(subs|subtitles|captions)( provided)? by\b",
+    r"^(translation|translated|translator)( by\b|:)",
 )]
+
+
+def is_credit(text):
+    """A line that is only a sign-off or a credit (see NOT_SUNG), not something sung."""
+    bare = _bare(text or "")
+    return bool(bare) and len(bare) <= 40 and any(p.search(bare) for p in NOT_SUNG)
 
 
 def _bare(text):
@@ -356,8 +366,7 @@ def drop_not_sung(words):
     out, seg = [], []
 
     def flush():
-        text = _bare("".join(w["w"] for w in seg))
-        if seg and not (text and len(text) <= 40 and any(p.search(text) for p in NOT_SUNG)):
+        if seg and not is_credit("".join(w["w"] for w in seg)):
             out.extend(seg)
         seg.clear()
     for w in words:

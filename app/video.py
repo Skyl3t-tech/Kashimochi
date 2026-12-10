@@ -49,7 +49,8 @@ def clean_cue(text):
 
 
 def parse_subs(text):
-    """SRT, WebVTT or ASS -> [{start, end, text}] sorted, duplicates (rolling captions) merged."""
+    """SRT, WebVTT or ASS -> [{start, end, text}] sorted, duplicates (rolling captions) merged, subtitle and
+    translation credits left out (lyrics.is_credit)."""
     text = text.replace("\r", "").lstrip("﻿")
     cues = []
     if "[Events]" in text or re.search(r"^Dialogue:", text, re.M):
@@ -91,7 +92,8 @@ def parse_subs(text):
             out[-1]["end"] = max(out[-1]["end"], c["end"])
             continue
         out.append(dict(c))
-    return out
+    from lyrics import is_credit  # (here: lyrics imports nothing from video, but keep start-up light)
+    return [c for c in out if not is_credit(c["text"])]  # "한글자막 by …", "Subtitles by …": not sung
 
 
 def window(cues, a, b):
