@@ -57,7 +57,7 @@
 #words-card .seg, .side .seg { flex-wrap: wrap; }
 .md h2{margin:6px 0 10px}.md h3{margin:22px 0 8px;font-size:16px}.md p{color:var(--text-2);margin:8px 0}.md table.tbl{width:100%;border-collapse:collapse;font-size:13px}.md .tbl th,.md .tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}.md a{color:var(--accent)}
 .two-line { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
-.two-line small { font-size: 11px; font-weight: var(--fw-regular); opacity: .75; }
+.two-line small { font-size: var(--fs-s); font-weight: var(--fw-regular); opacity: .75; }
 .or-video { font-size: var(--fs-s); color: var(--text-3); margin-top: 2px; }
 .add-card .or-video { color: rgba(255,255,255,.8); }
 .sync-ctl { display: inline-flex; align-items: center; gap: 0; border-radius: 999px; background: var(--surface-2); }
@@ -166,7 +166,7 @@ body.vfull-on { overflow: hidden; }
 .mcq-opt { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 16px; border: 2px solid var(--surface-3); background: var(--surface); color: var(--text);
   font-size: calc(20px * var(--scale)); cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
 .mcq-opt:hover:not(:disabled) { border-color: var(--accent-ink); }
-.mcq-opt .kbd { font-size: 11px; opacity: .6; }
+.mcq-opt .kbd { font-size: var(--fs-s); opacity: .6; }
 .mcq-opt.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
 .mcq-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
 .mcq-opt.dim { opacity: .5; }
@@ -184,7 +184,7 @@ body.vfull-on { overflow: hidden; }
 .fmt-prev td { vertical-align: top; }
 .chip.small { padding: 5px 12px; font-size: var(--fs-s); }
 .word-row .w-dict { font-size: var(--fs-s); color: var(--text-3); font-weight: var(--fw-regular); margin-left: 4px; }
-.word-row .w-kind { font-size: 11px; color: var(--text-2); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; margin-left: 4px; font-weight: var(--fw-regular); vertical-align: 2px; }
+.word-row .w-kind { font-size: var(--fs-s); color: var(--text-2); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; margin-left: 4px; font-weight: var(--fw-regular); vertical-align: 2px; }
 .dict-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 14px; }
 .dict-sub b { font-size: 17px; }
 .dict-sub .wtype { margin-top: 0; }
@@ -235,7 +235,7 @@ body.vfull-on { overflow: hidden; }
 .sing-break .bar { width: min(320px, 30vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; }
 .sing-break .bar i { display: block; height: 100%; background: var(--k-fill, #ffd84d); }
 .sing-skip { position: absolute; right: 18px; top: 18px; z-index: 2; }
-.k-make { border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); background: var(--accent-2); color: var(--accent-ink); }
+.k-make { border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: var(--fs-s); font-weight: var(--fw-bold); background: var(--accent-2); color: var(--accent-ink); }
 .k-make:hover { filter: brightness(.95); }
 .k-make .ic { width: 13px; height: 13px; }
 .k-state { flex: 1; min-width: 0; }
@@ -350,8 +350,9 @@ body.vfull-on { overflow: hidden; }
 .ask-card:hover { border-color: var(--accent-ink); background: var(--accent-2); }
 .ask-card .big { font-size: 34px; }
 .ask-card b { font-size: 18px; }
-.nm-alt { opacity: .62; font-weight: var(--fw-regular); font-size: .86em; }
-h1 .nm-alt, .sing-title .nm-alt, .song-tile .title .nm-alt, .k-tile .title .nm-alt { display: block; font-size: .55em; margin-top: 2px; }
+.nm-alt { opacity: .62; font-weight: var(--fw-regular); }
+h1 .nm-alt, .sing-title .nm-alt { display: block; font-size: .55em; margin-top: 2px; }
+.song-tile .title .nm-alt, .k-tile .title .nm-alt { display: block; font-size: var(--fs-s); margin-top: 2px; }
 .nx-card { position: absolute; right: 18px; bottom: 18px; z-index: 3; background: var(--surface); color: var(--text); padding: 10px 14px; border-radius: 16px; box-shadow: var(--shadow); max-width: 340px; opacity: .92; }
 .nx-card .nx-h { display: flex; align-items: center; gap: 10px; font-weight: var(--fw-bold); font-size: var(--fs-s); }
 .nx-card .up-n { font-size: 20px; font-weight: var(--fw-bold); color: var(--accent-ink); }

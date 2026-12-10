@@ -163,7 +163,7 @@ const ADD_DESC = 'Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, B
 function addFormHtml() {
   return `<div class="stack af" style="margin-top:16px"><input class="input af-url" placeholder="https://…" autocomplete="off">
     <div class="field"><label>What is it?</label><div class="seg af-kind">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
-      <div class="faint af-d" style="font-size:13px;margin-top:6px"></div></div>
+      <div class="faint af-d" style="font-size:var(--fs-s);margin-top:6px"></div></div>
     <div class="field af-lang"><label>Language</label>${langChips(newSongLang(), true, 'sl')}</div>
     <div class="af-ask"></div></div>`;
 }
@@ -219,7 +219,7 @@ async function openAsVideo(url) {
 function notSongSheet(s) {
   const sh = sheet(`<h2>It's a video, not a song</h2><p class="muted">Opens it in Make video clips, where you mark the parts you want and each becomes a clip to study.</p>
     <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" id="ns-del" checked> Remove it from the songs in the library</label>
-    <div class="faint" style="font-size:13px;margin-top:4px">Cards you made from it stay in your decks.</div>
+    <div class="faint" style="font-size:var(--fs-s);margin-top:4px">Cards you made from it stay in your decks.</div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ns-go">${icon('film', 16)} Make clips</button></div>`);
   $('#ns-go', sh.el).onclick = async () => {
     const del = $('#ns-del', sh.el).checked; sh.close();
@@ -252,13 +252,13 @@ function batchSheet(text = '', lang = 'auto') {
     const bad = e.unavailable || e.repeat, vid = e.music === false && !e.in_library;
     const state = e.not_found ? `<span class="tag bad" title="${esc(tr('No YouTube video looked like this song'))}">${tr('Not found')}</span>` : e.unavailable ? '<span class="tag bad">Unavailable</span>' : e.in_library ? '<span class="tag good">In your library</span>' : e.repeat ? '<span class="tag">Listed twice</span>' : vid ? `<span class="tag" title="Looks like a regular video, not a song. Tick it to add it as a song anyway, or open it with Make video clips">${icon('film', 12)} Video</span>` : '';
     return `<div class="list-row ${bad ? '' : 'click'}" data-row="${id}"><span class="check ${!bad && !e.in_library && !vid ? 'on' : ''}" id="${id}" ${bad ? 'style="opacity:.3"' : ''}>${icon('check', 14)}</span>
-      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${[esc(e.artist || ''), e.duration ? fmtTime(e.duration) : ''].filter(Boolean).join(' · ')}${extra}</div>${e.match ? `<div class="faint ellipsis" style="font-size:12px">${tr('YouTube:')} ${esc(e.match)}</div>` : ''}</div>${state}</div>`;
+      <div style="flex:1;min-width:0"><div class="ellipsis"><b>${esc(e.title || e.url)}</b></div><div class="faint ellipsis">${[esc(e.artist || ''), e.duration ? fmtTime(e.duration) : ''].filter(Boolean).join(' · ')}${extra}</div>${e.match ? `<div class="faint ellipsis" style="font-size:var(--fs-s)">${tr('YouTube:')} ${esc(e.match)}</div>` : ''}</div>${state}</div>`;
   };
   const draw = () => {
     const items = res.items;
     const songs = items.filter(x => x.kind === 'song').length, lists = items.filter(x => x.kind === 'playlist'), bad = items.filter(x => x.kind === 'error');
     $('#bres', s.el).innerHTML = `<div class="muted" style="margin:16px 4px 6px">${[songs && plural(songs, 'song'), lists.length && plural(lists.length, 'playlist'), bad.length && `${bad.length} not working`].filter(Boolean).join(' · ')}</div>
-      ${items.some(x => x.kind === 'song' && x.music === false && !x.in_library) ? `<div class="faint" style="font-size:13px;margin:0 4px 8px">Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.</div>` : ''}
+      ${items.some(x => x.kind === 'song' && x.music === false && !x.in_library) ? `<div class="faint" style="font-size:var(--fs-s);margin:0 4px 8px">Links that look like regular videos are left unticked. Add those with Make video clips, or tick them to add them as songs.</div>` : ''}
       <div class="b-list-wrap"><button class="icon-btn b-grow" title="${tr(grown ? 'Show less' : 'Show more')}">${icon(grown ? 'minus' : 'plus', 18)}</button>
       <div class="card b-list">${items.map((it, i) => it.kind === 'error' ?
         `<div class="list-row"><span class="tag bad">Won't work</span><div style="flex:1;min-width:0"><div class="ellipsis">${esc(it.url)}</div><div class="faint">${esc(it.error)}</div></div></div>` :

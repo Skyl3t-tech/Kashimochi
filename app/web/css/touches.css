@@ -21,7 +21,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 @keyframes mochi-hop { 0%, 100% { transform: translateY(0) scale(1.06, .94); } 50% { transform: translateY(-10px) scale(.96, 1.04); } }
 /* palette swatches in Settings: a little mochi in each flavour */
 .pal-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
-.pal { width: 54px; border: 0; background: none; cursor: pointer; padding: 0; display: grid; justify-items: center; gap: 4px; font-size: 11.5px; color: var(--text-2); font-weight: var(--fw-bold); }
+.pal { width: 54px; border: 0; background: none; cursor: pointer; padding: 0; display: grid; justify-items: center; gap: 4px; font-size: var(--fs-s); color: var(--text-2); font-weight: var(--fw-bold); }
 .pal i { width: 42px; height: 36px; border-radius: 50% 50% 44% 44% / 58% 58% 42% 42%; display: block; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .06), 0 3px 8px -3px rgba(0, 0, 0, .2);
   border: 3px solid transparent; transition: transform .16s cubic-bezier(.3, 1.6, .5, 1); }
 .pal:hover i { transform: translateY(-2px) scale(1.05); }
@@ -59,7 +59,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 .rp-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 9px 8px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--text); font: inherit; }
 .rp-row:hover { background: var(--surface-2); }
 .rec-menu.rec-on { color: #fff; background: #e5484d; animation: recpulse 1s ease-in-out infinite alternate; }
-.kbd { display: inline-block; font-size: 11px; font-weight: var(--fw-bold); padding: 1px 6px; border-radius: 6px; background: var(--surface-3); color: var(--text-2); margin-left: 4px; }
+.kbd { display: inline-block; font-size: var(--fs-s); font-weight: var(--fw-bold); padding: 1px 6px; border-radius: 6px; background: var(--surface-3); color: var(--text-2); margin-left: 4px; }
 .vt-list { margin-top: 8px; padding: 10px 14px; border-radius: calc(14px * var(--round, 1)); background: var(--surface-2); display: grid; gap: 4px; font-size: 14px; }
 /* practice (Karaoke) */
 .prac-pop { width: 340px; left: auto; right: -110px; transform: none; max-height: 70vh; overflow-y: auto; }
@@ -225,7 +225,7 @@ body.studio-full .st-heads { width: 380px; }
 .set-subrow { display: none; }
 .set-subs { display: none; flex-direction: column; gap: 2px; margin: 2px 0 8px 18px; padding-left: 10px; border-left: 2px solid var(--surface-3); }
 .set-grp.open .set-subs { display: flex; }
-.set-nav .set-sub { padding: 8px 12px; font-size: 14px; }
+.set-nav .set-sub { padding: 8px 12px; font-size: var(--fs-s); }
 /* the style and font choices: a neat grid of buttons inside the pill */
 .lk-ks, .lk-font { display: grid; grid-template-columns: 1fr 1fr; width: 100%; box-sizing: border-box; border-radius: 18px; }
 .lk-font { grid-template-columns: 1fr 1fr 1fr; }

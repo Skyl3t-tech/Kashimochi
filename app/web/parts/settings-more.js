@@ -209,7 +209,7 @@ function updateSheet(r) {
     : 'かしもち closes, installs the new version and opens again. Your songs, decks and settings stay.';
   const sh = sheet(`<h2>かしもち ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
     ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
-    <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:13px">${how}</div>` : `<div class="faint" style="font-size:13px">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
+    <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:var(--fs-s)">${how}</div>` : `<div class="faint" style="font-size:var(--fs-s)">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
     <div class="actions"><button class="btn" data-close>Not now</button>${r.can_install
       ? `<button class="btn primary" id="upd-go">${icon('download', 18)} Download and install${mb ? ` (${mb} MB)` : ''}</button>`
       : `<button class="btn primary" id="upd-page">${icon('globe', 18)} Open the release page</button>`}</div>`, { wide: true });
@@ -231,7 +231,7 @@ function updateSheet(r) {
   }];
   go.onclick = async () => {
     go.disabled = true; go.textContent = 'Downloading…';
-    box.innerHTML = `<div class="progress" id="upd-bar"><div style="width:0"></div></div><div class="faint" id="upd-step" style="font-size:13px;margin-top:8px">Starting…</div>`;
+    box.innerHTML = `<div class="progress" id="upd-bar"><div style="width:0"></div></div><div class="faint" id="upd-step" style="font-size:var(--fs-s);margin-top:8px">Starting…</div>`;
     if (!(await call('download_update'))) { go.disabled = false; go.innerHTML = `${icon('download', 18)} Download and install`; }
   };
 }

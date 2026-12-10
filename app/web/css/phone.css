@@ -65,7 +65,7 @@
   .set-grp.open .set-subs { display: none; }
   .set-subrow { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-bottom: 6px; }
   .set-subrow::-webkit-scrollbar { display: none; }
-  .set-subrow .set-sub { white-space: nowrap; flex: none; padding: 7px 12px; font-size: 14px; }
+  .set-subrow .set-sub { white-space: nowrap; flex: none; padding: 7px 12px; font-size: var(--fs-s); }
   .set-subrow button { border: 0; background: none; border-radius: 12px; font: inherit; font-size: 14px; color: var(--text-2); cursor: pointer; }
   .set-subrow button.on { background: var(--accent-2); color: var(--accent-ink); font-weight: 600; }
   .set-panel > .section-title { display: none; }  /* (the highlighted section above names it) */

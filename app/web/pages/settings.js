@@ -136,8 +136,8 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries かしもち is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
       <div class="setting"><div><div class="t">Keyboard shortcuts</div><div class="d">${tr('Press ? on any page to see its keys.')}</div></div><div class="c"><button class="btn small" id="keys">Show</button></div></div>
       <div class="setting"><div><div class="t">Welcome tour</div><div class="d">The first-run setup: languages, speech model, translations.</div></div><div class="c"><button class="btn small" id="tour">Run it again</button></div></div>
-      <div class="faint" style="font-size:13px;margin-top:10px">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
-      <div class="faint" style="font-size:13px;margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
+      <div class="faint" style="font-size:var(--fs-s);margin-top:10px">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
+      <div class="faint" style="font-size:var(--fs-s);margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
   </div>`;
   const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
   drawMeanings();

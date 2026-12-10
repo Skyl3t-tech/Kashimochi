@@ -82,7 +82,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.tonal { background: var(--accent-2); color: var(--accent-ink); }
 .btn.danger { background: var(--bad-2); color: var(--bad); }
 .btn.small { padding: 7px 14px; font-size: var(--fs-s); }
-.btn.big { padding: 15px 28px; font-size: 16px; }
+.btn.big { padding: 15px 28px; font-size: var(--fs-m); }
 .btn[disabled] { opacity: .45; pointer-events: none; }
 .icon-btn { width: 42px; height: 42px; border-radius: 50%; border: 0; background: transparent; cursor: pointer;
   display: grid; place-items: center; color: var(--text-2); flex: none; }
@@ -156,15 +156,15 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 
 /* ---------- home ---------- */
 .add-card { background: var(--accent-fill); color: var(--on-accent); border-radius: var(--radius); padding: 26px; }
-.add-card h2 { margin: 0 0 6px; font-size: 21px; }
+.add-card h2 { margin: 0 0 6px; font-size: var(--fs-m); }
 .add-card .muted { color: color-mix(in srgb, var(--on-accent) 78%, transparent); }
 .add-card .input { background: color-mix(in srgb, #fff 92%, var(--accent)); color: #17181c; }
 :root[data-theme="dark"] .add-card .input { background: rgba(0,0,0,.25); color: #fff; }
 .add-card .chip { background: rgba(255,255,255,.18); color: #fff; }
 .add-card .chip.on { background: #fff; color: var(--accent-ink); }
 .add-card .btn { background: #fff; color: var(--accent-ink); }
-.stat-big { font-family: var(--font-display); font-size: 40px; font-weight: var(--fw-bold); letter-spacing: -1px; line-height: 1.05; }
-.stat-label { color: var(--text-2); font-size: var(--fs-s); margin-top: 4px; }
+.stat-big { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: -1px; line-height: 1.05; }
+.stat-label { color: var(--text-2); font-size: var(--fs-s); margin-top: 4px;  white-space: nowrap; }
 .kpis { display: flex; gap: 34px; margin: 14px 0 18px; }
 
 /* ---------- songs ---------- */
@@ -175,16 +175,16 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 .cover { aspect-ratio: 16 / 10; background: var(--surface-3) center / cover no-repeat; position: relative; display: grid; place-items: center;
   color: var(--text-3); }
 .cover .lang-pill { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(8px);
-  border-radius: 999px; padding: 4px 11px; font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+  border-radius: 999px; padding: 4px 11px; font-size: var(--fs-s); font-weight: var(--fw-bold); }
 .song-tile .meta { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-.song-tile .title { font-weight: var(--fw-bold); font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-tile .title { font-weight: var(--fw-bold); font-size: var(--fs-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-tile .artist { color: var(--text-2); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-tile .foot { margin-top: 10px; display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); color: var(--text-2); }
-.ring { --p: 0; width: 34px; height: 34px; border-radius: 50%; flex: none;
+.ring { --p: 0; width: 38px; height: 38px; border-radius: 50%; flex: none;
   background: conic-gradient(var(--good) calc(var(--p) * 1%), var(--surface-3) 0); display: grid; place-items: center; }
-.ring::after { content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); }
+.ring::after { content: ""; width: 31px; height: 31px; border-radius: 50%; background: var(--surface); }
 .ring-wrap { position: relative; }
-.ring-wrap b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; z-index: 1; }
+.ring-wrap b { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-s); letter-spacing: -.3px; z-index: 1; }
 
 /* ---------- song page ---------- */
 .song-head { display: flex; gap: 26px; align-items: flex-end; padding: 46px 8px 24px; }
@@ -220,7 +220,7 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 .word-list { overflow-y: auto; margin: 10px -10px 0; padding: 0 10px; flex: 1; min-height: 120px; }
 .word-row { display: flex; align-items: center; gap: 12px; padding: 11px 8px; border-radius: var(--radius-m); cursor: pointer; }
 .word-row:hover { background: var(--surface-2); }
-.word-row .w { font-size: 18px; font-weight: var(--fw-bold); }
+.word-row .w { font-size: var(--fs-m); font-weight: var(--fw-bold); }
 .word-row .g { color: var(--text-2); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
 .word-row .n { margin-left: auto; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
 .side-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); margin-top: 8px; }
@@ -272,7 +272,7 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 .answer-row .hard { background: var(--warn-2); color: var(--warn); }
 .answer-row .good { background: var(--good-2); color: var(--good); }
 .answer-row .easy { background: var(--accent-2); color: var(--accent-ink); }
-.kbd { font-size: 11px; opacity: .6; font-weight: var(--fw-bold); }
+.kbd { font-size: var(--fs-s); opacity: .6; font-weight: var(--fw-bold); }
 
 /* ---------- tables ---------- */
 .table { width: 100%; border-collapse: separate; border-spacing: 0; }
@@ -281,7 +281,7 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 .table tr:hover td { background: var(--surface-2); }
 .table td:first-child { border-radius: 14px 0 0 14px; }
 .table td:last-child { border-radius: 0 14px 14px 0; }
-.table .word { font-size: 18px; font-weight: var(--fw-bold); }
+.table .word { font-size: var(--fs-m); font-weight: var(--fw-bold); }
 .cell-edit { border: 0; background: transparent; width: 100%; padding: 6px 8px; border-radius: 10px; outline: none; }
 .cell-edit:focus { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
 .strength { display: inline-flex; gap: 3px; }

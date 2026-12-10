@@ -6,6 +6,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+**Changed**
+- Every page uses the same three text sizes and two weights (title, text, small), so pages look calmer and alike; the review card's word, Stats' per-language numbers and the empty-page pictures stay bigger on purpose.
+
 **Fixed**
 - Translations: a sentence that runs over several lyric lines now shows its own part on each line, in order, instead of the whole sentence repeated under every line (DeepL, Microsoft and the local AI).
 - Karaoke › New playlist: the name can be typed again (only Enter worked).
