@@ -24,6 +24,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Settings: the "Study" group is now "Review & Anki", so it isn't confused with the Study side of the app.
 - One tour: Mochi's tour is gone; the Welcome tour (Settings › About) stays.
 - On phones, Mochi's message no longer pops up in a corner at start, where it covered the page.
+- Calmer text: two weights everywhere (regular and bold), and the Decks page uses three sizes (title, text, small). Card titles are bold at text size; tags are a little bigger.
 - French and Spanish: the same words for the same things everywhere (lyric timing, key, mix, delay, Tidy, the Studio), typographic apostrophes in French, and a few awkward lines reworded.
 
 **Internal**
