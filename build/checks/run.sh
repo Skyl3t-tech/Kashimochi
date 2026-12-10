@@ -30,6 +30,7 @@ tail -1 /tmp/kcheck/infra.log
 python build/checks/test_phone_net.py
 python build/checks/test_translation_split.py
 python build/checks/test_credits.py
+python build/checks/test_ja_readings.py
 python build/checks/test_separate.py  # skipped without the vocals model (KM_VOCAL_MODEL or models/vocals)
 python build/checks/ratchet.py
 echo "checks ok"
