@@ -40,7 +40,7 @@ async function pageDev() {
     <div class="section-title">Mochi</div>
     <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap">
       <button class="btn small" data-m="help">Help message</button><button class="btn small" data-m="help2">Help with a Settings link</button>
-      <button class="btn small" data-m="cheer">Messages</button><button class="btn small" data-m="tour">Tour</button><button class="btn small" data-m="news">What's new</button>
+      <button class="btn small" data-m="cheer">Messages</button><button class="btn small" data-m="news">What's new</button>
     </div></div></div>`;
   hydrate($('#main'));
   $('#dv-back').onclick = () => go('settings');
@@ -92,6 +92,6 @@ async function pageDev() {
   $$('[data-m]').forEach(b => b.onclick = () => ({
     help: () => mochiHelp('Something went wrong. Try again. If it happens again, send a problem report from Settings › About.', { detail: 'KeyError: test' }),
     help2: () => mochiHelp('Set up a translation service first (Settings › Translations).'),
-    cheer: () => mochiCheer(true), tour: () => mochiTour(), news: () => mochiNews(true),
+    cheer: () => mochiCheer(true), news: () => mochiNews(true),
   })[b.dataset.m]());
 }

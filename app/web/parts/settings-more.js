@@ -79,7 +79,7 @@ function resetSong(s, after) {
 // a deck being deleted: its card on the Decks page fills up, then goes
 S.listeners.deck_delete = [m => {
   if (m.error) return toast(m.error, 'bad');
-  if (m.done) { toast(tr('“{n}” is deleted.').replace('{n}', m.name || '')); if (S.page === 'decks') pageDecks(); return; }
+  if (m.done) { S.decksHidden?.delete(m.id); if (!S.decksQuiet?.delete(m.id)) toast(tr('“{n}” is deleted.').replace('{n}', m.name || '')); if (S.page === 'decks') pageDecks(); return; }  // after an Undo toast, nothing more to say
   const c = $(`[data-del="${m.id}"]`); if (!c) return;
   $('[data-delbar]', c).style.width = (m.progress * 100) + '%';
   $('[data-delv]', c).textContent = Math.round(m.progress * 100) + '%';
@@ -139,7 +139,7 @@ const SET_GROUPS = [
   ['appearance', 'Appearance', 'palette', ['look', 'lyricslook']],
   ['lyrics', 'Lyrics & languages', 'translate', ['languages', 'lyrics', 'sites', 'translations', 'standout', 'dicts']],
   ['media', 'Audio and video', 'mic', ['karaoke', 'video', 'transcription']],
-  ['study', 'Study', 'decks', ['review', 'anki']],
+  ['study', 'Review & Anki', 'decks', ['review', 'anki']],
   ['app', 'App', 'settings', ['phone', 'storage', 'backup', 'about']],
 ];
 function settingsTabs() {

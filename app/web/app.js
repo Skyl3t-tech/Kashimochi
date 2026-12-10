@@ -342,6 +342,27 @@ function bindChips(root, sel, cb) {
 }
 
 // ---------------------------------------------------------------- theme
+// A custom accent colour gets the same contrast rule as the flavours (build/tokens.py): the filled accent with its text,
+// and the accent as text on the page, reach 4.5:1 (WCAG AA; computed for 4.6, so rounding can't drop them under).
+const cRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const cHex = c => '#' + c.map(x => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
+const cLum = h => { const l = cRgb(h).map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+const cCon = (a, b) => { const [x, y] = [cLum(a), cLum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const cMix = (a, b, t) => cHex(cRgb(a).map((x, i) => x * t + cRgb(b)[i] * (1 - t)));
+const cPush = (c, to, against) => { for (let i = 0; i <= 100; i++) { const x = cMix(to, c, i / 100); if (against.every(a => cCon(x, a) >= 4.6)) return x; } return to; };
+function customAccent(hex, dark) {
+  const root = document.documentElement.style, names = ['--accent-fill', '--on-accent', '--accent-ink'];
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) { names.forEach(n => root.removeProperty(n)); return; }
+  names.forEach(n => root.removeProperty(n));
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  const surface = v('--surface'), bg = v('--bg'), surface2 = v('--surface-2');
+  if (![surface, bg, surface2].every(c => /^#[0-9a-f]{6}$/i.test(c))) return;  // the theme's colours aren't plain: leave the flavour's
+  const [W, K] = ['#ffffff', '#000000'];  // white and black, the ends a colour is pushed toward (check: allow, contrast maths)
+  const on = dark ? bg : W, tint = cMix(hex, dark ? surface : W, dark ? 0.22 : 0.16);
+  root.setProperty('--on-accent', on);
+  root.setProperty('--accent-fill', cCon(on, hex) >= 4.6 ? hex : cPush(hex, dark ? W : K, [on]));
+  root.setProperty('--accent-ink', cPush(hex, dark ? W : K, [surface, surface2, bg, tint]));
+}
 // mochi flavours (PALETTES): tokens/palettes.js, generated from tokens/tokens.json
 function applyTheme() {
   const st = S.boot.settings;
@@ -350,6 +371,7 @@ function applyTheme() {
   document.documentElement.dataset.palette = PALETTES.some(p => p[0] === st.palette) ? st.palette : 'sakura';
   if (st.accent_custom) { document.documentElement.dataset.custom = '1'; document.documentElement.style.setProperty('--custom', st.accent_custom); }
   else delete document.documentElement.dataset.custom;
+  customAccent(st.accent_custom, dark);
   document.documentElement.style.setProperty('--round', st.roundness ?? 1.2);
   document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
   // the Study look's fonts, for the song page's lines too (one per script)

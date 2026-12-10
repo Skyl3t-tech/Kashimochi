@@ -67,13 +67,6 @@ function mixPop(refresh) {
   $('#mx-s', pop).oninput = e => { fillRange(e.target); $('#mx-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
-function shortcutsSheet() {
-  if ($('.scrim')) return;
-  const rows = [['Space', 'Play or pause'], ['← →', 'Back or forward 5 seconds'], ['M', 'Microphone on or off'], ['R', 'Record a take'], ['P', 'Pitch lane'],
-    ['S', 'Skip the intro or a long break'], ['N', 'Next song in the queue'], ['Q', 'Show or hide the queue'],  ...(S.pracSong ? [['T', 'Practice']] : []), ['F', 'Full screen'], ['− +', 'Smaller or bigger lyrics'], ['?', 'These shortcuts']];
-  sheet(`<h2>Keyboard shortcuts</h2><div class="kb-list">${rows.map(([k, t]) => `<div class="kb-row"><span class="kbd">${k}</span><span>${tr(t)}</span></div>`).join('')}</div>
-    <div class="actions"><button class="btn primary" data-close>OK</button></div>`);
-}
 async function pageQueue() {
   const navAt = S.nav;
   await loadSongs();

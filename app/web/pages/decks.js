@@ -7,13 +7,14 @@ async function pageDecks() {
     <div class="grid cols-3" aria-label="${tr('Loading decks')}">${'<div class="card skel"><i></i><i></i><i></i></div>'.repeat(3)}</div></div>`;
   let decks;
   try {
-    decks = await api('decks');  // Anki's status comes after: reaching it can take a moment when it's closed
+    decks = (await api('decks')).filter(d => !S.decksHidden?.has(d.id));  // hidden: deleted, Undo still offered (deleteDeck)
+    // Anki's status comes after: reaching it can take a moment when it's closed
   } catch (e) {
     if (navAt !== S.nav) return;
     $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1></div></div>
       <div class="card empty-error" role="alert"><h2>${tr('Couldn’t load your decks.')}</h2>
       <div class="muted notr">${esc(e.message || String(e))}</div>
-      <div class="row" style="margin-top:16px;justify-content:center"><button class="btn primary" id="retry">${icon('sync', 18)} ${tr('Try again')}</button></div></div></div>`;
+      <div class="row" style="margin-top:var(--sp-4);justify-content:center"><button class="btn primary" id="retry">${icon('sync', 18)} ${tr('Try again')}</button></div></div></div>`;
     $('#retry').onclick = pageDecks;
     return;
   }
@@ -23,14 +24,14 @@ async function pageDecks() {
     <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd">${icon('plus', 18)} New deck</button></div></div>
     ${decks.length ? `<div class="grid cols-3">${decks.map(d => d.deleting != null ? `<div class="card deck-del" data-del="${d.id}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span></div>
-      <h2 class="notr" style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${tr('Deleting…')} <span class="mono" data-delv>${Math.round(d.deleting * 100)}%</span></div>
-      <div class="meter" style="margin-top:18px"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}" role="link" tabindex="0" aria-label="${esc(d.name)}">
+      <h2 class="notr" style="margin-top:var(--sp-4)">${esc(d.name)}</h2><div class="muted">${tr('Deleting…')} <span class="mono" data-delv>${Math.round(d.deleting * 100)}%</span></div>
+      <div class="meter" style="margin-top:var(--sp-4)"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}" role="link" tabindex="0" aria-label="${esc(d.name)}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span><span class="spacer"></span>${d.anki_deck ? `<span class="tag accent">${icon('sync', 13)} Anki</span>` : ''}</div>
-      <h2 class="notr" style="margin-top:14px">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
-      <div class="row" style="margin-top:18px"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
+      <h2 class="notr" style="margin-top:var(--sp-4)">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
+      <div class="row" style="margin-top:var(--sp-4)"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
       <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
       `<div class="card empty"><div>${tr('Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.')}</div>
-      <div class="row" style="margin-top:16px;justify-content:center;gap:8px"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}
+      <div class="row" style="margin-top:var(--sp-4);justify-content:center;gap:8px"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}
     <div id="fmt-banner"></div>
     <div class="section-title">Anki</div>
     <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>
@@ -65,7 +66,7 @@ async function ankiCard() {
 function newDeckSheet() {
   let lang = S.boot.languages[0].code;
   const sh = sheet(`<div class="row"><h2>New deck</h2><span class="spacer"></span><button class="icon-btn" data-close title="${tr('Close')}" aria-label="${tr('Close')}">${icon('close', 18)}</button></div>
-    <div class="stack" style="margin-top:14px"><div class="field"><label for="n">Name</label><input class="input" id="n" placeholder="e.g. K-pop words" aria-describedby="n-err">
+    <div class="stack" style="margin-top:var(--sp-4)"><div class="field"><label for="n">Name</label><input class="input" id="n" placeholder="e.g. K-pop words" aria-describedby="n-err">
     <div class="field-error" id="n-err" role="alert"></div></div>
     <div class="field"><label>Language</label>${langChips(lang, false, 'nl')}</div></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`);
@@ -85,6 +86,24 @@ function newDeckSheet() {
   inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
   inp.focus();
 }
+// Deleting a deck (ui-ux: Undo rather than a confirmation): it disappears at once, with Undo for 8 seconds; only then
+// is it really deleted. If the app closes before that, the deck is simply still there.
+function deleteDeck(d) {
+  S.decksHidden = S.decksHidden || new Set(); S.decksQuiet = S.decksQuiet || new Set();
+  S.decksHidden.add(d.id);
+  let undone = false;
+  const t = setTimeout(async () => {
+    if (undone) return;
+    S.decksQuiet.add(d.id);
+    try { await call('delete_deck', { id: d.id }); } catch (e) { S.decksQuiet.delete(d.id); S.decksHidden.delete(d.id); if (S.page === 'decks') pageDecks(); }
+    // stays hidden until the deletion is done (the deck_delete listener in settings-more.js)
+  }, 8000);
+  toast(tr('“{n}” is deleted.').replace('{n}', d.name), '', { label: tr('Undo'), run: () => {
+    undone = true; clearTimeout(t); S.decksHidden.delete(d.id);
+    if (S.page === 'decks') pageDecks(); else go('deck', { id: d.id });
+  } }, 4000);
+  go('decks');
+}
 // the deck menu (⋯ on the deck page, right-click on a deck card)
 function deckMenu(anchor, d, after) {
   menu(anchor, [
@@ -92,13 +111,7 @@ function deckMenu(anchor, d, after) {
       const n = await askText(tr('Rename deck'), d.name);
       if (n && n !== d.name) { await call('update_deck', { id: d.id, name: n }); after(); }
     } },
-    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: async () => {
-      const what = (d.notes ? tr('{x} and their review history are removed.').replace('{x}', tr(plural(d.notes, 'word'))) : tr('This deck is empty.')) + ' ' + tr('This can\'t be undone.');
-      if (!await confirmSheet(tr('Delete “{x}”?').replace('{x}', d.name), what, 'Delete', true)) return;
-      await call('delete_deck', { id: d.id });
-      if (d.notes) toast(tr('Deleting the deck… You can keep using the app meanwhile.'));
-      go('decks');
-    } }]);
+    '-', { icon: 'trash', label: 'Delete deck', danger: true, run: () => deleteDeck(d) }]);
 }
 function mappingForm(model, root) {
   const roles = [['word', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['example', 'Example sentence']];
@@ -120,7 +133,7 @@ function importApkg() {
     const sh = sheet(`<h2>Import ${esc(p.name)}</h2><p class="muted">${plural(p.models.reduce((a, m) => a + m.count, 0), 'note')}. Pick which fields hold the word and its meaning.</p>
       ${p.models.length > 1 ? `<div class="field" style="margin-top:12px"><label>Note type</label><select class="input" id="mdl">${p.models.map((m, i) => `<option value="${i}">${esc(m.name)} (${m.count})</option>`).join('')}</select></div>` : ''}
       <div id="map"></div>
-      <div class="grid cols-2" style="margin-top:14px"><div class="field"><label>Language</label>${langChips(lang, false, 'il')}</div>
+      <div class="grid cols-2" style="margin-top:var(--sp-4)"><div class="field"><label>Language</label>${langChips(lang, false, 'il')}</div>
       <div class="field"><label>Into</label><select class="input" id="tgt"><option value="">A new deck: ${esc(p.name.replace(/\.apkg$/i, ''))}</option>${decks.map(d => `<option class="notr" value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div></div>
       <div class="setting" style="margin-top:6px"><div><div class="t">Mark these words as known</div><div class="d">They won't be suggested as stand-out words in songs.</div></div><div class="c"><label class="switch"><input type="checkbox" id="mk" checked><span></span></label></div></div>
       <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Import</button></div>`, { wide: true });
@@ -138,7 +151,7 @@ function importApkg() {
 function fromAnkiSheet(ankiDecks) {
   let lang = 'ko', info = null, getMap, model;
   const sh = sheet(`<h2>Bring words from Anki</h2><p class="muted">Use a deck you already study in Anki, so the app knows which words you've learned.</p>
-    <div class="field" style="margin-top:14px"><label>Anki deck</label><select class="input" id="ad"><option value="">Pick a deck…</option>${ankiDecks.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+    <div class="field" style="margin-top:var(--sp-4)"><label>Anki deck</label><select class="input" id="ad"><option value="">Pick a deck…</option>${ankiDecks.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
     <div id="ab"></div>`, { wide: true });
   $('#ad', sh.el).onchange = async e => {
     const deck = e.target.value; if (!deck) return;
@@ -147,8 +160,8 @@ function fromAnkiSheet(ankiDecks) {
     if (!info.models.length) { $('#ab', sh.el).innerHTML = '<div class="faint" style="padding:14px">This deck is empty.</div>'; return; }
     lang = info.lang || 'ko'; model = info.models[0];
     $('#ab', sh.el).innerHTML = `${info.models.length > 1 ? `<div class="field" style="margin-top:12px"><label>Note type</label><select class="input" id="mdl">${info.models.map((m, i) => `<option value="${i}">${esc(m.name)} (${m.count})</option>`).join('')}</select></div>` : ''}
-      <div id="map"></div><div class="field" style="margin-top:14px"><label>Language</label>${langChips(lang, false, 'al')}</div>
-      <div class="field" style="margin-top:14px"><label>What to do</label><div class="seg" id="mode"><button data-m="cards">Copy into a deck here</button><button data-m="known">Mark as known only</button></div>
+      <div id="map"></div><div class="field" style="margin-top:var(--sp-4)"><label>Language</label>${langChips(lang, false, 'al')}</div>
+      <div class="field" style="margin-top:var(--sp-4)"><label>What to do</label><div class="seg" id="mode"><button data-m="cards">Copy into a deck here</button><button data-m="known">Mark as known only</button></div>
         <div class="d faint" id="mode-d" style="margin-top:6px">Choose one.</div></div>
       <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok" disabled>Go</button></div>`;
     hydrate($('#ab', sh.el));
@@ -264,7 +277,7 @@ function drawNotes(d) {
 }
 function editNoteSheet(n, d) {
   const f = [['lemma', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['pos', 'Part of speech'], ['example', 'Example (lyric line)'], ['example_reading', 'Example reading']];
-  const sh = sheet(`<h2>Edit word</h2><div class="stack" style="margin-top:14px">${f.map(([k, l]) => `<div class="field"><label>${l}</label><input class="input" data-f="${k}" value="${esc(n[k] || '')}" ${['lemma', 'example'].includes(k) ? `lang="${d.lang}"` : ''}></div>`).join('')}</div>
+  const sh = sheet(`<h2>Edit word</h2><div class="stack" style="margin-top:var(--sp-4)">${f.map(([k, l]) => `<div class="field"><label>${l}</label><input class="input" data-f="${k}" value="${esc(n[k] || '')}" ${['lemma', 'example'].includes(k) ? `lang="${d.lang}"` : ''}></div>`).join('')}</div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Save</button></div>`);
   $('#ok', sh.el).onclick = async () => { const v = Object.fromEntries($$('[data-f]', sh.el).map(i => [i.dataset.f, i.value])); await call('update_note', { id: n.id, ...v }); sh.close(); pageDeck({ id: d.id }); };
 }

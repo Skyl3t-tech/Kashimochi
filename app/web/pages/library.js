@@ -67,6 +67,7 @@ async function pageLibrary() {
       <div class="seg" id="lib-kind">${[['all', 'Everything'], ['song', 'Songs'], ['video', 'Videos']].map(([k, l]) => `<button data-k="${k}" class="${f.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="chips" id="lib-langs">${[...(learnsSome() ? ['mine'] : []), 'all', ...learnLangs(), ...allLangs().filter(c => !learnLangs().includes(c) && S.songs.some(x => x.lang === c))].map(c => `<button class="chip ${f.lang === c ? 'on' : ''} ${c !== 'mine' && c !== 'all' && !learnLangs().includes(c) ? 'faint' : ''}" data-lang="${c}">${c === 'all' ? tr('All') : c === 'mine' ? tr('My languages') : LANG_LABEL[c]}</button>`).join('')}</div>
       <div class="spacer"></div>
+      <button class="btn small notr" id="lib-filt" hidden>${icon('close', 16)} ${tr('Clear filters')}</button>
       <select class="input" id="lib-sort" style="width:auto">${[['recent', 'Recently opened'], ['added', 'Recently added'], ['title', 'Title'], ['artist', 'Artist'], ['known', 'Most words known'], ['unknown', 'Fewest words known']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <div style="width:280px;position:relative"><input class="input" id="lib-q" type="search" placeholder="Search titles, artists, tags" value="${esc(f.q)}" style="padding-left:46px;padding-right:44px" aria-label="${tr('Search titles, artists, tags')}">
         <span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span>
@@ -105,6 +106,7 @@ async function pageLibrary() {
   $('#lib-clip').onclick = () => go('clipper');
   $$('#lib-kind button').forEach(b => b.onclick = () => { f.kind = b.dataset.k; $$('#lib-kind button').forEach(x => x.classList.toggle('on', x === b)); drawSongGrid(); });
   drawSongGrid();
+  if (S.libFocus) { S.libFocus = false; $('#lib-q').focus(); }  // Ctrl+F from a page with no search box (parts/shortcuts.js)
 }
 // songs and clips being made, whatever the filters (in the library and on the Sing page): one compact row each, with
 // the step and its progress, in an expandable banner (open until it's closed)
@@ -147,6 +149,8 @@ function drawSongGrid() {
     added: (a, b) => (b.created || 0) - (a.created || 0), known: (a, b) => (b.known ?? -1) - (a.known ?? -1), unknown: (a, b) => (a.known ?? 2) - (b.known ?? 2) }[f.sort];
   if (by) list = [...list].sort(by);
   const filtered = libFiltered();
+  const tb = $('#lib-filt');  // filters on: a button in the toolbar says so, and clears them
+  if (tb) { tb.hidden = !filtered; tb.title = filtered; tb.onclick = () => { S.libFilter = null; pageLibrary(); }; }
   g.innerHTML = list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` : !S.songs.length
     ? `<div class="card empty"><div class="big">🎵</div>No songs yet. Add one with its link, or paste several with Batch links.</div>`
     : `<div class="card empty"><div class="big">🔍</div><div>No songs match.</div>${filtered ? `<div class="muted notr" style="margin-top:6px">${tr('Filters are on: {x}.').replace('{x}', filtered)}</div>
