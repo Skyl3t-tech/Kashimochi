@@ -10,6 +10,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Every page uses the same three text sizes and two weights (title, text, small), so pages look calmer and alike; the review card's word, Stats' per-language numbers and the empty-page pictures stay bigger on purpose.
 
 **Fixed**
+- Progress: the Tricky words card no longer runs past the page's edge when a meaning is long, and on a narrow window each language card's name stays on one line (Known words moves under it).
 - Lyrics from a video's subtitles no longer keep the subtitle credit as a sung line ("한글자막 by …", "Subtitles by …", "翻訳：…"); a sung line that starts with "Subscribe" stays.
 - Translations: a sentence that runs over several lyric lines now shows its own part on each line, in order, instead of the whole sentence repeated under every line (DeepL, Microsoft and the local AI).
 - Karaoke › New playlist: the name can be typed again (only Enter worked).

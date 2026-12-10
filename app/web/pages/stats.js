@@ -15,7 +15,7 @@ async function pageStats() {
       <div class="card"><div class="stat-big">${st.accuracy == null ? '—' : Math.round(st.accuracy * 100) + '%'}</div><div class="stat-label">answers remembered</div></div>
     </div>
     <div class="section-title">Languages</div>
-    <div class="grid cols-3">${st.langs.map(l => `<div class="card"><div class="row"><h2 lang="${l.lang}">${LANG_LABEL[l.lang]}</h2><span class="faint">${LANG_NAME[l.lang]}</span><span class="spacer"></span>
+    <div class="grid cols-3">${st.langs.map(l => `<div class="card"><div class="row" style="flex-wrap:wrap;row-gap:6px"><h2 lang="${l.lang}" style="white-space:nowrap">${LANG_LABEL[l.lang]}</h2><span class="faint" style="white-space:nowrap">${LANG_NAME[l.lang]}</span><span class="spacer"></span>
       <button class="btn small" data-known="${l.lang}">Known words</button></div>
       <div class="kpis" style="gap:8px 24px;margin-bottom:4px;flex-wrap:wrap"><div><div class="stat-big" style="font-size:30px">${l.learning}</div><div class="stat-label">learning</div></div>
       <div><div class="stat-big" style="font-size:30px">${l.mature}</div><div class="stat-label">well learned</div></div>
@@ -37,7 +37,7 @@ async function pageStats() {
           <div class="meter"><span style="width:${x.words ? x.mature / x.words * 100 : 0}%"></span></div></div><span class="faint mono">${x.mature}/${x.words}</span></div>`).join('') : '<div class="faint" style="margin-top:12px">Words you save from songs show up here.</div>'}</div>
       <div class="card"><h2>Tricky words</h2><div class="muted">Forgotten most often in the last 2 months</div>
         ${st.hard.length ? st.hard.map(h => `<div class="list-row"><b lang="${h.lang}" style="font-size:var(--fs-m)">${esc(h.lemma)}</b><span class="faint">${esc(h.reading || '')}</span>
-          <span class="ellipsis" style="flex:1">${esc(h.meaning || '')}</span><span class="tag warn">${plural(h.misses, 'miss', 'misses')}</span></div>`).join('') : '<div class="faint" style="margin-top:12px">Nothing yet — nice.</div>'}</div>
+          <span class="ellipsis" style="flex:1;min-width:0">${esc(h.meaning || '')}</span><span class="tag warn">${plural(h.misses, 'miss', 'misses')}</span></div>`).join('') : '<div class="faint" style="margin-top:12px">Nothing yet — nice.</div>'}</div>
     </div></div>`;
   $$('[data-song]').forEach(r => r.onclick = () => go('song', { id: r.dataset.song }));
   $$('[data-known]').forEach(b => b.onclick = () => knownSheet(b.dataset.known));
