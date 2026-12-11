@@ -8,13 +8,15 @@ read_video(path, lang) -> [{"text", "start", "end", "y"}], one entry per line of
 as long as it stays on screen, in the song's own script only."""
 import difflib
 import hashlib
+import re
+import sqlite3
 import unicodedata
 import urllib.request
 import zipfile
 
 import numpy as np
 from infra import fs
-from paths import MODELS
+from paths import DICTS, MODELS
 
 OCR_DIR = MODELS / "ocr"
 MS = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx"
@@ -302,4 +304,65 @@ def read_video(path, lang, fps=3.0, report=None, stop=None):
             m["end"] = max(m["end"], r["end"])
         else:
             merged.append(r)
-    return merged
+    return tidy(merged, lang)
+
+
+# ---------------------------------------------------------------- misreads (DW-12: "変わリ者とパカ", "ユ44オ")
+
+# katakana the reader takes for their hiragana twin (not カ: inside kanji it's usually 力, as in 女子力)
+LOOKALIKE = {"リ": "り", "ロ": "ろ", "ニ": "に", "ハ": "は", "ヘ": "へ", "ベ": "べ", "ペ": "ぺ", "エ": "え",
+             "モ": "も", "セ": "せ", "キ": "き"}
+DAKU = str.maketrans("パピプペポバビブベボ", "バビブベボパピプペポ")  # ゜ and ゛ mixed up
+_JA_TEXT = r"[ぁ-ゖ一-鿿々]"
+
+
+def _zipf(con, word):
+    row = con.execute("SELECT zipf FROM freq WHERE word = ?", (word,)).fetchone() if con else None
+    return row[0] if row else 0.0
+
+
+def tidy_text(text, lang, con=None):
+    """One line read from the picture, with the common misreads put right, and whether it still needs a look:
+    -> (text, check). Japanese: a lone katakana look-alike inside hiragana/kanji becomes hiragana
+    (変わリ者 → 変わり者); a katakana word whose ゛/゜ twin is far more common (word frequency, 2 zipf or more) is
+    swapped (パカ → バカ). ja/ko/zh: one or two digits or Latin letters stuck between letters of the line's own
+    script (katakana for Japanese) are flagged (ユ44オ; not "4時", "君とLOVEソング" or "사랑해 2번")."""
+    if lang == "ja":
+        lone = rf"(?<={_JA_TEXT})([{''.join(LOOKALIKE)}])(?={_JA_TEXT}|$)"
+        text = re.sub(lone, lambda m: LOOKALIKE[m.group(1)], text)
+
+        def swap(m):
+            w = m.group(0)
+            best, score = w, _zipf(con, w) + 2.0
+            for i, ch in enumerate(w):
+                if ch in "パピプペポバビブベボ":
+                    alt = w[:i] + ch.translate(DAKU) + w[i + 1:]
+                    z = _zipf(con, alt)
+                    if z >= score:
+                        best, score = alt, z
+            return best
+        if con is not None:
+            text = re.sub(r"[ァ-ヺー]+", swap, text)
+    own = {"ja": "ァ-ヺ", "ko": "가-힣", "zh": "一-鿿"}.get(lang)  # (Japanese: between katakana; "4時", "1つ" are fine)
+    check = bool(own) and bool(re.search(rf"(?<=[{own}])[0-9０-９A-Za-zＡ-Ｚａ-ｚ]{{1,2}}(?=[{own}])", text))
+    return text, check
+
+
+def tidy(lines, lang):
+    """tidy_text on every line: fixed text, and "check": True on the lines that still look misread."""
+    db = DICTS / f"{lang}.db"
+    con = None
+    if lang == "ja" and db.exists():
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        except sqlite3.Error:
+            con = None
+    try:
+        for r in lines:
+            r["text"], check = tidy_text(r["text"], lang, con)
+            if check:
+                r["check"] = True
+    finally:
+        if con is not None:
+            con.close()
+    return lines

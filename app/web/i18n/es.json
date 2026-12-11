@@ -1859,5 +1859,7 @@
  "Duplicate the clip": "Duplicar el clip",
  "Everywhere": "En todas partes",
  "Press ? on any page to see its keys.": "Pulsa ? en cualquier página para ver sus teclas.",
- "Clear filters": "Quitar los filtros"
+ "Clear filters": "Quitar los filtros",
+ "Lines that may be misread: {n}. Check them in the text below.": "Líneas que quizá se leyeron mal: {n}. Revísalas en el texto de abajo.",
+ "May be misread": "Quizá se leyó mal"
 }

@@ -74,10 +74,14 @@ function lyricsSheet(tab = 'paste') {
 async function videoTextTab(body, sh, s, chosen) {
   const id = s.id;
   const ts = t => { const m = Math.floor(t / 60), x = t - m * 60; return `[${String(m).padStart(2, '0')}:${x.toFixed(2).padStart(5, '0')}]`; };
+  const misread = l => l.check ? ` <span class="faint" title="${tr('May be misread')}">${icon('edit', 14)}</span>` : '';
   const show = lines => {
+    const checks = lines.filter(l => l.check);
     if (!lines.length) { body.querySelector('#vt-res').innerHTML = `<div class="faint" style="padding:10px">${tr("No lyrics found in the video's picture.")}</div>`; return; }
     body.querySelector('#vt-res').innerHTML = `<div class="row" style="gap:10px;align-items:center"><span class="tag good">${plural(lines.length, 'line')}</span><span class="faint" style="flex:1;font-size:13px">${tr('Check them below; the times are when each line shows, then fitted to the singing.')}</span><button class="btn tonal small" id="vt-use">${tr('Put them below')}</button></div>
-      <div class="vt-list" lang="${s.lang}">${lines.slice(0, 6).map(l => `<div><span class="mono faint">${fmtTime(l.start)}</span> ${esc(l.text)}</div>`).join('')}${lines.length > 6 ? '<div class="faint">…</div>' : ''}</div>`;
+      <div class="vt-list" lang="${s.lang}">${lines.slice(0, 6).map(l => `<div><span class="mono faint">${fmtTime(l.start)}</span> ${esc(l.text)}${misread(l)}</div>`).join('')}${lines.length > 6 ? '<div class="faint">…</div>' : ''}</div>${checks.length ? `
+      <div class="faint" style="font-size:var(--fs-s);margin-top:6px">${icon('edit', 14)} ${tr('Lines that may be misread: {n}. Check them in the text below.').replace('{n}', checks.length)}</div>
+      <div class="vt-list" lang="${s.lang}">${checks.slice(0, 3).map(l => `<div><span class="mono faint">${fmtTime(l.start)}</span> ${esc(l.text)}${misread(l)}</div>`).join('')}</div>` : ''}`;
     const put = () => { $('#ltext', sh.el).value = lines.map(l => ts(l.start) + l.text).join('\n'); chosen(tr("Video's text")); $('#lsrc', sh.el).textContent = tr("From the video's text"); };
     $('#vt-use', body).onclick = put;
     put();

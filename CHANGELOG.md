@@ -10,6 +10,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Every page uses the same three text sizes and two weights (title, text, small), so pages look calmer and alike; the review card's word, Stats' per-language numbers and the empty-page pictures stay bigger on purpose.
 
 **Fixed**
+- Lyrics read from a video: common misreads are put right (変わリ者 → 変わり者, パカ → バカ, プーツ → ブーツ), and lines that still look misread (ユ44オ) are pointed out before you use them.
 - Lyrics from a transcription: one long held sound ("ああ…", "oh…") is no longer cut into two lines.
 - Japanese furigana: 正義 on its own is せいぎ (not read as the name まさよし), 一途 is いちず, and 君 after a word like ねえ is きみ (くん stays after a name).
 - Progress: the Tricky words card no longer runs past the page's edge when a meaning is long, and on a narrow window each language card's name stays on one line (Known words moves under it).

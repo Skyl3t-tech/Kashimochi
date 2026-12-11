@@ -1859,5 +1859,7 @@
  "Duplicate the clip": "클립 복제",
  "Everywhere": "어디서나",
  "Press ? on any page to see its keys.": "어느 페이지에서나 ?를 누르면 그 페이지의 단축키가 보여요.",
- "Clear filters": "필터 지우기"
+ "Clear filters": "필터 지우기",
+ "Lines that may be misread: {n}. Check them in the text below.": "잘못 읽었을 수 있는 줄: {n}개. 아래 텍스트에서 확인하세요.",
+ "May be misread": "잘못 읽었을 수 있음"
 }

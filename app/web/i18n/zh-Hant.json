@@ -1859,5 +1859,7 @@
  "Duplicate the clip": "再製片段",
  "Everywhere": "所有頁面",
  "Press ? on any page to see its keys.": "在任何頁面按 ? 即可查看該頁面的快捷鍵。",
- "Clear filters": "清除篩選"
+ "Clear filters": "清除篩選",
+ "Lines that may be misread: {n}. Check them in the text below.": "可能讀錯的行：{n}。請在下面的文字中檢查。",
+ "May be misread": "可能讀錯"
 }

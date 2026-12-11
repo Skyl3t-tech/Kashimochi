@@ -1859,5 +1859,7 @@
  "Duplicate the clip": "クリップを複製",
  "Everywhere": "どこでも",
  "Press ? on any page to see its keys.": "どのページでも ? を押すと、そのページのキーが表示されます。",
- "Clear filters": "絞り込みを解除"
+ "Clear filters": "絞り込みを解除",
+ "Lines that may be misread: {n}. Check them in the text below.": "読み間違いの可能性がある行：{n}。下のテキストで確認してください。",
+ "May be misread": "読み間違いの可能性あり"
 }
