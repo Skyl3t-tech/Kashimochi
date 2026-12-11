@@ -15,7 +15,7 @@ async function siteSheet(sites, i) {
   const x = i != null ? sites[i] : { name: '', langs: S.boot.languages.map(l => l.code), search: '', on: true };
   const sh = sheet(`<h2>${i != null ? 'Edit' : 'Add'} a lyrics site</h2>
     <p class="muted">On the site, search for any song. Copy the address of the results page, paste it here, and type the words you searched — the app works out the rest.</p>
-    <div class="stack" style="margin-top:14px">
+    <div class="stack" style="margin-top:var(--sp-4)">
       <div class="row"><input class="input" id="ex" placeholder="Address of the results page"><input class="input" id="exw" placeholder="Words you searched" style="width:220px"><button class="btn tonal" id="exgo">Work it out</button></div>
       <div class="field"><label>Search address ({q} = title and artist, {title}, {artist})</label><input class="input" id="srch" value="${esc(x.search)}" placeholder="https://site/search?q={q}"></div>
       <div class="field"><label>Name</label><input class="input" id="nm" value="${esc(x.name)}"></div>
@@ -59,7 +59,7 @@ function addLabel() { return `<span class="two-line"><span>Add a song</span><sma
 function syncCtl(short) {
   if (!S.boot.settings.karaoke && !S.song?.karaoke_view) return '';
   const v = S.song?.song?.sync || 0;
-  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song">${short ? '' : `<span class="faint" style="font-size:12px;padding-left:12px">Karaoke sync</span>`}<button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
+  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song">${short ? '' : `<span class="faint" style="font-size:12px;padding-left:var(--sp-3)">Karaoke sync</span>`}<button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
 }
 function bindSync() {
   $$('[data-sync]').forEach(b => b.onclick = async () => {

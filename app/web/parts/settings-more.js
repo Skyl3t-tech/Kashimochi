@@ -16,7 +16,7 @@ async function drawStorage() {
         ${k === 'keys' && by.keys?.bytes ? `<button class="btn small" data-clean="keys">Remove</button>` : ''}
         ${k === 'vocals' && by.vocals?.bytes ? `<button class="btn small" data-clean="vocals">Remove</button>` : ''}
         ${k === 'karaoke' && by.karaoke?.bytes ? `<button class="btn small" data-clean="old" title="Karaoke versions of songs not sung in 60 days (made again when you sing them)">Remove unsung</button>` : ''}</div></div>`).join('')}
-    <div class="d" style="margin-top:10px">To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.</div>`;
+    <div class="d" style="margin-top:var(--sp-3)">To make one song again (its timing, melody, translation… or all of it), use Re-analyze song in its menu.</div>`;
   hydrate(box);
   $('#sto-open').onclick = () => folder && api('show_in_folder', { path: folder + (folder.includes('\\') ? '\\library.db' : '/library.db') });
   $$('[data-clean]', box).forEach(b => b.onclick = async () => {
@@ -113,7 +113,7 @@ function copyDecksSheet(decks) {
   const name = UI_LANGS.find(([c]) => c === baseLang())[1];
   const sh = sheet(`<h2>${tr('Copy your decks into {x}?').replace('{x}', esc(name))}</h2>
     <p class="muted">${tr('Your decks stay as they are. Each copy is a new deck with the meanings in {x}, and its reviews start from the beginning.').replace('{x}', esc(name))}</p>
-    <div class="stack" style="margin-top:12px">${decks.map(d => `<label class="setting" style="cursor:pointer"><div><div class="t notr">${esc(d.name)}</div></div><div class="c"><input type="checkbox" data-cd="${d.id}" checked></div></label>`).join('')}</div>
+    <div class="stack" style="margin-top:var(--sp-3)">${decks.map(d => `<label class="setting" style="cursor:pointer"><div><div class="t notr">${esc(d.name)}</div></div><div class="c"><input type="checkbox" data-cd="${d.id}" checked></div></label>`).join('')}</div>
     <div class="actions"><button class="btn" data-close>${tr('Not now')}</button><button class="btn primary" id="cd-go">${tr('Make copies')}</button></div>`);
   $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
   $('#cd-go', sh.el).onclick = async () => {
@@ -209,7 +209,7 @@ function updateSheet(r) {
     : 'かしもち closes, installs the new version and opens again. Your songs, decks and settings stay.';
   const sh = sheet(`<h2>かしもち ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
     ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
-    <div id="upd-box" style="margin-top:14px">${r.can_install ? `<div class="faint" style="font-size:var(--fs-s)">${how}</div>` : `<div class="faint" style="font-size:var(--fs-s)">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
+    <div id="upd-box" style="margin-top:var(--sp-4)">${r.can_install ? `<div class="faint" style="font-size:var(--fs-s)">${how}</div>` : `<div class="faint" style="font-size:var(--fs-s)">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
     <div class="actions"><button class="btn" data-close>Not now</button>${r.can_install
       ? `<button class="btn primary" id="upd-go">${icon('download', 18)} Download and install${mb ? ` (${mb} MB)` : ''}</button>`
       : `<button class="btn primary" id="upd-page">${icon('globe', 18)} Open the release page</button>`}</div>`, { wide: true });
@@ -218,7 +218,7 @@ function updateSheet(r) {
   if (!go) return;
   const box = $('#upd-box', sh.el);
   const ready = () => {
-    box.innerHTML = `<div class="ask-box"><b>Ready to install</b><div class="muted" style="margin-top:4px">${how}</div></div>`;
+    box.innerHTML = `<div class="ask-box"><b>Ready to install</b><div class="muted" style="margin-top:var(--sp-1)">${how}</div></div>`;
     go.disabled = false; go.innerHTML = `${icon('sync', 18)} Install and restart`;
     go.onclick = async () => { go.disabled = true; go.textContent = 'Closing…'; await call('install_update'); };
   };
@@ -231,7 +231,7 @@ function updateSheet(r) {
   }];
   go.onclick = async () => {
     go.disabled = true; go.textContent = 'Downloading…';
-    box.innerHTML = `<div class="progress" id="upd-bar"><div style="width:0"></div></div><div class="faint" id="upd-step" style="font-size:var(--fs-s);margin-top:8px">Starting…</div>`;
+    box.innerHTML = `<div class="progress" id="upd-bar"><div style="width:0"></div></div><div class="faint" id="upd-step" style="font-size:var(--fs-s);margin-top:var(--sp-2)">Starting…</div>`;
     if (!(await call('download_update'))) { go.disabled = false; go.innerHTML = `${icon('download', 18)} Download and install`; }
   };
 }
@@ -243,8 +243,8 @@ async function crashNote() {
   const c = await api('window_crash').catch(() => null); if (!c) return;
   sheet(`<h2>${tr('Last time, the window turned black')}</h2>
     <p class="muted">${tr('{app} hooked into the window and made it crash. It shows its overlay in games, and does the same to apps that draw with the graphics card.').replace('{app}', `<b>${esc(c.by)}</b>`)}</p>
-    <div class="card" style="padding:12px 16px;margin-top:12px"><b>${tr('To keep it out of this window')}</b>
-      <ol style="margin:8px 0 0 18px;padding:0;line-height:1.7">
+    <div class="card" style="padding:var(--sp-3) var(--sp-4);margin-top:var(--sp-3)"><b>${tr('To keep it out of this window')}</b>
+      <ol style="margin:var(--sp-2) 0 0 var(--sp-5);padding:0;line-height:1.7">
         <li>${tr('Open RivaTuner Statistics Server (its icon is next to the clock).')}</li>
         <li>${tr('Click Add at the bottom left and pick msedgewebview2.exe in C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\(version).')}</li>
         <li>${tr('With it selected, set Application detection level to None.')}</li>

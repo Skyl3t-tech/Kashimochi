@@ -7,6 +7,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 ## Unreleased
 
 **Changed**
+- Spacing on Home, Library, Review, Progress and Settings follows the app's spacing steps (no visible change beyond a pixel or two).
 - Every page uses the same three text sizes and two weights (title, text, small), so pages look calmer and alike; the review card's word, Stats' per-language numbers and the empty-page pictures stay bigger on purpose.
 
 **Fixed**
