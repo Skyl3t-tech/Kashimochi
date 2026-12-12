@@ -38,6 +38,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - French and Spanish: the same words for the same things everywhere (lyric timing, key, mix, delay, Tidy, the Studio), typographic apostrophes in French, and a few awkward lines reworded.
 
 **Internal**
+- The Checks workflow on GitHub installs what the newer tests need (numpy, fsrs, fugashi + UniDic), so they run there too: from 2026-12-10 evening the checks had been failing on GitHub only because `fsrs` was missing.
 - Design tokens: contrast-safe colours (accent-fill, on-accent, accent-ink, good/warn/bad-ink) computed by build/tokens.py for every flavour and mode, which fails if one is under 4.5:1; a type scale (fs-xs…fs-xl) and a 4 px space scale (sp-1…sp-8), used across the stylesheets.
 - build/checks/test_phone_net.py: which address goes in the phone's QR code, with VPN and virtual adapters (task #64).
 - docs/i18n-glossary.md: the French and Spanish terms to keep consistent.
