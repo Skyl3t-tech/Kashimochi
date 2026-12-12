@@ -28,7 +28,11 @@ def key_hash(token):
 
 
 def lan_addresses():
-    """This computer's addresses on the local network (the one with the default route first)."""
+    """This computer's addresses on the local network, the most likely home-network one first (net.py: Wi-Fi and
+    Ethernet before VPN and virtual adapters, task #64). If the adapters can't be listed: the address with the
+    default route first, as before."""
+    from . import net
+    ranked = net.rank(net.interfaces())
     found = []
     try:  # no packet is sent: this only asks which address would be used
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -42,8 +46,7 @@ def lan_addresses():
             found.append(info[4][0])
     except OSError:
         pass
-    import ipaddress
-    return [a for a in dict.fromkeys(found) if ipaddress.ip_address(a).is_private and not a.startswith("127.")]
+    return list(dict.fromkeys(ranked + [a for a in found if net.private(a)]))
 
 
 class PhoneApi:

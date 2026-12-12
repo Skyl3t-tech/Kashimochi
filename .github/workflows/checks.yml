@@ -15,5 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: pip install --quiet pyflakes
+      # pyflakes, and what the checks' tests import from the app (versions from requirements.txt)
+      - run: pip install --quiet pyflakes numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8
       - run: bash build/checks/run.sh

@@ -49,6 +49,9 @@ async function drawPhone() {
   let st;
   try { st = await api('phone_status'); } catch (e) { box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
   const when = t => t ? new Date(t * 1000).toLocaleDateString() : '';
+  // the address in the QR code: the likeliest home-network one first (features/phone/net.py); another can be picked
+  // when the phone can't connect (a VPN or a virtual adapter, task #64)
+  const pick = S.phoneAddr < st.urls.length ? S.phoneAddr : 0;
   box.innerHTML = `<div class="setting"><div><div class="t">${tr('Use かしもち on your phone')}</div>
       <div class="d">${tr('Your phone opens かしもち from this computer, on the same Wi-Fi: nothing goes through the internet. かしもち has to stay open here. Windows may ask to allow it on your network: allow private networks.')}</div></div>
       <div class="c"><label class="switch"><input type="checkbox" id="ph-on" ${st.on ? 'checked' : ''}><span></span></label></div></div>
@@ -57,19 +60,23 @@ async function drawPhone() {
       <div class="d">${st.pair ? tr('Scan this with the phone’s camera. It works for one phone, for 5 minutes.') : tr('Show a QR code, then scan it with the phone’s camera.')}</div>
       ${st.pair ? `<div class="ph-qr" id="ph-qr"></div>
         <div class="d">${tr('If the camera can’t read it: open this address on the phone, then type the code.')}</div>
-        <div class="ph-code notr"><span class="mono">${esc(st.urls[0] || '')}</span><b class="mono">${esc(st.pair.code)}</b></div>` : ''}
+        <div class="ph-code notr"><span class="mono">${esc(st.urls[pick] || '')}</span><b class="mono">${esc(st.pair.code)}</b></div>
+        ${st.urls.length > 1 ? `<div class="d">${tr('Phone can’t connect? Try another address of this computer:')}</div>
+          <div class="row notr" style="gap:6px;flex-wrap:wrap;margin-top:4px">${st.urls.map((u, n) => n === pick ? '' : `<button class="btn small tonal mono" data-addr="${n}">${esc(u.replace(/^https?:\/\/|\/$/g, ''))}</button>`).join('')}</div>` : ''}
+        <div class="d">${tr('A VPN on this computer or on the phone can block the connection: in the VPN app, allow local network access (often called LAN access or local network sharing).')}</div>` : ''}
       ${st.urls.length ? '' : `<div class="d" style="color:var(--bad)">${tr('This computer doesn’t seem to be on a network.')}</div>`}</div>
       <div class="c"><button class="btn" id="ph-pair">${st.pair ? tr('New code') : tr('Show the QR code')}</button></div></div>` : ''}
     ${st.devices.length ? `<div class="setting"><div style="flex:1"><div class="t">${tr('Phones')}</div>
       ${st.devices.map(d => `<div class="row" style="gap:10px;margin-top:8px"><span>${esc(tr(d.name))}</span><span class="faint">${tr('added {x}').replace('{x}', when(d.added))} · ${tr('last used {x}').replace('{x}', when(d.seen))}</span><span class="spacer"></span><button class="btn small tonal" data-forget="${esc(d.id)}">${tr('Forget')}</button></div>`).join('')}</div></div>` : ''}`;
   if (st.on) drawIphoneSpace(box);
   $('#ph-on', box).onchange = async e => { try { await api('phone_set', { on: e.target.checked }); } catch (x) { mochiHelp(x.message, { detail: x.detail }); } drawPhone(); };
+  $$('[data-addr]', box).forEach(b => b.onclick = () => { S.phoneAddr = +b.dataset.addr; drawPhone(); });
   if ($('#ph-pair', box)) $('#ph-pair', box).onclick = async () => { await call('phone_pair'); drawPhone(); };
   $$('[data-forget]', box).forEach(b => b.onclick = async () => { await call('phone_forget', { id: b.dataset.forget }); drawPhone(); });
   if (st.pair) {
     try {
       await qrScript();
-      const q = window.qrcode(0, 'M'); q.addData(st.pair.urls[0]); q.make();
+      const q = window.qrcode(0, 'M'); q.addData(st.pair.urls[pick]); q.make();
       $('#ph-qr', box).innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
     } catch (e) { $('#ph-qr', box).textContent = 'QR code unavailable'; }
     clearTimeout(S.phoneT); S.phoneT = setTimeout(() => $('#phone-set') && drawPhone(), (st.pair.left + 1) * 1000);  // the code runs out

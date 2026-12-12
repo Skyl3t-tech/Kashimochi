@@ -74,10 +74,14 @@ function lyricsSheet(tab = 'paste') {
 async function videoTextTab(body, sh, s, chosen) {
   const id = s.id;
   const ts = t => { const m = Math.floor(t / 60), x = t - m * 60; return `[${String(m).padStart(2, '0')}:${x.toFixed(2).padStart(5, '0')}]`; };
+  const misread = l => l.check ? ` <span class="faint" title="${tr('May be misread')}">${icon('edit', 14)}</span>` : '';
   const show = lines => {
+    const checks = lines.filter(l => l.check);
     if (!lines.length) { body.querySelector('#vt-res').innerHTML = `<div class="faint" style="padding:10px">${tr("No lyrics found in the video's picture.")}</div>`; return; }
     body.querySelector('#vt-res').innerHTML = `<div class="row" style="gap:10px;align-items:center"><span class="tag good">${plural(lines.length, 'line')}</span><span class="faint" style="flex:1;font-size:13px">${tr('Check them below; the times are when each line shows, then fitted to the singing.')}</span><button class="btn tonal small" id="vt-use">${tr('Put them below')}</button></div>
-      <div class="vt-list" lang="${s.lang}">${lines.slice(0, 6).map(l => `<div><span class="mono faint">${fmtTime(l.start)}</span> ${esc(l.text)}</div>`).join('')}${lines.length > 6 ? '<div class="faint">…</div>' : ''}</div>`;
+      <div class="vt-list" lang="${s.lang}">${lines.slice(0, 6).map(l => `<div><span class="mono faint">${fmtTime(l.start)}</span> ${esc(l.text)}${misread(l)}</div>`).join('')}${lines.length > 6 ? '<div class="faint">…</div>' : ''}</div>${checks.length ? `
+      <div class="faint" style="font-size:var(--fs-s);margin-top:6px">${icon('edit', 14)} ${tr('Lines that may be misread: {n}. Check them in the text below.').replace('{n}', checks.length)}</div>
+      <div class="vt-list" lang="${s.lang}">${checks.slice(0, 3).map(l => `<div><span class="mono faint">${fmtTime(l.start)}</span> ${esc(l.text)}${misread(l)}</div>`).join('')}</div>` : ''}`;
     const put = () => { $('#ltext', sh.el).value = lines.map(l => ts(l.start) + l.text).join('\n'); chosen(tr("Video's text")); $('#lsrc', sh.el).textContent = tr("From the video's text"); };
     $('#vt-use', body).onclick = put;
     put();
@@ -178,7 +182,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   }));
   const sh = sheet(`<h2>Add ${plural(rows.length, 'card')}</h2><p class="muted">Check the meanings. Each word gets the lyric line and its audio as an example.</p>
     <div class="row" style="margin:16px 0 6px"><div class="field" style="flex:1"><label>Deck</label><select class="input" id="deck">
-      ${decks.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
+      ${decks.map(x => `<option class="notr" value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
     <div class="list" style="max-height:46vh;overflow-y:auto">${rows.map((r, i) => `<div class="list-row" style="align-items:flex-start">
       <div style="width:170px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.form)}</div>${r.form !== r.lemma ? `<div class="faint" style="font-size:13px"><span lang="${lang}">${esc(r.lemma)}</span></div>` : ''}<div class="faint" style="font-size:13px">${esc(r.reading)}</div>${typeChips(r.pos, r.how)}${contrLine(r.parts, lang)}</div>
       <div style="flex:1" class="stack">
@@ -203,9 +207,9 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   $('#ok', sh.el).onclick = async () => {
     let deck = $('#deck', sh.el).value;
     if (deck === 'new') {
-      const name = prompt('Name of the new deck', `${LANG_NAME[lang]} lyrics`);
+      const name = await askText(tr('Name of the new deck'), `${LANG_NAME[lang]} lyrics`);
       if (!name) return;
-      deck = (await call('create_deck', { name, lang })).id;
+      try { deck = (await call('create_deck', { name, lang })).id; } catch (e) { return; }  // Mochi says why
     }
     $$('[data-f]', sh.el).forEach(inp => rows[+inp.dataset.i].meaning = inp.value.trim());
     $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding…';

@@ -11,11 +11,35 @@ POS = {"名詞": "noun", "動詞": "verb", "形容詞": "adjective", "形状詞"
 # Readings as they're usually said and sung, where the dictionary (UniDic) picks a formal or rarer one,
 # e.g. 私 is わたくし in UniDic, but almost always わたし in songs.
 COMMON = {"私": ("ワタシ", "わたし"), "私達": ("ワタシタチ", "わたしたち"), "明日": ("アシタ", "あした"), "僕等": ("ボクラ", "ぼくら"),
-          "貴女": ("アナタ", "あなた"), "明後日": ("アサッテ", "あさって"), "一昨日": ("オトトイ", "おととい")}
+          "貴女": ("アナタ", "あなた"), "明後日": ("アサッテ", "あさって"), "一昨日": ("オトトイ", "おととい"),
+          "一途": ("イチズ", "いちず")}  # 一途 いっと only in rare set phrases; いちず in songs
 # 何 is なに before these (何を, 何が, 何も, 何か…), なん before others (何で, 何だ, 何と…)
 NANI_BEFORE = ("を", "が", "も", "か", "に", "へ", "より", "一", "ひと")
 # after の, 側 is usually そば (君の側に) and 間 あいだ (二人の間)
 AFTER_NO = {"側": ("ソバ", "そば"), "間": ("アイダ", "あいだ")}
+
+
+_TAGGER = []
+_AS_WORD = {}
+
+
+def name_as_word(w):
+    """UniDic sometimes reads a common word as a first name when it stands alone (正義 マサヨシ, not セイギ). For a
+    token tagged as a person's name: the reading it gets as a common word (tagged again with は after it), or None
+    when it's a real name (健太, 美咲 stay names)."""
+    f = w.feature
+    if getattr(f, "pos2", "") != "固有名詞" or getattr(f, "pos3", "") != "人名" or len(w.surface) < 2 or \
+            not any(is_kanji(c) for c in w.surface):  # (one kanji alone is too often both: 翔, 光)
+        return None
+    if w.surface not in _AS_WORD:
+        if not _TAGGER:
+            import fugashi
+            _TAGGER.append(fugashi.Tagger())
+        again = list(_TAGGER[0](w.surface + "は"))
+        g = again[0].feature if again and again[0].surface == w.surface else None
+        _AS_WORD[w.surface] = (g.kana, g.lemma) if g is not None and g.pos2 != "固有名詞" and g.kana not in (None, "*") \
+            else None
+    return _AS_WORD[w.surface]
 
 
 def sung_kana(words, i):
@@ -25,12 +49,18 @@ def sung_kana(words, i):
     kana = f.kana if f.kana and f.kana != "*" else ""
     if w.surface in COMMON:
         return COMMON[w.surface][0]
+    as_word = name_as_word(w)
+    if as_word:
+        return as_word[0]
     nxt = words[i + 1].surface if i + 1 < len(words) else ""
     prv = words[i - 1].surface if i > 0 else ""
     if w.surface == "何" and nxt.startswith(NANI_BEFORE):
         return "ナニ"
     if w.surface in AFTER_NO and prv == "の":
         return AFTER_NO[w.surface][0]
+    if w.surface == "君" and f.pos1 == "接尾辞" and not (i and words[i - 1].feature.pos1 == "名詞" and
+                                                       re.search(r"[一-鿿々ァ-ヿ]", prv)):
+        return "キミ"  # くん after a name (田中君, 新八君: a noun in kanji or katakana); ねえ君 is きみ
     if w.surface == "等" and prv in ("僕", "君", "俺", "お前", "彼", "私"):
         return "ラ"  # 僕等 = ぼくら
     if f.pos1 == "助詞" and getattr(f, "pron", None) and f.pron != "*":
@@ -106,6 +136,9 @@ class Japanese(Language):
                 lform = to_hiragana(f.lForm) if getattr(f, "lForm", None) and f.lForm != "*" else ""
                 if surface in COMMON:
                     lform = COMMON[surface][1]
+                as_word = name_as_word(w)
+                if as_word:  # a common word UniDic took for a name: the word, not the name
+                    lform, lemma, p2 = to_hiragana(as_word[0]), as_word[1].split("-")[0], "普通名詞"
                 seg["w"] = [{"k": lemma, "p": kind, **({"r": lform} if lform and lform != lemma else {}),
                              **({"n": True} if p2 == "固有名詞" else {})}]
             segs.append(seg)

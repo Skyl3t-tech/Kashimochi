@@ -4,13 +4,13 @@ async function reloadBoot() { S.boot = await api('boot'); applyTheme(); langLabe
 async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
   const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;
-  $('#main').innerHTML = `<div class="page"><div class="hero" style="justify-content:flex-start;gap:14px"><button class="icon-btn" id="set-back" title="Back">${icon('back')}</button><div><h1>Settings</h1></div></div>
+  $('#main').innerHTML = `<div class="page"><div class="hero" style="justify-content:flex-start;gap:var(--sp-4)"><button class="icon-btn" id="set-back" title="Back">${icon('back')}</button><div><h1>Settings</h1></div></div>
     <div class="section-title" data-sec="look">Look</div>
     <div class="card">
       <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Kurogoma (dark)' }[t]}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Flavour</div><div class="d">The app's colours, each like a kind of mochi</div></div><div class="c"><div class="pal-row" id="palette">${PALETTES.map(([k, l, c, , m]) => `<button class="pal ${(st.palette || 'sakura') === k && !st.accent_custom ? 'on' : ''}" data-v="${k}" title="${l}"><i style="background:linear-gradient(180deg, ${m} 0 62%, ${c} 62%)"></i>${l}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Your own colour</div><div class="d">Instead of the flavour's colour, for buttons and highlights</div></div><div class="c" style="gap:10px"><input type="color" id="acc-custom" value="${st.accent_custom || '#e2587a'}" style="width:46px;height:34px;border:0;background:none;cursor:pointer">${st.accent_custom ? `<button class="btn small" id="acc-reset">Use the flavour's colour</button>` : ''}</div></div>
+      <div class="setting"><div><div class="t">Your own colour</div><div class="d">Instead of the flavour's colour, for buttons and highlights</div></div><div class="c" style="gap:var(--sp-3)"><input type="color" id="acc-custom" value="${st.accent_custom || '#e2587a'}" style="width:46px;height:34px;border:0;background:none;cursor:pointer">${st.accent_custom ? `<button class="btn small" id="acc-reset">Use the flavour's colour</button>` : ''}</div></div>
       <div class="setting"><div><div class="t">Roundness</div><div class="d">How soft the corners are</div></div><div class="c" style="width:260px"><input type="range" min="0.6" max="1.6" step="0.1" value="${st.roundness ?? 1.2}" id="round"><span class="mono" id="roundv" style="width:46px">${Math.round((st.roundness ?? 1.2) * 100)}%</span></div></div>
       <div class="setting"><div><div class="t">Song names</div><div class="d">On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.</div></div>
         <div class="c"><select class="input" id="song-names" style="width:260px">${[['both', 'Both (native script first)'], ['latin_first', 'Both (alphabet first)'], ['native', 'Only the native script'], ['latin', 'Only the alphabet']].map(([k, l]) => `<option value="${k}" ${(st.song_names || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
@@ -26,15 +26,15 @@ async function pageSettings() {
     <div class="section-title" data-sec="lyrics">Lyrics</div>
     <div class="card">
       ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} ${(LANG_NAME[l.code] || l.name) !== LANG_LABEL[l.code] ? `<span class="faint">${LANG_NAME[l.code] || l.name}</span>` : ''}</div><div class="d">${tr('The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.')}</div></div>
-        <div class="c"><label class="row faint" style="gap:8px;margin-left:14px" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
+        <div class="c"><label class="row faint" style="gap:var(--sp-2);margin-left:var(--sp-4)" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
       <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
       <div class="setting"><div><div class="t">Look for synced lyrics on LRCLIB</div><div class="d">After a transcription, tell me when LRCLIB has the song's lyrics</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
     </div>
     <div class="section-title" data-sec="lyricslook">${tr('Lyrics look')}</div>
     <div class="card" id="look-set"></div>
     <div class="section-title" data-sec="sites">Lyrics sites</div>
-    <div class="card"><div class="muted" style="margin:4px 4px 10px">Searched from a song's Lyrics → Lyrics sites. Sites change their pages and some turn away automatic visits, so switch off the ones that don't work for you, and add the ones you use.</div>
-      <div id="sites"></div><div class="row" style="margin-top:12px"><button class="btn tonal" id="site-add">${icon('plus', 18)} Add a site</button><button class="btn" id="site-reset">Restore the suggestions</button></div></div>
+    <div class="card"><div class="muted" style="margin:var(--sp-1) var(--sp-1) var(--sp-3)">Searched from a song's Lyrics → Lyrics sites. Sites change their pages and some turn away automatic visits, so switch off the ones that don't work for you, and add the ones you use.</div>
+      <div id="sites"></div><div class="row" style="margin-top:var(--sp-3)"><button class="btn tonal" id="site-add">${icon('plus', 18)} Add a site</button><button class="btn" id="site-reset">Restore the suggestions</button></div></div>
     <div class="section-title" data-sec="transcription">Transcription</div>
     <div class="card">
       <div class="setting"><div><div class="t">Speech model</div><div class="d">Downloads once, the first time it's used</div></div><div class="c"><select class="input" id="model" style="width:390px">${S.boot.models.map(m => `<option value="${m.id}" ${m.id === st.model ? 'selected' : ''}>${modelLabel(m)}</option>`).join('')}</select></div></div>
@@ -58,7 +58,7 @@ async function pageSettings() {
     <div class="card" id="mic-set"></div>
     <div class="section-title" data-sec="translations">Translations</div>
     <div class="card">
-      <div class="muted" style="font-size:13.5px;margin-bottom:6px">${TR_NOTE}</div>
+      <div class="muted" style="font-size:13.5px;margin-bottom:var(--sp-2)">${TR_NOTE}</div>
       <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">${tr('Translate into')}</div><div class="d">${tr('The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.')}</div></div><div class="c">${baseLang() === 'en' ? `<div class="seg" id="dl-target">${[['EN-US', 'English (US)'], ['EN-GB', 'English (UK)']].map(([k, l]) => `<button data-v="${k}" class="${(st.deepl_target === 'EN-GB' ? 'EN-GB' : 'EN-US') === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : `<span class="notr">${UI_LANGS.find(([c]) => c === baseLang())[1]}</span>`}</div></div>
       <div class="setting"><div><div class="t">Translate new songs and clips automatically</div><div class="d">Off: translate a song when you pick a service on its Translation button</div></div><div class="c">${sw('deepl_auto', st.deepl_auto)}</div></div>
@@ -72,14 +72,14 @@ async function pageSettings() {
     <div class="card">
       <h2>Microsoft Translator</h2><div class="muted" style="font-size:13.5px">${TR_INFO.ms.what}</div>${trInfoHtml('ms')}
       <ol class="tr-steps"><li>Sign in to the Azure portal (or create a free Azure account).</li><li>Create a resource: search for Translator, and pick the Free F0 pricing tier.</li><li>Open the new resource › Keys and Endpoint, and copy KEY 1 and the Location/Region here.</li></ol>
-      <div class="row" style="gap:8px;margin:2px 0 6px"><button class="btn small tonal" data-open="https://portal.azure.com/">${icon('globe', 15)} Azure portal</button><button class="btn small" data-open="https://azure.microsoft.com/pricing/details/translator/">Prices</button></div>
+      <div class="row" style="gap:var(--sp-2);margin:var(--sp-1) 0 var(--sp-2)"><button class="btn small tonal" data-open="https://portal.azure.com/">${icon('globe', 15)} Azure portal</button><button class="btn small" data-open="https://azure.microsoft.com/pricing/details/translator/">Prices</button></div>
       <div class="setting"><div><div class="t">Key and region</div><div class="d" id="ms-state"></div></div>
         <div class="c"><input class="input" id="ms-key" type="password" value="${esc(st.ms_key)}" placeholder="Key" style="width:240px"><input class="input" id="ms-region" value="${esc(st.ms_region)}" placeholder="Region, e.g. westeurope" style="width:180px"><button class="btn" id="ms-test">Test</button></div></div>
     </div>
     <div class="card">
       <h2>DeepL</h2><div class="muted" style="font-size:13.5px">${TR_INFO.deepl.what}</div>${trInfoHtml('deepl')}
       <ol class="tr-steps"><li>On DeepL's API page, sign up for the free API plan (not the DeepL Translator app plans).</li><li>Open your account › API Keys and copy the key here.</li></ol>
-      <div class="row" style="gap:8px;margin:2px 0 6px"><button class="btn small tonal" data-open="https://www.deepl.com/pro-api">${icon('globe', 15)} DeepL API</button><button class="btn small" data-open="https://support.deepl.com/hc/en-us/articles/360021200939">Plans and limits</button></div>
+      <div class="row" style="gap:var(--sp-2);margin:var(--sp-1) 0 var(--sp-2)"><button class="btn small tonal" data-open="https://www.deepl.com/pro-api">${icon('globe', 15)} DeepL API</button><button class="btn small" data-open="https://support.deepl.com/hc/en-us/articles/360021200939">Plans and limits</button></div>
       <div class="setting"><div><div class="t">API key</div><div class="d" id="dl-usage"></div></div>
         <div class="c"><input class="input" id="dl-key" type="password" value="${esc(st.deepl_key)}" placeholder="xxxxxxxx-…:fx" style="width:300px"><button class="btn" id="dl-test">Test</button></div></div>
     </div>
@@ -118,7 +118,7 @@ async function pageSettings() {
     <div class="section-title" data-sec="backup">Backup</div>
     <div class="card">
       <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
-        <label class="row" style="gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
+        <label class="row" style="gap:var(--sp-2);margin-top:var(--sp-2);cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
         <div class="c"><button class="btn tonal" id="bk-make">${icon('download', 18)} Make a backup</button></div></div>
       <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time かしもち starts. The library you have now is kept aside, in a folder next to it.</div></div>
         <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>
@@ -126,17 +126,18 @@ async function pageSettings() {
     <div class="section-title" data-sec="about">About</div>
     <div class="card">
       ${S.boot.dev ? `<div class="setting notr"><div><div class="t">Developer tools</div><div class="d">Only on this computer (data/dev.txt). Ctrl+Shift+D</div></div><div class="c"><button class="btn" id="dev-open">Open</button></div></div>` : ''}
-      <div class="setting"><div class="row" style="gap:14px;align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">かしもち ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
-      <div class="setting"><div class="row" style="gap:12px;align-items:center"><img src="mochi.svg" alt="" style="width:40px"><div><div class="t">Mochi</div><div class="d">${tr('A tour of the app, and what changed in the latest version.')}</div></div></div><div class="c"><button class="btn small" id="mochi-tour">${tr('Take the tour')}</button><button class="btn small" id="mochi-news">${tr("What's new")}</button></div></div>
+      <div class="setting"><div class="row" style="gap:var(--sp-4);align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">かしもち ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
+      <div class="setting"><div class="row" style="gap:var(--sp-3);align-items:center"><img src="mochi.svg" alt="" style="width:40px"><div><div class="t">Mochi</div><div class="d">${tr('What changed in the latest version.')}</div></div></div><div class="c"><button class="btn small" id="mochi-news">${tr("What's new")}</button></div></div>
       <div class="setting"><div><div class="t">${tr("Mochi's messages")}</div><div class="d">${tr('A few kind words in a corner when かしもち opens.')}</div></div><div class="c"><div class="seg" id="mochi-cheer">${[['always', 'Every time'], ['random', 'Sometimes'], ['off', 'Never']].map(([k, l]) => `<button data-v="${k}" class="${(S.boot.settings.mochi_cheer || 'always') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">${tr('Updates')}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
       <div class="setting"><div><div class="t">Downloader (yt-dlp)</div><div class="d" id="ytv">Sites change often; if songs stop downloading, update it.</div></div><div class="c"><button class="btn small" id="ytu">${icon('download', 16)} Update</button></div></div>
       <div class="setting"><div><div class="t">Something not working?</div><div class="d">Copy a report (versions and the end of the log — no keys or personal paths) to paste into a bug report.</div></div><div class="c"><button class="btn small" id="rep">Copy a report</button><button class="btn small" id="logs">Open the log</button></div></div>
       <div class="setting"><div><div class="t">Free and open source</div><div class="d">かしもち is free software under the GNU GPL v3. Its code, releases and bug reports are on GitHub.</div></div><div class="c"><button class="btn small" id="gh">GitHub</button></div></div>
       <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries かしもち is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
+      <div class="setting"><div><div class="t">Keyboard shortcuts</div><div class="d">${tr('Press ? on any page to see its keys.')}</div></div><div class="c"><button class="btn small" id="keys">Show</button></div></div>
       <div class="setting"><div><div class="t">Welcome tour</div><div class="d">The first-run setup: languages, speech model, translations.</div></div><div class="c"><button class="btn small" id="tour">Run it again</button></div></div>
-      <div class="faint" style="font-size:13px;margin-top:10px">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
-      <div class="faint" style="font-size:13px;margin-top:10px">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
+      <div class="faint" style="font-size:var(--fs-s);margin-top:var(--sp-3)">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
+      <div class="faint" style="font-size:var(--fs-s);margin-top:var(--sp-3)">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
   </div>`;
   const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
   drawMeanings();
@@ -171,7 +172,7 @@ async function pageSettings() {
   $('#rep').onclick = async () => { const r = await api('problem_report'); try { await navigator.clipboard.writeText(r.text); toast('Report copied. Paste it into your bug report.'); } catch { sheet(`<h2>Problem report</h2><textarea class="input" style="min-height:360px" readonly>${esc(r.text)}</textarea><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); } };
   $('#logs').onclick = () => api('open_logs');
   $('#tour').onclick = () => setupWizard();
-  $('#mochi-tour').onclick = () => mochiTour();
+  $('#keys').onclick = () => shortcutsSheet();
   $('#mochi-news').onclick = () => mochiNews(true);
   $$('#mochi-cheer button').forEach(b => b.onclick = () => {
     $$('#mochi-cheer button').forEach(x => x.classList.toggle('on', x === b));

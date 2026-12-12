@@ -131,7 +131,8 @@ class MissedSingingApi:
         print(f"missed singing {sid}: {len(gaps)} part(s) listened to again, {len(new)} line(s) found")
         if not new:
             return None
-        return sorted(lines + new, key=lambda l: l["start"] if l.get("start") is not None else 1e9)
+        # a found line can continue a held sound the line before it was still singing: one line
+        return lyr.join_held(sorted(lines + new, key=lambda l: l["start"] if l.get("start") is not None else 1e9))
 
 
 def _sure(words, line):

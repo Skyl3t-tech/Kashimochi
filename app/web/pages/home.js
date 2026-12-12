@@ -12,9 +12,9 @@ async function pageHome() {
     <div class="grid cols-2">
       <div class="add-card">
         <h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div>
-        <div class="muted" style="margin-top:8px">${ADD_DESC}</div>
+        <div class="muted" style="margin-top:var(--sp-2)">${ADD_DESC}</div>
         <div id="home-add">${addFormHtml()}</div>
-        <div class="row" style="gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn tonal" id="add-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="add-go">${icon('plus', 18)} Add</button></div>
+        <div class="row" style="gap:var(--sp-2);justify-content:flex-end;margin-top:var(--sp-4)"><button class="btn tonal" id="add-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="add-go">${icon('plus', 18)} Add</button></div>
       </div>
       <div class="card">
         <h2>Today's review</h2>

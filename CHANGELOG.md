@@ -4,6 +4,46 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 Each change adds its line under **Unreleased** in the same commit, in the words a user would use. At release, the heading becomes the version number. Lines under **Internal** stay out of the release notes.
 
+## Unreleased
+
+**Changed**
+- Spacing on Home, Library, Review, Progress and Settings follows the app's spacing steps (no visible change beyond a pixel or two).
+- Every page uses the same three text sizes and two weights (title, text, small), so pages look calmer and alike; the review card's word, Stats' per-language numbers and the empty-page pictures stay bigger on purpose.
+
+**Fixed**
+- Lyrics read from a video: common misreads are put right (変わリ者 → 変わり者, パカ → バカ, プーツ → ブーツ), and lines that still look misread (ユ44オ) are pointed out before you use them.
+- Lyrics from a transcription: one long held sound ("ああ…", "oh…") is no longer cut into two lines.
+- Japanese furigana: 正義 on its own is せいぎ (not read as the name まさよし), 一途 is いちず, and 君 after a word like ねえ is きみ (くん stays after a name).
+- Progress: the Tricky words card no longer runs past the page's edge when a meaning is long, and on a narrow window each language card's name stays on one line (Known words moves under it).
+- Lyrics from a video's subtitles no longer keep the subtitle credit as a sung line ("한글자막 by …", "Subtitles by …", "翻訳：…"); a sung line that starts with "Subscribe" stays.
+- Translations: a sentence that runs over several lyric lines now shows its own part on each line, in order, instead of the whole sentence repeated under every line (DeepL, Microsoft and the local AI).
+- Karaoke › New playlist: the name can be typed again (only Enter worked).
+- Your phone and KM remote with a VPN on the computer: the QR code now shows the computer's Wi-Fi or Ethernet address, not the VPN's (or a virtual adapter's), so the phone can connect. If it still can't, Settings › Your phone lets you try the computer's other addresses, and says how to let a VPN allow the local network.
+- Decks: the page shows its shape while it loads, says when it can't load (with Try again), and the empty page has New deck and Import buttons. Decks open with the keyboard (Enter or Space), every button and card shows a focus ring when you use the keyboard, and small buttons are 44 px tall on phones and touch screens. The "Couldn't reach Anki" message is translated.
+- Names you give your decks, tags and playlists are no longer translated when the app is in another language ("K-pop words" became "Mots en K-pop").
+- Empty pages show Mochi again (the picture's address was wrong).
+- Dialogs work with the keyboard: focus moves into them and stays inside, Escape closes them, and focus goes back to the button that opened them. A Delete dialog starts on Cancel, so Enter never deletes by accident. Screen readers announce them as dialogs.
+- Menus (⋯ and right-click) work with the keyboard: arrow keys, Home and End, the first letter of an item, Enter, and Escape back to the button.
+- Decks: renaming a deck uses the app's own dialog, Enter creates a new deck, an empty or taken name is shown under the field (no more error), the Delete question names the deck, the "Deleting…" message only shows when there are words to remove, a right-click on a deck card opens its menu, and New deck has a ✕. Making a new deck from a song's words uses the app's dialog too.
+- Library: when nothing matches, it says which filters are on, with a button to show everything; the search box has a ✕, and Escape clears it.
+- What's new no longer appears on a brand-new install; it waits for the next update.
+- Readable buttons and tags in every colour theme, light and dark, and with your own colour: text on filled buttons and chips, and coloured tags, now reach 4.5:1 contrast. In light themes the buttons are a slightly deeper shade; in dark themes their text is dark.
+- Deleting a deck no longer asks first: it goes at once, with Undo for 8 seconds.
+- Keyboard shortcuts everywhere: ? shows the keys of the page you're on (Review, the song page, the video, Sing, the Studio, the clip maker) and the ones that work everywhere; Ctrl+F (⌘F) goes to the page's search box; Ctrl+, (⌘,) opens Settings. Also in Settings › About.
+- Library: a Clear filters button shows in the toolbar while filters are on.
+- Settings: the "Study" group is now "Review & Anki", so it isn't confused with the Study side of the app.
+- One tour: Mochi's tour is gone; the Welcome tour (Settings › About) stays.
+- On phones, Mochi's message no longer pops up in a corner at start, where it covered the page.
+- Calmer text: two weights everywhere (regular and bold), and the Decks page uses three sizes (title, text, small). Card titles are bold at text size; tags are a little bigger.
+- French and Spanish: the same words for the same things everywhere (lyric timing, key, mix, delay, Tidy, the Studio), typographic apostrophes in French, and a few awkward lines reworded.
+
+**Internal**
+- The Checks workflow on GitHub installs what the newer tests need (numpy, fsrs, fugashi + UniDic), so they run there too: from 2026-12-10 evening the checks had been failing on GitHub only because `fsrs` was missing.
+- Design tokens: contrast-safe colours (accent-fill, on-accent, accent-ink, good/warn/bad-ink) computed by build/tokens.py for every flavour and mode, which fails if one is under 4.5:1; a type scale (fs-xs…fs-xl) and a 4 px space scale (sp-1…sp-8), used across the stylesheets.
+- build/checks/test_phone_net.py: which address goes in the phone's QR code, with VPN and virtual adapters (task #64).
+- docs/i18n-glossary.md: the French and Spanish terms to keep consistent.
+- build/eval/: a lyric-timing test set (spoken and "sung" lines with known word times; espeak-ng only makes the test audio, nothing shipped) and a comparison of timing models (MMS, per-language wav2vec2, Whisper words).
+
 ## 1.10.1
 
 **Fixed**

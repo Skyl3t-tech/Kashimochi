@@ -67,13 +67,6 @@ function mixPop(refresh) {
   $('#mx-s', pop).oninput = e => { fillRange(e.target); $('#mx-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
-function shortcutsSheet() {
-  if ($('.scrim')) return;
-  const rows = [['Space', 'Play or pause'], ['← →', 'Back or forward 5 seconds'], ['M', 'Microphone on or off'], ['R', 'Record a take'], ['P', 'Pitch lane'],
-    ['S', 'Skip the intro or a long break'], ['N', 'Next song in the queue'], ['Q', 'Show or hide the queue'],  ...(S.pracSong ? [['T', 'Practice']] : []), ['F', 'Full screen'], ['− +', 'Smaller or bigger lyrics'], ['?', 'These shortcuts']];
-  sheet(`<h2>Keyboard shortcuts</h2><div class="kb-list">${rows.map(([k, t]) => `<div class="kb-row"><span class="kbd">${k}</span><span>${tr(t)}</span></div>`).join('')}</div>
-    <div class="actions"><button class="btn primary" data-close>OK</button></div>`);
-}
 async function pageQueue() {
   const navAt = S.nav;
   await loadSongs();
@@ -243,7 +236,7 @@ function playlistNew(songs = [], after) {
   const sh = sheet(`<h2>New playlist</h2><div class="field" style="margin-top:14px"><label>Name</label><input class="input" id="pl-n" placeholder="${tr('e.g. Friday night')}"></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`);
   const ok = async () => { const id = await call('playlist_save', { name: $('#pl-n', sh.el).value, songs }); sh.close(); toast(songs.length ? 'Added to the playlist.' : 'Playlist created.'); after ? after(id) : (S.page === 'kplaylists' && pagePlaylists()); };
-  $('#ok', sh.el).onclick = ok; $('#pl-n', sh.el).onkeydown = e => e.key === 'Enter' && ok(); $('#pl-n', sh.el).focus();
+  $('#ok', sh.el).onclick = ok; $('#pl-n', sh.el).onkeydown = e => { if (e.key === 'Enter') ok(); }; $('#pl-n', sh.el).focus();
 }
 const singAll = (ids, shuffle) => {
   const list = ids.filter(id => S.songs.some(s => s.id === id && s.status === 'ready'));

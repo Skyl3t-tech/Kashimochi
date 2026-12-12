@@ -7,7 +7,11 @@ async function setupWizard() {
   const steps = ['welcome', 'levels', 'model', 'translate', 'ollama', 'done'];
   let olTimer = null, olReady = false;
   const save = v => api('settings_update', { values: v }).then(x => S.boot.settings = x);
-  const sh = sheet('<div id="wz"></div>', { wide: true, onClose: () => { save({ setup_done: true }); if (!S.skipAsk) setTimeout(askSection, 350); } });
+  // a new install: nothing counts as new, so What's new waits for the next update (the tour comes after the setup)
+  const sh = sheet('<div id="wz"></div>', { wide: true, onClose: () => {
+    save({ setup_done: true, ...(S.boot.settings.news_seen ? {} : { news_seen: S.boot.version }) });
+    if (!S.skipAsk) setTimeout(askSection, 350);
+  } });
   const nav = (back = true, next = 'Next') => `<div class="actions">${back && step ? '<button class="btn" id="wb">Back</button>' : '<button class="btn" id="wskip">Skip setup</button>'}<button class="btn primary" id="wn">${next}</button></div>
     <div class="row" style="justify-content:center;gap:6px;margin-top:6px">${steps.map((_, i) => `<i style="width:8px;height:8px;border-radius:4px;background:${i === step ? 'var(--accent)' : 'var(--line)'}"></i>`).join('')}</div>`;
   const draw = async () => {

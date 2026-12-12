@@ -9,3 +9,5 @@ One short file per choice that shapes the structure, a licence, a dependency or 
 | 0003 | [Other keys keep the singer's own voice](0003-keys-keep-singers-voice.md) | 2026-12-07 | accepted |
 | 0004 | [MMS lyric timing model stays while the app is free](0004-mms-timing-while-free.md) | 2026-12-07 | accepted |
 | 0005 | [The desktop app stays free and open source](0005-desktop-free-and-open.md) | 2026-12-07 | accepted |
+| 0006 | [The microphone runs in its own process](0006-microphone-own-process.md) | 2026-12-07 | accepted |
+| 0007 | [Kashimochi leaves MMS when it moves onto the engine (2.0), not in 1.x](0007-engine-timing-from-2-0.md) | 2026-12-10 | accepted (builds on 0004) |

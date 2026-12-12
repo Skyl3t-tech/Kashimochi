@@ -9,10 +9,10 @@ async function pageReview(params = {}) {
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Review</h1><div class="sub" id="rv-counts"></div></div>
     <div class="end"><button class="icon-btn" id="rv-undo" title="Undo (Ctrl+Z)" disabled>${icon('undo')}</button></div></div>
     <div class="review-wrap">
-      ${rlangs.length > 1 ? `<div class="chips" style="margin-bottom:12px" id="rv-langs"><button class="chip ${!S.review.lang ? 'on' : ''}" data-l="">${tr('All languages')}</button>${rlangs.map(c => `<button class="chip ${S.review.lang === c ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div>` : ''}
-      <div class="chips" style="margin-bottom:18px" id="rv-decks"><button class="chip ${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
-        ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}">${esc(d.name)} <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
-      <div class="chips" style="margin:-8px 0 18px" id="rv-groups">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.review.group || '') === k ? 'on' : ''}" data-g="${k}">${l} <span class="faint" data-gc="${k}"></span></button>`).join('')}</div>
+      ${rlangs.length > 1 ? `<div class="chips" style="margin-bottom:var(--sp-3)" id="rv-langs"><button class="chip ${!S.review.lang ? 'on' : ''}" data-l="">${tr('All languages')}</button>${rlangs.map(c => `<button class="chip ${S.review.lang === c ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div>` : ''}
+      <div class="chips" style="margin-bottom:var(--sp-5)" id="rv-decks"><button class="chip ${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
+        ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}"><span class="notr">${esc(d.name)}</span> <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
+      <div class="chips" style="margin:-8px 0 var(--sp-5)" id="rv-groups">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.review.group || '') === k ? 'on' : ''}" data-g="${k}">${l} <span class="faint" data-gc="${k}"></span></button>`).join('')}</div>
       <div id="fmt-banner"></div>
       <div id="rv-card"></div></div></div>`;
   bindChips($('#main'), '#rv-decks .chip', b => { S.review.deck = b.dataset.d ? +b.dataset.d : null; nextCard(); });
@@ -37,9 +37,9 @@ async function nextCard() {
   $('#rv-undo').disabled = !S.review.history.length;
   refreshBadge();
   if (!r.card) {
-    $('#rv-card').innerHTML = `<div class="flash"><div style="font-size:54px">🎉</div><div class="big-word" style="font-size:30px">All done</div>
+    $('#rv-card').innerHTML = `<div class="flash"><div style="font-size:54px">🎉</div><div class="big-word" style="font-size:var(--fs-xl)">All done</div>
       <div class="muted">${r.counts.new_total > r.counts.new ? `You've seen today's new cards. ${plural(r.counts.new_total, 'new card')} wait for tomorrow.` : 'Add words from a song to get more cards.'}</div>
-      <div class="row" style="margin-top:18px"><button class="btn tonal" onclick="go('library')">Go to the library</button></div></div>`;
+      <div class="row" style="margin-top:var(--sp-5)"><button class="btn tonal" onclick="go('library')">Go to the library</button></div></div>`;
     return;
   }
   drawCard();
@@ -68,29 +68,29 @@ function drawCard() {
   const nf = newFmt(note);
   if (kind === 'recognition') front = nf ? `<div class="big-word" lang="${lang}">${esc(note.form)}</div>${typeChips(note.pos, note.form_how)}${contrLine(note.form_parts, lang)}` : `<div class="big-word" lang="${lang}">${esc(note.lemma)}</div>`;
   if (kind === 'production') front = `<div class="meaning notr">${esc(note.meaning)}</div>${nf ? typeChips(note.pos, note.form_how) : `<div class="faint">${esc(POS_LABEL[note.pos] || note.pos || '')}</div>`}`;
-  if (kind === 'listening') front = `<button class="icon-btn filled" id="rv-play" style="width:84px;height:84px">${icon('speaker', 34)}</button><div class="muted" style="margin-top:12px">What word do you hear?</div>`;
+  if (kind === 'listening') front = `<button class="icon-btn filled" id="rv-play" style="width:84px;height:84px">${icon('speaker', 34)}</button><div class="muted" style="margin-top:var(--sp-3)">What word do you hear?</div>`;
   if (kind === 'cloze') {
     const ch = note.choices, pick = S.review.pick;
-    front = `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, !shown)}</div><div class="muted" style="margin-top:8px">${esc(note.meaning)}</div>
+    front = `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, !shown)}</div><div class="muted" style="margin-top:var(--sp-2)">${esc(note.meaning)}</div>
       ${ch && ch.options.length > 1 ? `<div class="mcq">${ch.options.map((o, i) => {
         const st = pick == null && !shown ? '' : o === ch.answer ? 'right' : o === pick ? 'wrong' : 'dim';
         return `<button class="mcq-opt ${st}" data-opt="${i}" ${pick != null || shown ? 'disabled' : ''}><span class="kbd">${i + 1}</span><span lang="${lang}">${esc(o)}</span></button>`;
       }).join('')}</div>` : ''}`;
   }
   if (kind === 'sentence') front = `<div class="example ${ruby}" lang="${lang}" style="font-size:calc(30px * var(--scale))">${note.segs && note.segs.length ? note.segs.map(sg => segHtml({ ...sg, w: null }, lang)).join('') : esc(note.lemma)}</div>`;
-  if (kind === 'scene') front = `${note.image_url ? `<img class="card-img" src="${media(note.image_url)}">` : ''}<button class="icon-btn filled" id="rv-play" style="width:64px;height:64px">${icon('speaker', 28)}</button><div class="muted" style="margin-top:10px">What's being said?</div>`;
+  if (kind === 'scene') front = `${note.image_url ? `<img class="card-img" src="${media(note.image_url)}">` : ''}<button class="icon-btn filled" id="rv-play" style="width:64px;height:64px">${icon('speaker', 28)}</button><div class="muted" style="margin-top:var(--sp-3)">What's being said?</div>`;
   const back = note.kind === 'sentence' ? `<hr>${kind === 'scene' ? `<div class="example ${ruby}" lang="${lang}">${note.segs && note.segs.length ? note.segs.map(sg => segHtml({ ...sg, w: null }, lang)).join('') : esc(note.lemma)}</div>` : ''}
     <div class="example-ro">${esc(note.reading || '')}</div><div class="meaning notr">${esc(note.meaning || note.translation || '')}</div>
     ${kind === 'sentence' && note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:220px">` : ''}
-    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}` :
+    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:var(--sp-3)">${icon('speaker', 16)} Play the line</button>` : ''}` :
     nf ? `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.form)}</div>${kind === 'production' ? '' : typeChips(note.pos, note.form_how) + contrLine(note.form_parts, lang)}`}${kind === 'production' ? contrLine(note.form_parts, lang) : ''}${dictLine(note) || `<div class="reading">${esc(note.reading || '')}</div>`}
-    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:14px">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
+    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:var(--sp-4)">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
     ${kind !== 'cloze' && note.example ? `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, false)}</div><div class="example-ro">${esc(note.example_reading || '')}</div>` : ''}
-    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}` :
+    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:var(--sp-3)">${icon('speaker', 16)} Play the line</button>` : ''}` :
     `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.lemma)}</div>`}<div class="reading">${esc(note.reading || '')}</div>
-    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:14px">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
+    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:var(--sp-4)">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
     ${kind !== 'cloze' && note.example ? `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, false)}</div><div class="example-ro">${esc(note.example_reading || '')}</div>` : ''}
-    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:12px">${icon('speaker', 16)} Play the line</button>` : ''}`;
+    ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:var(--sp-3)">${icon('speaker', 16)} Play the line</button>` : ''}`;
   $('#rv-card').innerHTML = `<div class="flash">
       <span class="kind tag ${card.new ? 'accent' : ''}">${card.new ? 'New · ' : ''}${esc(kindLabel)}</span>
       ${front}${shown ? back : ''}
@@ -98,7 +98,7 @@ function drawCard() {
     </div>
     ${shown ? `<div class="answer-row">
       ${[[1, 'again', 'Again'], [2, 'hard', 'Hard'], [3, 'good', 'Good'], [4, 'easy', 'Easy']].map(([n, c, l]) => `<button class="btn ${c} ${S.review.pick != null && kind === 'cloze' && n === (S.review.pick === note.choices?.answer ? 3 : 1) ? 'suggest' : ''}" data-r="${n}"><span>${l}</span><small>${card.preview[n]}</small><span class="kbd">${n}</span></button>`).join('')}</div>`
-      : `<div style="display:flex;justify-content:center;margin-top:18px"><button class="btn primary big" id="rv-show" style="min-width:280px">Show answer <span class="kbd" style="margin-left:6px">Space</span></button></div>`}`;
+      : `<div style="display:flex;justify-content:center;margin-top:var(--sp-5)"><button class="btn primary big" id="rv-show" style="min-width:280px">Show answer <span class="kbd" style="margin-left:var(--sp-2)">Space</span></button></div>`}`;
   const clip = $('#clip');
   if (note.audio_url) { clip.src = media(note.audio_url); }
   $('#rv-play') && ($('#rv-play').onclick = () => clip.play());
