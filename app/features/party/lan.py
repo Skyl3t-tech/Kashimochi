@@ -23,6 +23,9 @@ class PartyLan:
 
     def _party(self, path):
         length = int(self.headers.get("Content-Length") or 0)
+        if length > 65536:  # a guest's call is a few words
+            self._drain()
+            return self._send(413, json.dumps({"ok": False, "error": "too big"}))
         try:
             body = json.loads(self.rfile.read(length) if length else b"{}")
         except ValueError:

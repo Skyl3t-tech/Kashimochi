@@ -19,6 +19,7 @@ VOCAL_MODEL = MODELS / "vocals" / "htdemucs_ft_vocals_fp16weights.onnx"
 WEB = APP / "web"
 EXTRA_DICTS = DATA / "dicts"
 PARTIAL = DATA / "partial"
+INCOMING = DATA / "incoming"  # files sent by the window or a phone, until the call that uses them (infra/uploads.py)
 VOCALS_DIR = DATA / "vocals"
 FONTS_DIR = DATA / "fonts"  # lyrics fonts, downloaded the first time they're picked
 TAKES_DIR = DATA / "takes"  # your singing: the mixed take (.m4a), your voice alone, and a .json about it

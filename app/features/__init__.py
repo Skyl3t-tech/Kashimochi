@@ -1,7 +1,8 @@
 """KM's features (App Framework §3.1, phase C): one folder each, moved out of server.py one at a time.
 
 Each has a manifest (__init__.py, FEATURE = dict(...): what it serves, emits and stores, and its tier) and api.py, a
-class whose methods become the window's API (/api/<method>) by being mixed into server.Api. They still share the Api's
+class whose methods are mixed into server.Api. Only the methods a manifest lists are callable (/api/<method>), by
+the callers it lists (infra/routes.py). They still share the Api's
 state (store, settings, events) through self, until each gets a service of its own.
 """
 from .anki.api import AnkiApi
@@ -34,3 +35,8 @@ MIXINS = (
     SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
     DevApi, PhoneApi, IosMediaApi, PartyApi,
 )
+
+# the manifests, for the route table (infra/routes.py)
+MANIFESTS = [__import__(f"features.{n}", fromlist=["FEATURE"]).FEATURE for n in (
+    "anki", "backup", "decks", "dev", "dictionaries", "karaoke", "library", "lyrics", "models", "party", "phone",
+    "processing", "review", "settings", "sing", "storage", "studio", "study", "support", "translation", "video")]

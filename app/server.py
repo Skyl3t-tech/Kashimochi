@@ -1,10 +1,13 @@
 """The app's engine room: a small local web server the window talks to.
-  POST /api/<name>   JSON in, JSON out (methods of Api below)
-  POST /upload       a file from the window (Anki import); returns a token
+  POST /api/<name>   JSON in, JSON out: only the calls the features list (infra/routes.py), for the caller's class
+  POST /upload       a file from the window, written in pieces into data/incoming/; returns a token (infra/uploads.py)
   GET  /events       server-sent events: job progress and changes
   GET  /media/...    audio, clips and covers (with seeking)
-  GET  /...          the window itself (web/)
+  GET  /...          the window itself (web/: the app's own open code, the only thing served without the token)
+Every call, upload, event stream and media file needs the window's token (or a paired phone's key on the phones'
+server): in the X-Token header, ?t= in the address, or the cookie set when the window opens.
 """
+import hmac
 import json
 import mimetypes
 import os
@@ -13,7 +16,6 @@ import re
 import secrets
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import traceback
@@ -27,11 +29,13 @@ import lang as languages
 import ollama_engine as oe
 import video as vid
 from infra import fs, ops
+from infra import routes as rt
 from infra.plain import plain
 from infra.errors import UserError
 from infra.events import Events
-from paths import (AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, KARAOKE_DIR, NO_WINDOW, RESTORE, ROOT,
-                   TAKES_DIR, WEB)
+from infra.uploads import TooBig, Uploads
+from paths import (AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, INCOMING, KARAOKE_DIR, NO_WINDOW, RESTORE,
+                   ROOT, TAKES_DIR, WEB)
 from store import Settings, Store
 from appname import NAME, OLD_NAMES, PUBLISHER, SLUG
 from version import GITHUB_REPO, VERSION
@@ -65,7 +69,7 @@ class Api(*features.MIXINS):
         self.events = Events()
         self.hooks = window_hooks or {}
         self.jobs = queue.Queue()
-        self.uploads = {}
+        self.uploads = Uploads(INCOMING)
         self.active = {}
         self.live = {}
         self.local_files, self.local_tokens = {}, {}
@@ -179,6 +183,17 @@ class Api(*features.MIXINS):
     # ------------------------------------------------------------------ misc
 
     def show_in_folder(self, path):
+        """Shows a file the app made (in its data folder or the export folder) in the computer's file manager. Window
+        only; any other path is refused (F39)."""
+        path = Path(str(path or ""))
+        roots = [DATA, Path(self.settings.get("export_folder") or Path.home() / "Downloads"), Path.home() / "Downloads"]
+        try:
+            real = path.resolve()
+            ok = path.is_absolute() and real.exists() and any(r.resolve() == real or r.resolve() in real.parents for r in roots)
+        except (OSError, ValueError):
+            ok = False
+        if not ok:
+            raise UserError("That file isn't one the app made.")
         if os.name == "nt":
             subprocess.Popen(["explorer.exe", "/select,", str(Path(path))])
         elif sys.platform == "darwin":
@@ -199,10 +214,18 @@ class Api(*features.MIXINS):
 
 
 # ====================================================================== HTTP
+# the server's own calls (the rest are the features'): the window only
+SERVER_FEATURE = dict(name="window", routes=["open_url", "pick_folder", "show_in_folder", "window_fullscreen"])
+ROUTES = rt.Routes(features.MANIFESTS + [SERVER_FEATURE])
+MAX_BODY = 64 << 20  # a call's JSON (a Studio project is the biggest); files go through /upload
+WINDOW_COOKIE = "km_t"
+
+
 class Handler(BaseHTTPRequestHandler):
     api: Api = None
     token = ""
     protocol_version = "HTTP/1.1"
+    timeout = 120  # an idle connection is closed (the event stream sends a ping every 15 s)
 
     def log_message(self, *a):
         pass
@@ -218,39 +241,86 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # who is asking
+    def _cookie(self, name):
+        from http.cookies import SimpleCookie
+        try:
+            c = SimpleCookie(self.headers.get("Cookie") or "")
+            return c[name].value if name in c else ""
+        except Exception:
+            return ""
+
+    def _given(self):
+        """The key the request carries: X-Token, else ?t= (media and the event stream), else the window's cookie."""
+        return self.headers.get("X-Token") or urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] \
+            or self._cookie(WINDOW_COOKIE)
+
     def _authorized(self):
-        return self.headers.get("X-Token") == self.token or \
-            urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] == self.token
+        got = self._given()
+        return bool(got and self.token) and hmac.compare_digest(got.encode(), self.token.encode())
+
+    def _who(self):
+        """-> (caller class, who) for infra/routes.py."""
+        return ("window", "")
+
+    def _host_ok(self):
+        """The window's server answers only to its own address (a web page can't rename itself 127.0.0.1)."""
+        port = self.server.server_address[1]
+        return (self.headers.get("Host") or "") in (f"127.0.0.1:{port}", f"localhost:{port}")
+
+    def _origin_ok(self):
+        o = self.headers.get("Origin")
+        return not o or o == f"http://{self.headers.get('Host') or ''}"
 
     def _drain(self):
-        """Reads the request's body before refusing it: on a kept-alive connection it would otherwise be read as the
-        start of the next request."""
+        """Reads a refused request's body (on a kept-alive connection it would otherwise be read as the start of the
+        next request); a big one closes the connection instead."""
         n = int(self.headers.get("Content-Length") or 0)
-        if n:
+        if n > MAX_BODY:
+            self.close_connection = True
+        elif n:
             self.rfile.read(n)
+
+    def _refuse(self, code=403, msg="forbidden"):
+        self._drain()
+        return self._send(code, json.dumps({"error": msg}))
 
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
-        if not self._authorized():
-            self._drain()
-            return self._send(403, '{"error":"forbidden"}')
-        length = int(self.headers.get("Content-Length") or 0)
-        raw = self.rfile.read(length) if length else b""
+        if not (self._host_ok() and self._origin_ok() and self._authorized()):
+            return self._refuse()
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._refuse(400, "bad length")
+        who = self._who()
         if path == "/upload":
             name = urllib.parse.unquote(self.headers.get("X-Name") or "upload.apkg")
-            tmp = Path(tempfile.gettempdir()) / f"lyricards-up-{secrets.token_hex(6)}{Path(name).suffix}"
-            tmp.write_bytes(raw)
-            tok = secrets.token_hex(8)
-            self.api.uploads[tok] = {"path": str(tmp), "name": name}
+            try:
+                tok = self.api.uploads.receive(self.rfile, length, name, who)
+            except TooBig as e:
+                self.close_connection = True
+                return self._send(413, json.dumps({"error": f"too big: {e}"}))
+            except ValueError as e:
+                self.close_connection = True
+                return self._send(400, json.dumps({"error": str(e)}))
             return self._send(200, json.dumps({"token": tok}))
+        if length > MAX_BODY:
+            return self._refuse(413, "too big")
+        raw = self.rfile.read(length) if length else b""
         if not path.startswith("/api/"):
             return self._send(404, '{"error":"not found"}')
         name = path[5:]
-        fn = getattr(self.api, name, None)
-        if name.startswith("_") or not callable(fn):
-            return self._send(404, json.dumps({"error": f"no method {name}"}))
+        if not ROUTES.allowed(name, who[0]):  # only listed calls, for the classes they list
+            return self._send(404 if name not in ROUTES.table else 403, json.dumps({"error": f"no method {name}"}))
+        fn = getattr(self.api, name)
         try:
             args = json.loads(raw or b"{}")
+            rt.check_args(args)
+        except ValueError as e:
+            return self._send(400, json.dumps({"ok": False, "error": f"bad arguments: {e}"}))
+        rt.set_caller(*who)
+        try:
             t0 = time.time()
             result = fn(**args)
             if time.time() - t0 > 0.5:  # in the log, to find what makes a page slow to open
@@ -258,19 +328,30 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"ok": True, "result": result}, ensure_ascii=False, default=str))
         except UserError as e:
             self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
+        except TypeError as e:
+            self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"TypeError: {e}"}, ensure_ascii=False))
         except Exception as e:
             traceback.print_exc()
             self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        finally:
+            rt.clear_caller()
+
+    def _media_ok(self, kind):
+        return self._authorized()
 
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
         path = urllib.parse.unquote(parts.path)
+        if not self._host_ok():
+            return self._send(403, "forbidden", "text/plain")
         if path == "/events":
             if not self._authorized():
                 return self._send(403, "forbidden", "text/plain")
             return self._events()
         if path.startswith("/media/"):
             kind, _, name = path[7:].partition("/")
+            if not self._media_ok(kind):
+                return self._send(403, "forbidden", "text/plain")
             if kind == "local":
                 path = self.api.local_files.get(name.split(".")[0])
                 return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
@@ -279,14 +360,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._file(path) if path else self._send(404, "not found", "text/plain")
             base = {"audio": AUDIO, "clips": CLIPS, "covers": COVERS, "videos": vid.VIDEOS, "sources": vid.SOURCES, "fonts": FONTS_DIR,
                     "frames": vid.FRAMES, "karaoke": KARAOKE_DIR, "takes": TAKES_DIR}.get(kind)
-            if not base or "/" in name or "\\" in name or name.startswith("."):
-                return self._send(404, "not found", "text/plain")
-            return self._file(base / name)
+            target = inside(base, name) if base else None
+            return self._file(target) if target else self._send(404, "not found", "text/plain")
         if path in ("", "/"):
             path = "/index.html"
         target = (WEB / path.lstrip("/")).resolve()
         if WEB.resolve() not in target.parents or not target.is_file():
             return self._send(404, "not found", "text/plain")
+        if path == "/index.html" and self._authorized() and not self._cookie(WINDOW_COOKIE) and type(self) is Handler:
+            self._extra = {"Set-Cookie": f"{WINDOW_COOKIE}={self.token}; Path=/; SameSite=Strict; HttpOnly"}  # for media in tags
         return self._file(target)
 
     def _file(self, p):
@@ -309,7 +391,7 @@ class Handler(BaseHTTPRequestHandler):
                     start = int(m.group(1))
                     end = int(m.group(2)) if m.group(2) else size - 1
                 else:
-                    start = max(0, size - int(m.group(2)))
+                    start = max(0, size - int(m.group(2) or 0))
                 end = min(end, size - 1)
         length = max(0, end - start + 1)
         try:  # opened before the answer starts: once its length is announced, a file that can't be read leaves the reader waiting
@@ -323,6 +405,9 @@ class Handler(BaseHTTPRequestHandler):
         if rng:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.send_header("Cache-Control", "no-cache")
+        for k, v in (getattr(self, "_extra", None) or {}).items():
+            self.send_header(k, v)
+        self._extra = None
         self.end_headers()
         try:
             with f:
@@ -360,6 +445,17 @@ class Handler(BaseHTTPRequestHandler):
             self.api.events.unsubscribe(q)
 
 
+def inside(base, name):
+    """base/name if it is a file name inside base (no folders, no way out of it), else None."""
+    if not name or "/" in name or "\\" in name or name.startswith(".") or "\0" in name or ":" in name:
+        return None
+    try:
+        p = (base / name).resolve()
+        return p if p.parent == base.resolve() else None
+    except (OSError, ValueError):
+        return None
+
+
 class LocalServer(ThreadingHTTPServer):
     def server_bind(self):
         # the standard one looks up the computer's network name, which on a Mac can ask to search the local network
@@ -372,10 +468,8 @@ from features.party.lan import PartyLan  # noqa: E402 (needs nothing from here)
 
 # ====================================================================== phones on the same Wi-Fi
 # Settings › Your phone (features/phone). A second server on the local network: it answers only local addresses, a
-# phone must have been paired (its own key, sent like the window's token), and the computer's own controls are not
-# offered to it.
-PHONE_REFUSED = ("phone_", "dev_", "quit_now", "window_", "show_in_folder", "open_url", "open_logs", "pick_", "install_update",
-                 "download_update", "mic_")  # the computer's own: windows, folders, its microphone, updating it
+# phone must have been paired (its own key, sent like the window's token), and it reaches only the calls the features
+# list for phones (FEATURE phone=[...]; infra/routes.py). Party guests reach only the party's calls and the covers.
 
 
 class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/party/lan.py)
@@ -391,12 +485,7 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
     COOKIE = "km_key"
 
     def _cookie_key(self):
-        from http.cookies import SimpleCookie
-        try:
-            c = SimpleCookie(self.headers.get("Cookie") or "")
-            return c[self.COOKIE].value if self.COOKIE in c else ""
-        except Exception:
-            return ""
+        return self._cookie(self.COOKIE)
 
     def _key(self):
         """A phone's key: sent by the page (X-Token, or ?t= for media), else the cookie the phone got when it joined, so
@@ -411,20 +500,36 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
             extra = {**(extra or {}), "Set-Cookie": f"{self.COOKIE}={key}; Max-Age=31536000; Path=/; SameSite=Strict; HttpOnly"}
         return super()._send(code, body, ctype, extra)
 
+    def _device(self):
+        return self.api._phone_device(self._key())
+
     def _authorized(self):
-        return self.api._phone_device(self._key()) is not None
+        return self._device() is not None
+
+    def _who(self):
+        d = self._device()
+        return ("phone", str(d.get("id") or "")) if d is not None else ("none", "")
+
+    def _host_ok(self):
+        """Phones use the computer's address (an IP address): a name in Host is a web page trying to rebind."""
+        import ipaddress
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+        try:
+            ipaddress.ip_address(host)
+            return True
+        except ValueError:
+            return False
+
+    def _media_ok(self, kind):
+        return self._authorized() or (kind == "covers" and bool(self.api._party_guest(self._party_key())))
 
     def do_GET(self):
         if not self._local():
             return self._send(403, "forbidden", "text/plain")
-        path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
-        if path.startswith("/media/") and not self._authorized():
-            if not (path.startswith("/media/covers/") and self.api._party_guest(self._party_key())):
-                return self._send(403, "forbidden", "text/plain")
         return super().do_GET()
 
     def do_POST(self):
-        if not self._local():
+        if not self._local() or not self._host_ok() or not self._origin_ok():
             self._drain()
             return self._send(403, '{"error":"forbidden"}')
         path = urllib.parse.urlsplit(self.path).path
@@ -432,6 +537,8 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
             return self._party(path)
         if path == "/pair":  # a phone that scanned the QR code: its code for a key of its own
             length = int(self.headers.get("Content-Length") or 0)
+            if length > 4096:
+                return self._refuse(413, "too big")
             try:
                 body = json.loads(self.rfile.read(length) if length else b"{}")
             except ValueError:
@@ -442,9 +549,6 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
             token = self.api._phone_join(body.get("code"), body.get("name"))
             self._give_cookie = token
             return self._send(200 if token else 403, json.dumps({"token": token} if token else {"error": "This code is used or too old. Show a new one on the computer."}))
-        if path.startswith("/api/") and path[5:].startswith(PHONE_REFUSED):
-            self._drain()
-            return self._send(403, '{"error":"forbidden"}')
         if not self._cookie_key() and self._authorized():  # joined before the cookie existed: give it now
             self._give_cookie = self._key()
         return super().do_POST()
@@ -476,8 +580,10 @@ def apply_restore():
     for name in ("library.db", "library.db-wal", "library.db-shm", "settings.json"):
         if (DATA / name).exists():
             fs.move(DATA / name, aside / name)
+    from features.backup.api import BackupApi
     for src in RESTORE.rglob("*"):
-        if src.is_file() and src.name != "manifest.json":
+        rel = src.relative_to(RESTORE).as_posix()
+        if src.is_file() and rel != "manifest.json" and BackupApi._restore_target(rel):  # only what a backup holds (F35)
             dst = DATA / src.relative_to(RESTORE)
             dst.parent.mkdir(parents=True, exist_ok=True)
             fs.move(src, dst)
