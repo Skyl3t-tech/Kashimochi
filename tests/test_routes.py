@@ -5,7 +5,6 @@ import ast
 import inspect
 import re
 import unittest
-from pathlib import Path
 
 import kmtest
 

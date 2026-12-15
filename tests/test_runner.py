@@ -1,7 +1,7 @@
 """The test runner itself and the app's name module (R0)."""
 import unittest
 
-import kmtest  # noqa: F401 (sets the data folder and the import path)
+import kmtest  # sets the data folder and the import path
 
 
 class TestBasics(unittest.TestCase):
@@ -15,6 +15,7 @@ class TestBasics(unittest.TestCase):
     def test_data_folder_is_temporary(self):
         import paths
         self.assertIn("km-tests-", str(paths.DATA))
+        self.assertTrue((kmtest.ROOT / "app" / "appname.py").exists())
 
 
 if __name__ == "__main__":

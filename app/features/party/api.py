@@ -1,5 +1,5 @@
 """KM remote, the karaoke party (see __init__.py): the window's API methods (/api/party_*), mixed into server.Api, and
-the guests' own calls (party_call), which only the phones' server (server.LanHandler) makes, for a guest it knows.
+the guests' own calls (party_call), which only the phones' server (httpd.LanHandler) makes, for a guest it knows.
 """
 import json
 import re
@@ -81,7 +81,7 @@ class PartyApi:
     def _party_on(self):
         return bool(self._party)
 
-    # ------------------------------------------------------------------ guests (server.LanHandler)
+    # ------------------------------------------------------------------ guests (httpd.LanHandler)
     def _party_join(self, code, name):
         """A guest with the party's code and a name tag: a key of its own, good until the party ends. None if not."""
         p = self._party

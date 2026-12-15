@@ -1,4 +1,4 @@
-"""KM remote's guests on the phones' server (mixed into server.LanHandler): a guest's key, sent by the remote's page or
+"""KM remote's guests on the phones' server (mixed into httpd.LanHandler): a guest's key, sent by the remote's page or
 as its cookie, reaches only the remote's own calls (/party/join, /party/api/<call>) and the songs' covers, and ends
 with the party. Everything a guest asks goes through PartyApi.party_call, with the name tag the computer knows."""
 import json

@@ -1,5 +1,5 @@
 """Your phone (see __init__.py): the window's API methods (/api/<name>), mixed into server.Api. The computer's own
-window only: the phones' server (server.LanHandler) refuses these."""
+window only: the phones' server (httpd.LanHandler) refuses these."""
 import hashlib
 import secrets
 import socket
@@ -55,7 +55,7 @@ class PhoneApi:
     _lan_lock = threading.Lock()
 
     def _lan_up(self, on):
-        """Start or stop the phones' server (server.lan_server). The port stays the same, so a phone's bookmark works."""
+        """Start or stop the phones' server (httpd.lan_server). The port stays the same, so a phone's bookmark works."""
         with self._lan_lock:
             if on and not self._lan:
                 import server as S  # the module that runs the app
@@ -101,7 +101,7 @@ class PhoneApi:
         self.settings.update({"phone_devices": [d for d in self.settings.get("phone_devices") or [] if d.get("id") != id]})
         return self.phone_status()
 
-    # ---- used by server.LanHandler ----
+    # ---- used by httpd.LanHandler ----
     def _phone_join(self, code, name):
         p = self._pair
         if not p or p["until"] < time.time():
