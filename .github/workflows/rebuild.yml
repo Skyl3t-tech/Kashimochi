@@ -1,0 +1,24 @@
+# The rebuild branch (2.0): the tests in tests/ on Windows too. Light: no build, no release, no secrets used.
+# (On every push, checks.yml already runs build/checks/run.sh on Ubuntu, which includes the tests.)
+name: Rebuild tests
+on:
+  push:
+    branches: [rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8
+      - run: python tests/run.py
