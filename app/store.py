@@ -6,7 +6,9 @@ import threading
 import time
 from pathlib import Path
 
+import migrations
 from infra import fs, log
+from migrations import FORMAT, LibraryTooNew, MigrationFailed
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS songs(
@@ -73,34 +75,38 @@ def pos_kind(pos):
     return p.split(",")[0].strip()
 
 
-# the library's format (PRAGMA user_version): 1 = 1.10.2's tables after migrate(). A library made by a newer version
-# is refused, never opened and changed (F08); numbered migrations come with the schema batch (spec §4).
-FORMAT = 1
-
-
-class LibraryTooNew(Exception):
-    pass
-
-
 class Store:
+    """The library. Opening it checks its format (PRAGMA user_version, app/migrations, spec §4): a library made by a
+    newer version is refused and never changed (F08); an older one is copied to data/backups first, then brought up
+    to date one numbered step at a time."""
     def __init__(self, path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.db = sqlite3.connect(self.path, check_same_thread=False)
-        v = self.db.execute("PRAGMA user_version").fetchone()[0]
+        v = migrations.version(self.db)
         if v > FORMAT:
             self.db.close()
-            raise LibraryTooNew(f"This library was made by a newer version of the app (format {v}; this one reads {FORMAT}). "
-                                "Install the newest version to open it. Nothing was changed.")
+            raise LibraryTooNew(migrations.too_new_message(v))
+        old = migrations.has_tables(self.db)
+        self.backup = None
+        if old and v < FORMAT:  # a copy first (data/backups), checked; no copy, no migration
+            try:
+                self.backup = migrations.backup_before(self.path, self.path.parent / "backups", v)
+                log.say("library", f"format {v} -> {FORMAT}: copy made first, {self.backup.name}")
+            except Exception:
+                self.db.close()
+                raise
         self.db.row_factory = sqlite3.Row
         self.db.create_function("pos_kind", 1, pos_kind, deterministic=True)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
-        self.migrate()
-        if v < FORMAT:
-            self.db.execute(f"PRAGMA user_version = {FORMAT}")
-            self.db.commit()
+        self.migrate()  # 1.10's own column additions: any 1.x library reaches format 1
+        try:
+            migrations.upgrade(self.db, max(v, 1), {"data": self.path.parent})
+        except MigrationFailed:
+            self.db.close()
+            raise
 
     def migrate(self):
         """Columns added after the first version."""

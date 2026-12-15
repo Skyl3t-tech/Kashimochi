@@ -14,6 +14,7 @@ import webview  # noqa: E402
 
 import server  # noqa: E402
 from paths import DATA, ROOT, TOOLS, USER_TOOLS  # noqa: E402
+from migrations import LibraryTooNew, MigrationFailed  # noqa: E402
 
 EXTRACT_JS = r"""
 (function(rx){
@@ -232,6 +233,10 @@ def main():
         pass
     try:
         run(log)
+    except (LibraryTooNew, MigrationFailed) as e:  # a library from a newer version, or one that couldn't be updated
+        print(f"library: {e}", file=log)
+        log.flush()
+        couldnt_open(str(e), plain=True)
     except BaseException:
         traceback.print_exc(file=log)
         log.flush()
@@ -239,9 +244,10 @@ def main():
     os._exit(0)
 
 
-def couldnt_open(why):
-    """The window couldn't open: say so on screen instead of quitting silently (otherwise nothing shows)."""
-    msg = f"かしもち couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
+def couldnt_open(why, plain=False):
+    """The window couldn't open: say so on screen instead of quitting silently (otherwise nothing shows). plain: why
+    is already a message for the person (the library is too new), shown as it is."""
+    msg = why if plain else f"かしもち couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
     if sys.platform == "darwin":
         import subprocess
         q = msg.replace("\\", "\\\\").replace('"', '\\"')

@@ -5,7 +5,7 @@
 # (build/tokens.py), the product rules (build/checks/product.py) and the tests in tests/ (python tests/run.py).
 set -e
 cd "$(dirname "$0")/../.."
-python -m pyflakes app/*.py app/lang/*.py app/infra app/plat app/features build/*.py build/checks/*.py tests/*.py
+python -m pyflakes app/*.py app/lang/*.py app/infra app/plat app/migrations app/features build/*.py build/checks/*.py tests/*.py
 # the app's Settings.get takes the key only (the defaults are in store.py)
 ! grep -rn 'settings\.get("[a-z_]*", ' app/*.py app/infra app/features
 mkdir -p /tmp/kcheck && (cd app/web && cat $(grep -o 'src="[^"]*\.js"' index.html | cut -d'"' -f2)) > /tmp/kcheck/all.js
