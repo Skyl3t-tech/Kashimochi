@@ -1862,5 +1862,8 @@
  "Clear filters": "Effacer les filtres",
  "Lines that may be misread: {n}. Check them in the text below.": "Lignes peut-être mal lues : {n}. Vérifie-les dans le texte ci-dessous.",
  "May be misread": "Peut-être mal lu",
- "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again.": "YouTube demande de confirmer que tu n'es pas un robot. Mets à jour le téléchargeur (Réglages › Téléchargeur), puis réessaie."
+ "Use a browser's YouTube sign-in": "Utiliser la connexion YouTube d'un navigateur",
+ "Only if YouTube asks to confirm you're not a bot (a VPN often causes it). The downloader reads that browser's sign-in for each download; the app keeps nothing. Firefox works best on Windows.": "Seulement si YouTube demande de confirmer que tu n'es pas un robot (souvent à cause d'un VPN). Le téléchargeur lit la connexion de ce navigateur à chaque téléchargement ; l'app ne garde rien. Firefox marche le mieux sous Windows.",
+ "YouTube asked to confirm you're not a bot. If you use a VPN, try another server or turn it off. Otherwise, pick your browser in Settings › Downloader so it can use your YouTube sign-in.": "YouTube demande de confirmer que tu n'es pas un robot. Si tu utilises un VPN, essaie un autre serveur ou coupe-le. Sinon, choisis ton navigateur dans Réglages › Téléchargeur pour utiliser ta connexion YouTube.",
+ "Couldn't read the browser's sign-in. Close that browser and try again, or pick another one in Settings › Downloader.": "Impossible de lire la connexion du navigateur. Ferme ce navigateur et réessaie, ou choisis-en un autre dans Réglages › Téléchargeur."
 }

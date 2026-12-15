@@ -124,7 +124,7 @@ class LibraryApi:
             return self._check_spotify(url, *sp)
         mix = re.search(r"[?&]list=(RD|UL|LL|WL)", url)  # radio mixes and personal lists: just the one song
         plist = re.search(r"[?&]list=", url) and not mix
-        args = [media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings",
+        args = [*media.yt(), "-J", "--flat-playlist", "--no-warnings",
                 "--yes-playlist" if plist else "--no-playlist", url]
         try:
             code, out, err = media.run(args, timeout=180)

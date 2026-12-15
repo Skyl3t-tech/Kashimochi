@@ -93,7 +93,7 @@ class VideoApi:
         if not s:
             raise UserError("This song isn't in the library any more.")
         title, artist = s.get("title") or "", s.get("artist") or ""
-        code, out, err = media.run([media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings", f"ytsearch10:{artist} {title} MV"], timeout=90)
+        code, out, err = media.run([*media.yt(), "-J", "--flat-playlist", "--no-warnings", f"ytsearch10:{artist} {title} MV"], timeout=90)
         if code != 0:
             raise UserError(media.friendly(err))
         try:

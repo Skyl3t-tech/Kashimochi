@@ -17,6 +17,18 @@ class MediaError(Exception):
     pass
 
 
+SETTINGS = None  # the app's Settings (server.py); only yt_browser is read here
+BROWSERS = ("firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium", "safari")
+
+
+def yt():
+    """yt-dlp, with the sign-in of the browser picked in Settings › Downloader when there is one (YouTube sometimes
+    asks a connection to prove it isn't a bot). The cookies are read by yt-dlp from that browser for each call and
+    never stored by the app."""
+    b = (SETTINGS.get("yt_browser") if SETTINGS else "") or ""
+    return [tool("yt-dlp")] + (["--cookies-from-browser", b] if b in BROWSERS else [])
+
+
 def run(args, timeout=None):
     """A tool to its end -> (code, out, err). On a timeout it is ended with everything it started (plat Procs)."""
     r = P.procs.run(args, timeout=timeout)
@@ -27,8 +39,11 @@ def friendly(err):
     low = err.lower()
     if "unsupported url" in low:
         return "This link isn't from a site the downloader knows. Try the song's YouTube link."
-    if "not a bot" in low:  # YouTube's bot check: usually gone after a downloader update
-        return "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again."
+    if "not a bot" in low:  # YouTube's bot check on this connection (a VPN server often triggers it)
+        return ("YouTube asked to confirm you're not a bot. If you use a VPN, try another server or turn it off. "
+                "Otherwise, pick your browser in Settings › Downloader so it can use your YouTube sign-in.")
+    if "could not copy" in low and "cookie" in low:
+        return "Couldn't read the browser's sign-in. Close that browser and try again, or pick another one in Settings › Downloader."
     if "private video" in low or "sign in" in low:
         return "This video needs a sign-in, so it can't be downloaded. Try another upload of the song."
     if "not available" in low or "unavailable" in low:
@@ -65,7 +80,7 @@ def split_title(info):
 
 
 def fetch_info(url):
-    code, out, err = run([tool("yt-dlp"), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
+    code, out, err = run([*yt(), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
     if code != 0:  # the downloader's own words go to the log with the traceback, the short message to the window
         raise MediaError(friendly(err)) from RuntimeError("yt-dlp: " + err.strip()[-1500:])
     try:
@@ -82,7 +97,7 @@ def fetch_info(url):
 def download_audio(url, sid, progress=None, on_start=None):
     """Best audio track, kept as the site sends it (no re-encoding). Returns the file name."""
     AUDIO.mkdir(parents=True, exist_ok=True)
-    args = [tool("yt-dlp"), "-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist", "--newline", "--no-warnings",
+    args = [*yt(), "-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist", "--newline", "--no-warnings",
             "-o", str(AUDIO / f"{sid}.%(ext)s"), "--print", "after_move:filepath", url]
     p = P.procs.spawn(args)  # a Stop ends yt-dlp and the ffmpeg it started
     if on_start:

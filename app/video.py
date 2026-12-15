@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from infra import fs
-from media import MediaError, friendly, run
+from media import MediaError, friendly, run, yt
 from paths import DATA, NO_WINDOW, env, tool
 from plat import P
 
@@ -164,7 +164,7 @@ def extract_embedded(path, n, dest):
 
 # ---------------------------------------------------------------- links (yt-dlp)
 def link_info(url):
-    code, out, err = run([tool("yt-dlp"), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
+    code, out, err = run([*yt(), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
     if code != 0:
         raise MediaError(friendly(err))
     return json.loads(out)
@@ -188,7 +188,7 @@ def link_sub_choices(info):
 def download_link_preview(url, sid, progress=None, on_start=None):
     """Small preview (480p at most) to pick the parts from."""
     SOURCES.mkdir(parents=True, exist_ok=True)
-    args = [tool("yt-dlp"), "-f", "b[height<=480][ext=mp4]/bv*[height<=480][ext=mp4]+ba[ext=m4a]/b[height<=480]/b",
+    args = [*yt(), "-f", "b[height<=480][ext=mp4]/bv*[height<=480][ext=mp4]+ba[ext=m4a]/b[height<=480]/b",
             "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings",
             "-o", str(SOURCES / f"{sid}.%(ext)s"), "--print", "after_move:filepath", url]
     return _ytdlp(args, progress, on_start)
@@ -198,7 +198,7 @@ def download_link_subs(url, sid, choices):
     SOURCES.mkdir(parents=True, exist_ok=True)
     got = []
     for c in choices:
-        args = [tool("yt-dlp"), "--skip-download", "--no-playlist", "--no-warnings", "--sub-format", "vtt/srt/best",
+        args = [*yt(), "--skip-download", "--no-playlist", "--no-warnings", "--sub-format", "vtt/srt/best",
                 "--write-auto-subs" if c["auto"] else "--write-subs", "--sub-langs", c["code"],
                 "-o", str(SOURCES / f"{sid}.%(ext)s"), url]
         code, out, err = run(args, timeout=120)
@@ -212,7 +212,7 @@ def cut_link(url, a, b, dest, height=720, progress=None, on_start=None):
     """Only the part [a, b] is downloaded."""
     fmt = (f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={height}]+ba/"
            f"b[height<={height}]/bv*+ba/b")
-    args = [tool("yt-dlp"), "-f", fmt, "--download-sections", f"*{a:.2f}-{b:.2f}", "--force-keyframes-at-cuts",
+    args = [*yt(), "-f", fmt, "--download-sections", f"*{a:.2f}-{b:.2f}", "--force-keyframes-at-cuts",
             "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings", "-o", str(dest),
             "--print", "after_move:filepath", url]
     path = _ytdlp(args, progress, on_start)
@@ -232,7 +232,7 @@ def download_video(url, dest, height=720, progress=None, on_start=None):
     """A whole song's video (mp4, H.264 when the site has it so the window can play it)."""
     fmt = (f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={height}][ext=mp4]+ba/"
            f"b[height<={height}][ext=mp4]/bv*[height<={height}]+ba/b[height<={height}]/b")
-    args = [tool("yt-dlp"), "-f", fmt, "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings",
+    args = [*yt(), "-f", fmt, "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings",
             "-o", str(dest), "--print", "after_move:filepath", url]
     path = _ytdlp(args, progress, on_start)
     p = Path(path) if Path(path).is_absolute() else Path(dest).parent / path

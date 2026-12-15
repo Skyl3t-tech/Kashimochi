@@ -1862,5 +1862,8 @@
  "Clear filters": "清除筛选",
  "Lines that may be misread: {n}. Check them in the text below.": "可能读错的行：{n}。请在下面的文字中检查。",
  "May be misread": "可能读错",
- "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again.": "YouTube 要求确认你不是机器人。请更新下载器（设置 › 下载器），然后重试。"
+ "Use a browser's YouTube sign-in": "使用浏览器的 YouTube 登录",
+ "Only if YouTube asks to confirm you're not a bot (a VPN often causes it). The downloader reads that browser's sign-in for each download; the app keeps nothing. Firefox works best on Windows.": "仅当 YouTube 要求确认你不是机器人时使用（常由 VPN 引起）。下载器每次下载时读取该浏览器的登录，应用不保存任何内容。在 Windows 上 Firefox 效果最好。",
+ "YouTube asked to confirm you're not a bot. If you use a VPN, try another server or turn it off. Otherwise, pick your browser in Settings › Downloader so it can use your YouTube sign-in.": "YouTube 要求确认你不是机器人。如果你在用 VPN，请换一个服务器或关闭它。否则，请在 设置 › 下载器 中选择浏览器，以使用你的 YouTube 登录。",
+ "Couldn't read the browser's sign-in. Close that browser and try again, or pick another one in Settings › Downloader.": "无法读取浏览器的登录。请关闭该浏览器后重试，或在 设置 › 下载器 中选择其他浏览器。"
 }

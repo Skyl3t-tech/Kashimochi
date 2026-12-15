@@ -1862,5 +1862,8 @@
  "Clear filters": "필터 지우기",
  "Lines that may be misread: {n}. Check them in the text below.": "잘못 읽었을 수 있는 줄: {n}개. 아래 텍스트에서 확인하세요.",
  "May be misread": "잘못 읽었을 수 있음",
- "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again.": "YouTube가 봇이 아닌지 확인을 요청했습니다. 다운로더를 업데이트한 뒤(설정 › 다운로더) 다시 시도하세요."
+ "Use a browser's YouTube sign-in": "브라우저의 YouTube 로그인 사용",
+ "Only if YouTube asks to confirm you're not a bot (a VPN often causes it). The downloader reads that browser's sign-in for each download; the app keeps nothing. Firefox works best on Windows.": "YouTube가 봇이 아닌지 확인을 요청할 때만 사용하세요(VPN 때문인 경우가 많습니다). 다운로더가 다운로드할 때마다 그 브라우저의 로그인을 읽으며, 앱은 아무것도 저장하지 않습니다. Windows에서는 Firefox가 가장 잘 됩니다.",
+ "YouTube asked to confirm you're not a bot. If you use a VPN, try another server or turn it off. Otherwise, pick your browser in Settings › Downloader so it can use your YouTube sign-in.": "YouTube가 봇이 아닌지 확인을 요청했습니다. VPN을 쓰고 있다면 다른 서버로 바꾸거나 끄세요. 아니면 설정 › 다운로더에서 브라우저를 선택해 YouTube 로그인을 사용하세요.",
+ "Couldn't read the browser's sign-in. Close that browser and try again, or pick another one in Settings › Downloader.": "브라우저의 로그인을 읽지 못했습니다. 그 브라우저를 닫고 다시 시도하거나 설정 › 다운로더에서 다른 브라우저를 선택하세요."
 }

@@ -10,7 +10,6 @@ import time
 import media
 from infra.errors import UserError
 from infra.routes import check_args
-from paths import tool
 
 from . import FEATURE
 from ..phone.api import lan_addresses, new_code, same_code
@@ -218,7 +217,7 @@ class PartyApi:
         q = re.sub(r"\s+", " ", str(q or "")).strip()[:120]
         if len(q) < 2:
             return []
-        code, out, err = media.run([tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings", f"ytsearch8:{q}"], timeout=SEARCH_SECS)
+        code, out, err = media.run([*media.yt(), "-J", "--flat-playlist", "--no-warnings", f"ytsearch8:{q}"], timeout=SEARCH_SECS)
         if code != 0:
             raise UserError(media.friendly(err))
         try:

@@ -15,6 +15,7 @@ from pathlib import Path
 import features
 import lang as languages
 import ollama_engine as oe
+import media
 from appname import NAME, OLD_NAMES, PUBLISHER, SLUG
 from infra import fs, log, ops, proc
 from infra.errors import UserError
@@ -52,6 +53,7 @@ class Api(*features.MIXINS):
         DATA.mkdir(parents=True, exist_ok=True)
         self.store = Store(DATA / "library.db")
         self.settings = Settings(DATA / "settings.json")
+        media.SETTINGS = self.settings  # the downloader uses a browser's sign-in when Settings says so
         self.events = Events()
         self.hooks = window_hooks or {}
         self.uploads = Uploads(INCOMING)
