@@ -59,6 +59,12 @@ class ApiQueueTest(unittest.TestCase):
         cls.P.procs.WORKERS.update(cls.saved)
         cls.api.events.unsubscribe(cls.events)
 
+    def tearDown(self):
+        # every stand-in still waiting is let go, so nothing of this test keeps the heavy slot
+        for f in self.gates.glob("*.pid"):
+            (self.gates / (f.stem + ".go")).touch()
+        until(lambda: not self.api.jobs.running and not self.api.jobs.queue, 15)
+
     def song(self, name):
         from paths import AUDIO
         AUDIO.mkdir(parents=True, exist_ok=True)
@@ -89,10 +95,15 @@ class ApiQueueTest(unittest.TestCase):
         self.assertTrue(until(lambda: self.api.store.song(b)["step"] == "Waiting to be transcribed (1 song ahead)"))
         self.assertEqual(self.api.store.song(c)["step"], "Waiting to be transcribed (2 songs ahead)")
         self.assertEqual((self.status(b), self.status(c)), ("queued", "queued"))
-        ev = self.drain()
+        ev = []
+
+        def working():
+            ev.extend(self.drain())
+            return [e for e in ev if e["type"] == "song" and e["id"] == "qa" and e.get("status") == "working"
+                    and e.get("progress") and e["progress"] > 0.5]
+        self.assertTrue(until(working, 10))  # the stand-in's "@@ 0.500" lines have been read
         self.assertIn({"type": "song", "id": "qc", "status": "queued", "step": "Waiting to be transcribed (2 songs ahead)"}, ev)
-        working = [e for e in ev if e["type"] == "song" and e["id"] == "qa" and e.get("status") == "working"]
-        self.assertTrue(working)
+        working = working()
         self.assertEqual(set(working[-1]) - {"started", "at"}, {"type", "id", "status", "step", "progress", "eta"})
         self.assertAlmostEqual(working[-1]["progress"], 0.2 + 0.75 * 0.5, places=3)  # 1.10's mapping of "@@" lines
         (self.gates / "qa.go").touch()

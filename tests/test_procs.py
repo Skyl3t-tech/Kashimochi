@@ -84,10 +84,15 @@ class TreeKillTest(unittest.TestCase):
         self.assertTrue(wait_gone([child, grand], 3.0))
 
     def test_stop_all_on_quit(self):
-        h1, c1, g1 = self.start()
-        h2, c2, g2 = self.start()
-        self.P.procs.stop_all()
-        self.assertTrue(wait_gone([c1, g1, c2, g2], 3.0))
+        from plat.desktop import DesktopProcs
+        own = DesktopProcs(self.P.tools)  # its own set of children, so other tests' processes are left alone
+        hs = []
+        for _ in range(2):
+            h = own.spawn([sys.executable, str(self.script)])
+            line = next(x for x in h.lines() if x.startswith("pids "))
+            hs += [int(p) for p in line.split()[1:]]
+        own.stop_all()
+        self.assertTrue(wait_gone(hs, 3.0))
 
     def test_run_timeout_ends_the_tree(self):
         marker = Path(tempfile.mkdtemp(prefix="km-procs-")) / "pids.txt"
