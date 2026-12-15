@@ -20,6 +20,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
 - The window's and phones' servers moved to `app/httpd.py`; calls go through a route table built from the feature manifests (`infra/routes.py`), uploads through `infra/uploads.py`, downloads through `infra/net.py`, the log through `infra/log.py`.
 - Platform layer `app/plat/` (desktop, Android stubs, a fake for tests), picked once at start (`KM_PLATFORM` for tests); `paths.py` now reads its folders and tools from it, with the same names and values.
+- Job runner `infra/jobs.py` (F09, written new): slots per resource, run numbers so an older run's result is dropped, Stop that ends a step's processes, one final state for every job.
 
 ## 1.10.2
 
