@@ -22,9 +22,12 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.webViewClient = WebViewClient()
-        setContentView(web)
+        // A WebView ignores its own padding, so the insets go on a frame around it.
+        val frame = android.widget.FrameLayout(this)
+        frame.addView(web)
+        setContentView(frame)
         // Android 15+ draws apps edge to edge: keep the page clear of the status bar, cutout and navigation bar.
-        web.setOnApplyWindowInsetsListener { v, insets ->
+        frame.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val b = insets.getInsets(
                     android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
