@@ -17,6 +17,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # A separate Python for the model tools (torch/whisper export, onnxruntime reference). Set up first,
+      # so 3.14 below stays the default `python` for Chaquopy.
+      - uses: actions/setup-python@v6
+        id: py312
+        with:
+          python-version: "3.12"
+
       # Chaquopy's buildPython must match the app's Python major.minor (3.14).
       - uses: actions/setup-python@v6
         with:
@@ -25,6 +32,62 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
+
+      - name: Cache exported/downloaded models
+        uses: actions/cache@v4
+        with:
+          path: ~/km-cache
+          key: km-models-v1-attn-sherpa2.0.3-torch2.2.2-whisper20240930-demucs0cbe651f
+
+      - name: Model tools venv
+        run: |
+          "${{ steps.py312.outputs.python-path }}" -m venv /tmp/mt
+          /tmp/mt/bin/pip install --quiet "numpy<2" onnxruntime==1.19.2 onnx==1.16.2 sherpa-onnx==2.0.3
+          /tmp/mt/bin/python -c "import onnxruntime, sherpa_onnx; print('ort', onnxruntime.__version__, 'sherpa', sherpa_onnx.__version__)"
+
+      - name: Export whisper tiny with cross-attention outputs (sherpa-onnx v2.0.3 script; cached)
+        timeout-minutes: 15
+        run: |
+          set -e
+          OUT=~/km-cache/whisper_attn
+          if [ ! -f "$OUT/tiny-decoder.int8.onnx" ]; then
+            /tmp/mt/bin/pip install --quiet torch==2.2.2 --index-url https://download.pytorch.org/whl/cpu
+            /tmp/mt/bin/pip install --quiet openai-whisper==20240930
+            mkdir -p /tmp/wexp && cd /tmp/wexp
+            R=https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v2.0.3/scripts/whisper
+            curl -fsSL "$R/export-onnx.py" -o export-onnx.py
+            cp export-onnx.py export_onnx.py   # upstream export_onnx.py is a symlink to it
+            curl -fsSL "$R/export-onnx-with-attention.py" -o export-onnx-with-attention.py
+            /tmp/mt/bin/python export-onnx-with-attention.py --model tiny 2>&1 | grep -v "^\s*$" | tail -n 25
+            ls -l
+            mkdir -p "$OUT"
+            cp tiny-encoder.int8.onnx tiny-decoder.int8.onnx tiny-tokens.txt "$OUT/"
+          fi
+          ls -l "$OUT"
+
+      - name: Check word times on x86 with sherpa-onnx 2.0.3
+        run: |
+          mkdir -p /tmp/tw && cd /tmp/tw
+          curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2 \
+            | tar -xjf - --wildcards '*/test_wavs/*'
+          cd "$GITHUB_WORKSPACE"
+          /tmp/mt/bin/python tools/check_attn.py ~/km-cache/whisper_attn /tmp/tw/sherpa-onnx-whisper-tiny/test_wavs \
+            "whisper tiny, scripts/whisper/export-onnx-with-attention.py @ sherpa-onnx v2.0.3, torch 2.2.2, openai-whisper 20240930, int8 (MatMul)"
+          mkdir -p app/src/main/assets/whisper_attn
+          cp ~/km-cache/whisper_attn/* app/src/main/assets/whisper_attn/
+          ls -l app/src/main/assets/whisper_attn
+
+      - name: Vocals model reference checksum (desktop app's HT-Demucs ONNX, one window)
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          M=~/km-cache/demucs/htdemucs_ft_vocals_fp16weights.onnx
+          if [ ! -f "$M" ]; then
+            mkdir -p ~/km-cache/demucs
+            curl -fsSL -o "$M" https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx/resolve/main/htdemucs_ft_vocals_fp16weights.onnx
+          fi
+          ls -l "$M"; sha256sum "$M"
+          /tmp/mt/bin/python tools/sep_ref.py "$M" app/src/main/python/data/sep_ref.json
 
       - name: Generate tiny ONNX model
         run: |

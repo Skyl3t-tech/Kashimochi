@@ -6,3 +6,5 @@ app/src/main/jniLibs/
 app/src/main/python/data/tiny.onnx
 app/src/main/python/data/tiny_ref.json
 __pycache__/
+app/src/main/assets/
+app/src/main/python/data/sep_ref.json
