@@ -96,6 +96,8 @@ class LyricsApi:
             raise UserError(f"Couldn't search LRCLIB ({e}).")
 
     def page_lyrics(self, id, url):
+        if not re.match(r"^https?://", url or "", re.I):  # a web page, never a file on the computer
+            raise UserError("Paste a link that starts with http:// or https://")
         s = self.store.song(id)
         L = self.lang(s["lang"]) if s.get("lang") in languages.LANGUAGES else None
         script = L.script if L else re.compile(r"[\uac00-\ud7a3\u3040-\u30ff\u4e00-\u9fff]")

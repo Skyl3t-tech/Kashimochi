@@ -145,6 +145,8 @@ class Tree(HTMLParser):
 
 
 def fetch_page(url, timeout=25):
+    if not re.match(r"^https?://", url or "", re.I):  # never file:// or another scheme: only web pages (F39)
+        raise ValueError("only http(s) addresses")
     req = urllib.request.Request(url, headers={"User-Agent": BROWSER, "Accept-Language": "ko,ja,zh,en;q=0.8"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()

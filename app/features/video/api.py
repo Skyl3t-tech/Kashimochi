@@ -134,6 +134,8 @@ class VideoApi:
     def mv_use(self, id, url):
         """Downloads this music video for the song and lines it up with the song's sound (in the background; the
         song page shows the download like Download the video)."""
+        if not re.match(r"^https?://", url or "", re.I):
+            raise UserError("Paste a link that starts with http:// or https://")
         s = self.store.song(id)
         if not s or not s.get("audio"):
             raise UserError("This song has no sound yet.")

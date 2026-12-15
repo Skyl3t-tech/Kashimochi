@@ -150,18 +150,28 @@ class SingApi:
             fs.delete(Path(got["path"]))
             return None
         try:
-            return self.save_take(r["id"], start=r["start"], offset=r["offset"], duration=got["duration"], src_path=got["path"])
+            return self._save_take(r["id"], Path(got["path"]), start=r["start"], offset=r["offset"], duration=got["duration"])
         finally:
-            fs.delete(Path(got["path"]))
+            fs.delete(Path(got["path"]))  # the app's own recording (audio_engine made it)
 
-    def save_take(self, id, token=None, start=0.0, offset=0.0, duration=0.0, src_path=None):
-        """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
-        offset: how late the voice reached the recording (sound out + microphone in), cut from its start."""
-        up = self.uploads.pop(token, None) if token else None
-        s = self.store.song(id)
-        if not s or (not up and not src_path):
+    def save_take(self, id, token, start=0.0, offset=0.0, duration=0.0):
+        """Your voice (recorded in the window from song time start, sent by /upload: token) mixed with the music you
+        sang over, in its key. offset: how late the voice reached the recording (sound out + microphone in), cut from
+        its start. Takes only an upload token, never a path (F39): the file used and then removed is always one that
+        arrived in data/incoming/ from this caller."""
+        up = self.uploads.pop(token, None)
+        if not up or not self.uploads.is_incoming(up["path"]):
             raise UserError("The recording didn't arrive.")
-        src = Path(src_path) if src_path else Path(up["path"])
+        try:
+            return self._save_take(id, Path(up["path"]), start=start, offset=offset, duration=duration)
+        finally:
+            fs.delete(Path(up["path"]))
+
+    def _save_take(self, id, src, start=0.0, offset=0.0, duration=0.0):
+        """The take from a voice file the app holds (an upload or its own recording); the caller removes src."""
+        s = self.store.song(id)
+        if not s or not src.is_file():
+            raise UserError("The recording didn't arrive.")
         key = int(s.get("kara_key") or 0) if self._karaoke_ready(id, s) else 0
         if self._karaoke_ready(id, s):
             music = KARAOKE_DIR / (f"{id}{self._key_tag(key)}.m4a" if key and self._key_ready(id, key) else f"{id}.m4a")
@@ -180,7 +190,6 @@ class SingApi:
                 shutil.copyfile(src, voice)
         else:
             shutil.copyfile(src, voice)
-        fs.delete(src)
         start, offset = max(0.0, float(start or 0)), max(0.0, min(1.0, float(offset or 0)))
         graph = (f"[0:a]aformat=channel_layouts=stereo,volume=0.85[m];[1:a]atrim=start={offset:.3f},asetpts=PTS-STARTPTS,"
                  "aformat=channel_layouts=mono,aformat=channel_layouts=stereo,volume=1.6[v];"
@@ -251,6 +260,8 @@ class SingApi:
         return True
 
     def _take_meta(self, name):
+        if not re.fullmatch(r"[\w\-][\w.\-]*", str(name or "")):
+            return {}
         try:
             return json.loads((TAKES_DIR / f"{name}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -259,7 +270,7 @@ class SingApi:
     def take_lock(self, name, on=True):
         """Locks a take (it can't be deleted until unlocked), or unlocks it."""
         m = self._take_meta(name)
-        if not re.fullmatch(r"[\w.\-]+", name or "") or not m:
+        if not m:
             raise UserError("Not a take.")
         if on:
             m["locked"] = True
@@ -271,7 +282,7 @@ class SingApi:
     def take_rename(self, name, label=""):
         """Gives a take a name of its own ("" = back to its date)."""
         m = self._take_meta(name)
-        if not re.fullmatch(r"[\w.\-]+", name or "") or not m:
+        if not m:
             raise UserError("Not a take.")
         label = " ".join(str(label or "").split())[:80]
         if label:

@@ -344,12 +344,12 @@ class DecksApi:
         self.events.emit("decks")
         return True
 
-    def export_deck(self, id, folder="", with_progress=True):
+    def export_deck(self, id, with_progress=True):
         deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
         notes = self.deck_notes(id)
         for n in notes:
             n["song"] = " — ".join(x for x in (n.get("song_title"), n.get("song_artist")) if x)
-        folder = Path(folder or self.settings.get("export_folder") or Path.home() / "Downloads")
+        folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")  # the computer's own choice (F39)
         folder.mkdir(parents=True, exist_ok=True)
         safe = re.sub(r'[<>:"/\\|?*]', "_", deck["name"])
         path = folder / f"{safe}.apkg"
