@@ -171,3 +171,45 @@ def retry_pending():
                 left.append(x)
         atomic_write_json(_pending, left)
         print(f"pending deletes: {len(items) - len(left)} done, {len(left)} left")
+
+
+# ---------------------------------------------------------------- F08: results under a temp name, sweeping, own files
+PARTIAL_TAG = ".partial"
+
+
+def partial(path):
+    """The name a result is written under until it's complete: song.m4a -> song.partial.m4a (same folder, same
+    extension, so tools that pick the format from the name still work). finish() gives it its real name."""
+    path = Path(path)
+    return path.with_name(path.stem + PARTIAL_TAG + path.suffix)
+
+
+def finish(tmp, final):
+    """A complete result takes its real name in one step: readers never see half a file under that name."""
+    move(tmp, final)
+    return Path(final)
+
+
+def sweep(folders):
+    """At start: results a stop left half-written (*.partial.*, and .tmp-* from atomic_write) are removed. -> how many.
+    (*.part downloads are left: they resume.)"""
+    n = 0
+    for folder in folders:
+        folder = Path(folder)
+        if not folder.is_dir():
+            continue
+        for f in folder.iterdir():
+            if f.is_file() and (PARTIAL_TAG + "." in f.name or f.name.endswith(PARTIAL_TAG) or f.name.startswith(".tmp-")):
+                delete(f)
+                n += 1
+    return n
+
+
+def is_inside(path, root):
+    """True when path is inside root (after resolving links and ".."). A song's own file somewhere else is never the
+    app's to delete (F08)."""
+    try:
+        return Path(root).resolve() in Path(path).resolve().parents
+    except (OSError, ValueError):
+        return False
+

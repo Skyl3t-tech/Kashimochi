@@ -6,6 +6,8 @@ import threading
 import time
 from pathlib import Path
 
+from infra import fs, log
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS songs(
     id TEXT PRIMARY KEY, url TEXT, title TEXT, artist TEXT, lang TEXT, duration REAL, thumb TEXT, audio TEXT,
@@ -40,17 +42,34 @@ def pos_kind(pos):
     return p.split(",")[0].strip()
 
 
+# the library's format (PRAGMA user_version): 1 = 1.10.2's tables after migrate(). A library made by a newer version
+# is refused, never opened and changed (F08); numbered migrations come with the schema batch (spec §4).
+FORMAT = 1
+
+
+class LibraryTooNew(Exception):
+    pass
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.db = sqlite3.connect(self.path, check_same_thread=False)
+        v = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if v > FORMAT:
+            self.db.close()
+            raise LibraryTooNew(f"This library was made by a newer version of the app (format {v}; this one reads {FORMAT}). "
+                                "Install the newest version to open it. Nothing was changed.")
         self.db.row_factory = sqlite3.Row
         self.db.create_function("pos_kind", 1, pos_kind, deterministic=True)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
         self.migrate()
+        if v < FORMAT:
+            self.db.execute(f"PRAGMA user_version = {FORMAT}")
+            self.db.commit()
 
     def migrate(self):
         """Columns added after the first version."""
@@ -211,6 +230,9 @@ class Store:
     # --- settings ---
 
 
+SETTINGS_FORMAT = 1
+
+
 class Settings:
     DEFAULTS = {
         "theme": "auto", "accent": "blue", "show_readings": True, "show_romanization": False, "readings": {}, "karaoke": False, "lyric_sites": None,
@@ -228,10 +250,24 @@ class Settings:
     def __init__(self, path):
         self.path = Path(path)
         self.lock = threading.Lock()
-        try:
-            self.data = json.loads(self.path.read_text(encoding="utf-8"))
-        except Exception:
-            self.data = {}
+        self.data = {}
+        if self.path.exists():
+            try:
+                self.data = json.loads(self.path.read_text(encoding="utf-8"))
+                if not isinstance(self.data, dict):
+                    raise ValueError("not a settings object")
+            except Exception as e:  # unreadable: kept aside as settings.bad (not lost, not overwritten), defaults used (F08)
+                self.data = {}
+                bad = self.path.with_name(self.path.stem + ".bad")
+                try:
+                    fs.move(self.path, bad)
+                    log.say("settings", f"{self.path.name} couldn't be read ({e}); kept as {bad.name}, starting from the defaults")
+                except OSError:
+                    log.error("settings", f"{self.path.name} couldn't be read or kept aside")
+        if self.data.get("format", 1) > SETTINGS_FORMAT:
+            log.say("settings", f"settings.json is from a newer version (format {self.data.get('format')}); unknown keys are kept")
+        if not isinstance(self.data.get("format"), int):
+            self.data["format"] = SETTINGS_FORMAT
         for k, v in self.DEFAULTS.items():
             self.data.setdefault(k, v)
 

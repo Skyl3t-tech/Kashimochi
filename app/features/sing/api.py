@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import media
-from infra import fs
+from infra import fs, log
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
@@ -196,10 +196,12 @@ class SingApi:
                  "[m][v]amix=inputs=2:duration=shortest:normalize=0,alimiter=limit=0.95[out]")
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-ss", f"{start:.3f}", "-i", str(music),
                                   "-i", str(voice), "-filter_complex", graph, "-map", "[out]", "-c:a", "aac", "-b:a", "192k",
-                                  str(out)], timeout=600)
-        if code != 0 or not out.exists():
-            print("take failed:", err[-300:])
+                                  str(fs.partial(out))], timeout=600)
+        if code != 0 or not fs.partial(out).exists():
+            log.say("sing", "take failed:", err[-300:])
+            fs.delete(fs.partial(out))
             raise UserError("Couldn't save the take.")
+        fs.finish(fs.partial(out), out)  # complete, then under its name (F08)
         dur = max(0.0, float(duration or 0) - offset)
         meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start, "offset": round(offset, 4),
                 "duration": round(dur, 2), "key": key, "created": time.time(), "voice": voice.name}

@@ -20,7 +20,7 @@ import video as vid
 from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables
 from infra import fs, ops
 from infra.errors import UserError
-from paths import AUDIO, COVERS, KARAOKE_DIR, VOCALS_DIR
+from paths import AUDIO, COVERS, DATA, KARAOKE_DIR, VOCALS_DIR
 
 from . import spotify
 from .links import link_key, looks_like_song
@@ -263,7 +263,7 @@ class LibraryApi:
     def _delete_song_op(self, id, files):
         """Journalled (infra/ops.py): safe to run again after a stop midway. Files still open (Windows: the video the
         window was playing) are retried in the background, then at the next start."""
-        fs.delete_soon(files)
+        fs.delete_soon([f for f in files if fs.is_inside(f, DATA)])  # never a file of yours outside the library (F08)
         self.store.delete_song(id)
         self.events.emit("songs")
 
@@ -292,7 +292,7 @@ class LibraryApi:
 
     def _reset_song_op(self, id, files):
         """Journalled: the files go, the text is cleared and the song is queued again, also after a stop midway."""
-        fs.delete_soon(files)
+        fs.delete_soon([f for f in files if fs.is_inside(f, DATA)])  # only the library's own files (F08)
         s = self.store.song(id)
         if not s or s.get("status") == "queued":  # deleted since, or already queued again (the start-up queues it)
             return True

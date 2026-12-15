@@ -285,12 +285,21 @@ def start(port=0, hooks=None, token=None):
     DATA.mkdir(parents=True, exist_ok=True)
     fs.init(DATA)  # deletes what couldn't be deleted last time (files still in use)
     ops.init(DATA)
+    try:  # results a stop left half-written, and uploads whose tokens died with the last run (F08, F43)
+        import video as vid
+        from paths import AUDIO, CLIPS, COVERS, KARAOKE_DIR, TAKES_DIR, VOCALS_DIR
+        n = fs.sweep([DATA, AUDIO, CLIPS, COVERS, KARAOKE_DIR, TAKES_DIR, VOCALS_DIR, vid.VIDEOS, INCOMING])
+        if n:
+            log.say("files", f"removed {n} half-written or unused files")
+    except Exception:
+        log.error("files", "sweep failed")
     try:
         apply_restore()
     except Exception:
         traceback.print_exc()
     threading.Thread(target=fix_install, daemon=True).start()
     api = Api(hooks)
+    api.uploads.sweep()
     Handler.api = api
     Handler.token = token or secrets.token_urlsafe(16)
     server = LocalServer(("127.0.0.1", port), Handler)
