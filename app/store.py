@@ -33,6 +33,37 @@ CREATE TABLE IF NOT EXISTS word_times(song_id TEXT, idx INTEGER, text TEXT, word
 """
 
 
+BUSY_TRIES = 6  # "database is locked/busy" (another program, a backup): tried again this many times, a little later each time
+
+
+def busy(e):
+    return isinstance(e, sqlite3.OperationalError) and any(w in str(e).lower() for w in ("locked", "busy"))
+
+
+def retry_busy(fn):
+    """Store calls wait for a busy library instead of failing at once: up to BUSY_TRIES more tries (about 3 s on top of
+    SQLite's own 5 s wait). What a failed try began is rolled back first, so nothing is written twice. After that the
+    error goes up (the job runner then queues the step again a little later, F09)."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(self, *a, **kw):
+        for n in range(BUSY_TRIES + 1):
+            try:
+                return fn(self, *a, **kw)
+            except sqlite3.OperationalError as e:
+                if not busy(e) or n == BUSY_TRIES:
+                    raise
+                with self.lock:
+                    try:
+                        if self.db.in_transaction:
+                            self.db.rollback()
+                    except sqlite3.Error:
+                        pass
+                time.sleep(0.05 * 2 ** n)
+    return wrapper
+
+
 def pos_kind(pos):
     """A dictionary's part of speech ("Ichidan verb, intransitive verb", "noun, counter") -> one plain kind (verb, noun…)."""
     p = (pos or "").lower()
@@ -118,6 +149,7 @@ class Store:
         """)
         self.db.commit()
 
+    @retry_busy
     def q(self, sql, args=()):
         with self.lock:
             return [dict(r) for r in self.db.execute(sql, args).fetchall()]
@@ -126,12 +158,14 @@ class Store:
         rows = self.q(sql, args)
         return rows[0] if rows else None
 
+    @retry_busy
     def x(self, sql, args=()):
         with self.lock:
             cur = self.db.execute(sql, args)
             self.db.commit()
             return cur.lastrowid
 
+    @retry_busy
     def delete_notes(self, ids):
         """Some notes, their cards and their review history, in one go."""
         if not ids:
@@ -143,6 +177,7 @@ class Store:
             self.db.execute(f"DELETE FROM notes WHERE id IN ({marks})", ids)
             self.db.commit()
 
+    @retry_busy
     def many(self, sql, rows):
         with self.lock:
             self.db.executemany(sql, rows)
@@ -161,6 +196,7 @@ class Store:
                 self.x(f"UPDATE songs SET {cols} WHERE id = ?", (*fields.values(), sid))
         return self.song(sid)
 
+    @retry_busy
     def delete_song(self, sid):
         with self.lock:
             for t in ("lines", "transcripts", "translations", "word_times"):
@@ -168,6 +204,7 @@ class Store:
             self.db.execute("DELETE FROM songs WHERE id = ?", (sid,))
             self.db.commit()
 
+    @retry_busy
     def clear_song_text(self, sid):
         """The lyrics, timings and translations of a song (to make them again)."""
         with self.lock:
@@ -181,6 +218,7 @@ class Store:
             r["segs"] = json.loads(r["segs"] or "[]")
         return rows
 
+    @retry_busy
     def save_lines(self, sid, lines):
         with self.lock:
             self.db.execute("DELETE FROM lines WHERE song_id = ?", (sid,))
@@ -215,6 +253,7 @@ class Store:
     def vocab(self, lang):
         return {r["lemma"]: r["status"] for r in self.q("SELECT lemma, status FROM vocab WHERE lang = ?", (lang,))}
 
+    @retry_busy
     def set_vocab(self, lang, lemmas, status):
         with self.lock:
             if status in ("", None, "new"):

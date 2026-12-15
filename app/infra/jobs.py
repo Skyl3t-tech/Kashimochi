@@ -22,6 +22,8 @@ The rules (design-r2-platform §3):
 
 Written for 2.0 (F09 "rewrite"); no engine code.
 """
+import json
+import sqlite3
 import threading
 import time
 
@@ -31,6 +33,12 @@ from plat.base import Cancelled
 HUNG = "This step stopped responding. Try again; if it happens again, restart the app."
 STATES = ("queued", "running", "done", "failed", "stopped")
 RESOURCES = ("heavy", "sep", "net", "light")
+MAX_TRIES = 2  # a job the app closed (or crashed) under this many times fails instead of starting again (no crash loop)
+TRIED_OUT = ("The app closed twice while working on this, so it won't try again by itself. Press Try again to start "
+             "over; if it happens again, pick a smaller model in Settings › Transcription.")
+BUSY_REQUEUES, BUSY_DELAY = 3, 10.0  # a step that found the library busy: queued again 10 s later, at most 3 times
+BUSY_FAILED = "The library was busy (another program had it open). Close it, then press Try again."
+ROW_TRIES = 6
 
 
 class MemoryRows:
@@ -57,6 +65,68 @@ class MemoryRows:
     def unfinished(self):
         with self.lock:
             return [dict(r) for r in sorted(self.rows.values(), key=lambda r: r["id"]) if r["state"] in ("queued", "running")]
+
+
+def _busy(e):
+    return isinstance(e, sqlite3.OperationalError) and any(w in str(e).lower() for w in ("locked", "busy"))
+
+
+class LibraryRows:
+    """Job rows in the library (table `jobs` in library.db; spec §3). Each write is tried again when the library is
+    busy (ROW_TRIES times, a little later each time), then given up with a log line: a row write never stops a job."""
+    SCHEMA = ("CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, song TEXT, step TEXT, resource TEXT, state TEXT, "
+              "attempt INTEGER DEFAULT 0, run INTEGER DEFAULT 0, tier TEXT, progress REAL DEFAULT 0, eta_s REAL DEFAULT -1, "
+              "error TEXT, pid INTEGER DEFAULT 0, args TEXT, created REAL, updated REAL)")
+    COLS = ("song", "step", "resource", "state", "attempt", "run", "tier", "progress", "eta_s", "error", "pid", "args",
+            "created")
+
+    def __init__(self, store, sleep=time.sleep):
+        self.store, self.sleep = store, sleep
+        self._try(lambda: self.store.x(self.SCHEMA))
+        # finished jobs older than a week are only history
+        self._try(lambda: self.store.x("DELETE FROM jobs WHERE state IN ('done', 'failed', 'stopped') AND updated < ?",
+                                       (time.time() - 7 * 86400,)), quiet=True)
+
+    def _try(self, fn, quiet=False):
+        for n in range(ROW_TRIES + 1):
+            try:
+                return fn()
+            except sqlite3.OperationalError as e:
+                if not _busy(e) or n == ROW_TRIES:
+                    if quiet:
+                        return None
+                    raise
+                self.sleep(0.05 * 2 ** n)
+
+    def add(self, **fields):
+        fields = {k: (json.dumps(v, ensure_ascii=False) if k == "args" else v) for k, v in fields.items() if k in self.COLS}
+        cols = list(fields)
+        return self._try(lambda: self.store.x(
+            f"INSERT INTO jobs({', '.join(cols)}, updated) VALUES({', '.join('?' * len(cols))}, ?)",
+            (*fields.values(), time.time())))
+
+    def set(self, jid, **fields):
+        fields = {k: v for k, v in fields.items() if k in self.COLS}
+        if fields:
+            self._try(lambda: self.store.x(f"UPDATE jobs SET {', '.join(f'{k} = ?' for k in fields)}, updated = ? WHERE id = ?",
+                                           (*fields.values(), time.time(), jid)))
+
+    def get(self, jid):
+        r = self._try(lambda: self.store.one("SELECT * FROM jobs WHERE id = ?", (jid,)))
+        return self._row(r) if r else None
+
+    def unfinished(self):
+        return [self._row(r) for r in self._try(lambda: self.store.q(
+            "SELECT * FROM jobs WHERE state IN ('queued', 'running') ORDER BY id"))]
+
+    @staticmethod
+    def _row(r):
+        r = dict(r)
+        try:
+            r["args"] = json.loads(r.get("args") or "{}")
+        except ValueError:
+            r["args"] = {}
+        return r
 
 
 class Job:
@@ -176,6 +246,7 @@ class Jobs:
         self.used = {r: 0 for r in RESOURCES}
         self.runs, self.floor = {}, {}  # song -> run counter; song -> lowest run number still current
         self.seq, self.closing, self.started = 0, False, False
+        self.busy_delay = BUSY_DELAY
         self.android = bool(getattr(platform.procs, "in_process", False)) if platform else False
 
     # ------------------------------------------------------------------ set-up
@@ -253,6 +324,56 @@ class Jobs:
             _stop(h)
         self._changed()
         return len(dropped) + len(hit)
+
+    def resume(self, kill=None):
+        """Once, at start, before start(): the jobs the last run left. A "running" one was cut off (the app crashed or
+        was killed): its tool process is ended if it outlived the app (kill(pid)), and it is queued again with one
+        more attempt, unless it has had MAX_TRIES already: then it fails with a plain message. "queued" ones keep
+        their place. Returns the songs whose work was queued again."""
+        back, failed = [], []
+        for r in self.rows.unfinished():
+            step = r.get("step")
+            if step not in self.steps:
+                self._write_id(r["id"], state="failed", error="This kind of step isn't known anymore.")
+                continue
+            attempt = int(r.get("attempt") or 0)
+            if r["state"] == "running":
+                if r.get("pid") and kill:
+                    try:
+                        kill(int(r["pid"]))
+                    except Exception:
+                        log.error("jobs", "couldn't end a step left from the last run")
+                attempt += 1
+                if attempt >= MAX_TRIES:
+                    self._write_id(r["id"], state="failed", error=TRIED_OUT, attempt=attempt, pid=0)
+                    failed.append((r["song"], step))
+                    continue
+            with self.cond:
+                if any(j.song == r["song"] and j.step == step for j in self.queue):
+                    dup = True
+                else:
+                    dup = False
+                    self.runs[r["song"]] = self.runs.get(r["song"], 0) + 1
+                    self.seq += 1
+                    job = Job(r["song"], step, self.steps[step][1], r.get("args"), self.runs[r["song"]], self.seq, attempt)
+                    job.id = r["id"]
+                    self.queue.append(job)
+            if dup:
+                self._write_id(r["id"], state="stopped", error="")
+                continue
+            self._write_id(r["id"], state="queued", attempt=attempt, run=job.run, pid=0)
+            back.append(r["song"])
+        for song, step in failed:
+            on_fail = self.steps[step][2]
+            if on_fail:
+                try:
+                    on_fail(song, TRIED_OUT)
+                except Exception:
+                    log.error("jobs", "on_fail")
+        with self.cond:
+            self.cond.notify_all()
+        self._changed()
+        return back
 
     def position(self, song):
         """0 = running (or next to start), n = n jobs of the same resource before it; None = not queued."""
@@ -355,7 +476,11 @@ class Jobs:
             message = HUNG if final == "failed" else ""
         except Exception as e:
             final, message = "failed", HUNG if job.hung else _message(e)
-            if not self._stale(job) and not self.closing and not job.hung:
+            if _busy(e) and not job.hung:
+                final, message = ("busy", "") if job.requeues < BUSY_REQUEUES else ("failed", BUSY_FAILED)
+                log.say("jobs", f"{job.step} for {job.song}: the library was busy" +
+                        (f"; again in {self.busy_delay:.0f} s" if final == "busy" else "; given up"))
+            elif not self._stale(job) and not self.closing and not job.hung:
                 log.error("jobs", f"{job.step} failed for {job.song}")
         finally:
             self._finish(job, ctx, final, message, on_fail)
@@ -371,13 +496,25 @@ class Jobs:
             for r in self._needs(job.resource):
                 self.used[r] -= 1
             stale, closing, again = self._stale(job), self.closing, job.again
-            job.again, job.ended = None, True
-            if not stale and not closing:
-                job.state, job.error = final, message
+            requeue = final == "busy" and not stale and not closing
+            if requeue:  # the same job waits BUSY_DELAY seconds, then starts again
+                job.state, job.requeues, job.not_before, job.again = "queued", job.requeues + 1, time.time() + self.busy_delay, again
+                job.handles, job.hung, job.beat = [], False, time.time()
+                self.queue.append(job)
+            else:
+                job.again, job.ended = None, True
+                if not stale and not closing:
+                    job.state, job.error = final, message
             self.cond.notify_all()
         if stale or final != "done":
             for f in job.temps:
                 fs.delete(f)
+            job.temps = []
+        if requeue:
+            self._write(job, state="queued", pid=0)
+            self._emit(job)
+            self._changed()
+            return
         if closing:
             pass  # shutdown() put the row back to "queued": it carries on at the next start
         elif not stale:
@@ -411,13 +548,23 @@ class Jobs:
 
     # ------------------------------------------------------------------ rows, events
     def _write_new(self, job):
+        try:
+            return self._add(job)
+        except Exception:  # the library stayed busy: the job still runs, its row is only memory
+            log.error("jobs", "couldn't write a new job")
+            return -job.seq
+
+    def _add(self, job):
         return self.rows.add(song=job.song, step=job.step, resource=job.resource, state="queued", attempt=job.attempt,
                              run=job.run, tier=job.tier, progress=0.0, eta_s=-1, error="", pid=0, args=job.args,
                              created=time.time())
 
     def _write(self, job, **fields):
+        self._write_id(job.id, **fields)
+
+    def _write_id(self, jid, **fields):
         try:
-            self.rows.set(job.id, **fields)
+            self.rows.set(jid, **fields)
         except Exception:
             log.error("jobs", "couldn't write a job's state")
 
