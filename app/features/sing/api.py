@@ -206,7 +206,7 @@ class SingApi:
         meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start, "offset": round(offset, 4),
                 "duration": round(dur, 2), "key": key, "created": time.time(), "voice": voice.name}
         meta["bleed"] = self._bleed(voice, music, start)
-        (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        fs.atomic_write(TAKES_DIR / f"{name}.json", json.dumps(meta, ensure_ascii=False))
         return self._take_out(meta)
 
     def _bleed(self, voice, music, start):
@@ -311,7 +311,7 @@ class SingApi:
                             "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
         m = P.track(np.frombuffer(p.stdout, np.float32))
         out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
-        cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        fs.atomic_write(cache, json.dumps(out, separators=(",", ":")))
         return out
 
     def _melody_notes(self, id):
@@ -356,7 +356,7 @@ class SingApi:
         clean = sorted([[round(max(0.0, float(a)), 3), round(max(float(a) + 0.03, float(b)), 3), int(round(float(m)))]
                         for a, b, m in notes if 20 <= float(m) <= 108], key=lambda n: n[0])
         KARAOKE_DIR.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(clean), encoding="utf-8")
+        fs.atomic_write(f, json.dumps(clean))
         return {"notes": clean, "edited": True}
 
     def take_pitch(self, id, take):
@@ -377,5 +377,5 @@ class SingApi:
                             "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
         m = P.track(np.frombuffer(p.stdout, np.float32))
         out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
-        cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        fs.atomic_write(cache, json.dumps(out, separators=(",", ":")))
         return out

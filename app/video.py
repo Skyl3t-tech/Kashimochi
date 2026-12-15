@@ -156,7 +156,9 @@ def sidecar_subs(path):
 
 
 def extract_embedded(path, n, dest):
-    code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(path), "-map", f"0:s:{n}", "-f", "srt", str(dest)], timeout=300)
+    w = fs.writing(dest)
+    code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(path), "-map", f"0:s:{n}", "-f", "srt", str(w.tmp)], timeout=300)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     if code != 0:
         raise MediaError("Couldn't read the subtitles in this file.")
     return dest
@@ -278,7 +280,9 @@ def _ffmpeg_cut(src, a, b, dest, height=720, progress=None, on_start=None, audio
     args += ["-map", "0:v:0", "-map", f"0:a:{audio_track}?", "-sn", "-dn",
              "-vf", f"scale=-2:'min({height},ih)':flags=bicubic,format=yuv420p",
              "-c:v", "libx264", "-preset", "ultrafast" if preview else "veryfast", "-crf", "30" if preview else "21",
-             "-c:a", "aac", "-b:a", "96k" if preview else "160k", "-ac", "2", "-movflags", "+faststart", str(dest)]
+             "-c:a", "aac", "-b:a", "96k" if preview else "160k", "-ac", "2", "-movflags", "+faststart"]
+    w = fs.writing(dest)  # under its .partial name until ffmpeg ends well (F08)
+    args.append(str(w.tmp))
     p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                          errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
     if on_start:
@@ -295,7 +299,9 @@ def _ffmpeg_cut(src, a, b, dest, height=720, progress=None, on_start=None, audio
             spent = time.time() - t0
             progress(f, spent * (1 - f) / f if f > 0.03 else -1)
     err = p.stderr.read()
-    if p.wait() != 0:
+    code = p.wait()
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
+    if code != 0:
         raise MediaError("Couldn't cut the video: " + (err.strip().splitlines() or ["unknown error"])[-1][:300])
     return str(dest)
 
@@ -310,8 +316,10 @@ def cut_file(src, a, b, dest, height=720, progress=None, on_start=None, audio_tr
 
 
 def extract_audio(video, dest):
+    w = fs.writing(dest)
     code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(video), "-vn", "-c:a", "aac", "-b:a", "160k",
-                        str(dest)], timeout=600)
+                        str(w.tmp)], timeout=600)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     if code != 0:
         raise MediaError("Couldn't take the sound out of the clip.")
     return str(dest)
@@ -319,6 +327,8 @@ def extract_audio(video, dest):
 
 def frame(video, t, dest, width=640):
     FRAMES.mkdir(parents=True, exist_ok=True)
+    w = fs.writing(dest)
     code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-ss", f"{max(0, t):.2f}", "-i", str(video), "-frames:v", "1",
-                      "-vf", f"scale={width}:-2", "-q:v", "4", str(dest)], timeout=60)
+                      "-vf", f"scale={width}:-2", "-q:v", "4", str(w.tmp)], timeout=60)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     return str(dest) if code == 0 and Path(dest).exists() else ""

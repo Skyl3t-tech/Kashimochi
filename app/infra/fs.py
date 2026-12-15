@@ -190,6 +190,40 @@ def finish(tmp, final):
     return Path(final)
 
 
+class writing:
+    """with fs.writing(dest) as tmp: ... -> the step writes tmp (dest's .partial name, same folder and extension); when
+    the block ends without an error and tmp is there, tmp takes dest's name in one step. On an error, or a stop that
+    raises, tmp is removed and dest is left as it was (F08: a result is complete or not there).
+
+    Also usable without `with` for code that checks a return code:  w = fs.writing(dest); run(..., w.tmp);
+    w.done() if ok else w.drop()."""
+    def __init__(self, final):
+        self.final = Path(final)
+        self.tmp = partial(self.final)
+        self.final.parent.mkdir(parents=True, exist_ok=True)
+        if os.path.lexists(self.tmp):
+            delete(self.tmp, queue=False)
+
+    def done(self):
+        if not self.tmp.exists():
+            raise FileNotFoundError(f"{self.tmp.name} wasn't written")
+        return finish(self.tmp, self.final)
+
+    def drop(self):
+        if os.path.lexists(self.tmp):
+            delete(self.tmp)
+
+    def __enter__(self):
+        return self.tmp
+
+    def __exit__(self, kind, value, tb):
+        if kind is None and self.tmp.exists():
+            self.done()
+        else:
+            self.drop()
+        return False
+
+
 def sweep(folders):
     """At start: results a stop left half-written (*.partial.*, and .tmp-* from atomic_write) are removed. -> how many.
     (*.part downloads are left: they resume.)"""
@@ -199,7 +233,8 @@ def sweep(folders):
         if not folder.is_dir():
             continue
         for f in folder.iterdir():
-            if f.is_file() and (PARTIAL_TAG + "." in f.name or f.name.endswith(PARTIAL_TAG) or f.name.startswith(".tmp-")):
+            if (f.is_file() and (PARTIAL_TAG + "." in f.name or f.name.endswith(PARTIAL_TAG) or f.name.startswith(".tmp-"))) \
+                    or (f.is_dir() and f.name.endswith(PARTIAL_TAG)):  # a folder of results (studio tracks) cut off
                 delete(f)
                 n += 1
     return n

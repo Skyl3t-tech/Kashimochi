@@ -127,14 +127,16 @@ def save_cover(url, sid):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as r:
-            dest.write_bytes(r.read())
+            fs.atomic_write(dest, r.read())
     except Exception:
         return ""
     # a jpg copy for Anki and older viewers
     jpg = COVERS / f"{sid}.jpg"
     if ext != ".jpg":
-        code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(dest), str(jpg)], timeout=60)
-        if code == 0:
+        w = fs.writing(jpg)
+        code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(dest), str(w.tmp)], timeout=60)
+        w.done() if code == 0 and w.tmp.exists() else w.drop()
+        if code == 0 and jpg.exists():
             fs.delete(dest)
             return jpg.name
     return dest.name
@@ -148,9 +150,11 @@ def cut_clip(audio_path, start, end, name):
         return dest.name
     a = max(0.0, (start or 0) - 0.25)
     dur = max(0.8, (end or a + 4) - a + 0.35)
+    w = fs.writing(dest)  # a clip cut off half-way never keeps the name (cut_clip reuses what's there)
     code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-ss", f"{a:.2f}", "-t", f"{dur:.2f}", "-i", str(audio_path),
                         "-vn", "-ac", "1", "-b:a", "96k", "-af", "afade=t=in:d=0.08,areverse,afade=t=in:d=0.15,areverse",
-                        str(dest)], timeout=120)
+                        str(w.tmp)], timeout=120)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     if code != 0:
         raise MediaError("Couldn't cut the audio clip: " + friendly(err))
     return dest.name

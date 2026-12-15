@@ -415,7 +415,8 @@ class KaraokeApi:
                     vf = "[0:v]subtitles=k.ass[v]"
                 args = [media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", *ins, "-filter_complex", vf,
                         "-map", "[v]", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
-                        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "-progress", "pipe:1", str(out)]
+                        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "-progress", "pipe:1",
+                        str(fs.partial(out))]  # under its .partial name until it's complete (F08)
                 p = subprocess.Popen(args, cwd=str(tmp), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                      env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
                 self.active[job] = p
@@ -432,13 +433,14 @@ class KaraokeApi:
                 code = p.wait()
                 self.active.pop(job, None)
                 if self.kara.get(job, {}).get("stopped"):
-                    fs.delete(out)
+                    fs.delete(fs.partial(out))
                     self.events.emit("kvid", id=id, stopped=True)
-                elif code != 0 or not out.exists():
+                elif code != 0 or not fs.partial(out).exists():
                     print("karaoke video failed:", err[-500:])
-                    fs.delete(out)
+                    fs.delete(fs.partial(out))
                     self.events.emit("kvid", id=id, error="Couldn't make the karaoke video.")
                 else:
+                    fs.finish(fs.partial(out), out)
                     self.events.emit("kvid", id=id, done=True, path=str(out))
             except Exception as e:
                 traceback.print_exc()

@@ -68,8 +68,10 @@ class StudioApi:
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         tname = f"{id}-{time.strftime('%Y%m%d-%H%M%S')}-in"
         out = TAKES_DIR / f"{tname}.m4a"
+        w = fs.writing(out)  # under its .partial name until complete (F08)
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(src), "-vn", "-ac", "2", "-c:a", "aac",
-                                  "-b:a", "256k", str(out)], timeout=900)
+                                  "-b:a", "256k", str(w.tmp)], timeout=900)
+        w.done() if code == 0 and w.tmp.exists() else w.drop()
         fs.delete(src)
         if code != 0 or not out.exists():
             print("import failed:", err[-300:])
@@ -79,7 +81,7 @@ class StudioApi:
         meta = {"name": tname, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": max(0.0, float(start or 0)),
                 "offset": 0, "duration": round(len(p.stdout) / 1000, 2), "key": 0, "created": time.time(), "voice": out.name,
                 "kind": "import", "label": str(name or up.get("name") or "")[:80]}
-        (TAKES_DIR / f"{tname}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        fs.atomic_write(TAKES_DIR / f"{tname}.json", json.dumps(meta, ensure_ascii=False))
         return self._take_out(meta)
 
     def studio_projects(self):
@@ -278,15 +280,17 @@ class StudioApi:
         if loudness in self.LOUDNESS:
             graph += self._loudnorm(ins, graph, self.LOUDNESS[loudness])
         out = TAKES_DIR / f"{name}.{fmt}"
+        w = fs.writing(out)
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", *ins, "-filter_complex", graph + "[out]",
-                                  "-map", "[out]", *self.EXPORT_FORMATS[fmt], str(out)], timeout=1800)
+                                  "-map", "[out]", *self.EXPORT_FORMATS[fmt], str(w.tmp)], timeout=1800)
+        w.done() if code == 0 and w.tmp.exists() else w.drop()
         if code != 0 or not out.exists():
             print("studio export failed:", err[-400:])
             raise UserError("Couldn't make the mix.")
         meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": 0, "kind": "mix",
                 "duration": float(s.get("duration") or 0), "key": int(project.get("key") or 0), "created": time.time()}
         if fmt == "m4a":  # the takes list plays the .m4a mixes
-            (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+            fs.atomic_write(TAKES_DIR / f"{name}.json", json.dumps(meta, ensure_ascii=False))
         return {"path": str(out), "url": f"/media/takes/{out.name}"}
 
     def _loudnorm(self, ins, graph, target):
@@ -306,7 +310,8 @@ class StudioApi:
         groups = {}
         for f, label, track in parts:
             groups.setdefault(track, []).append((f, label))
-        folder = TAKES_DIR / f"{name}-stems"
+        final = TAKES_DIR / f"{name}-stems"
+        folder = fs.partial(final)  # the tracks are written in "<name>-stems.partial", renamed when all are done (F08)
         folder.mkdir(parents=True, exist_ok=True)
         graph, maps, used = [f for f, _, _ in parts], [], set()
         for k, (track, items) in enumerate(groups.items()):
@@ -322,8 +327,10 @@ class StudioApi:
                                  timeout=1800)
         if code != 0:
             print("studio stems failed:", err[-400:])
+            fs.delete(folder)
             raise UserError("Couldn't make the tracks.")
-        return {"path": str(folder), "stems": len(groups)}
+        fs.finish(folder, final)
+        return {"path": str(final), "stems": len(groups)}
 
     def studio_midi(self, id, notes, bpm=0, beat0=0, meter="4/4", name=""):
         """A track's notes (the melody's or an instrument track's) as a MIDI file next to the mixes (bar 1 on the

@@ -11,6 +11,7 @@ from pathlib import Path
 import lang as languages
 import lyrics as lyr
 import video as vid
+from infra import fs
 from infra.errors import UserError
 from paths import KARAOKE_DIR
 
@@ -58,7 +59,7 @@ class LyricsApi:
             g["t"] = [[round(x[0] + d, 3), round(x[1] + d, 3)] if x else x for x in g["t"]]
         else:
             data["lines"].pop(str(l["idx"]), None)
-        f.write_text(json.dumps(data), encoding="utf-8")
+        fs.atomic_write(f, json.dumps(data))
 
     def set_word_times(self, id, idx, words=None):
         """A line's words timed by hand in the Studio: [[start, end]] per word (seg), or None to go back to the
@@ -248,7 +249,7 @@ class LyricsApi:
         folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / (re.sub(r'[<>:"/\\|?*]', "_", s["title"])[:120] + f".{s.get('lang') or 'xx'}.srt")
-        path.write_text(body, encoding="utf-8")
+        fs.atomic_write(path, body)
         return {"path": str(path)}
 
     def _video_file(self, s):

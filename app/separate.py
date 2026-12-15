@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import NO_WINDOW, tool  # noqa: E402
 from plat import P  # noqa: E402
+from infra import fs  # noqa: E402
 from infra.proc import watch_parent  # noqa: E402  (ends this process when the app closes, F10)
 
 SAMPLE_RATE = 44100
@@ -82,25 +83,35 @@ def main():
 
     # 16 kHz mono is what the transcription reads; FLAC keeps the file small
     voice = np.clip(out.mean(axis=0), -1, 1).astype(np.float32)
-    p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1",
-                        "-i", "-", "-ar", "16000", "-ac", "1", str(dst)], input=voice.tobytes(), capture_output=True,
-                       creationflags=NO_WINDOW)
+    # each file is written under its .partial name and takes its real name only when complete (F08)
+    with fs.writing(dst) as tmp:
+        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1",
+                            "-i", "-", "-ar", "16000", "-ac", "1", str(tmp)], input=voice.tobytes(), capture_output=True,
+                           creationflags=NO_WINDOW)
+        if p.returncode != 0:
+            fs.delete(tmp)
     if p.returncode != 0:
         raise RuntimeError("couldn't save the vocals: " + p.stderr.decode("utf-8", "replace")[-300:])
     if music:
         # the song without the singer: everything but the vocals, in stereo at full quality
         say(1, 0, "Saving the music without the voice...")
         rest = np.clip(mix[:, :total] - out, -1, 1).T.astype(np.float32).copy()
-        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
-                            "-i", "-", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(music)],
-                           input=rest.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+        with fs.writing(music) as tmp:
+            p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
+                                "-i", "-", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)],
+                               input=rest.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+            if p.returncode != 0:
+                fs.delete(tmp)
         if p.returncode != 0:
             raise RuntimeError("couldn't save the music: " + p.stderr.decode("utf-8", "replace")[-300:])
     if voice_hq:
         sing = np.clip(out, -1, 1).T.astype(np.float32).copy()
-        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
-                            "-i", "-", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(voice_hq)],
-                           input=sing.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+        with fs.writing(voice_hq) as tmp:
+            p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
+                                "-i", "-", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(tmp)],
+                               input=sing.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+            if p.returncode != 0:
+                fs.delete(tmp)
         if p.returncode != 0:
             raise RuntimeError("couldn't save the voice: " + p.stderr.decode("utf-8", "replace")[-300:])
     say(1, 0, "Vocals separated.")

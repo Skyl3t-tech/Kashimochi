@@ -159,8 +159,8 @@ def main():
         eta = spent * (1 - done_now) / done_now if done_now > 0.03 else -1
         say(0.32 + 0.68 * f, f"Listening to the song: {clock(seg.end)} of {clock(total)}", eta)
     heard = transcriber.transcribe(samples, lang, on_segment=on_segment, offset=offset, prompt=PROMPTS.get(lang))
-    Path(out).write_text(json.dumps({"words": words, "device": device, "language": heard.lang,
-                                     "seconds": round(time.time() - t0)}, ensure_ascii=False), encoding="utf-8")
+    fs.atomic_write(out, json.dumps({"words": words, "device": device, "language": heard.lang,
+                                     "seconds": round(time.time() - t0)}, ensure_ascii=False))  # whole or not there (F08)
     say(1.0, "Done")
 
 
