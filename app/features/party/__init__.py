@@ -6,6 +6,9 @@ are signed out when the party ends. Started and ended on the computer (Karaoke â
 FEATURE = dict(
     name="party",
     routes=["party_start", "party_stop", "party_status", "party_now", "party_player"],
+    phone=["party_start", "party_stop", "party_status", "party_now", "party_player"],
+    guest=["state", "library", "add", "remove", "move", "search", "add_link", "rename", "next", "sing", "key", "playlists",
+           "playlist_add", "playlist_new", "skip", "control"],  # /party/api/<call>, KM remote's page (web/party/)
     emits=["party", "queue", "party_sing", "party_skip", "party_ctl"],
     tier="core",
 )

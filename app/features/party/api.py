@@ -9,8 +9,10 @@ import time
 
 import media
 from infra.errors import UserError
+from infra.routes import check_args
 from paths import tool
 
+from . import FEATURE
 from ..phone.api import lan_addresses, new_code, same_code
 
 MAX_GUESTS = 40
@@ -103,8 +105,7 @@ class PartyApi:
         g["seen"] = time.time()
         return g["name"]
 
-    GUEST_CALLS = ("state", "library", "add", "remove", "move", "search", "add_link", "rename",
-                   "next", "sing", "key", "playlists", "playlist_add", "playlist_new", "skip", "control")  # (the app's queue menu too)
+    GUEST_CALLS = tuple(FEATURE["guest"])  # listed in the manifest (the app's queue menu uses them too)
 
     def party_call(self, key, call, args):
         """A guest's call: one of GUEST_CALLS, with the name tag the computer knows for its key (never one it sends)."""
@@ -114,7 +115,12 @@ class PartyApi:
         if call not in self.GUEST_CALLS:
             raise UserError("Not something a guest can do.")
         fn = getattr(self, f"_guest_{call}")
-        return fn(name, key=key, **{k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag", "semi", "pl", "plname", "what", "value")})
+        args = {k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag", "semi", "pl", "plname", "what", "value")}
+        try:
+            check_args(args)
+        except ValueError as e:
+            raise UserError(f"Not something a guest can do ({e}).")
+        return fn(name, key=key, **args)
 
     # the queue: Settings' kara_queue (song ids, in order) and who added each (kara_queue_by: {id: name tag})
     def _queue(self):

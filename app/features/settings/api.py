@@ -6,12 +6,26 @@ import scoring
 import srs
 from lyric_fonts import LYRIC_FONTS
 from paths import DICTS
+from infra.errors import UserError
+from infra.routes import caller
 from version import VERSION
+
+from . import FEATURE
+
+SECRET = frozenset(FEATURE["secret"])
+PHONE_NO_WRITE = frozenset(FEATURE["phone_no_write"])
+
+
+def for_caller(data):
+    """The settings as the caller may see them: a phone gets every secret empty (F44)."""
+    if caller()[0] == "window":
+        return data
+    return {k: ("" if isinstance(v, str) else type(v)()) if k in SECRET else v for k, v in data.items()}
 
 
 class SettingsApi:
     def boot(self):
-        return {"settings": self.settings.data, "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
+        return {"settings": for_caller(self.settings.data), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
                 "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "platform": sys.platform, "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
                 "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
                           for c in languages.LANGUAGES},
@@ -21,7 +35,11 @@ class SettingsApi:
                 "summary": self.summary()}
 
     def settings_update(self, values):
-        out = self.settings.update(values)
+        if not isinstance(values, dict):
+            raise UserError("Nothing to change.")
+        if caller()[0] != "window":  # a phone changes only its own kind of settings (F44)
+            values = {k: v for k, v in values.items() if k in self.settings.DEFAULTS and k not in PHONE_NO_WRITE}
+        out = for_caller(self.settings.update(values))
         if {"base_lang", "learn_langs", "ui_lang"} & set(values):
             self.meanings_get()  # the meaning dictionaries for the language learnt from, in the background
         if "parallel" in values:

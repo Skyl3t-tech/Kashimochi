@@ -3,6 +3,7 @@ FEATURE = dict(
     name="processing",
     routes=["retry_song", "retranscribe", "reanalyze_song", "reanalyze", "retime_check", "analyze_song", "analyze",
             "cancel"],
+    phone=["retry_song", "retranscribe", "reanalyze_song", "reanalyze", "retime_check", "cancel"],
     data=["audio/", "partial/", "models/aligner/"],
     emits=["align", "lrclib", "reanalyze", "song", "songs", "timing"],
     tier="core",

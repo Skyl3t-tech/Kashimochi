@@ -3,5 +3,6 @@ where data/dev.txt exists (or KASHIMOCHI_DEV=1), so it never appears in a normal
 FEATURE = dict(
     name="dev",
     routes=["dev_info", "dev_log", "dev_setting", "dev_mic_compare"],
+    phone=[],  # the computer's own
     tier="core",
 )

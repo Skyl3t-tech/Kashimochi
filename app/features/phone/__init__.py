@@ -4,5 +4,6 @@ which can be taken back. Only addresses of the local network are answered; nothi
 FEATURE = dict(
     name="phone",
     routes=["phone_status", "phone_set", "phone_pair", "phone_forget"],
+    phone=[],  # pairing is done on the computer
     tier="core",
 )

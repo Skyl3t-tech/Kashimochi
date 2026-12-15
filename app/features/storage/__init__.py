@@ -2,6 +2,7 @@
 FEATURE = dict(
     name="storage",
     routes=["storage", "cleanup"],
+    phone=["storage", "cleanup"],
     emits=["songs"],
     tier="core",
 )
