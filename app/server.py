@@ -218,6 +218,15 @@ def apply_restore():
     is kept aside in data/before-restore-<date>, in case."""
     if not (RESTORE / "library.db").exists():
         return
+    from features.backup.api import VERIFIED, UserError, _library_ok
+    try:  # only a backup restore_backup finished checking (not one cut off half-way), and never a newer one (R3)
+        if not (RESTORE / VERIFIED).is_file():
+            raise UserError("the backup's checks didn't finish")
+        _library_ok(RESTORE / "library.db")
+    except UserError as e:
+        log.say("backup", f"the backup waiting to be restored was not used: {e}")
+        fs.delete(RESTORE)
+        return
     aside = DATA / f"before-restore-{time.strftime('%Y%m%d-%H%M%S')}"
     aside.mkdir(parents=True, exist_ok=True)
     for name in ("library.db", "library.db-wal", "library.db-shm", "settings.json"):

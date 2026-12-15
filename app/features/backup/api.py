@@ -1,6 +1,6 @@
 """Backup of the library to one .zip, and restoring one (put in place at the next start). The window's API methods (/api/<name>), mixed into server.Api."""
+import hashlib
 import json
-import shutil
 import tempfile
 import threading
 import time
@@ -25,31 +25,39 @@ class BackupApi:
 
         def work():
             tmp = Path(tempfile.mkdtemp(prefix="lyricards-bk-"))
+            part = fs.partial(out)  # the backup has its real name only once it's written and checked (F08, R3)
             try:
                 db = tmp / "library.db"
                 src = sqlite3.connect(str(DATA / "library.db"))
                 dst = sqlite3.connect(str(db))
                 src.backup(dst)  # a consistent copy, while the app keeps running
+                fmt = dst.execute("PRAGMA user_version").fetchone()[0]
                 dst.close()
                 src.close()
                 folders = [COVERS, TAKES_DIR] + ([AUDIO, CLIPS, vid.VIDEOS] if media else [])
-                files = [(f, f.relative_to(DATA)) for d in folders if d.exists() for f in d.rglob("*") if f.is_file()]
+                files = [(f, f.relative_to(DATA)) for d in folders if d.exists() for f in d.rglob("*") if f.is_file()
+                         and not fs.PARTIAL_TAG + "." in f.name]
                 total = sum(f.stat().st_size for f, _ in files) or 1
                 done = 0
-                with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-                    z.writestr("manifest.json", json.dumps({"app": NAME, "version": VERSION, "created": time.time(), "media": bool(media)}))
-                    z.write(db, "library.db")
+                sums = {}
+                with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+                    sums["library.db"] = _put(z, db, "library.db")
                     if (DATA / "settings.json").exists():
-                        z.write(DATA / "settings.json", "settings.json")
+                        sums["settings.json"] = _put(z, DATA / "settings.json", "settings.json")
                     for f, rel in files:
                         packed = f.suffix.lower() in (".m4a", ".mp4", ".webm", ".jpg", ".png", ".opus", ".mp3")
-                        z.write(f, rel.as_posix(), compress_type=zipfile.ZIP_STORED if packed else zipfile.ZIP_DEFLATED)
+                        sums[rel.as_posix()] = _put(z, f, rel.as_posix(), zipfile.ZIP_STORED if packed else zipfile.ZIP_DEFLATED)
                         done += f.stat().st_size
                         self.events.emit("backup", progress=done / total)
-                self.events.emit("backup", done=True, path=str(out))
+                    # last, with every file's SHA-256: restore checks each one against it
+                    z.writestr("manifest.json", json.dumps({"app": NAME, "version": VERSION, "created": time.time(),
+                                                            "media": bool(media), "format": fmt, "files": sums}))
+                verify_backup(part)  # read back: every file there with its SHA-256, the library sound
+                fs.finish(part, out)
+                self.events.emit("backup", done=True, path=str(out), verified=True)
             except Exception as e:
                 traceback.print_exc()
-                fs.delete(out)
+                fs.delete(part)
                 self.events.emit("backup", error=f"Couldn't make the backup: {e}")
             finally:
                 fs.delete(tmp)
@@ -76,12 +84,15 @@ class BackupApi:
 
     def restore_backup(self, token):
         """Checks a backup and gets it ready: it's put in place the next time the app starts. Read from the uploaded
-        file in pieces (any size), and only the names a backup holds, inside the restore folder."""
+        file in pieces (any size), and only the names a backup holds, inside the restore folder. Refused (nothing
+        kept) when it can't be verified: a file whose SHA-256 differs from its manifest, a damaged zip, a library
+        that fails its integrity check, or one made by a newer version of the app (R3)."""
         import zipfile
         up = self.uploads.pop(token, None)
         if not up:
             raise UserError("The file didn't arrive.")
         f = Path(up["path"])
+        made = False  # the restore folder is this call's (removed again when the checks fail)
         try:
             with zipfile.ZipFile(f) as z:
                 names = z.namelist()
@@ -89,27 +100,123 @@ class BackupApi:
                     raise UserError(f"This isn't a {NAME_NATIVE} backup.")
                 try:
                     man = json.loads(z.read("manifest.json"))
+                    if not isinstance(man, dict):
+                        raise ValueError
                 except ValueError:
                     raise UserError(f"This isn't a {NAME_NATIVE} backup.")
+                _not_newer(man.get("format"))
+                sums = man.get("files") if isinstance(man.get("files"), dict) else None
                 fs.delete(RESTORE)
                 RESTORE.mkdir(parents=True)
+                made = True
                 skipped = 0
+                got = {}
                 for n in names:
                     p = self._restore_target(n)
                     if p is None:
                         skipped += not n.endswith("/")
                         continue
                     p.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(n) as src, open(p, "wb") as dst:
-                        shutil.copyfileobj(src, dst, 1 << 20)
+                    with z.open(n) as src, open(p, "wb") as dst:  # zipfile checks each entry's CRC as it reads
+                        got[n] = _copy_hashed(src, dst)
                 if skipped:
                     log.say("backup", f"restore: left out {skipped} unexpected entries")
+                if sums is not None:  # a 2.0 backup: every file it lists, with the same SHA-256
+                    bad = [n for n, h in sums.items() if self._restore_target(n) and got.get(n) != h]
+                    if bad:
+                        raise UserError(f"This backup is damaged ({len(bad)} files don't match, e.g. {bad[0]}). "
+                                        "Nothing was restored.")
+                _library_ok(RESTORE / "library.db")
+                fs.atomic_write_json(RESTORE / VERIFIED, {"checked": time.time(), "sha256": sums is not None})
         except zipfile.BadZipFile:
-            raise UserError(f"This isn't a {NAME_NATIVE} backup.")
+            if made:
+                fs.delete(RESTORE)
+            raise UserError(f"This isn't a {NAME_NATIVE} backup, or it's damaged.")
+        except UserError:
+            if made:
+                fs.delete(RESTORE)
+            raise
         finally:
             fs.delete(f)
-        return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version")}
+        return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version"),
+                "verified": "sha256" if sums is not None else "crc"}
 
     def cancel_restore(self):
         fs.delete(RESTORE)
         return True
+
+
+VERIFIED = ".verified"  # in the restore folder: written only after the checks; apply_restore needs it
+
+
+def _copy_hashed(src, dst):
+    h = hashlib.sha256()
+    for chunk in iter(lambda: src.read(1 << 20), b""):
+        h.update(chunk)
+        dst.write(chunk)
+    return h.hexdigest()
+
+
+def _put(z, path, name, compress=None):
+    """One file into the zip, read once: -> its SHA-256."""
+    import zipfile
+    info = zipfile.ZipInfo.from_file(path, name)
+    info.compress_type = zipfile.ZIP_DEFLATED if compress is None else compress
+    with open(path, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
+        return _copy_hashed(src, dst)
+
+
+def _not_newer(fmt):
+    from store import FORMAT
+    if isinstance(fmt, int) and fmt > FORMAT:
+        raise UserError(f"This backup was made by a newer version of {NAME_NATIVE} (library format {fmt}; this one reads up "
+                        f"to {FORMAT}). Install the newest version to restore it. Nothing was restored.")
+
+
+def _library_ok(path):
+    """The backup's library opens, passes SQLite's integrity check and is not newer than this app."""
+    import sqlite3
+    try:
+        db = sqlite3.connect(str(path))
+        try:
+            ok = db.execute("PRAGMA integrity_check").fetchone()[0]
+            fmt = db.execute("PRAGMA user_version").fetchone()[0]
+            db.execute("SELECT COUNT(*) FROM songs").fetchone()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        ok, fmt = "unreadable", 0
+    if ok != "ok":
+        raise UserError(f"The library in this backup is damaged ({ok}). Nothing was restored.")
+    _not_newer(fmt)
+
+
+def verify_backup(path):
+    """Reads a backup back: every file its manifest lists, with that SHA-256 (zipfile also checks each CRC), and its
+    library sound. Raises UserError when it doesn't match."""
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        man = json.loads(z.read("manifest.json"))
+        sums = man.get("files") or {}
+        if "library.db" not in sums:
+            raise UserError("The backup has no library in it.")
+        tmp = Path(tempfile.mkdtemp(prefix="lyricards-bkv-"))
+        try:
+            for n, h in sums.items():
+                with z.open(n) as src:
+                    if n == "library.db":
+                        with open(tmp / "library.db", "wb") as dst:
+                            got = _copy_hashed(src, dst)
+                    else:
+                        got = _copy_hashed(src, _Null())
+                if got != h:
+                    raise UserError(f"The backup didn't read back the same ({n}).")
+            _library_ok(tmp / "library.db")
+        finally:
+            fs.delete(tmp)
+    return True
+
+
+class _Null:
+    def write(self, b):
+        return len(b)

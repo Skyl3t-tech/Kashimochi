@@ -168,11 +168,22 @@ class Uploads(unittest.TestCase):
         self.assertTrue(any(f.stat().st_size == 3000000 for f in files))
 
 
+def empty_library():
+    """The bytes of a small real library (restore checks the library in a backup, R3)."""
+    import sqlite3
+    p = Path(tempfile.mkdtemp()) / "library.db"
+    db = sqlite3.connect(p)
+    db.execute("CREATE TABLE songs(id TEXT PRIMARY KEY)")
+    db.commit()
+    db.close()
+    return p.read_bytes()
+
+
 def crafted_backup(extra):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("manifest.json", json.dumps({"app": "Kashimochi", "version": "1.10.2", "created": time.time()}))
-        z.writestr("library.db", b"SQLite format 3\x00")
+        z.writestr("library.db", empty_library())
         for name, data in extra.items():
             z.writestr(name, data)
     return buf.getvalue()
