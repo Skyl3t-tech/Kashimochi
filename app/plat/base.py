@@ -1,0 +1,237 @@
+"""The platform layer's interfaces (spec-rebuild §2, design-r2-platform §2). Shared code asks these, never an engine or
+an operating-system detail directly; plat/desktop.py and plat/android.py fill them in.
+
+Only the standard library is imported here, so this file loads on every platform and in every child process. A method
+a platform doesn't have raises NotAvailable, whose text is plain words for the user.
+"""
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+class NotAvailable(Exception):
+    """This tool or feature isn't there on this device. str() is a plain sentence for the user."""
+
+
+class Cancelled(Exception):
+    """Raised inside a job whose Stop was pressed, or whose result would be out of date (a newer run started)."""
+
+
+def _missing(what):
+    raise NotAvailable(f"{what} isn't available on this device.")
+
+
+class Paths:
+    """Folders. data() holds the library; cache() may be emptied by the system; temp() is on the same volume as data()
+    so a finished file can be renamed into place (F08)."""
+    def app(self) -> Path:
+        _missing("The app folder")
+
+    def data(self) -> Path:
+        _missing("The library folder")
+
+    def models(self) -> Path:
+        _missing("The models folder")
+
+    def cache(self) -> Path:
+        _missing("The cache folder")
+
+    def temp(self) -> Path:
+        _missing("The temporary folder")
+
+    def exports(self):
+        """A folder the person can see, or None: ask each time (desktop)."""
+        return None
+
+    def named(self) -> dict:
+        """The folder names paths.py has always had (AUDIO, KARAOKE_DIR…), from app(), data() and models()."""
+        _missing("The library folder")
+
+
+@dataclass
+class ToolResult:
+    code: int
+    out: object  # str, or bytes when run(binary=True)
+    err: object
+
+
+class Tools:
+    def ffmpeg(self) -> str:
+        _missing("ffmpeg")
+
+    def ytdlp(self) -> list:
+        """The start of a command line that runs yt-dlp."""
+        _missing("The downloader (yt-dlp)")
+
+    def js_runtime(self):
+        """("deno" or "quickjs", path), or None."""
+        return None
+
+    def python(self):
+        """The interpreter for child scripts (transcribe.py…); None where there are no child processes (Android)."""
+        return None
+
+    def env(self) -> dict:
+        _missing("Tools")
+
+    def tool(self, name) -> str:
+        """A bundled program by name (the 1.10 shim the features still use)."""
+        _missing(name)
+
+
+class Handle:
+    """Something running: a child process (desktop) or a worker thread (Android)."""
+    def wait(self) -> int:
+        raise NotImplementedError
+
+    def stop(self) -> None:
+        """Desktop: the process and everything it started are ended. Android: the cancel flag is set."""
+        raise NotImplementedError
+
+    def alive(self) -> bool:
+        raise NotImplementedError
+
+    pid = 0
+
+
+class Procs:
+    in_process = False  # True on Android: workers are threads and can't be killed, only asked to stop
+
+    def run(self, argv, *, timeout=None, input=None, binary=False) -> ToolResult:
+        _missing("Running programs")
+
+    def spawn(self, argv, *, on_line=None, cwd=None, env=None, merge=True) -> Handle:
+        _missing("Running programs")
+
+    def start_worker(self, kind, args, ctx=None, *, on_line=None) -> Handle:
+        _missing("This step")
+
+
+@dataclass
+class Word:
+    text: str
+    start: float
+    end: float
+    prob: float = 1.0
+
+
+@dataclass
+class Segment:
+    text: str
+    start: float
+    end: float
+    words: list = field(default_factory=list)
+
+
+@dataclass
+class Transcript:
+    lang: str
+    lang_prob: float
+    segments: list = field(default_factory=list)
+
+    def to_words(self):
+        """1.10's transcript JSON (transcribe.py's "words"): {w, s, e, p} with seg_start on each segment's first word."""
+        out = []
+        for seg in self.segments:
+            for i, w in enumerate(seg.words):
+                out.append({"w": w.text, "s": round(w.start, 2), "e": round(w.end, 2), "p": round(w.prob, 3),
+                            **({"seg_start": True} if i == 0 else {})})
+        return out
+
+    @classmethod
+    def from_words(cls, words, lang="", lang_prob=0.0):
+        """The other way: segments cut where seg_start is set."""
+        segs = []
+        for w in words or []:
+            if w.get("seg_start") or not segs:
+                segs.append(Segment("", w["s"], w["e"], []))
+            seg = segs[-1]
+            seg.words.append(Word(w["w"], w["s"], w["e"], w.get("p", 1.0)))
+            seg.end = w["e"]
+            seg.text += w["w"]
+        return cls(lang, lang_prob, segs)
+
+
+class Transcriber:
+    def transcribe(self, audio, lang, *, on_segment=None, ctx=None) -> Transcript:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        pass
+
+
+class OnnxSession:
+    def run(self, feeds) -> list:
+        raise NotImplementedError
+
+    def inputs(self) -> list:
+        raise NotImplementedError
+
+    def outputs(self) -> list:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        pass
+
+
+class ML:
+    def transcriber(self, model, device="auto", threads=0) -> Transcriber:
+        _missing("Speech recognition")
+
+    def onnx(self, model, *, device="cpu", threads=0, optimize=False) -> OnnxSession:
+        _missing("The ONNX runtime")
+
+    def whisper_models(self) -> list:
+        return []
+
+
+class Mic:
+    def available(self) -> bool:
+        return False
+
+    def open(self):
+        _missing("The microphone")
+
+
+@dataclass
+class Device:
+    os: str
+    arch: str
+    ram_total: int  # bytes; 0 = not known
+    cores: int
+    has_gpu: bool
+    flavour: str = ""
+
+
+class Facts:
+    def device(self) -> Device:
+        return Device("unknown", "", 0, 1, False)
+
+    def ram_available(self) -> int:
+        return 0
+
+
+class Hooks:
+    """What the system around the app is told (Android: wake lock, notification, its Stop button). No-ops here."""
+    def job_started(self, title) -> None:
+        pass
+
+    def job_progress(self, title, fraction, eta_s) -> None:
+        pass
+
+    def jobs_idle(self) -> None:
+        pass
+
+    def on_stop_pressed(self, fn) -> None:
+        pass
+
+
+@dataclass
+class Platform:
+    name: str
+    paths: Paths
+    tools: Tools
+    procs: Procs
+    ml: ML
+    mic: Mic
+    facts: Facts
+    hooks: Hooks

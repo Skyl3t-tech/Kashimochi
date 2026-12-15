@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "build/checks/baseline.json"
 LIMIT = 600  # lines per file
-SIZE_FILES = ["app/*.py", "app/*.pyw", "app/lang/*.py", "app/infra/*.py", "app/features/**/*.py", "app/web/*.js", "app/web/pages/*.js", "app/web/parts/*.js", "app/web/*.css", "app/web/css/*.css"]
+SIZE_FILES = ["app/*.py", "app/*.pyw", "app/lang/*.py", "app/infra/*.py", "app/plat/*.py", "app/features/**/*.py", "app/web/*.js", "app/web/pages/*.js", "app/web/parts/*.js", "app/web/*.css", "app/web/css/*.css"]
 
 PATTERNS = {
     # Deleting, moving or renaming files directly: Windows may still hold them open, and the operation stops
