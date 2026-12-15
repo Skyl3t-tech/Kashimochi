@@ -13,7 +13,7 @@ Each manifest (app/features/<name>/__init__.py, FEATURE = dict(...)) lists its c
 A name in no list does not exist for any caller: the server never calls a method only because it has that name.
 
 Arguments are checked before the call: an argument that names a song, deck, card, take or source must be an id
-(letters, digits, "-", "_", or a number), so no caller can slip a folder or "../" into a file name built from it.
+(letters, digits, "-", "_", or a number; a language code too), so no caller can slip a folder or "../" into a file name built from it.
 """
 import re
 import threading
@@ -22,11 +22,11 @@ CLASSES = ("window", "phone", "guest")
 _local = threading.local()
 
 # arguments that are ids: a number, or a short name without separators or dots
-ID_ARGS = {"id", "sid", "song_id", "source_id", "deck_id", "card_id", "target_deck_id", "song", "pl"}
-ID_LIST_ARGS = {"ids", "songs", "note_ids"}
+ID_ARGS = {"id", "sid", "song_id", "source_id", "deck_id", "card_id", "target_deck_id", "song", "pl", "lang"}
+ID_LIST_ARGS = {"ids", "songs", "note_ids", "langs"}
 # take names: letters, digits, "-", "_" and dots (never first)
 TAKE_ARGS = {"take"}
-_ID = re.compile(r"[\w\-]{1,120}")
+_ID = re.compile(r"[\w\-]{0,120}")
 _TAKE = re.compile(r"[\w\-][\w.\-]{0,159}")
 
 

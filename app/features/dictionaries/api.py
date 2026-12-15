@@ -15,6 +15,8 @@ class DictionariesApi:
     def dict_download(self, lang):
         """Downloads the Wiktionary dictionary for a language (kaikki-to-yomitan) and builds it."""
         import yomitan
+        if lang not in languages.LANGUAGES:
+            raise UserError("Pick a language from the list.")
         if getattr(self, "_dict_busy", False):
             raise UserError("A dictionary is already being set up.")
         self._dict_busy = True
@@ -42,6 +44,8 @@ class DictionariesApi:
 
     def dict_import(self, token, lang):
         import yomitan
+        if lang not in languages.LANGUAGES:
+            raise UserError("Pick a language from the list.")
         up = self.uploads.get(token)
         if not up:
             raise UserError("The file is gone. Pick it again.")
@@ -55,6 +59,8 @@ class DictionariesApi:
         return {"entries": n}
 
     def dict_remove(self, lang):
+        if lang not in languages.LANGUAGES:
+            raise UserError("Pick a language from the list.")
         p = EXTRA_DICTS / f"{lang}-extra.db"
         L = languages.get(lang, DICTS)
         ex = getattr(L._local, "extra", None)

@@ -139,6 +139,8 @@ class LyricsApi:
         return {"search": t, "name": (urllib.parse.urlparse(t).hostname or "").removeprefix("www.")}
 
     def _get_html(self, url):
+        if not re.match(r"^https?://", url or "", re.I):  # a site's address, never a file (F39)
+            raise UserError("A lyrics site's address must start with http:// or https://")
         try:
             return lyr.fetch_page(url)
         except Exception as e:
