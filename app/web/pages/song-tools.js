@@ -47,7 +47,7 @@ function lyricsSheet(tab = 'paste') {
       const search = async () => {
         $('#lres', sh.el).innerHTML = '<div class="faint" style="padding:10px">Searching…</div>';
         try {
-          const res = await api('search_lrclib', { title: $('#lt', sh.el).value, artist: $('#la', sh.el).value, duration: s.duration });
+          const res = await api('search_lrclib', { title: $('#lt', sh.el).value, artist: $('#la', sh.el).value, duration: s.duration, lang: s.lang });
           $('#lres', sh.el).innerHTML = res.length ? res.map((r, i) => `<div class="list-row click" data-i="${i}"><div style="min-width:0"><div style="font-weight:600">${esc(r.title)} <span class="faint">· ${esc(r.artist)}</span></div><div class="faint" style="font-size:13px">${esc(r.album || '')} ${r.duration ? '· ' + fmtTime(r.duration) : ''}</div></div><span class="spacer"></span>${r.synced ? '<span class="tag good">Synced</span>' : '<span class="tag">Plain</span>'}${s.duration && r.duration && Math.abs(r.duration - s.duration) > 8 ? '<span class="tag warn">Length differs</span>' : ''}</div>`).join('') : '<div class="faint" style="padding:10px">Nothing found. Try the title in its original script.</div>';
           $$('#lres .list-row', sh.el).forEach(row => row.onclick = () => { const r = res[+row.dataset.i]; $('#ltext', sh.el).value = r.text; source = 'LRCLIB' + (r.synced ? ' (synced)' : ''); page = ''; $('#lsrc', sh.el).textContent = `LRCLIB: ${r.title} · ${r.artist}`; $$('#lres .list-row', sh.el).forEach(x => x.style.background = x === row ? 'var(--accent-2)' : ''); });
         } catch (e) { $('#lres', sh.el).innerHTML = `<div class="faint" style="padding:10px">${esc(e.message)}</div>`; }

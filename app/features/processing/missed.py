@@ -127,7 +127,8 @@ class MissedSingingApi:
                         found.append({**w, "s": round(s0, 2), "e": round(min(e0, a + length), 2)})
                     break
         new = [l for l in lyr.lines_from_transcript(found)
-               if l["text"].strip() and _sure(found, l) and not _same_as_near(l, lines)]
+               if l["text"].strip() and _sure(found, l) and not _same_as_near(l, lines)
+               and not lyr.looped(l["text"]) and not lyr.too_fast(l)]  # a loop in the noise isn't singing
         print(f"missed singing {sid}: {len(gaps)} part(s) listened to again, {len(new)} line(s) found")
         if not new:
             return None

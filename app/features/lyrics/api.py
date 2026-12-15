@@ -77,7 +77,7 @@ class LyricsApi:
         tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist"))]
         found = []
         for title, artist in dict.fromkeys((t.strip(), (a or "").strip()) for t, a in tries if t and t.strip()):
-            found = lyr.lrclib_search(title, artist, s.get("duration"))
+            found = lyr.lrclib_search(title, artist, s.get("duration"), s.get("lang"))
             if found:
                 break
         return found
@@ -89,9 +89,9 @@ class LyricsApi:
         except Exception as e:
             raise UserError(f"Couldn't search LRCLIB ({e}).")
 
-    def search_lrclib(self, title, artist="", duration=None):
+    def search_lrclib(self, title, artist="", duration=None, lang=None):
         try:
-            return lyr.lrclib_search(title, artist, duration)
+            return lyr.lrclib_search(title, artist, duration, lang)
         except Exception as e:
             raise UserError(f"Couldn't search LRCLIB ({e}).")
 

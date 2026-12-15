@@ -66,8 +66,22 @@ def get_json(url, timeout=20):
         return json.loads(r.read().decode("utf-8"))
 
 
-def lrclib_search(title, artist="", duration=None):
-    """Candidates from lrclib.net, best first (synced, and closest to the song's length)."""
+NATIVE = {"ja": r"[\u3040-\u30ff\u4e00-\u9fff]", "zh": r"[\u4e00-\u9fff]", "ko": r"[\uac00-\ud7af\u1100-\u11ff]"}
+
+
+def native_share(text, lang):
+    """How much of the lyrics is written in the language's own script (1.0 for languages written in the alphabet).
+    LRCLIB often has a romanised copy of a Japanese or Korean song next to the real one."""
+    pat = NATIVE.get((lang or "")[:2])
+    letters = re.findall(r"[^\W\d_]", text or "")
+    if not pat or not letters:
+        return 1.0
+    return len(re.findall(pat, text)) / len(letters)
+
+
+def lrclib_search(title, artist="", duration=None, lang=None):
+    """Candidates from lrclib.net, best first: in the song's own script (not a romanised copy), synced, and closest
+    to the song's length."""
     params = {"track_name": title}
     if artist:
         params["artist_name"] = artist
@@ -77,7 +91,8 @@ def lrclib_search(title, artist="", duration=None):
 
     def rank(r):
         dur = abs((r.get("duration") or 0) - duration) if duration else 0
-        return (0 if r.get("syncedLyrics") else 1, dur > 8, dur)
+        native = native_share(r.get("syncedLyrics") or r.get("plainLyrics"), lang) >= 0.3
+        return (not native, 0 if r.get("syncedLyrics") else 1, dur > 8, dur)
 
     out = [r for r in results or [] if not r.get("instrumental") and (r.get("syncedLyrics") or r.get("plainLyrics"))]
     out.sort(key=rank)
@@ -390,6 +405,20 @@ def held_sound(text):
     """The vowel a held-sound line is made of ("ああああ" -> "あ", "oh oh" -> "o"), or None when it's words."""
     bare = re.sub(r"[\s,.!?、。！？~〜～ー…・\-]+", "", (text or "").lower())
     return bare[0] if bare and HELD.match(bare) else None
+
+
+def looped(text, times=5):
+    """The speech model stuck in a loop: one short sound (1-3 characters or a short word) said again and again
+    ("ララララ…" heard in a part with no singing, Make Me Wonder 2:07)."""
+    bare = re.sub(r"[\s,.!?、。！？~〜～ー…・\-]+", "", (text or "").lower())
+    return bool(re.fullmatch(r"(.{1,3}?)\1{%d,}" % (times - 1), bare))
+
+
+def too_fast(line, per_second=12):
+    """More characters than anyone sings in the line's time (a line squeezed into almost no time)."""
+    n = len(re.sub(r"\s+", "", line.get("text") or ""))
+    length = (line.get("end") or 0) - (line.get("start") or 0)
+    return n >= 6 and n > max(length, 0.0) * per_second
 
 
 def join_held(lines, gap=0.3):
