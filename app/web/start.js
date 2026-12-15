@@ -18,4 +18,5 @@
   else if (!S.boot.settings.section_asked) askSection();
   else { if (S.boot.settings.update_check) checkUpdate(false); mochiStart(); }
   setTimeout(crashNote, 2500);
+  if (!REMOTE) setTimeout(missingSongs, 4000);  // songs whose sound file is gone: you choose what happens (F07)
 })();

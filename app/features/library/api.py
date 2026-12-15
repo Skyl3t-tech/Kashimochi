@@ -18,7 +18,7 @@ import media
 import scoring
 import video as vid
 from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables
-from infra import fs, ops
+from infra import fs, log, ops
 from infra.errors import UserError
 from paths import AUDIO, COVERS, DATA, KARAOKE_DIR, VOCALS_DIR
 
@@ -268,14 +268,45 @@ class LibraryApi:
         self.events.emit("songs")
 
     def _repair_missing(self):
-        """A song whose sound file is gone (e.g. a start-over cut short in an older version) is started over."""
-        for s in self.store.q("SELECT id, audio, url, kind, status FROM songs WHERE status = 'ready'"):
-            if (s.get("kind") or "song") == "song" and s.get("url") and s.get("audio") and not (AUDIO / s["audio"]).exists():
-                print("sound missing, starting over:", s["id"])
-                try:
-                    self.reset_song(s["id"])
-                except UserError as e:
-                    print("  couldn't:", e)
+        """At start: songs whose sound file is gone are only noted (F07). They're listed in the window, which asks what
+        to do (missing_songs, missing_fix); nothing is reset or downloaded again by itself."""
+        n = len(self.missing_songs())
+        if n:
+            log.say("library", f"{n} songs have no sound file; the window asks what to do")
+            self.events.emit("missing", count=n)
+
+    def missing_songs(self):
+        """Songs ready before whose sound file is gone, except the ones you chose to keep as they are."""
+        kept = set(self.settings.get("missing_kept") or [])
+        out = []
+        for s in self.store.q("SELECT id, title, artist, audio, url, kind FROM songs WHERE status = 'ready' AND audio IS NOT NULL"):
+            if (s.get("kind") or "song") == "song" and s["id"] not in kept and not (AUDIO / s["audio"]).exists():
+                out.append({"id": s["id"], "title": s.get("title") or "", "artist": s.get("artist") or "", "can_download": bool(s.get("url"))})
+        return out
+
+    def missing_fix(self, ids, action):
+        """What you chose for songs without their sound: "again" (download again, songs from links), "remove" (out of
+        the library; cards stay), "keep" (leave them as they are and stop asking)."""
+        if action not in ("again", "remove", "keep"):
+            raise UserError("Choose what to do with these songs.")
+        missing = {s["id"]: s for s in self.missing_songs()}
+        ids = [i for i in ids or [] if i in missing]
+        done = 0
+        for i in ids:
+            try:
+                if action == "again" and missing[i]["can_download"]:
+                    self.reset_song(i)
+                elif action == "remove":
+                    self.delete_song(i)
+                elif action == "keep":
+                    self.settings.update({"missing_kept": sorted(set(self.settings.get("missing_kept") or []) | {i})})
+                else:
+                    continue
+                done += 1
+            except UserError as e:
+                log.say("library", f"missing sound, {action} {i}: {e}")
+        self.events.emit("songs")
+        return {"done": done, "left": len(self.missing_songs())}
 
     def reset_song(self, id):
         """Starts a song over, as if it had just been added: its sound, video, lyrics, timings, translations and
