@@ -22,9 +22,12 @@ LOG = []
 LOG_LOCK = threading.Lock()
 RUNNING = set()
 
-WHISPER_NAME = "sherpa-onnx-whisper-tiny"
 WHISPER_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
-               "asr-models/sherpa-onnx-whisper-tiny.tar.bz2")
+               "asr-models/sherpa-onnx-whisper-{}.tar.bz2")
+# whisper-small's archive is 639 MB (over the ~400 MB budget), so the bigger model is base (208 MB).
+WHISPER_SIZES = {"tiny": 116, "base": 208}
+SHERPA = None
+SHERPA_LOCK = threading.Lock()
 
 
 def log(msg):
@@ -115,17 +118,19 @@ def _download(url, dest):
     os.replace(tmp, dest)
 
 
-def ensure_whisper():
+def ensure_whisper(size="tiny"):
+    name = f"sherpa-onnx-whisper-{size}"
+    url = WHISPER_URL.format(size)
     mdir = os.path.join(HOME, "models")
-    d = os.path.join(mdir, WHISPER_NAME)
+    d = os.path.join(mdir, name)
     marker = os.path.join(d, ".complete")
     if os.path.exists(marker):
         return d
     os.makedirs(mdir, exist_ok=True)
-    arc = os.path.join(mdir, WHISPER_NAME + ".tar.bz2")
+    arc = os.path.join(mdir, name + ".tar.bz2")
     if not os.path.exists(arc):
-        log(f"downloading {WHISPER_URL}")
-        _download(WHISPER_URL, arc)
+        log(f"downloading {url} (~{WHISPER_SIZES.get(size, '?')} MB)")
+        _download(url, arc)
     log("extracting (int8 models, tokens, test wavs only)")
     t0 = time.time()
     with tarfile.open(arc, "r:bz2") as tf:
@@ -166,8 +171,9 @@ def load_clip(d, max_s=25.0):
     return np.concatenate(parts), names
 
 
-def _show_result(tag, r, dt, dur):
-    log(f"[{tag}] {dt:.2f} s for {dur:.1f} s audio (RTF {dt / dur:.2f}), lang={getattr(r, 'lang', '?')}")
+def _show_result(tag, r, dt, dur, threads):
+    log(f"[{tag}] decode {dt:.2f} s for {dur:.1f} s audio, RTF {dt / dur:.3f}, threads={threads}, "
+        f"lang={getattr(r, 'lang', '?')}")
     log(f"[{tag}] text: {r.text}")
     toks = list(getattr(r, "tokens", []) or [])
     ts = list(getattr(r, "timestamps", []) or [])
@@ -185,28 +191,110 @@ def _show_result(tag, r, dt, dur):
             log(f"[{tag}] segment {s:.2f}-{e:.2f}: {sx[i] if i < len(sx) else ''}")
 
 
-def job_transcribe():
-    d = ensure_whisper()
+def ort_maps():
+    """onnxruntime libraries currently mapped into this process."""
+    found = set()
+    try:
+        with open("/proc/self/maps") as f:
+            for line in f:
+                if "onnxr" in line:
+                    found.add(line.split()[-1])
+    except Exception as e:
+        return [f"maps unreadable: {e!r}"]
+    return sorted(found)
+
+
+def _drop_sherpa_modules():
+    for k in [k for k in sys.modules if k == "sherpa_onnx" or k.startswith("sherpa_onnx.")]:
+        del sys.modules[k]
+
+
+def _strategy_plain():
+    # Primary: the CI-patched wheel ships sherpa's ORT 1.28.2 as chaquopy/lib/libonnxrt_sher.so
+    # (unique SONAME); Chaquopy pre-loads it by absolute path because _sherpa_onnx NEEDs it.
+    import sherpa_onnx
+    return sherpa_onnx
+
+
+def _strategy_ctypes_global():
+    # Fallback 1: load the renamed copy by absolute path, RTLD_GLOBAL, then import.
+    import ctypes
+    import ctypes.util
+    path = ctypes.util.find_library("onnxrt_sher")  # Chaquopy override: extracts from the wheel
+    log(f"  find_library('onnxrt_sher') -> {path}")
+    if not path:
+        raise ImportError("libonnxrt_sher.so not in requirements (wheel not patched?)")
+    ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    import sherpa_onnx
+    return sherpa_onnx
+
+
+def _strategy_unpatched_path():
+    # Fallback 2: an unpatched wheel. Load any non-AAR libonnxruntime*.so under the requirements
+    # folder by path, RTLD_GLOBAL. Only helps if the AAR copy is not loaded yet (press order).
+    import ctypes
+    import importlib.util
+    spec = importlib.util.find_spec("sherpa_onnx")
+    root = os.path.dirname(os.path.dirname(spec.origin))
+    cands = []
+    for dp, _, fns in os.walk(root):
+        cands += [os.path.join(dp, f) for f in fns if f.startswith("libonnx") and f.endswith(".so")]
+    log(f"  candidates under {root}: {cands}")
+    for c in cands:
+        ctypes.CDLL(c, mode=ctypes.RTLD_GLOBAL)
+    import sherpa_onnx
+    return sherpa_onnx
+
+
+def import_sherpa():
+    with SHERPA_LOCK:
+        return _import_sherpa()
+
+
+def _import_sherpa():
+    global SHERPA
+    if SHERPA is not None:
+        return SHERPA
+    log(f"ORT libs mapped before sherpa import: {ort_maps() or 'none'}")
+    errors = []
+    for name, fn in [("A plain import (patched wheel)", _strategy_plain),
+                     ("B ctypes RTLD_GLOBAL libonnxrt_sher.so", _strategy_ctypes_global),
+                     ("C unpatched: dlopen wheel ORT by path", _strategy_unpatched_path)]:
+        log(f"sherpa import strategy {name}")
+        t0 = time.perf_counter()
+        try:
+            mod = fn()
+        except Exception as e:
+            log(f"  strategy {name} FAILED: {e!r}")
+            errors.append(f"{name}: {e!r}")
+            _drop_sherpa_modules()
+            continue
+        ov = getattr(mod, "onnxruntime_version", "?")
+        try:
+            ov = ov() if callable(ov) else ov
+        except Exception as e:
+            ov = repr(e)
+        log(f"  OK: sherpa_onnx {getattr(mod, '__version__', '?')} imported in "
+            f"{time.perf_counter() - t0:.2f} s; sherpa's onnxruntime {ov}")
+        log(f"ORT libs mapped after sherpa import: {ort_maps()}")
+        SHERPA = mod
+        return mod
+    raise ImportError("all sherpa import strategies failed: " + " | ".join(errors))
+
+
+def _transcribe(size, token_run):
+    d = ensure_whisper(size)
     samples, names = load_clip(d)
     dur = len(samples) / 16000
     log(f"clip: {names} = {dur:.1f} s")
-    # Load onnxruntime-android (1.32) before sherpa's bundled libonnxruntime.so (1.28):
-    # both have the same soname, so whichever loads first may serve both.
-    try:
-        from java import jclass
-        jclass("ai.onnxruntime.OrtEnvironment").getEnvironment()
-        log("preloaded onnxruntime-android")
-    except Exception as e:
-        log(f"onnxruntime-android preload failed: {e!r}")
-    t0 = time.perf_counter()
-    import sherpa_onnx
-    log(f"sherpa_onnx {getattr(sherpa_onnx, '__version__', '?')} imported in {time.perf_counter() - t0:.2f} s")
-    enc = os.path.join(d, "tiny-encoder.int8.onnx")
-    dec = os.path.join(d, "tiny-decoder.int8.onnx")
-    tok = os.path.join(d, "tiny-tokens.txt")
+    sherpa_onnx = import_sherpa()
+    enc = os.path.join(d, f"{size}-encoder.int8.onnx")
+    dec = os.path.join(d, f"{size}-decoder.int8.onnx")
+    tok = os.path.join(d, f"{size}-tokens.txt")
     threads = min(4, os.cpu_count() or 2)
 
     def run(tag, **kw):
+        tag = f"{size}/{tag}"
         t0 = time.perf_counter()
         rec = sherpa_onnx.OfflineRecognizer.from_whisper(
             encoder=enc, decoder=dec, tokens=tok, language="", task="transcribe",
@@ -216,12 +304,21 @@ def job_transcribe():
         s = rec.create_stream()
         s.accept_waveform(16000, samples)
         rec.decode_stream(s)
-        _show_result(tag, s.result, time.perf_counter() - t1, dur)
+        _show_result(tag, s.result, time.perf_counter() - t1, dur, threads)
 
     run("segments", enable_segment_timestamps=True)
-    log("now trying token timestamps (needs a model exported with attention outputs; "
-        "if the app dies here, that is the answer)")
-    run("tokens", enable_token_timestamps=True)
+    if token_run:
+        log("now trying token timestamps (needs a model exported with attention outputs; "
+            "if the app dies here, that is the answer)")
+        run("tokens", enable_token_timestamps=True)
+
+
+def job_transcribe():
+    _transcribe("tiny", token_run=True)
+
+
+def job_transcribe_base():
+    _transcribe("base", token_run=False)
 
 
 def job_onnx():
@@ -236,6 +333,7 @@ def job_onnx():
     ByteOrder = jclass("java.nio.ByteOrder")
     Collections = jclass("java.util.Collections")
     env = Env.getEnvironment()
+    log(f"ORT libs mapped: {ort_maps()}")
     try:
         log(f"onnxruntime-android version {env.getVersion()}")
     except Exception:
@@ -316,8 +414,8 @@ def job_subprocess():
     log("VERDICT: bundled executables " + ("CAN" if ok else "CANNOT") + " be launched with subprocess")
 
 
-JOBS = {"python": job_python, "transcribe": job_transcribe, "onnx": job_onnx,
-        "subprocess": job_subprocess}
+JOBS = {"python": job_python, "transcribe": job_transcribe, "transcribe_base": job_transcribe_base,
+        "onnx": job_onnx, "subprocess": job_subprocess}
 
 
 def start_job(name):
@@ -360,6 +458,7 @@ word-break:break-word;min-height:40vh}
 <div id="btns">
 <button onclick="run('python')">Python</button>
 <button onclick="run('transcribe')">Transcribe</button>
+<button onclick="run('transcribe_base')">Transcribe (base)</button>
 <button onclick="run('onnx')">ONNX</button>
 <button onclick="run('subprocess')">Subprocess</button>
 <button onclick="copyLog()" style="background:#555">Copy log</button>

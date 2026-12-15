@@ -31,6 +31,17 @@ jobs:
           python -m pip install --quiet onnx numpy
           python tools/make_onnx.py app/src/main/python/data
 
+      - name: Patch sherpa-onnx wheels (unique soname for its bundled onnxruntime)
+        run: |
+          python -m pip download --quiet --no-deps --only-binary=:all: \
+            --platform android_24_arm64_v8a --python-version 3.14 --implementation cp --abi cp314 \
+            sherpa-onnx==2.0.3 sherpa-onnx-core==2.0.3 -d /tmp/sherpa-orig
+          python -I tools/patch_sherpa.py /tmp/sherpa-orig app/wheels
+          mkdir -p /tmp/sw && for w in app/wheels/*.whl; do unzip -q -o "$w" -d /tmp/sw; done
+          RE="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for f in $(find /tmp/sw -name '*.so'); do echo "== ${f#/tmp/sw/}"; "$RE" -dW "$f" | grep -E 'SONAME|NEEDED.*onnx'; done
+          echo "files still containing the old name outside .dynstr (harmless):"; grep -rl --include='*.so' 'libonnxruntime\.so' /tmp/sw || true
+
       - name: Build native hello (lib*.so executable) and copy libc++_shared.so
         run: |
           NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"

@@ -33,7 +33,11 @@ chaquopy {
         pip {
             install("numpy==2.6.0rc1")
             // 2.0.4's arm64/x86_64 Android wheels contain a macOS .so; 2.0.3 is the last good one.
-            install("sherpa-onnx==2.0.3")
+            // CI (tools/patch_sherpa.py) renames sherpa's bundled ORT 1.28.2 to libonnxrt_sher.so
+            // (SONAME + NEEDED) and moves it to chaquopy/lib/, so it never collides with
+            // onnxruntime-android's libonnxruntime.so (1.32.0) in the same process.
+            install(file("wheels/sherpa_onnx_core-2.0.3-py3-none-android_24_arm64_v8a.whl").absolutePath)
+            install(file("wheels/sherpa_onnx-2.0.3-cp314-cp314-android_24_arm64_v8a.whl").absolutePath)
         }
     }
 }
