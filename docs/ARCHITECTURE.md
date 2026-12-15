@@ -111,7 +111,15 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
   - `delete_soon`: for files the window may still hold (a song's video): retried in the background for ~20 s, then queued.
   - The queue keeps each file's modification time: a file made again since (same name) is left alone.
 - `app/infra/ops.py` journals operations that must not stay half-done (`data/ops/`): deleting a song, starting a song over, deleting a deck. A stop midway is finished at the next start (`ops.resume()` in `Api.__init__`); after three failed starts an entry goes to `data/ops/failed/`. Handlers are safe to run twice.
-- Start-up order: `fs.init` (pending deletes) → `ops.init` → backup restore → `Api` (registers the handlers, `ops.resume()`) → job queues.
+  - `writing(dest)`: a step's result is written under its `.partial` name and renamed when complete (F08); `sweep` removes leftovers at start.
+- Start-up order: a checked 1.10 copy put in place (`libmove.apply_pending`, before the log opens) → `fs.init` (pending deletes) → `ops.init` → backup restore (only a verified one) → `Api` (the library opens: format check, copy to `data/backups/`, migrations) → job queues.
+
+## Library format and data folders (R3)
+
+- `PRAGMA user_version` is the library's format; `app/migrations/NNNN_*.py` are the steps (`up(db, ctx)`), each in one transaction with its version. A newer library is refused (`LibraryTooNew`, a plain message); an older one is copied first (SQLite backup call, integrity and rows checked; last 3 kept in `data/backups/`). Tests start from `tests/fixtures/library-1.10.2.sql`, made by 1.10.2's own store.py.
+- Folders: with no `LYRICARDS_*` folder named and no `data/` in the install folder, data and models live in `home_folder()` (`%LOCALAPPDATA%\<DATA_ID>`, `~/Library/Application Support/<DATA_ID>`, `$XDG_DATA_HOME/<DATA_ID>`); otherwise 1.10's layout.
+- `app/libmove.py`: a 1.10 library is copied into `<data>.incoming` (library.db and -wal as bytes, then SQLite's backup call from that copy), checked (sizes, SHA-256 for the database, settings and takes, integrity, rows per table), and put in place at the next start. The old folder is only read. Any difference: the copy is removed and the move refused with the reason.
+- Backups carry a SHA-256 per file and the format; they're read back before they get their name. Restore refuses a backup it can't verify or a newer one; `apply_restore` needs the `.verified` mark.
 - The window releases a song's player before deleting or resetting it (`releaseSong`).
 - Tests: `build/checks/test_infra.py` (run by `run.sh`); `tests/` (`python tests/run.py`): security, routes, files, downloads.
 

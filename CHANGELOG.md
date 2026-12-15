@@ -20,6 +20,10 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Stop now really stops a song's work: nothing from the stopped run is saved afterwards, and Try again right after Stop starts cleanly.
 - A song no longer stays "working" after the app crashed or was closed: its work carries on at the next start, and if the app closed twice during the same step the song stops with a message instead of trying again for ever.
 - Asking for a song's lyric timing again while it is being timed now times it once more afterwards, instead of running two at once or not at all.
+- Before the library is updated to a new format, a checked copy of it is kept in the data folder's backups (the last three). A library from a newer version shows a plain message instead of failing to open.
+- Backups are read back and checked before they get their name, so a backup that was cut off or damaged never looks finished. Restoring refuses a damaged backup or one made by a newer version, and says why.
+- Results (separated voices, karaoke versions, clips, videos, mixes, the transcript) are written under a temporary name and renamed only when complete, so a stop or a crash never leaves a half-made file that looks finished.
+- Speech models, the lyric timing model, OCR models and meaning dictionaries are checked against the checksum their publisher lists before they are used, and every download uses a secure connection.
 
 **Internal**
 - Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
@@ -29,6 +33,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - `infra/proc.py` published from the engine (F10: `alive`, `watch_parent`), used by `transcribe.py` and `separate.py`; their runs go through `plat` `start_worker` and `infra/workers.py`.
 - The Api's queues (`jobs` queue, `_worker`, `_transcriber`, `tq`/`tcond`/`running`, `sep_lock`) are replaced by the job runner; `cancel` calls `jobs.stop`; job rows live in a `jobs` table in library.db (R3 folds it into the migrations).
 - Job events (`job`: id, song, step, state, progress, eta_s, tier, run; at most 4 a second per job) beside the 1.10 `song` events; ETAs from each step's usual length (`job_rates` setting); a memory budget per RAM tier for phones (`infra/budget.py`, off on computers).
+- Library formats (`app/migrations/`, PRAGMA user_version; 0002 jobs table, 0003 file names relative to the data folder) with a checked copy first; 2.0's data folders (`plat/desktop.py` `home_folder`); `app/libmove.py` copies and checks a 1.10 library (window calls `oldlib_find`/`oldlib_move`, a command line for tests); `fs.writing` for results; `net.check_url`, `fetch_bytes`, `github_asset`, `hf_files` (R3).
 - Speech and ONNX models open through the platform layer (`plat/desktop_ml.py`: faster-whisper `Transcriber` in transcribe.py, onnxruntime `OnnxSession` in aligner.py, ocr.py and separate.py) with 1.10's settings unchanged.
 
 ## 1.10.2
