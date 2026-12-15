@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from .base import Facts, Handle, Hooks, Mic, ML, Paths, Platform, Procs, ToolResult, Tools
+from .base import Device, Facts, Handle, Hooks, Mic, ML, NotAvailable, Paths, Platform, Procs, ToolResult, Tools
 
 APP = Path(__file__).resolve().parent.parent  # app/
 EXE = ".exe" if os.name == "nt" else ""
@@ -249,8 +249,99 @@ class DesktopProcs(Procs):
             h.stop(wait=max(0.1, wait - (time.time() - t)))
 
 
+def _meminfo():
+    """Linux (and Android): /proc/meminfo in bytes."""
+    out = {}
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            k, _, v = line.partition(":")
+            parts = v.split()
+            if parts and parts[0].isdigit():
+                out[k.strip()] = int(parts[0]) * (1024 if len(parts) > 1 and parts[1].lower() == "kb" else 1)
+    except OSError:
+        pass
+    return out
+
+
+def _windows_memory():
+    import ctypes
+
+    class MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+    m = MEMORYSTATUSEX()
+    m.dwLength = ctypes.sizeof(m)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+        return 0, 0
+    return int(m.ullTotalPhys), int(m.ullAvailPhys)
+
+
+def _mac(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+class DesktopFacts(Facts):
+    """What this computer is: read once (device) or now (free memory). Never raises: unknown values are 0."""
+    def __init__(self, paths):
+        self.paths, self._dev = paths, None
+
+    def device(self):
+        if self._dev is None:
+            import platform
+            osname = {"win32": "windows", "darwin": "mac"}.get(sys.platform, sys.platform)
+            try:
+                total = self._total()
+            except Exception:
+                total = 0
+            gpu = (self.paths.ROOT / "gpu").is_dir() and any((self.paths.ROOT / "gpu").glob("nvidia/*"))
+            self._dev = Device(osname, platform.machine().lower(), total, os.cpu_count() or 1, bool(gpu),
+                               self.paths.named()["BUILD_FLAVOUR"])
+        return self._dev
+
+    def _total(self):
+        if os.name == "nt":
+            return _windows_memory()[0]
+        if sys.platform == "darwin":
+            return int(_mac(["sysctl", "-n", "hw.memsize"]).strip() or 0)
+        return _meminfo().get("MemTotal", 0)
+
+    def ram_available(self):
+        try:
+            if os.name == "nt":
+                return _windows_memory()[1]
+            if sys.platform == "darwin":  # free + inactive + speculative pages
+                out = _mac(["vm_stat"])
+                size = int((out.split("page size of")[1].split()[0]) if "page size of" in out else 4096)
+                pages = 0
+                for line in out.splitlines():
+                    if line.startswith(("Pages free", "Pages inactive", "Pages speculative")):
+                        pages += int(line.split(":")[1].strip().rstrip("."))
+                return pages * size
+            return _meminfo().get("MemAvailable", 0)
+        except Exception:
+            return 0
+
+
+class DesktopMic(Mic):
+    """The microphone runs in its own process (audio_engine.Engine, decision 0006); unchanged in R2."""
+    def available(self):
+        import importlib.util
+        return importlib.util.find_spec("sounddevice") is not None
+
+    def open(self, emit=None):
+        if not self.available():
+            raise NotAvailable("The microphone part isn't installed with this copy of the app.")
+        import audio_engine
+        return audio_engine.Engine(emit or (lambda kind, **kw: None))
+
+
 def make(name="desktop"):
     paths = DesktopPaths()
     tools = DesktopTools(paths)
-    return Platform(name=name, paths=paths, tools=tools, procs=DesktopProcs(tools), ml=ML(), mic=Mic(),
-                    facts=Facts(), hooks=Hooks())
+    return Platform(name=name, paths=paths, tools=tools, procs=DesktopProcs(tools), ml=ML(), mic=DesktopMic(),
+                    facts=DesktopFacts(paths), hooks=Hooks())
