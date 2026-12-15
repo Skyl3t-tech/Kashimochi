@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/km-cache
-          key: km-models-v1-attn-sherpa2.0.3-torch2.2.2-whisper20240930-demucs0cbe651f
+          key: km-models-v1-attn-sherpa2.0.3-torch2.2.2-whisper20250625-demucs0cbe651f
 
       - name: Model tools venv
         run: |
@@ -52,7 +52,7 @@ jobs:
           OUT=~/km-cache/whisper_attn
           if [ ! -f "$OUT/tiny-decoder.int8.onnx" ]; then
             /tmp/mt/bin/pip install --quiet torch==2.2.2 --index-url https://download.pytorch.org/whl/cpu
-            /tmp/mt/bin/pip install --quiet openai-whisper==20240930
+            /tmp/mt/bin/pip install --quiet openai-whisper==20250625 triton==2.2.0
             mkdir -p /tmp/wexp && cd /tmp/wexp
             R=https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v2.0.3/scripts/whisper
             curl -fsSL "$R/export-onnx.py" -o export-onnx.py
@@ -72,7 +72,7 @@ jobs:
             | tar -xjf - --wildcards '*/test_wavs/*'
           cd "$GITHUB_WORKSPACE"
           /tmp/mt/bin/python tools/check_attn.py ~/km-cache/whisper_attn /tmp/tw/sherpa-onnx-whisper-tiny/test_wavs \
-            "whisper tiny, scripts/whisper/export-onnx-with-attention.py @ sherpa-onnx v2.0.3, torch 2.2.2, openai-whisper 20240930, int8 (MatMul)"
+            "whisper tiny, scripts/whisper/export-onnx-with-attention.py @ sherpa-onnx v2.0.3, torch 2.2.2, openai-whisper 20250625, int8 (MatMul)"
           mkdir -p app/src/main/assets/whisper_attn
           cp ~/km-cache/whisper_attn/* app/src/main/assets/whisper_attn/
           ls -l app/src/main/assets/whisper_attn
