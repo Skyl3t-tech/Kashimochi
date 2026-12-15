@@ -291,6 +291,12 @@ foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFo
 
 
 def start(port=0, hooks=None, token=None):
+    try:  # a checked copy of a 1.10 library waiting to be put in place (libmove.py; the window's start does it first)
+        import libmove
+        from paths import MODELS
+        libmove.apply_pending(DATA, MODELS)
+    except Exception:
+        log.error("library", "the copied 1.10 library couldn't be put in place")
     DATA.mkdir(parents=True, exist_ok=True)
     fs.init(DATA)  # deletes what couldn't be deleted last time (files still in use)
     ops.init(DATA)

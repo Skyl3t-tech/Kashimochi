@@ -16,11 +16,12 @@ OLD_NAMES = ["APP", "ROOT", "DATA", "TOOLS", "DICTS", "MODELS", "USER_TOOLS", "G
              "MEANINGS_DIR", "KARAOKE_DIR", "RESTORE", "EXE", "NO_WINDOW", "BUILD_FLAVOUR", "tool", "env", "python"]
 
 
-def old_values(e):
-    """The values as 1.10.2's paths.py worked them out (copied from that file's formulas)."""
+def old_values(e, base=None):
+    """The values as 1.10.2's paths.py worked them out (copied from that file's formulas). base: 2.0's own folder,
+    for data and models when the environment names no folder (spec §4)."""
     root = Path(e.get("LYRICARDS_ROOT") or APP.parent)
-    data = Path(e.get("LYRICARDS_DATA") or root / "data")
-    models = Path(e.get("LYRICARDS_MODELS") or root / "models")
+    data = Path(e.get("LYRICARDS_DATA") or (base or root) / "data")
+    models = Path(e.get("LYRICARDS_MODELS") or (base or root) / "models")
     return {"APP": APP, "ROOT": root, "DATA": data, "TOOLS": root / "tools", "DICTS": root / "dicts", "MODELS": models,
             "USER_TOOLS": Path(e["LYRICARDS_USER_TOOLS"]) if e.get("LYRICARDS_USER_TOOLS") else None,
             "GPU_LIBS": root / "gpu", "AUDIO": data / "audio", "CLIPS": data / "clips", "COVERS": data / "covers",
@@ -76,8 +77,25 @@ class PathsTest(unittest.TestCase):
                     f" for n in {sorted(old_values({}))!r}}}))")
             import json
             got = json.loads(child(code, **env))
-            want = {k: (str(v) if v is not None else None) for k, v in old_values(env).items()}
+            base = None
+            if not env and not (APP.parent / "data").is_dir():  # no folder named, no 1.10 data folder: 2.0's layout
+                base = Path(child("from plat.desktop import home_folder; print(home_folder())"))
+            want = {k: (str(v) if v is not None else None) for k, v in old_values(env, base).items()}
             self.assertEqual(got, want, env)
+
+    def test_2_0_layout(self):
+        from plat.desktop import DesktopPaths, home_folder
+        self.assertEqual(home_folder({"LOCALAPPDATA": r"C:\Users\v\AppData\Local"}, "win32").name, "Lyricards")
+        self.assertEqual(home_folder({"LOCALAPPDATA": "/L"}, "win32"), Path("/L") / "Lyricards")
+        self.assertEqual(home_folder({}, "darwin"), Path.home() / "Library" / "Application Support" / "Lyricards")
+        p = DesktopPaths({"LOCALAPPDATA": "/L", "XDG_DATA_HOME": "/X"})
+        if not (APP.parent / "data").is_dir():
+            self.assertEqual(p.layout, "2.0")
+            self.assertEqual(p.data(), home_folder({"LOCALAPPDATA": "/L", "XDG_DATA_HOME": "/X"}) / "data")
+            self.assertEqual(p.models().parent, p.data().parent)
+            self.assertEqual(p.ROOT, APP.parent)  # tools and bundled dictionaries stay with the install
+        p = DesktopPaths({"LYRICARDS_DATA": "/dev/data"})  # the [dev] copy: its own data, models beside the install
+        self.assertEqual((p.layout, p.data(), p.models()), ("1.10", Path("/dev/data"), APP.parent / "models"))
 
     def test_tools_and_env(self):
         import paths

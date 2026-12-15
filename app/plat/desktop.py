@@ -17,15 +17,38 @@ EXE = ".exe" if os.name == "nt" else ""
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+def home_folder(environ=None, platform=None):
+    """2.0's own folder for the library and models (spec §4), outside the install folder, named by DATA_ID (never
+    renamed): Windows %LOCALAPPDATA%\\<DATA_ID>, Mac ~/Library/Application Support/<DATA_ID>, Linux
+    $XDG_DATA_HOME/<DATA_ID>."""
+    from appname import DATA_ID
+    e = os.environ if environ is None else environ
+    platform = platform or sys.platform
+    if platform == "win32":
+        base = Path(e.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(e.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / DATA_ID
+
+
 class DesktopPaths(Paths):
-    """The install folder and the data folder next to it (LYRICARDS_ROOT / _DATA / _MODELS / _USER_TOOLS move them),
-    exactly as 1.10's paths.py."""
-    def __init__(self, environ=None):
+    """The install folder, and the data and models folders.
+    - 1.10's layout, exactly as its paths.py, when the environment names the folders (LYRICARDS_ROOT / _DATA / _MODELS;
+      the Mac launcher, the tests, the [dev] copy) or when the install folder already holds a data folder (a 1.10
+      install, a developer's checkout): an existing library is never left behind.
+    - Otherwise 2.0's layout (spec §4): <home_folder()>/data and /models, so uninstalling or reinstalling never touches
+      the library. A 1.10 library is then offered to be copied in (libmove.py)."""
+    def __init__(self, environ=None, platform=None):
         e = os.environ if environ is None else environ
         self.APP = APP
         self.ROOT = Path(e.get("LYRICARDS_ROOT") or APP.parent)
-        self.DATA = Path(e.get("LYRICARDS_DATA") or self.ROOT / "data")
-        self.MODELS = Path(e.get("LYRICARDS_MODELS") or self.ROOT / "models")
+        legacy = bool(e.get("LYRICARDS_ROOT") or e.get("LYRICARDS_DATA")) or (self.ROOT / "data").is_dir()
+        self.layout = "1.10" if legacy else "2.0"
+        base = self.ROOT if legacy else home_folder(e, platform)
+        self.DATA = Path(e.get("LYRICARDS_DATA") or base / "data")
+        self.MODELS = Path(e.get("LYRICARDS_MODELS") or base / "models")
         # on a Mac the app bundle isn't written to: tools that update themselves (yt-dlp) are kept here instead
         self.USER_TOOLS = Path(e["LYRICARDS_USER_TOOLS"]) if e.get("LYRICARDS_USER_TOOLS") else None
 

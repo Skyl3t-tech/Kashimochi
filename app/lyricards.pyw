@@ -13,7 +13,7 @@ os.chdir(HERE)
 import webview  # noqa: E402
 
 import server  # noqa: E402
-from paths import DATA, ROOT, TOOLS, USER_TOOLS  # noqa: E402
+from paths import DATA, MODELS, ROOT, TOOLS, USER_TOOLS  # noqa: E402
 from migrations import LibraryTooNew, MigrationFailed  # noqa: E402
 
 EXTRACT_JS = r"""
@@ -201,6 +201,11 @@ def set_state(s):
 
 
 def main():
+    try:  # a 1.10 library copied and checked last time takes the data folder's place, before anything opens there
+        import libmove
+        libmove.apply_pending(DATA, MODELS)
+    except Exception:
+        traceback.print_exc()
     DATA.mkdir(parents=True, exist_ok=True)
     user_tools()
     lf = DATA / "log.txt"
