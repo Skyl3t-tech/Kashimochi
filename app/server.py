@@ -3,7 +3,6 @@ The two web servers that serve it are in httpd.py.
 """
 import json
 import os
-import queue
 import re
 import secrets
 import subprocess
@@ -17,11 +16,13 @@ import features
 import lang as languages
 import ollama_engine as oe
 from appname import NAME, OLD_NAMES, PUBLISHER, SLUG
-from infra import fs, log, ops
+from infra import fs, log, ops, proc
 from infra.errors import UserError
 from infra.events import Events
+from infra.jobs import Jobs, LibraryRows
 from infra.uploads import Uploads
 from paths import DATA, DICTS, EXTRA_DICTS, INCOMING, NO_WINDOW, RESTORE, ROOT
+from plat import P
 from store import Settings, Store
 from version import GITHUB_REPO, VERSION
 
@@ -53,7 +54,6 @@ class Api(*features.MIXINS):
         self.settings = Settings(DATA / "settings.json")
         self.events = Events()
         self.hooks = window_hooks or {}
-        self.jobs = queue.Queue()
         self.uploads = Uploads(INCOMING)
         self.active = {}
         self.live = {}
@@ -74,20 +74,22 @@ class Api(*features.MIXINS):
             self.settings.update({"sync_reset": True})
         self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
-        # two lines of work: downloads (light, one after another) and transcriptions (heavy;
-        # how many run together is the "parallel" setting, 1 by default)
-        self.tq, self.tcond, self.running = [], threading.Condition(), set()
-        self.sep_lock = threading.Lock()
-        threading.Thread(target=self._worker, daemon=True).start()
-        for _ in range(3):
-            threading.Thread(target=self._transcriber, daemon=True).start()
-        # songs that were mid-way when the app closed go back in the queue
+        # the job runner (infra/jobs.py, F09): downloads one after another ("net"), transcriptions and timing ("heavy";
+        # how many run together is the "parallel" setting, 1 by default), one voice separation at a time ("sep")
+        self.jobs = Jobs(LibraryRows(self.store), self.events, P, self.settings, on_change=self._announce_queue)
+        self._register_jobs()
+        # work cut off when the app last closed: the runner's own rows first (a step cut off twice fails instead of
+        # starting a third time; a worker left running by a crash is ended), then songs left mid-way without a row
+        self.jobs.resume(kill=proc.end_orphan if not P.procs.in_process else None, keep=self._resume_keep)
         for s in self.store.q("SELECT id, audio FROM songs WHERE status IN ('working', 'queued') ORDER BY created"):
+            if self.jobs.busy(s["id"]):
+                continue
             if s["audio"]:
                 self._queue_transcription(s["id"], None)
             else:
                 self.store.save_song(s["id"], status="queued", step="Waiting to download...")
-                self.jobs.put(("song", s["id"], {}))
+                self.jobs.submit(s["id"], "song")
+        self.jobs.start()
         # karaoke versions that were being made (or waiting for their song) when the app closed
         def resume_karaoke():
             time.sleep(4)
@@ -114,11 +116,16 @@ class Api(*features.MIXINS):
         self.engine.stop()
         if getattr(self, "_eng", None):
             self._eng.close()  # the microphone's own process ends with the app
+        # running steps end with their processes and go back to "queued": they carry on at the next start
+        self.jobs.shutdown(wait=3.0)
         for p in list(self.active.values()):
             try:
-                p.kill()
+                p.kill()  # with what it started (plat ProcHandle)
             except Exception:
                 pass
+        stop_all = getattr(P.procs, "stop_all", None)
+        if stop_all:
+            stop_all()  # any tool still running
 
 
     # ------------------------------------------------------------------ translations

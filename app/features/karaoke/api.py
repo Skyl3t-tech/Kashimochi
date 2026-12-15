@@ -38,10 +38,8 @@ class KaraokeApi:
         voice = VOCALS_DIR / f"{sid}.flac"
         made = self.store.transcript_time(sid)
         if voice.exists() and (not made or made < voice.stat().st_mtime - 5):
-            with self.tcond:
-                if sid not in [x[0] for x in self.tq] and sid not in self.running:
-                    self.tq.append((sid, "retime"))
-                    self.tcond.notify_all()
+            if not self.jobs.busy(sid, ("transcribe", "timing", "retime", "relisten")):
+                self.jobs.submit(sid, "retime")
         else:
             self.events.emit("timing", id=sid)
             self._queue_align(sid, force=True)
@@ -58,23 +56,20 @@ class KaraokeApi:
         args = {"src": str(src), "voice": str(voice), "model": str(VOCAL_MODEL), "device": device, "music": str(music),
                 "sing": str(sing)}
         # one separation at a time: two at once share the graphics card's memory and can stall each other
-        if not self.sep_lock.acquire(blocking=False):
-            if report:
-                report(0, -1, "Waiting for another song's voice separation...")
-            self.sep_lock.acquire()
-        try:
-            run_worker("separate", args, ctx=ctx, on_progress=lambda f, eta, text: report and report(f, eta, text),
-                       on_start=lambda h: self.active.__setitem__(f"{sid}|sep", h), silence=SEP_SILENCE)
-            failed = None if voice.exists() else WorkerFailed("the separation didn't finish")
-        except WorkerFailed as e:
-            failed = e
-        except BaseException:  # stopped: what it wrote is incomplete
-            for f in (voice, music, sing):
-                fs.delete(f)
-            raise
-        finally:
-            self.active.pop(f"{sid}|sep", None)
-            self.sep_lock.release()
+        waiting = "Waiting for another song's voice separation..."
+        with self.jobs.hold("sep", ctx, on_wait=lambda: report and report(0, -1, waiting)):
+            try:
+                run_worker("separate", args, ctx=ctx, on_progress=lambda f, eta, text: report and report(f, eta, text),
+                           on_start=lambda h: self.active.__setitem__(f"{sid}|sep", h), silence=SEP_SILENCE)
+                failed = None if voice.exists() else WorkerFailed("the separation didn't finish")
+            except WorkerFailed as e:
+                failed = e
+            except BaseException:  # stopped: what it wrote is incomplete
+                for f in (voice, music, sing):
+                    fs.delete(f)
+                raise
+            finally:
+                self.active.pop(f"{sid}|sep", None)
         if failed is not None:
             for f in (voice, music, sing):
                 fs.delete(f)

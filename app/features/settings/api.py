@@ -43,7 +43,5 @@ class SettingsApi:
         if {"base_lang", "learn_langs", "ui_lang"} & set(values):
             self.meanings_get()  # the meaning dictionaries for the language learnt from, in the background
         if "parallel" in values:
-            with self.tcond:
-                self._announce_queue()
-                self.tcond.notify_all()
+            self.jobs.poke()  # more (or fewer) transcriptions at once: the waiting songs are told their place
         return out

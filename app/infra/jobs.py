@@ -111,35 +111,38 @@ class JobContext:
         self.job.temps.append(path)
         return path
 
-    def rename(self, new_song):
+    def follow(self, new_song):
         """The song got its real id while this step ran (a link's "pending-…" id): the job follows it, so a Stop on the
         new id reaches it."""
-        self._jobs._rename(self.job, new_song)
+        self._jobs._follow(self.job, new_song)
 
-    def slot(self, resource):
+    def slot(self, resource, on_wait=None):
         """A slot of another resource for part of this step (the voice separation inside a transcription):
         `with ctx.slot("sep"): ...`. Waits for it; a Stop while waiting raises Cancelled."""
-        return _Slot(self._jobs, self, resource)
+        return _Slot(self._jobs, self, resource, on_wait)
 
 
 class _Slot:
-    def __init__(self, jobs, ctx, resource):
-        self.jobs, self.ctx, self.resource = jobs, ctx, resource
+    def __init__(self, jobs, ctx, resource, on_wait=None):
+        self.jobs, self.ctx, self.resource, self.on_wait = jobs, ctx, resource, on_wait
 
     def __enter__(self):
-        j = self.jobs
+        j, told = self.jobs, False
         with j.cond:
             while j.used[self.resource] >= j.limit(self.resource):
-                if j._stale(self.ctx.job) or j.closing:
+                if (self.ctx is not None and j._stale(self.ctx.job)) or j.closing:
                     raise Cancelled()
+                if self.on_wait and not told:
+                    told = True
+                    j.cond.release()  # never call out with the lock held
+                    try:
+                        self.on_wait()
+                    finally:
+                        j.cond.acquire()
+                    continue
                 j.cond.wait(0.5)
             j.used[self.resource] += 1
         return self
-
-    def waiting(self):
-        j = self.jobs
-        with j.cond:
-            return j.used[self.resource] >= j.limit(self.resource)
 
     def __exit__(self, *exc):
         with self.jobs.cond:
@@ -166,6 +169,7 @@ class Jobs:
         self.runs, self.floor = {}, {}  # song -> run counter; song -> lowest run number still current
         self.seq, self.closing, self.started = 0, False, False
         self.busy_delay = BUSY_DELAY
+        self.announcing = threading.RLock()  # on_change calls, one at a time (never taken with cond held)
         self.android = bool(getattr(platform.procs, "in_process", False)) if platform else False
 
     # ------------------------------------------------------------------ set-up
@@ -239,21 +243,30 @@ class Jobs:
         for j in dropped + hit:
             self._write(j, state="stopped", error="")
             self._emit(j)
-        for h in handles:
-            _stop(h)
+        if handles:  # ended in the background, so the Stop answers at once (the slot frees when they're gone)
+            threading.Thread(target=lambda: [_stop(h) for h in handles], name="jobs-stop", daemon=True).start()
         self._changed()
         return len(dropped) + len(hit)
 
-    def resume(self, kill=None):
+    def resume(self, kill=None, keep=None):
         """Once, at start, before start(): the jobs the last run left. A "running" one was cut off (the app crashed or
         was killed): its tool process is ended if it outlived the app (kill(pid)), and it is queued again with one
         more attempt, unless it has had MAX_TRIES already: then it fails with a plain message. "queued" ones keep
-        their place. Returns the songs whose work was queued again."""
+        their place. keep(song, step): False drops a row (its song was deleted or stopped meanwhile).
+        Returns the songs whose work was queued again."""
         back, failed = [], []
         for r in self.rows.unfinished():
             step = r.get("step")
             if step not in self.steps:
                 self._write_id(r["id"], state="failed", error="This kind of step isn't known anymore.")
+                continue
+            if keep is not None and not keep(r["song"], step):
+                if r["state"] == "running" and r.get("pid") and kill:
+                    try:
+                        kill(int(r["pid"]))
+                    except Exception:
+                        log.error("jobs", "couldn't end a step left from the last run")
+                self._write_id(r["id"], state="stopped", error="", pid=0)
                 continue
             attempt = int(r.get("attempt") or 0)
             if r["state"] == "running":
@@ -293,6 +306,22 @@ class Jobs:
             self.cond.notify_all()
         self._changed()
         return back
+
+    def hold(self, resource, ctx=None, on_wait=None):
+        """A slot of a resource for code that isn't a job of its own (the karaoke version's separation):
+        `with jobs.hold("sep", on_wait=...)`. on_wait() is called once if it has to wait."""
+        return _Slot(self, ctx, resource, on_wait)
+
+    def poke(self):
+        """A setting the slots depend on changed ("parallel"): waiting jobs are looked at again."""
+        with self.cond:
+            self.cond.notify_all()
+        self._changed()
+
+    def waiting(self, song, steps=None):
+        """True when a job of this song (of one of these steps) is waiting to start."""
+        with self.cond:
+            return any(j.song == song and (steps is None or j.step in steps) for j in self.queue)
 
     def position(self, song):
         """0 = running (or next to start), n = n jobs of the same resource before it; None = not queued."""
@@ -338,7 +367,7 @@ class Jobs:
     def _stale(self, job):
         return job.run < self.floor.get(job.song, 0) or job.state == "stopped"
 
-    def _rename(self, job, new):
+    def _follow(self, job, new):
         with self.cond:
             old = job.song
             if new == old:
@@ -385,6 +414,7 @@ class Jobs:
         final, message = "done", ""
         self._write(job, state="running", attempt=job.attempt)
         self._emit(job)
+        self._changed()  # the songs still waiting move up
         try:
             ctx.check()
             fn(ctx, job.song, job.args)
@@ -494,11 +524,14 @@ class Jobs:
         pass  # the "job" event (step 8)
 
     def _changed(self):
+        """on_change, one call at a time. A job calls it as it starts, before its step runs, so a "waiting" text
+        worked out before the start is always written before the step's own first words."""
         if self.on_change:
-            try:
-                self.on_change()
-            except Exception:
-                log.error("jobs", "on_change")
+            with self.announcing:
+                try:
+                    self.on_change()
+                except Exception:
+                    log.error("jobs", "on_change")
 
 
 def _message(e):

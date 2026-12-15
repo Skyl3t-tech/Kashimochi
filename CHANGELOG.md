@@ -17,6 +17,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Stop during a song's or a video's download now also ends the programs the download started (the converter kept running in the background before).
 - When the library is busy for a moment (another program has it open), the app waits and tries again instead of failing.
 - Stop during a transcription or a voice separation now also ends the audio converter it had started, and a helper left running by a crash is ended at the next start.
+- Stop now really stops a song's work: nothing from the stopped run is saved afterwards, and Try again right after Stop starts cleanly.
+- A song no longer stays "working" after the app crashed or was closed: its work carries on at the next start, and if the app closed twice during the same step the song stops with a message instead of trying again for ever.
+- Asking for a song's lyric timing again while it is being timed now times it once more afterwards, instead of running two at once or not at all.
 
 **Internal**
 - Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
@@ -24,6 +27,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Platform layer `app/plat/` (desktop, Android stubs, a fake for tests), picked once at start (`KM_PLATFORM` for tests); `paths.py` now reads its folders and tools from it, with the same names and values.
 - Job runner `infra/jobs.py` (F09, written new): slots per resource, run numbers so an older run's result is dropped, Stop that ends a step's processes, one final state for every job.
 - `infra/proc.py` published from the engine (F10: `alive`, `watch_parent`), used by `transcribe.py` and `separate.py`; their runs go through `plat` `start_worker` and `infra/workers.py`.
+- The Api's queues (`jobs` queue, `_worker`, `_transcriber`, `tq`/`tcond`/`running`, `sep_lock`) are replaced by the job runner; `cancel` calls `jobs.stop`; job rows live in a `jobs` table in library.db (R3 folds it into the migrations).
 
 ## 1.10.2
 

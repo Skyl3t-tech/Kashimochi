@@ -87,7 +87,7 @@ class LibraryApi:
                              auto_kara=1 if karaoke else 0,
                              step="Waiting to download..." if self.active else "Starting...")
         self.events.emit("songs")
-        self.jobs.put(("song", tmp_id, {}))
+        self.jobs.submit(tmp_id, "song")
         return {"id": tmp_id}
 
     def _library_keys(self):
@@ -333,7 +333,7 @@ class LibraryApi:
         self.stopped.discard(id)
         self.events.emit("songs")
         self.events.emit("song", id=id, status="queued")
-        self.jobs.put(("song", id, {}))
+        self.jobs.submit(id, "song")
         return True
 
     def song(self, id):

@@ -236,7 +236,7 @@ class VideoApi:
         sid = "src-" + secrets.token_hex(5)
         self._save_source(sid, kind=kind, ref=ref, title=Path(ref).stem if kind == "file" else ref, status="working",
                           step="Starting...", subs=[], audio=[], extra={})
-        self.jobs.put(("source", sid, {}))
+        self.jobs.submit(sid, "source")
         return {"id": sid}
 
     def source(self, id):
@@ -299,7 +299,7 @@ class VideoApi:
     def source_proxy(self, id):
         """The window can't play this file as it is: make a light copy to pick the parts from."""
         self._save_source(id, status="working", step="Making a preview...")
-        self.jobs.put(("proxy", id, {}))
+        self.jobs.submit(id, "proxy")
         return True
 
     def _job_proxy(self, sid):
@@ -340,7 +340,7 @@ class VideoApi:
             self.store.save_song(cid, url=r["ref"] if r["kind"] != "file" else "", title=title, artist=r["title"],
                                  lang=lang, duration=b - a, status="queued", step="Waiting to be cut...", kind="video",
                                  source_id=source_id, clip_start=a, clip_end=b, source_title=r["title"])
-            self.jobs.put(("clip", cid, {"target_sub": target_sub, "english_sub": english_sub, "audio_track": audio_track}))
+            self.jobs.submit(cid, "clip", {"target_sub": target_sub, "english_sub": english_sub, "audio_track": audio_track})
             ids.append(cid)
         self.events.emit("songs")
         return {"ids": ids}

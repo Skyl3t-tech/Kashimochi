@@ -198,6 +198,29 @@ class StopTest(unittest.TestCase):
         self.assertEqual(r.state(j), "stopped")
 
 
+class FollowTest(unittest.TestCase):
+    def test_stop_on_the_new_id_reaches_a_renamed_job(self):
+        r = Runner()
+        h = Handle()
+        renamed = threading.Event()
+
+        def step(ctx, song, args):
+            ctx.track(h)
+            ctx.follow("real-id")  # a link's "pending-…" song got its real id
+            renamed.set()
+            while True:
+                ctx.check()
+                time.sleep(0.01)
+        r.jobs.register("song", step, "net")
+        j = r.jobs.submit("pending-1", "song")
+        self.assertTrue(renamed.wait(2))
+        self.assertEqual(r.rows.get(j)["song"], "real-id")
+        r.jobs.stop("real-id")
+        self.assertTrue(h.stopped.wait(2))
+        self.assertTrue(until(lambda: not r.jobs.running))
+        self.assertEqual(r.state(j), "stopped")
+
+
 class StaleTest(unittest.TestCase):
     def test_result_of_a_run_older_than_a_stop_is_dropped(self):
         r = Runner()
