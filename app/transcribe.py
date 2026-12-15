@@ -46,44 +46,30 @@ def has_cuda():
         return False
 
 
-def fetch(url, dest, report, label):
-    """Download with resuming and progress."""
-    import urllib.request
-    part = Path(str(dest) + ".part")
-    for attempt in range(8):
-        done = part.stat().st_size if part.exists() else 0
-        headers = {"User-Agent": "Kashimochi"}
-        if done:
-            headers["Range"] = f"bytes={done}-"
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
-                if done and r.status != 206:
-                    done = 0
-                total = done + int(r.headers.get("Content-Length") or 0)
-                last, t0, start_bytes = 0, time.time(), done
-                with open(part, "ab" if done else "wb") as f:
-                    while True:
-                        b = r.read(1 << 20)
-                        if not b:
-                            break
-                        f.write(b)
-                        done += len(b)
-                        if total > 5e6 and time.time() - last > 0.5:
-                            last = time.time()
-                            rate = (done - start_bytes) / max(last - t0, 0.001)
-                            eta = (total - done) / rate if rate > 0 and last - t0 > 2 else -1
-                            report(done / total, f"{label}: {done / 1e6:.0f} of {total / 1e6:.0f} MB, {rate / 1e6:.1f} MB/s", eta)
-            part.replace(dest)
-            return
-        except OSError as e:
-            if attempt == 7:
-                raise RuntimeError(f"The model download kept failing ({e}). Check your internet connection.")
-            time.sleep(2 * (attempt + 1))
+def fetch(url, dest, report, label, sha256=None, git_sha1=None, size=None):
+    """A model file, downloaded with resuming and checked (net.download, F45), with progress."""
+    from infra import net
+    t0 = time.time()
+    last = [0.0]
+
+    def progress(done, total):
+        if total > 5e6 and time.time() - last[0] > 0.5:
+            last[0] = time.time()
+            rate = done / max(last[0] - t0, 0.001)
+            eta = (total - done) / rate if rate > 0 and last[0] - t0 > 2 else -1
+            report(done / total, f"{label}: {done / 1e6:.0f} of {total / 1e6:.0f} MB, {rate / 1e6:.1f} MB/s", eta)
+    try:
+        net.download(url, dest, sha256=sha256, git_sha1=git_sha1, size=size, retries=8, progress=progress)
+    except net.BadDownload as e:
+        raise RuntimeError(f"The model download didn't match what Hugging Face publishes ({e}). Try again later.")
+    except OSError as e:
+        raise RuntimeError(f"The model download kept failing ({e}). Check your internet connection.")
 
 
 def model_path(name, report):
-    """Downloads the model the first time (with progress), then uses the local copy."""
-    import urllib.request
+    """Downloads the model the first time (with progress), then uses the local copy. Every file is checked against
+    the hash Hugging Face lists for it (SHA-256, or the git id of small files) at the listed commit (F45)."""
+    from infra import net
     repo = REPOS.get(name, name)
     folder = MODELS / name
     if (folder / "model.bin").exists():
@@ -91,15 +77,17 @@ def model_path(name, report):
     folder.mkdir(parents=True, exist_ok=True)
     label = f"Downloading the {name} speech model (only the first time)"
     report(0.0, label + "...")
-    with urllib.request.urlopen(urllib.request.Request(f"https://huggingface.co/api/models/{repo}",
-                                                       headers={"User-Agent": "Kashimochi"}), timeout=60) as r:
-        files = [s["rfilename"] for s in json.loads(r.read())["siblings"]]
+    commit, files = net.hf_files(repo)
     wanted = [f for f in files if f in ("config.json", "tokenizer.json", "preprocessor_config.json")
               or f.startswith("vocabulary.")]
+    if "model.bin" not in files or not (files["model.bin"].get("sha256")):
+        raise RuntimeError("The speech model's download can't be checked right now, so it wasn't downloaded.")
     for f in wanted + ["model.bin"]:  # model.bin last: its presence means the model is complete
         if not (folder / f).exists():
-            fetch(f"https://huggingface.co/{repo}/resolve/main/{f}", folder / f,
-                  lambda frac, text, eta=-1: report(frac * 0.3, text, eta), label)
+            x = files[f]
+            fetch(f"https://huggingface.co/{repo}/resolve/{commit}/{f}", folder / f,
+                  lambda frac, text, eta=-1: report(frac * 0.3, text, eta), label,
+                  sha256=x.get("sha256"), git_sha1=x.get("git_sha1"), size=x.get("size"))
     return str(folder)
 
 

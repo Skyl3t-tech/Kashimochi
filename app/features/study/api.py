@@ -2,7 +2,6 @@
 import difflib
 import json
 import re
-import shutil
 import threading
 import time
 import traceback
@@ -14,7 +13,8 @@ import lang as languages
 import ollama_engine as oe
 import scoring
 from deepl import DeepL
-from infra import fs
+from appname import REPO
+from infra import fs, net
 from infra.errors import UserError
 from paths import MEANINGS_DIR
 from store import pos_kind
@@ -222,9 +222,7 @@ class StudyApi:
         """The pairs the "meanings" release has ({pair: words}), asked once per run."""
         if getattr(self, "_pairs_avail", None) is None:
             try:
-                req = urllib.request.Request(MEANINGS_URL + "meanings.json", headers={"User-Agent": "Kashimochi"})
-                with urllib.request.urlopen(req, timeout=30) as r:
-                    self._pairs_avail = json.loads(r.read())
+                self._pairs_avail = net.fetch_json(MEANINGS_URL + "meanings.json")
             except Exception as e:
                 print("meaning dictionaries:", e)
                 return {}
@@ -267,10 +265,11 @@ class StudyApi:
                     if pair not in avail or (have.get(pair) and have[pair] >= int(avail[pair] or 0)):
                         continue  # not built, or the one here is as big as the release's
                     part = MEANINGS_DIR / f"{pair}.db.zip.part"
-                    try:
-                        req = urllib.request.Request(MEANINGS_URL + f"{pair}.db.zip", headers={"User-Agent": "Kashimochi"})
-                        with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
-                            shutil.copyfileobj(r, out)
+                    try:  # checked against the SHA-256 GitHub publishes for the release file (F45)
+                        url, sha, size = net.github_asset(REPO, "meanings", f"{pair}.db.zip")
+                        if not sha:
+                            raise net.BadDownload("the release publishes no SHA-256 for it")
+                        net.download(url, part, sha256=sha, size=size, max_size=512 << 20)
                         with zipfile.ZipFile(part) as z:
                             tmp = MEANINGS_DIR / f"{pair}.db.tmp"
                             tmp.write_bytes(z.read(f"{pair}.db"))

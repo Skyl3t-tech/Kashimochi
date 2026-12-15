@@ -11,7 +11,6 @@ import hashlib
 import re
 import sqlite3
 import unicodedata
-import urllib.request
 import zipfile
 
 import numpy as np
@@ -22,7 +21,6 @@ OCR_DIR = MODELS / "ocr"
 MS = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx"
 # PP-OCRv6 (small) reads Japanese, both Chinese scripts and Latin letters; Korean still needs PP-OCRv5's Korean model.
 # The PP-OCRv6 pair also ships inside the rapidocr package on PyPI, used if ModelScope can't be reached.
-WHEEL = ("https://files.pythonhosted.org/packages/py3/r/rapidocr/rapidocr-3.10.0-py3-none-any.whl")
 FILES = {
     "det": ("PP-OCRv6_det_small.onnx", f"{MS}/PP-OCRv6/det/PP-OCRv6_det_small.onnx",
             "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f", 10_000_000),
@@ -51,7 +49,7 @@ def download(lang, report=None):
         name, url, sha, size = FILES[k]
         dest, part = OCR_DIR / name, OCR_DIR / (name + ".part")
         try:
-            _fetch(url, part, sha, lambda n: report and report((done + n) / total))
+            _fetch(url, part, sha, lambda n: report and report((done + n) / total), size)
         except Exception:
             if k == "rec_ko":
                 raise
@@ -60,35 +58,24 @@ def download(lang, report=None):
         done += size
 
 
-def _fetch(url, part, sha, progress):
-    req = urllib.request.Request(url, headers={"User-Agent": "Kashimochi"})
-    h, got = hashlib.sha256(), 0
-    with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
-        while True:
-            b = r.read(1 << 20)
-            if not b:
-                break
-            f.write(b)
-            h.update(b)
-            got += len(b)
-            progress(got)
-    if h.hexdigest() != sha:
-        fs.delete(part)
+def _fetch(url, part, sha, progress, size=None):
+    """One model file, checked by its SHA-256 (net.download, F45)."""
+    from infra import net
+    try:
+        net.download(url, part, sha256=sha, size=size, progress=lambda got, total: progress(got))
+    except net.BadDownload:
         raise RuntimeError("the download was damaged")
 
 
 def _from_wheel(name, part, sha):
-    whl = OCR_DIR / "rapidocr.whl.part"
+    """The same model file from rapidocr's wheel on PyPI (checked by the SHA-256 PyPI lists), then by its own."""
+    from infra import net
+    whl = OCR_DIR / "rapidocr.whl"
     try:
-        req = urllib.request.Request(_wheel_url(), headers={"User-Agent": "Kashimochi"})
-        with urllib.request.urlopen(req, timeout=60) as r, open(whl, "wb") as f:
-            while True:
-                b = r.read(1 << 20)
-                if not b:
-                    break
-                f.write(b)
-        with zipfile.ZipFile(whl) as z, open(part, "wb") as f:
-            f.write(z.read(f"rapidocr/models/{name}"))
+        url, wsha, wsize = _wheel()
+        net.download(url, whl, sha256=wsha, size=wsize, max_size=200 << 20)
+        with zipfile.ZipFile(whl) as z:
+            fs.atomic_write(part, z.read(f"rapidocr/models/{name}"))
         if hashlib.sha256(part.read_bytes()).hexdigest() != sha:
             fs.delete(part)
             raise RuntimeError("the download was damaged")
@@ -96,13 +83,13 @@ def _from_wheel(name, part, sha):
         fs.delete(whl)
 
 
-def _wheel_url():
-    import json
-    with urllib.request.urlopen("https://pypi.org/pypi/rapidocr/3.10.0/json", timeout=20) as r:
-        for f in json.load(r)["urls"]:
-            if f["filename"].endswith(".whl"):
-                return f["url"]
-    return WHEEL
+def _wheel():
+    """(url, sha256, size) of rapidocr 3.10.0's wheel, from PyPI's own listing."""
+    from infra import net
+    for f in net.fetch_json("https://pypi.org/pypi/rapidocr/3.10.0/json")["urls"]:
+        if f["filename"].endswith(".whl"):
+            return f["url"], (f.get("digests") or {}).get("sha256"), f.get("size")
+    raise RuntimeError("the OCR models can't be found on PyPI")
 
 
 # ---------------------------------------------------------------- image helpers

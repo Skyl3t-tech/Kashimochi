@@ -3,7 +3,6 @@ Also cuts the short audio clip of a lyric line for a card."""
 import json
 import re
 import time
-import urllib.request
 
 from infra import fs
 from paths import AUDIO, CLIPS, COVERS, tool
@@ -125,9 +124,8 @@ def save_cover(url, sid):
     ext = ".webp" if ".webp" in url else ".jpg"
     dest = COVERS / f"{sid}{ext}"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            fs.atomic_write(dest, r.read())
+        from infra import net  # at most 8 MB; http allowed for a picture only (some sites still serve covers so)
+        fs.atomic_write(dest, net.fetch_bytes(url, headers={"User-Agent": "Mozilla/5.0"}, allow_http=True))
     except Exception:
         return ""
     # a jpg copy for Anki and older viewers

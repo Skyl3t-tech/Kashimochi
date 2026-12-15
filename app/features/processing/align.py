@@ -4,16 +4,16 @@ import subprocess
 import threading
 import time
 import traceback
-import urllib.request
 
 import lang as languages
 import media
 from core.timing import KEEP
-from infra import fs
+from appname import REPO
+from infra import log, net
 from paths import KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR
 
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
-ALIGN_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/models/"
+ALIGN_TAG = "models"  # the app repo's release that holds it
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
 
 
@@ -66,24 +66,19 @@ class AlignApi:
             dest = ALIGN_DIR / name
             if dest.exists():
                 continue
-            part = dest.with_suffix(dest.suffix + ".part")
-            try:
-                req = urllib.request.Request(ALIGN_URL + name, headers={"User-Agent": "Kashimochi"})
-                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
-                    total, done, last = int(r.headers.get("Content-Length") or 0), 0, 0.0
-                    while True:
-                        chunk = r.read(1 << 20)
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                        done += len(chunk)
-                        if total and time.time() - last > 1:
-                            last = time.time()
-                            self.events.emit("align", progress=done / total, step=f"Getting the lyric timing model: {done / 1e6:.0f} of {total / 1e6:.0f} MB")
-                part.replace(dest)
+            last = [0.0]
+
+            def progress(done, total):
+                if total and time.time() - last[0] > 1:
+                    last[0] = time.time()
+                    self.events.emit("align", progress=done / total, step=f"Getting the lyric timing model: {done / 1e6:.0f} of {total / 1e6:.0f} MB")
+            try:  # checked against the SHA-256 GitHub publishes for the release file (F45)
+                url, sha, size = net.github_asset(REPO, ALIGN_TAG, name)
+                if not sha:
+                    raise net.BadDownload("the release publishes no SHA-256 for it")
+                net.download(url, dest, sha256=sha, size=size, progress=progress)
             except Exception as e:
-                fs.delete(part)
-                print("lyric timing model:", e)
+                log.say("models", f"lyric timing model {name}: {e}")
                 return None
         self.events.emit("align", done=True, step="The lyric timing model is ready.")
         return self._aligner_model()

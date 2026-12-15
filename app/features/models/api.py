@@ -39,7 +39,8 @@ class ModelsApi:
         try:
             GPU_LIBS.mkdir(parents=True, exist_ok=True)
             self.events.emit("gpu", step="Downloading graphics card support (about 1 GB)...")
-            pip = [python(), "-m", "pip", "install", "--no-input", "--disable-pip-version-check"]
+            # wheels only: nothing is built or run while installing (F45); pip checks each file against PyPI's hash
+            pip = [python(), "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--only-binary=:all:"]
             # transcription (CTranslate2): cuBLAS and cuDNN; clean vocals (onnxruntime, CUDA 12 build) adds the
             # CUDA runtime and cuFFT, and its own onnxruntime kept apart from the app's
             for args in (pip + ["--target", str(GPU_LIBS), "--upgrade", "nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*",
@@ -271,10 +272,8 @@ class ModelsApi:
         have = self.ytdlp_version()["version"]
         latest = ""
         try:
-            req = urllib.request.Request("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest",
-                                         headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                latest = (json.loads(r.read()).get("tag_name") or "").strip()
+            latest = (net.fetch_json("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest", timeout=10,
+                                     headers={"Accept": "application/vnd.github+json"}).get("tag_name") or "").strip()
         except Exception:
             pass
         norm = lambda v: tuple(int(x) for x in re.findall(r"\d+", v or ""))  # noqa: E731
