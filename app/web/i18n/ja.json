@@ -1861,5 +1861,6 @@
  "Press ? on any page to see its keys.": "どのページでも ? を押すと、そのページのキーが表示されます。",
  "Clear filters": "絞り込みを解除",
  "Lines that may be misread: {n}. Check them in the text below.": "読み間違いの可能性がある行：{n}。下のテキストで確認してください。",
- "May be misread": "読み間違いの可能性あり"
+ "May be misread": "読み間違いの可能性あり",
+ "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again.": "YouTube がボットでないことの確認を求めています。ダウンローダーを更新して（設定 › ダウンローダー）、もう一度お試しください。"
 }

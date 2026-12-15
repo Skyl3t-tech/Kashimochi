@@ -27,6 +27,8 @@ def friendly(err):
     low = err.lower()
     if "unsupported url" in low:
         return "This link isn't from a site the downloader knows. Try the song's YouTube link."
+    if "not a bot" in low:  # YouTube's bot check: usually gone after a downloader update
+        return "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again."
     if "private video" in low or "sign in" in low:
         return "This video needs a sign-in, so it can't be downloaded. Try another upload of the song."
     if "not available" in low or "unavailable" in low:
@@ -64,8 +66,8 @@ def split_title(info):
 
 def fetch_info(url):
     code, out, err = run([tool("yt-dlp"), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
-    if code != 0:
-        raise MediaError(friendly(err))
+    if code != 0:  # the downloader's own words go to the log with the traceback, the short message to the window
+        raise MediaError(friendly(err)) from RuntimeError("yt-dlp: " + err.strip()[-1500:])
     try:
         info = json.loads(out)
     except ValueError:

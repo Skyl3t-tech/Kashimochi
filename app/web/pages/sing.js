@@ -20,7 +20,9 @@ $$('#sec-sw button').forEach(b => b.onclick = () => {
 
 // ---------------------------------------------------------------- the songs to sing
 const songBusy = s => ['working', 'queued'].includes(s.status);
-function singable(s) { return (s.kind || 'song') !== 'video' && !String(s.id).startsWith('pending-x') && ((s.status === 'ready' && s.audio) || songBusy(s)); }
+const songFailed = s => ['failed', 'stopped'].includes(s.status);
+// a song added from here that didn't work stays in view (with why), instead of only showing up in the Study library
+function singable(s) { return (s.kind || 'song') !== 'video' && !String(s.id).startsWith('pending-x') && ((s.status === 'ready' && s.audio) || songBusy(s) || songFailed(s)); }
 function karaTile(s) {
   return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
     <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}
@@ -35,6 +37,7 @@ function karaTile(s) {
 // the card's karaoke state: ready, being made (with its progress), or a button that makes it
 function karaState(s, m) {
   // still being downloaded and written down: the same progress as in the Library, then the karaoke version
+  if (songFailed(s)) return `<span class="tag ${s.status === 'stopped' ? '' : 'bad'}" title="${esc(s.error || '')}">${tr(s.status === 'stopped' ? 'Stopped' : 'Didn\'t work')}</span>`;
   if (songBusy(s)) return `<span class="k-busy"><span class="step ellipsis faint">${esc(s.step || 'Waiting…')}</span>${progressBar(s)}</span>`;
   if (s.kara) return `<span class="tag good">${tr('Ready to sing')}</span>`;
   const b = m || s.kara_busy;
@@ -124,7 +127,7 @@ async function pageKaraoke() {
       `<div class="card empty" style="grid-column:1/-1"><div class="big">🎤</div>${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
     $$('#k-grid .k-tile').forEach(t => {
       const s = S.songs.find(x => x.id === t.dataset.id);
-      t.onclick = e => { if (songBusy(s)) return toast('It shows up ready to sing once its lyrics and karaoke version are done.'); if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
+      t.onclick = e => { if (songFailed(s) && !e.target.closest('[data-more]')) return go('song', { id: s.id }); if (songBusy(s)) return toast('It shows up ready to sing once its lyrics and karaoke version are done.'); if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
       t.oncontextmenu = e => { e.preventDefault(); karaTileMenu({ x: e.clientX, y: e.clientY }, s); };
     });
   };
@@ -132,7 +135,7 @@ async function pageKaraoke() {
   $('#k-q').oninput = draw;
   $('#k-sort').onchange = e => { S.boot.settings.kara_sort = e.target.value; api('settings_update', { values: { kara_sort: e.target.value } }).catch(() => { }); draw(); };
   $('#k-rand').onclick = () => {  // among the songs shown, the ready ones first
-    const pool = (S.kvisible || []).filter(s => s.kara); const any = pool.length ? pool : (S.kvisible || []).filter(s => !songBusy(s));
+    const pool = (S.kvisible || []).filter(s => s.kara); const any = pool.length ? pool : (S.kvisible || []).filter(s => !songBusy(s) && !songFailed(s));
     if (!any.length) return toast('No song to pick yet.');
     go('sing', { id: any[Math.floor(Math.random() * any.length)].id });
   };

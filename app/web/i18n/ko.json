@@ -1861,5 +1861,6 @@
  "Press ? on any page to see its keys.": "어느 페이지에서나 ?를 누르면 그 페이지의 단축키가 보여요.",
  "Clear filters": "필터 지우기",
  "Lines that may be misread: {n}. Check them in the text below.": "잘못 읽었을 수 있는 줄: {n}개. 아래 텍스트에서 확인하세요.",
- "May be misread": "잘못 읽었을 수 있음"
+ "May be misread": "잘못 읽었을 수 있음",
+ "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again.": "YouTube가 봇이 아닌지 확인을 요청했습니다. 다운로더를 업데이트한 뒤(설정 › 다운로더) 다시 시도하세요."
 }

@@ -1861,5 +1861,6 @@
  "Press ? on any page to see its keys.": "在任何页面按 ? 即可查看该页面的快捷键。",
  "Clear filters": "清除筛选",
  "Lines that may be misread: {n}. Check them in the text below.": "可能读错的行：{n}。请在下面的文字中检查。",
- "May be misread": "可能读错"
+ "May be misread": "可能读错",
+ "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again.": "YouTube 要求确认你不是机器人。请更新下载器（设置 › 下载器），然后重试。"
 }

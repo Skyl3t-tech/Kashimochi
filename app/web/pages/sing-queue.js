@@ -291,7 +291,7 @@ async function pagePlaylist({ id }) {
     { icon: 'trash', label: 'Delete the playlist', danger: true, run: async () => { if (await confirmSheet('Delete this playlist?', 'Its songs stay in your library.', 'Delete', true)) { await call('playlist_delete', { id }); go('kplaylists'); } } },
   ]);
   $('#pl-add').onclick = () => {
-    const cand = S.songs.filter(singable);
+    const cand = S.songs.filter(s => singable(s) && !songFailed(s));
     const sh = sheet(`<h2>Add songs</h2><input class="input" id="pa-q" placeholder="${tr('Search your songs')}" style="margin-top:12px">
       <div class="pa-list" id="pa-list"></div><div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Add</button></div>`, { wide: true });
     const picked = new Set();

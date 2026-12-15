@@ -1861,5 +1861,6 @@
  "Press ? on any page to see its keys.": "Pulsa ? en cualquier página para ver sus teclas.",
  "Clear filters": "Quitar los filtros",
  "Lines that may be misread: {n}. Check them in the text below.": "Líneas que quizá se leyeron mal: {n}. Revísalas en el texto de abajo.",
- "May be misread": "Quizá se leyó mal"
+ "May be misread": "Quizá se leyó mal",
+ "YouTube asked to confirm you're not a bot. Update the downloader (Settings › Downloader), then try again.": "YouTube pidió confirmar que no eres un bot. Actualiza el descargador (Ajustes › Descargador) y vuelve a intentarlo."
 }
