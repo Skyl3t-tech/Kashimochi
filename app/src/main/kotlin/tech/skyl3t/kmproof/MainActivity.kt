@@ -23,6 +23,20 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.webViewClient = WebViewClient()
         setContentView(web)
+        // Android 15+ draws apps edge to edge: keep the page clear of the status bar, cutout and navigation bar.
+        web.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val b = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+                )
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
         web.loadData("<h2 style='font-family:sans-serif'>Starting Python...</h2>", "text/html", "utf-8")
 
         if (Build.VERSION.SDK_INT >= 33) {

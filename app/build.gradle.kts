@@ -11,10 +11,20 @@ android {
         applicationId = "tech.skyl3t.kmproof"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1-proof"
+        versionCode = 3
+        versionName = "0.3-proof"
         ndk {
             abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    // One fixed throwaway test key, so each proof build installs over the last one.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("proof-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
