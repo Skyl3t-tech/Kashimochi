@@ -9,8 +9,9 @@ Window (pywebview: WebView2 on Windows, WebKit on a Mac)          app/lyricards.
   │  shows app/web/ (plain HTML, CSS, JS, no build step)
   │  POST /api/<method>  ·  GET /events (server-sent events)  ·  GET /media/…
   ▼
-Local server (ThreadingHTTPServer on 127.0.0.1)                     app/server.py
-  └─ Api: every /api/<method> is a public method of this class (173 today)
+Local server (ThreadingHTTPServer on 127.0.0.1)                     app/httpd.py (+ app/server.py: Api, start-up)
+  │  only the calls the feature manifests list, per caller (window, phone, guest): app/infra/routes.py, docs/security.md
+  └─ Api: the feature mixins; 201 listed calls today
        ├─ Store (SQLite, data/library.db) and Settings (data/settings.json)    app/store.py
        ├─ Events: one queue per open window, sent over /events
        ├─ worker threads: downloads (1), transcriptions (3, "parallel" setting), alignment, keys, ad-hoc threads
@@ -27,10 +28,12 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Start-up, window, crash/safe mode | `app/lyricards.pyw` | redirects output to `log.txt`; start-up failures are shown in an alert |
 | Paths, tools, environment | `app/paths.py` | all data folders are named here |
 | Version, GitHub repo | `app/version.py` | read by the Mac build too |
-| Events, user errors | `app/infra/` | no knowledge of features |
+| Events, user errors, routes, uploads, downloads, log | `app/infra/` | no knowledge of features: `routes.py` (who may call what), `uploads.py` (files sent in pieces), `net.py` (checked downloads), `log.py` (one log format) |
+| The app's name and ids | `app/appname.py` | the one place (rebuild §8) |
 | Features moved out of the server | `app/features/<name>/` | `__init__.py` = manifest (`FEATURE`), `api.py` = API methods mixed into `server.Api`; so far: settings, backup, storage, support, library, decks, anki, review, study, karaoke, sing, studio, lyrics, video, translation, models, dictionaries, processing (with `processing/align.py`) |
 | Shared logic for several features | `app/core/` | `timing.py`: line, word and character timings; `cards.py`: card helpers; `fmt.py`: times for people; `midi.py`: the melody as MIDI; `tune.py`: pitch correction of a take (TD-PSOLA) |
-| Server: HTTP, events stream, start-up, window helpers | `app/server.py` (446 lines) | `Api` = the feature mixins + shared state |
+| Server: start-up, window helpers | `app/server.py` | `Api` = the feature mixins + shared state |
+| HTTP: the window's and the phones' servers, events stream, media | `app/httpd.py` | token on every route; phones and party guests by allow-list |
 | Library data, settings | `app/store.py` | `Settings.DEFAULTS` is the one place for defaults |
 | Languages | `app/lang/{ko,ja,zh,en}.py`, `base.py`, `kana.py`, `pinyin.py` | one module per language |
 | Lyrics search, sites | `app/lyrics.py` | |
@@ -98,7 +101,7 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 - `app/infra/ops.py` journals operations that must not stay half-done (`data/ops/`): deleting a song, starting a song over, deleting a deck. A stop midway is finished at the next start (`ops.resume()` in `Api.__init__`); after three failed starts an entry goes to `data/ops/failed/`. Handlers are safe to run twice.
 - Start-up order: `fs.init` (pending deletes) → `ops.init` → backup restore → `Api` (registers the handlers, `ops.resume()`) → job queues.
 - The window releases a song's player before deleting or resetting it (`releaseSong`).
-- Tests: `build/checks/test_infra.py` (run by `run.sh`).
+- Tests: `build/checks/test_infra.py` (run by `run.sh`); `tests/` (`python tests/run.py`): security, routes, files, downloads.
 
 ## Guard rails (build/checks/)
 
