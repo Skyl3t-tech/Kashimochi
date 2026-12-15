@@ -98,7 +98,7 @@ class AndroidML(ML):
         # R4: sherpa-onnx (the patched wheel) with the seek loop; imported here, never at the top of the file
         raise NotAvailable("Writing down lyrics on the phone comes in a later version.")
 
-    def onnx(self, model, *, device="cpu", threads=0, optimize=False):
+    def onnx(self, model, *, device="cpu", threads=0, optimize=False, quiet=True):
         # R4: onnxruntime-android through Chaquopy's `java` bridge, imported here, never at the top of the file
         raise NotAvailable("Voice separation on the phone comes in a later version.")
 

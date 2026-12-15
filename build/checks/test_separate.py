@@ -23,15 +23,15 @@ import json, sys, time
 sys.path.insert(0, sys.argv[1])
 import numpy as np
 import separate
-ort, providers = separate.onnxruntime("cpu")
+from plat import P
 t = time.time()
-sess = separate.session(ort, sys.argv[2], providers)
+sess = P.ml.onnx(sys.argv[2], device="cpu", optimize=False, quiet=False)  # as separate.py opens it
 loaded = time.time() - t
 mix = (np.random.default_rng(0).standard_normal((1, 2, separate.N_SAMPLES)) * 0.1).astype(np.float32)
 t = time.time()
-stems = sess.run(["stems"], {"mix": mix})[0]
+stems = sess.run({"mix": mix}, ["stems"])[0]
 ran = time.time() - t
-print(json.dumps({"providers": sess.get_providers(), "load_s": round(loaded, 1), "run_s": round(ran, 1),
+print(json.dumps({"providers": sess.sess.get_providers(), "load_s": round(loaded, 1), "run_s": round(ran, 1),
                   "shape": list(stems.shape), "peak_mb": peak()}))
 """
 

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import GPU_LIBS, MODELS, NO_WINDOW, env, tool  # noqa: E402
 from infra import fs  # noqa: E402
 from infra.proc import watch_parent  # noqa: E402  (ends this process when the app closes, F10)
+from plat import P  # noqa: E402
 
 REPOS = {"turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "small": "Systran/faster-whisper-small",
          "medium": "Systran/faster-whisper-medium", "large-v3": "Systran/faster-whisper-large-v3"}
@@ -136,32 +137,17 @@ def main():
         device = "cuda" if gpu_ready and has_cuda() else "cpu"
     path = model_path(model_name, say)
     say(0.3, "Loading the speech model...")
-    from faster_whisper import WhisperModel
-    try:
-        model = WhisperModel(path, device=device, compute_type="float16" if device == "cuda" else "int8",
-                             cpu_threads=int(os.environ.get("LYRICARDS_THREADS") or os.cpu_count() or 4))
-    except Exception as e:
-        if device != "cuda":
-            raise
-        print(f"graphics card failed ({e}), using the processor", flush=True)
-        device = "cpu"
-        model = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=int(os.environ.get("LYRICARDS_THREADS") or os.cpu_count() or 4))
+    # faster-whisper behind the platform layer (plat Transcriber), with 1.10's settings; the graphics card falls back
+    # to the processor when it can't load the model
+    transcriber = P.ml.transcriber(path, device=device, threads=int(os.environ.get("LYRICARDS_THREADS") or 0))
+    device = transcriber.device
     how = " with the graphics card..." if device == "cuda" else " with the processor (a few minutes)..."
     say(0.32, (f"Picking up where it left off ({clock(offset)})" if offset else "Listening to the song") + how)
     samples = load_audio(audio)
-    t_listen = time.time()
-    segments, info = model.transcribe(
-        samples, language=None if lang == "auto" else lang, beam_size=5, word_timestamps=True, vad_filter=False,
-        condition_on_previous_text=False, hallucination_silence_threshold=2.0, no_speech_threshold=0.6,
-        initial_prompt=PROMPTS.get(lang), temperature=[0.0, 0.2, 0.4],
-        **({"clip_timestamps": f"{offset:.2f}"} if offset else {}))
-    total, t0 = info.duration or 1, time.time()
-    for seg in segments:
-        first = True
-        for w in seg.words or []:
-            words.append({"w": w.word, "s": round(w.start, 2), "e": round(w.end, 2), "p": round(w.probability, 3),
-                          **({"seg_start": True} if first else {})})
-            first = False
+    t_listen, t0 = time.time(), time.time()
+
+    def on_segment(seg, total):
+        words.extend(seg.to_words())
         if partial:
             tmp = partial.with_suffix(".tmp")
             tmp.write_text(json.dumps({"model": model_name, "lang": lang, "upto": round(seg.end, 2), "words": words},
@@ -172,7 +158,8 @@ def main():
         done_now = (seg.end - offset) / max(total - offset, 1)  # progress made in this run
         eta = spent * (1 - done_now) / done_now if done_now > 0.03 else -1
         say(0.32 + 0.68 * f, f"Listening to the song: {clock(seg.end)} of {clock(total)}", eta)
-    Path(out).write_text(json.dumps({"words": words, "device": device, "language": info.language,
+    heard = transcriber.transcribe(samples, lang, on_segment=on_segment, offset=offset, prompt=PROMPTS.get(lang))
+    Path(out).write_text(json.dumps({"words": words, "device": device, "language": heard.lang,
                                      "seconds": round(time.time() - t0)}, ensure_ascii=False), encoding="utf-8")
     say(1.0, "Done")
 

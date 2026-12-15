@@ -29,6 +29,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - `infra/proc.py` published from the engine (F10: `alive`, `watch_parent`), used by `transcribe.py` and `separate.py`; their runs go through `plat` `start_worker` and `infra/workers.py`.
 - The Api's queues (`jobs` queue, `_worker`, `_transcriber`, `tq`/`tcond`/`running`, `sep_lock`) are replaced by the job runner; `cancel` calls `jobs.stop`; job rows live in a `jobs` table in library.db (R3 folds it into the migrations).
 - Job events (`job`: id, song, step, state, progress, eta_s, tier, run; at most 4 a second per job) beside the 1.10 `song` events; ETAs from each step's usual length (`job_rates` setting); a memory budget per RAM tier for phones (`infra/budget.py`, off on computers).
+- Speech and ONNX models open through the platform layer (`plat/desktop_ml.py`: faster-whisper `Transcriber` in transcribe.py, onnxruntime `OnnxSession` in aligner.py, ocr.py and separate.py) with 1.10's settings unchanged.
 
 ## 1.10.2
 

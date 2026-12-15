@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from .base import Device, Facts, Handle, Hooks, Mic, ML, NotAvailable, Paths, Platform, Procs, ToolResult, Tools
+from .base import Device, Facts, Handle, Hooks, Mic, NotAvailable, Paths, Platform, Procs, ToolResult, Tools
 
 APP = Path(__file__).resolve().parent.parent  # app/
 EXE = ".exe" if os.name == "nt" else ""
@@ -372,5 +372,6 @@ class DesktopMic(Mic):
 def make(name="desktop"):
     paths = DesktopPaths()
     tools = DesktopTools(paths)
-    return Platform(name=name, paths=paths, tools=tools, procs=DesktopProcs(tools), ml=ML(), mic=DesktopMic(),
+    from .desktop_ml import DesktopML
+    return Platform(name=name, paths=paths, tools=tools, procs=DesktopProcs(tools), ml=DesktopML(paths), mic=DesktopMic(),
                     facts=DesktopFacts(paths), hooks=Hooks())

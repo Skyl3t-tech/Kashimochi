@@ -121,6 +121,11 @@ class Segment:
     end: float
     words: list = field(default_factory=list)
 
+    def to_words(self):
+        """1.10's transcript words for this segment: {w, s, e, p}, seg_start on the first."""
+        return [{"w": w.text, "s": round(w.start, 2), "e": round(w.end, 2), "p": round(w.prob, 3),
+                 **({"seg_start": True} if i == 0 else {})} for i, w in enumerate(self.words)]
+
 
 @dataclass
 class Transcript:
@@ -130,12 +135,7 @@ class Transcript:
 
     def to_words(self):
         """1.10's transcript JSON (transcribe.py's "words"): {w, s, e, p} with seg_start on each segment's first word."""
-        out = []
-        for seg in self.segments:
-            for i, w in enumerate(seg.words):
-                out.append({"w": w.text, "s": round(w.start, 2), "e": round(w.end, 2), "p": round(w.prob, 3),
-                            **({"seg_start": True} if i == 0 else {})})
-        return out
+        return [w for seg in self.segments for w in seg.to_words()]
 
     @classmethod
     def from_words(cls, words, lang="", lang_prob=0.0):
@@ -160,7 +160,8 @@ class Transcriber:
 
 
 class OnnxSession:
-    def run(self, feeds) -> list:
+    def run(self, feeds, outputs=None) -> list:
+        """feeds: {input name: numpy array}; outputs: the names wanted (None: all). -> the arrays, in order."""
         raise NotImplementedError
 
     def inputs(self) -> list:
@@ -168,6 +169,13 @@ class OnnxSession:
 
     def outputs(self) -> list:
         raise NotImplementedError
+
+    def metadata(self) -> dict:
+        """The model's own custom metadata (OCR's character list)."""
+        return {}
+
+    def on_gpu(self) -> bool:
+        return False
 
     def close(self) -> None:
         pass
@@ -177,7 +185,7 @@ class ML:
     def transcriber(self, model, device="auto", threads=0) -> Transcriber:
         _missing("Speech recognition")
 
-    def onnx(self, model, *, device="cpu", threads=0, optimize=False) -> OnnxSession:
+    def onnx(self, model, *, device="cpu", threads=0, optimize=False, quiet=True) -> OnnxSession:
         _missing("The ONNX runtime")
 
     def whisper_models(self) -> list:

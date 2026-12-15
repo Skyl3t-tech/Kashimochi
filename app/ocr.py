@@ -138,13 +138,10 @@ def _runs(mask, min_gap=1):
 
 class Reader:
     def __init__(self, lang):
-        import onnxruntime as ort
-        o = ort.SessionOptions()
-        o.log_severity_level = 3
-        prov = ["CPUExecutionProvider"]
-        self.det = ort.InferenceSession(str(OCR_DIR / FILES["det"][0]), o, providers=prov)
-        self.rec = ort.InferenceSession(str(OCR_DIR / FILES[needed(lang)[1]][0]), o, providers=prov)
-        chars = self.rec.get_modelmeta().custom_metadata_map["character"].split("\n")
+        from plat import P  # onnxruntime on the processor (plat OnnxSession)
+        self.det = P.ml.onnx(OCR_DIR / FILES["det"][0], device="cpu", optimize=True)
+        self.rec = P.ml.onnx(OCR_DIR / FILES[needed(lang)[1]][0], device="cpu", optimize=True)
+        chars = self.rec.metadata()["character"].split("\n")
         self.chars = ["", *chars, " "]
 
     # text detection: DB probability map → horizontal line boxes
@@ -152,7 +149,7 @@ class Reader:
         H, W = img.shape[:2]
         w, h = 640, max(32, int(round(H * 640 / W / 32)) * 32)
         x = resize(img, w, h).astype(np.float32).transpose(2, 0, 1)[None] / 127.5 - 1
-        prob = self.det.run(None, {"x": x})[0][0, 0]
+        prob = self.det.run({"x": x})[0][0, 0]
         mask = prob > 0.3
         out = []
         for y0, y1 in _runs(mask.any(1), 2):
@@ -186,7 +183,7 @@ class Reader:
             for j, c in enumerate(part):
                 rw = min(W, int(np.ceil(48 * c.shape[1] / c.shape[0])))
                 batch[j, :, :, :rw] = resize(c, rw, 48).astype(np.float32).transpose(2, 0, 1) / 127.5 - 1
-            out = self.rec.run(None, {"x": batch})[0]
+            out = self.rec.run({"x": batch})[0]
             for p in out:
                 ids, conf = p.argmax(1), p.max(1)
                 keep = np.r_[True, ids[1:] != ids[:-1]] & (ids != 0)

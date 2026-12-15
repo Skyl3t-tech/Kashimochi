@@ -11,14 +11,14 @@ StemSplit (huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx). The chunking bel
 demucs-onnx package (MIT). Weights: MIT, Meta / Alexandre Défossez et al.
 Progress lines: "@@ <fraction> <seconds left or -1> <text>", errors "!! <text>".
 """
-import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paths import GPU_LIBS, NO_WINDOW, tool  # noqa: E402
+from paths import NO_WINDOW, tool  # noqa: E402
+from plat import P  # noqa: E402
 from infra.proc import watch_parent  # noqa: E402  (ends this process when the app closes, F10)
 
 SAMPLE_RATE = 44100
@@ -28,39 +28,6 @@ VOCALS = 3  # stems come out as drums, bass, other, vocals
 
 def say(frac, eta, text):
     print(f"@@ {frac:.4f} {eta:.0f} {text}", flush=True)
-
-
-def onnxruntime(device):
-    """The graphics-card build of onnxruntime when it was set up (Settings → Transcription → graphics card),
-    otherwise the regular one. Returns (module, providers)."""
-    gpu_ort = GPU_LIBS / "ort"
-    if device != "cpu" and (gpu_ort / "onnxruntime").exists():
-        for bin_dir in GPU_LIBS.glob("nvidia/*/bin"):
-            if hasattr(os, "add_dll_directory"):
-                os.add_dll_directory(str(bin_dir))
-            os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
-        sys.path.insert(0, str(gpu_ort))
-    import onnxruntime as ort
-    if device != "cpu" and "CUDAExecutionProvider" in ort.get_available_providers():
-        return ort, ["CUDAExecutionProvider", "CPUExecutionProvider"]
-    return ort, ["CPUExecutionProvider"]
-
-
-def session(ort, model, providers):
-    """The vocals model, ready to run. On the graphics card with every graph optimization; on the processor with none:
-    there, onnxruntime's optimizations (any level, 1.23 to 1.32) need over 7 GB just to load the model, and the
-    process is killed; without them it loads in about 350 MB and runs at the same speed."""
-    level = ort.GraphOptimizationLevel
-    if providers[0] == "CUDAExecutionProvider":
-        opts = ort.SessionOptions()
-        opts.graph_optimization_level = level.ORT_ENABLE_ALL
-        sess = ort.InferenceSession(model, sess_options=opts, providers=providers)
-        if sess.get_providers()[0] == "CUDAExecutionProvider":
-            return sess
-        del sess  # the graphics card wasn't usable after all: load it again for the processor
-    opts = ort.SessionOptions()
-    opts.graph_optimization_level = level.ORT_DISABLE_ALL
-    return ort.InferenceSession(model, sess_options=opts, providers=["CPUExecutionProvider"])
 
 
 def load(path):
@@ -81,9 +48,11 @@ def main():
     import numpy as np
     say(0, -1, "Separating the vocals: loading...")
     mix = load(src)
-    ort, providers = onnxruntime(device)
-    sess = session(ort, model, providers)
-    on_gpu = sess.get_providers()[0] == "CUDAExecutionProvider"
+    # onnxruntime through the platform layer (plat OnnxSession): on the graphics card with every graph optimisation;
+    # on the processor with none (with them the vocals model needs over 7 GB just to load and the process is killed;
+    # without them it loads in about 350 MB and runs at the same speed)
+    sess = P.ml.onnx(model, device=device, optimize=False, quiet=False)
+    on_gpu = sess.on_gpu()
 
     total = mix.shape[1]
     overlap = N_SAMPLES // 4
@@ -102,7 +71,7 @@ def main():
         chunk = mix[:, start:end]
         if chunk.shape[1] < N_SAMPLES:
             chunk = np.pad(chunk, ((0, 0), (0, N_SAMPLES - chunk.shape[1])))
-        stems = sess.run(["stems"], {"mix": chunk[np.newaxis].astype(np.float32)})[0][0]
+        stems = sess.run({"mix": chunk[np.newaxis].astype(np.float32)}, ["stems"])[0][0]
         n = end - start
         out[:, start:end] += stems[VOCALS, :, :n] * window[:n]
         weight[start:end] += window[:n]
