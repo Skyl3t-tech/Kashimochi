@@ -16,12 +16,14 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - An unreadable settings file is kept aside as settings.bad instead of being replaced, and a library made by a newer version is refused instead of opened. Half-written files from a stop are cleaned up at the next start, and deleting a song only removes files inside the app's own folder.
 - Stop during a song's or a video's download now also ends the programs the download started (the converter kept running in the background before).
 - When the library is busy for a moment (another program has it open), the app waits and tries again instead of failing.
+- Stop during a transcription or a voice separation now also ends the audio converter it had started, and a helper left running by a crash is ended at the next start.
 
 **Internal**
 - Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
 - The window's and phones' servers moved to `app/httpd.py`; calls go through a route table built from the feature manifests (`infra/routes.py`), uploads through `infra/uploads.py`, downloads through `infra/net.py`, the log through `infra/log.py`.
 - Platform layer `app/plat/` (desktop, Android stubs, a fake for tests), picked once at start (`KM_PLATFORM` for tests); `paths.py` now reads its folders and tools from it, with the same names and values.
 - Job runner `infra/jobs.py` (F09, written new): slots per resource, run numbers so an older run's result is dropped, Stop that ends a step's processes, one final state for every job.
+- `infra/proc.py` published from the engine (F10: `alive`, `watch_parent`), used by `transcribe.py` and `separate.py`; their runs go through `plat` `start_worker` and `infra/workers.py`.
 
 ## 1.10.2
 

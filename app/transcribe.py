@@ -12,7 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import GPU_LIBS, MODELS, NO_WINDOW, env, tool  # noqa: E402
-from infra import fs
+from infra import fs  # noqa: E402
+from infra.proc import watch_parent  # noqa: E402  (ends this process when the app closes, F10)
 
 REPOS = {"turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "small": "Systran/faster-whisper-small",
          "medium": "Systran/faster-whisper-medium", "large-v3": "Systran/faster-whisper-large-v3"}
@@ -23,32 +24,6 @@ PROMPTS = {"ko": "노래 가사입니다.", "ja": "歌の歌詞です。", "zh":
 def say(frac, text, eta=-1):
     """Progress line for the app: fraction done, seconds left (-1 = not known yet), text."""
     print(f"@@ {frac:.3f} {int(eta)} {text}", flush=True)
-
-
-def watch_parent(pid):
-    """Stop when the app closes, so a transcription never keeps running on its own."""
-    import threading
-    if not pid:
-        return
-    if os.name != "nt":
-        def poll():
-            while True:
-                time.sleep(2)
-                try:
-                    os.kill(pid, 0)
-                except OSError:
-                    os._exit(3)
-        threading.Thread(target=poll, daemon=True).start()
-        return
-
-    def wait():
-        import ctypes
-        k = ctypes.windll.kernel32
-        h = k.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
-        if h:
-            k.WaitForSingleObject(h, 0xFFFFFFFF)
-            os._exit(3)
-    threading.Thread(target=wait, daemon=True).start()
 
 
 def add_gpu_dlls():

@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import GPU_LIBS, NO_WINDOW, tool  # noqa: E402
+from infra.proc import watch_parent  # noqa: E402  (ends this process when the app closes, F10)
 
 SAMPLE_RATE = 44100
 N_SAMPLES = int(7.8 * SAMPLE_RATE)  # the model's fixed window
@@ -27,31 +28,6 @@ VOCALS = 3  # stems come out as drums, bass, other, vocals
 
 def say(frac, eta, text):
     print(f"@@ {frac:.4f} {eta:.0f} {text}", flush=True)
-
-
-def watch_parent(pid):
-    """Ends this process if the app closes."""
-    import threading
-
-    def wait():
-        while True:
-            time.sleep(2)
-            try:
-                if sys.platform == "win32":
-                    import ctypes
-                    h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
-                    if not h:
-                        os._exit(3)
-                    code = ctypes.c_ulong()
-                    ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
-                    ctypes.windll.kernel32.CloseHandle(h)
-                    if code.value != 259:
-                        os._exit(3)
-                else:
-                    os.kill(pid, 0)
-            except OSError:
-                os._exit(3)
-    threading.Thread(target=wait, daemon=True).start()
 
 
 def onnxruntime(device):

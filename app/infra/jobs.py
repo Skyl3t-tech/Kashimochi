@@ -22,13 +22,15 @@ The rules (design-r2-platform §3):
 
 Written for 2.0 (F09 "rewrite"); no engine code.
 """
-import json
 import sqlite3
 import threading
 import time
 
 from infra import fs, log
+from infra.jobrows import ROW_TRIES, LibraryRows, MemoryRows
 from plat.base import Cancelled
+
+__all__ = ["Jobs", "JobContext", "LibraryRows", "MemoryRows", "ROW_TRIES", "Cancelled"]
 
 HUNG = "This step stopped responding. Try again; if it happens again, restart the app."
 STATES = ("queued", "running", "done", "failed", "stopped")
@@ -38,95 +40,10 @@ TRIED_OUT = ("The app closed twice while working on this, so it won't try again 
              "over; if it happens again, pick a smaller model in Settings › Transcription.")
 BUSY_REQUEUES, BUSY_DELAY = 3, 10.0  # a step that found the library busy: queued again 10 s later, at most 3 times
 BUSY_FAILED = "The library was busy (another program had it open). Close it, then press Try again."
-ROW_TRIES = 6
-
-
-class MemoryRows:
-    """Job rows kept in memory (tests; and the shape the library table follows: infra/jobs_db.py)."""
-    def __init__(self):
-        self.rows, self.next, self.lock = {}, 1, threading.Lock()
-
-    def add(self, **fields):
-        with self.lock:
-            jid, self.next = self.next, self.next + 1
-            self.rows[jid] = {"id": jid, **fields}
-            return jid
-
-    def set(self, jid, **fields):
-        with self.lock:
-            if jid in self.rows:
-                self.rows[jid].update(fields)
-
-    def get(self, jid):
-        with self.lock:
-            r = self.rows.get(jid)
-            return dict(r) if r else None
-
-    def unfinished(self):
-        with self.lock:
-            return [dict(r) for r in sorted(self.rows.values(), key=lambda r: r["id"]) if r["state"] in ("queued", "running")]
 
 
 def _busy(e):
     return isinstance(e, sqlite3.OperationalError) and any(w in str(e).lower() for w in ("locked", "busy"))
-
-
-class LibraryRows:
-    """Job rows in the library (table `jobs` in library.db; spec §3). Each write is tried again when the library is
-    busy (ROW_TRIES times, a little later each time), then given up with a log line: a row write never stops a job."""
-    SCHEMA = ("CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, song TEXT, step TEXT, resource TEXT, state TEXT, "
-              "attempt INTEGER DEFAULT 0, run INTEGER DEFAULT 0, tier TEXT, progress REAL DEFAULT 0, eta_s REAL DEFAULT -1, "
-              "error TEXT, pid INTEGER DEFAULT 0, args TEXT, created REAL, updated REAL)")
-    COLS = ("song", "step", "resource", "state", "attempt", "run", "tier", "progress", "eta_s", "error", "pid", "args",
-            "created")
-
-    def __init__(self, store, sleep=time.sleep):
-        self.store, self.sleep = store, sleep
-        self._try(lambda: self.store.x(self.SCHEMA))
-        # finished jobs older than a week are only history
-        self._try(lambda: self.store.x("DELETE FROM jobs WHERE state IN ('done', 'failed', 'stopped') AND updated < ?",
-                                       (time.time() - 7 * 86400,)), quiet=True)
-
-    def _try(self, fn, quiet=False):
-        for n in range(ROW_TRIES + 1):
-            try:
-                return fn()
-            except sqlite3.OperationalError as e:
-                if not _busy(e) or n == ROW_TRIES:
-                    if quiet:
-                        return None
-                    raise
-                self.sleep(0.05 * 2 ** n)
-
-    def add(self, **fields):
-        fields = {k: (json.dumps(v, ensure_ascii=False) if k == "args" else v) for k, v in fields.items() if k in self.COLS}
-        cols = list(fields)
-        return self._try(lambda: self.store.x(
-            f"INSERT INTO jobs({', '.join(cols)}, updated) VALUES({', '.join('?' * len(cols))}, ?)",
-            (*fields.values(), time.time())))
-
-    def set(self, jid, **fields):
-        fields = {k: v for k, v in fields.items() if k in self.COLS}
-        if fields:
-            self._try(lambda: self.store.x(f"UPDATE jobs SET {', '.join(f'{k} = ?' for k in fields)}, updated = ? WHERE id = ?",
-                                           (*fields.values(), time.time(), jid)))
-
-    def get(self, jid):
-        r = self._try(lambda: self.store.one("SELECT * FROM jobs WHERE id = ?", (jid,)))
-        return self._row(r) if r else None
-
-    def unfinished(self):
-        return [self._row(r) for r in self._try(lambda: self.store.q(
-            "SELECT * FROM jobs WHERE state IN ('queued', 'running') ORDER BY id"))]
-
-    @staticmethod
-    def _row(r):
-        r = dict(r)
-        try:
-            r["args"] = json.loads(r.get("args") or "{}")
-        except ValueError:
-            r["args"] = {}
-        return r
 
 
 class Job:
@@ -180,6 +97,8 @@ class JobContext:
             late = self._jobs._stale(self.job) or self.job.hung
         if late:
             _stop(handle)
+        elif getattr(handle, "pid", 0):
+            self._jobs._write(self.job, pid=handle.pid)  # so the next start can end it if the app crashes now
         return handle
 
     def untrack(self, handle):
@@ -583,14 +502,16 @@ class Jobs:
 
 
 def _message(e):
-    """A step's error for the person: a UserError's or MediaError's own words, else plain words (infra/plain.py)."""
+    """A step's error for the person: a UserError's, MediaError's or worker's own words ("!! " line), else plain words
+    (infra/plain.py)."""
     from infra.errors import UserError
     from infra.plain import plain
+    from infra.workers import WorkerFailed
     try:
         import media
-        known = (UserError, media.MediaError)
+        known = (UserError, WorkerFailed, media.MediaError)
     except Exception:
-        known = (UserError,)
+        known = (UserError, WorkerFailed)
     if isinstance(e, known):
         return str(e)
     return plain(e)

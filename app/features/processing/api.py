@@ -15,7 +15,8 @@ import video as vid
 from infra import fs
 from infra.plain import plain
 from infra.errors import UserError
-from paths import APP, AUDIO, COVERS, KARAOKE_DIR, NO_WINDOW, PARTIAL, VOCALS_DIR, VOCAL_MODEL, env, python
+from infra.workers import WorkerFailed, run_worker
+from paths import AUDIO, COVERS, KARAOKE_DIR, NO_WINDOW, PARTIAL, VOCALS_DIR, VOCAL_MODEL
 
 
 class ProcessingApi:
@@ -502,35 +503,31 @@ class ProcessingApi:
         except Exception:
             traceback.print_exc()
 
-    def _run_whisper(self, sid, s, model, quiet=False, voice=None):
-        voice = voice or self._clean_vocals(sid, s, quiet)
+    def _run_whisper(self, sid, s, model, quiet=False, voice=None, ctx=None):
+        """transcribe.py in its own process (F10), on the clean voice when there is one. ctx: the job it runs in."""
+        voice = voice or self._clean_vocals(sid, s, quiet, ctx=ctx)
         lo, span = (0.45, 0.5) if voice else (0.2, 0.75)
         out = Path(tempfile.gettempdir()) / f"lyricards-{sid}.json"
+        if ctx is not None:
+            ctx.temp(out)
         device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
-        e = env()
-        e["LYRICARDS_THREADS"] = str(max(1, (os.cpu_count() or 4) // self._limit()))
         PARTIAL.mkdir(parents=True, exist_ok=True)
         partial = PARTIAL / f"{sid}.json"
-        args = [python(), str(APP / "transcribe.py"), str(voice or AUDIO / s["audio"]), s.get("lang") or "auto", model, device, str(out),
-                str(os.getpid()), str(partial)]
-        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                             errors="replace", env=e, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-        self.active[sid] = p
-        tail = []
-        for line in p.stdout:
-            line = line.rstrip()
-            if line.startswith("@@ "):
-                if quiet:
-                    continue
-                _, frac, eta, text = line.split(" ", 3)
-                self.progress(sid, text, lo + span * float(frac), float(eta))
-            elif line:
-                tail.append(line)
-        code = p.wait()
-        self.active.pop(sid, None)
-        if code != 0 or not out.exists():
-            err = next((l[3:] for l in reversed(tail) if l.startswith("!! ")), tail[-1] if tail else "unknown error")
-            raise UserError(f"Couldn't write down the lyrics: {err}")
+        args = {"audio": str(voice or AUDIO / s["audio"]), "lang": s.get("lang") or "auto", "model": model, "device": device,
+                "out": str(out), "partial": str(partial), "threads": max(1, (os.cpu_count() or 4) // self._limit())}
+
+        def progress(frac, eta, text):
+            if not quiet:
+                self.progress(sid, text, lo + span * frac, eta)
+        try:
+            tail = run_worker("transcribe", args, ctx=ctx, on_progress=progress,
+                              on_start=lambda h: self.active.__setitem__(sid, h))
+        except WorkerFailed as e:
+            raise UserError(f"Couldn't write down the lyrics: {e}")
+        finally:
+            self.active.pop(sid, None)
+        if not out.exists():
+            raise UserError(f"Couldn't write down the lyrics: {tail[-1] if tail else 'unknown error'}")
         result = json.loads(out.read_text(encoding="utf-8"))
         fs.delete(out)
         fs.delete(partial)

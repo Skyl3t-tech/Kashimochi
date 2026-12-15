@@ -116,14 +116,13 @@ def kill_tree(pid):
                        stdin=subprocess.DEVNULL, timeout=15)
         return
     try:
-        os.killpg(pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
+        os.killpg(pid, signal.SIGKILL)  # the group it leads (started with a session of its own)
     except OSError:
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except OSError:
-            pass
+        pass
+    try:
+        os.kill(pid, signal.SIGKILL)  # and the process itself, if it doesn't lead a group
+    except OSError:
+        pass
 
 
 def _group():
@@ -238,6 +237,36 @@ class DesktopProcs(Procs):
         h = ProcHandle(self, p, on_line)
         with self._lock:
             self._live.add(h)
+        return h
+
+    # the heavy steps' own processes (F10): kind -> builds the command line from the step's options
+    WORKERS = {
+        # transcribe.py AUDIO LANG MODEL DEVICE OUT_JSON PARENT_PID PARTIAL_JSON
+        "transcribe": lambda a: ["transcribe.py", a["audio"], a.get("lang") or "auto", a["model"], a.get("device") or "auto",
+                                 a["out"], str(os.getpid()), *([a["partial"]] if a.get("partial") else [])],
+        # separate.py IN VOICE_FLAC MODEL DEVICE PARENT_PID [MUSIC VOICE_HQ]
+        "separate": lambda a: ["separate.py", a["src"], a["voice"], a["model"], a.get("device") or "auto", str(os.getpid()),
+                               *([a["music"], a["sing"]] if a.get("music") else [])],
+    }
+
+    def start_worker(self, kind, args, ctx=None, *, on_line=None):
+        """A heavy step in its own process, so a crash (or a graphics-card problem) can't take the app down: the same
+        scripts, command lines and output lines as 1.10 ("@@ fraction eta text", errors "!! text"). With ctx (a job's
+        context) the job's Stop reaches it. args["threads"] sets LYRICARDS_THREADS; args["script"] runs another script
+        of the app's folder (tests)."""
+        if kind in self.WORKERS:
+            script, *rest = self.WORKERS[kind](args)
+        elif kind == "script":
+            script, rest = args["script"], list(args.get("argv") or [])
+        else:
+            raise NotAvailable(f"There's no step called {kind}.")
+        path = Path(script) if Path(script).is_absolute() else APP / script
+        env = self.tools.env()
+        if args.get("threads"):
+            env["LYRICARDS_THREADS"] = str(args["threads"])
+        h = self.spawn([self.tools.python(), str(path), *[str(x) for x in rest]], on_line=on_line, env=env)
+        if ctx is not None:
+            ctx.track(h)
         return h
 
     def stop_all(self, wait=3.0):

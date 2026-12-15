@@ -14,7 +14,9 @@ import media
 import video as vid
 from infra import fs
 from infra.errors import UserError
-from paths import APP, AUDIO, COVERS, KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR, VOCAL_MODEL, env, python
+from infra.workers import WorkerFailed, run_worker
+from plat import Cancelled
+from paths import AUDIO, COVERS, KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR, VOCAL_MODEL, env
 
 SEP_SILENCE = int(os.environ.get("LYRICARDS_SEP_SILENCE") or 300)  # seconds without any news from a voice separation before it counts as stuck
 
@@ -44,60 +46,43 @@ class KaraokeApi:
             self.events.emit("timing", id=sid)
             self._queue_align(sid, force=True)
 
-    def _separate(self, sid, s, report=None):
-        """Runs separate.py: the voice alone (16 kHz FLAC, for transcription) and the music without it (.m4a, for karaoke).
-        report(fraction, seconds left, text). Returns True when both files are there."""
+    def _separate(self, sid, s, report=None, ctx=None):
+        """Runs separate.py in its own process (F10): the voice alone (16 kHz FLAC, for transcription) and the music
+        without it (.m4a, for karaoke). report(fraction, seconds left, text). ctx: the job it runs in (its Stop ends
+        the process). Returns True when both files are there."""
         src = AUDIO / s["audio"]
         VOCALS_DIR.mkdir(parents=True, exist_ok=True)
         KARAOKE_DIR.mkdir(parents=True, exist_ok=True)
         voice, music, sing = VOCALS_DIR / f"{sid}.flac", KARAOKE_DIR / f"{sid}.m4a", KARAOKE_DIR / f"{sid}.voice.m4a"
         device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
-        args = [python(), str(APP / "separate.py"), str(src), str(voice), str(VOCAL_MODEL), device, str(os.getpid()), str(music), str(sing)]
+        args = {"src": str(src), "voice": str(voice), "model": str(VOCAL_MODEL), "device": device, "music": str(music),
+                "sing": str(sing)}
         # one separation at a time: two at once share the graphics card's memory and can stall each other
         if not self.sep_lock.acquire(blocking=False):
             if report:
                 report(0, -1, "Waiting for another song's voice separation...")
             self.sep_lock.acquire()
         try:
-            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                 errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-            self.active[f"{sid}|sep"] = p
-            tail, last, hung = [], [time.time()], []
-
-            def watch():  # no news for SEP_SILENCE seconds: it's stuck, so it's stopped (and the song can try again)
-                while p.poll() is None:
-                    time.sleep(5)
-                    if time.time() - last[0] > SEP_SILENCE:
-                        hung.append(True)
-                        try:
-                            p.kill()
-                        except Exception:
-                            pass
-                        return
-            threading.Thread(target=watch, daemon=True).start()
-            for line in p.stdout:
-                last[0] = time.time()
-                line = line.rstrip()
-                if line.startswith("@@ "):
-                    _, frac, eta, text = line.split(" ", 3)
-                    if report:
-                        report(float(frac), float(eta), text)
-                elif line:
-                    tail.append(line)
-            code = p.wait()
-            self.active.pop(f"{sid}|sep", None)
+            run_worker("separate", args, ctx=ctx, on_progress=lambda f, eta, text: report and report(f, eta, text),
+                       on_start=lambda h: self.active.__setitem__(f"{sid}|sep", h), silence=SEP_SILENCE)
+            failed = None if voice.exists() else WorkerFailed("the separation didn't finish")
+        except WorkerFailed as e:
+            failed = e
+        except BaseException:  # stopped: what it wrote is incomplete
+            for f in (voice, music, sing):
+                fs.delete(f)
+            raise
         finally:
+            self.active.pop(f"{sid}|sep", None)
             self.sep_lock.release()
-        if hung:
-            print("separation stopped responding:", sid, "\n".join(tail[-5:]))
+        if failed is not None:
             for f in (voice, music, sing):
                 fs.delete(f)
-            raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart かしもち")
-        if code != 0 or not voice.exists():
-            print("separation failed:", "\n".join(tail[-5:]))
-            for f in (voice, music, sing):
-                fs.delete(f)
-            raise RuntimeError(next((x[3:] for x in reversed(tail) if x.startswith("!! ")), "the separation didn't finish"))
+            if failed.hung:
+                print("separation stopped responding:", sid, "\n".join(failed.tail[-5:]))
+                raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart かしもち")
+            print("separation failed:", "\n".join(failed.tail[-5:]))
+            raise RuntimeError(next((x[3:] for x in reversed(failed.tail) if x.startswith("!! ")), "the separation didn't finish"))
         return music.exists() and sing.exists()
 
     def _karaoke_ready(self, sid, s):
@@ -499,7 +484,7 @@ class KaraokeApi:
                     pass
         return True
 
-    def _clean_vocals(self, sid, s, quiet=False):
+    def _clean_vocals(self, sid, s, quiet=False, ctx=None):
         """The song's voice alone (16 kHz FLAC), when "Clean vocals" is on and its model is downloaded.
         Kept with the song so transcribing again doesn't separate again. None: use the full song."""
         if not self.settings.get("clean_vocals") or not VOCAL_MODEL.exists():
@@ -510,11 +495,11 @@ class KaraokeApi:
             return dst
         try:
             # the music without the voice comes out of the same run: the karaoke version is then ready too
-            self._separate(sid, s, None if quiet else lambda f, eta, text: self.progress(sid, text, 0.2 + 0.25 * f, eta))
+            self._separate(sid, s, None if quiet else lambda f, eta, text: self.progress(sid, text, 0.2 + 0.25 * f, eta), ctx=ctx)
             if sid in self.stopped:
                 raise UserError("Stopped.")
             return dst if dst.exists() else None
-        except UserError:
+        except (UserError, Cancelled):
             raise
         except Exception:
             if sid in self.stopped:
