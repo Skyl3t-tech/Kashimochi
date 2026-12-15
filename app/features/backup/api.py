@@ -7,7 +7,7 @@ import time
 import traceback
 from pathlib import Path
 
-from appname import NAME, SLUG
+from appname import NAME, NAME_NATIVE, SLUG
 import video as vid
 from infra import fs
 from infra.errors import UserError
@@ -56,8 +56,27 @@ class BackupApi:
         threading.Thread(target=work, daemon=True).start()
         return {"path": str(out)}
 
+    # what a backup may hold (F35): the library, settings and the folders export_backup writes; nothing else is restored
+    TOP_FILES = ("manifest.json", "library.db", "settings.json")
+    FOLDERS = ("covers", "takes", "audio", "clips", "videos")
+
+    @classmethod
+    def _restore_target(cls, name):
+        """Where a backup's entry goes in the restore folder, or None for a name a backup doesn't hold."""
+        if not name or name.endswith("/") or "\\" in name or name.startswith("/") or ":" in name or "\0" in name:
+            return None
+        parts = name.split("/")
+        if any(p in ("", ".", "..") for p in parts):
+            return None
+        if not (name in cls.TOP_FILES or (len(parts) == 2 and parts[0] in cls.FOLDERS and not parts[1].startswith("."))):
+            return None
+        root = RESTORE.resolve()
+        target = (RESTORE / name).resolve()
+        return target if target.is_relative_to(root) and target != root else None
+
     def restore_backup(self, token):
-        """Checks a backup and gets it ready: it's put in place the next time Kashimochi starts."""
+        """Checks a backup and gets it ready: it's put in place the next time the app starts. Read from the uploaded
+        file in pieces (any size), and only the names a backup holds, inside the restore folder."""
         import zipfile
         up = self.uploads.pop(token, None)
         if not up:
@@ -67,21 +86,26 @@ class BackupApi:
             with zipfile.ZipFile(f) as z:
                 names = z.namelist()
                 if "library.db" not in names or "manifest.json" not in names:
-                    raise UserError("This isn't a かしもち backup.")
-                man = json.loads(z.read("manifest.json"))
+                    raise UserError(f"This isn't a {NAME_NATIVE} backup.")
+                try:
+                    man = json.loads(z.read("manifest.json"))
+                except ValueError:
+                    raise UserError(f"This isn't a {NAME_NATIVE} backup.")
                 fs.delete(RESTORE)
                 RESTORE.mkdir(parents=True)
+                skipped = 0
                 for n in names:
-                    p = (RESTORE / n).resolve()
-                    if not str(p).startswith(str(RESTORE.resolve())):  # nothing outside the folder
-                        continue
-                    if n.endswith("/"):
+                    p = self._restore_target(n)
+                    if p is None:
+                        skipped += not n.endswith("/")
                         continue
                     p.parent.mkdir(parents=True, exist_ok=True)
                     with z.open(n) as src, open(p, "wb") as dst:
-                        shutil.copyfileobj(src, dst)
+                        shutil.copyfileobj(src, dst, 1 << 20)
+                if skipped:
+                    print(f"restore: left out {skipped} unexpected entries")
         except zipfile.BadZipFile:
-            raise UserError("This isn't a かしもち backup.")
+            raise UserError(f"This isn't a {NAME_NATIVE} backup.")
         finally:
             fs.delete(f)
         return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version")}
