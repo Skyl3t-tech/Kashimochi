@@ -2,12 +2,12 @@
 Also cuts the short audio clip of a lyric line for a card."""
 import json
 import re
-import subprocess
 import time
 import urllib.request
 
 from infra import fs
-from paths import AUDIO, CLIPS, COVERS, NO_WINDOW, env, tool
+from paths import AUDIO, CLIPS, COVERS, tool
+from plat import P
 
 NOISE = re.compile(r"\s*[\(\[【「](?:[^\)\]】」]*(?:official|mv|m/v|music video|lyric|lyrics|audio|video|teaser|performance|"
                    r"color coded|eng|han|rom|kan|sub|4k|hd|live|visualizer|歌詞|가사|뮤직비디오)[^\)\]】」]*)[\)\]】」]\s*", re.I)
@@ -18,9 +18,9 @@ class MediaError(Exception):
 
 
 def run(args, timeout=None):
-    p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env(),
-                       creationflags=NO_WINDOW, timeout=timeout, stdin=subprocess.DEVNULL)
-    return p.returncode, p.stdout, p.stderr
+    """A tool to its end -> (code, out, err). On a timeout it is ended with everything it started (plat Procs)."""
+    r = P.procs.run(args, timeout=timeout)
+    return r.code, r.out, r.err
 
 
 def friendly(err):
@@ -82,12 +82,11 @@ def download_audio(url, sid, progress=None, on_start=None):
     AUDIO.mkdir(parents=True, exist_ok=True)
     args = [tool("yt-dlp"), "-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist", "--newline", "--no-warnings",
             "-o", str(AUDIO / f"{sid}.%(ext)s"), "--print", "after_move:filepath", url]
-    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                         errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+    p = P.procs.spawn(args)  # a Stop ends yt-dlp and the ffmpeg it started
     if on_start:
         on_start(p)
     path, tail = "", []
-    for line in p.stdout:
+    for line in p.lines():
         line = line.strip()
         m = re.search(r"\[download\]\s+([\d.]+)%", line)
         if m and progress:

@@ -2,12 +2,15 @@
 (faster-whisper, onnxruntime, sounddevice) are imported inside the methods that use them, never at import."""
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
-from .base import Facts, Hooks, Mic, ML, Paths, Platform, Procs, Tools
+from .base import Facts, Handle, Hooks, Mic, ML, Paths, Platform, Procs, ToolResult, Tools
 
 APP = Path(__file__).resolve().parent.parent  # app/
 EXE = ".exe" if os.name == "nt" else ""
@@ -103,7 +106,151 @@ class DesktopTools(Tools):
         return str(py)
 
 
+def kill_tree(pid):
+    """Ends a process and everything it started: on Windows the whole tree (taskkill /T), elsewhere its process group
+    (each child is started in a group of its own). A process that's already gone is not an error."""
+    if not pid:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, creationflags=NO_WINDOW,
+                       stdin=subprocess.DEVNULL, timeout=15)
+        return
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    except OSError:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def _group():
+    """Popen arguments that give the child a process group of its own (so a Stop reaches its children too)."""
+    if os.name == "nt":
+        return {"creationflags": NO_WINDOW}
+    return {"start_new_session": True}
+
+
+class ProcHandle(Handle):
+    """A child process started by DesktopProcs. Also answers the Popen calls 1.10's code makes on what it keeps in
+    Api.active (kill, poll), so a Stop ends the child's own children too (yt-dlp's ffmpeg, Whisper's workers)."""
+    def __init__(self, procs, popen, on_line=None):
+        self._procs, self.popen, self.pid, self._on_line = procs, popen, popen.pid, on_line
+        self.stopped = False
+        self.stdout = popen.stdout
+
+    def lines(self):
+        """The child's output, line by line (without the line end), until it closes it."""
+        if self.popen.stdout is None:
+            return
+        for line in self.popen.stdout:
+            yield line.rstrip("\r\n")
+
+    def wait(self, timeout=None):
+        if self._on_line:
+            on_line, self._on_line = self._on_line, None
+            for line in self.lines():
+                on_line(line)
+        try:
+            return self.popen.wait(timeout)
+        finally:
+            if self.popen.returncode is not None:
+                self._procs._forget(self)
+
+    def poll(self):
+        code = self.popen.poll()
+        if code is not None:
+            self._procs._forget(self)
+        return code
+
+    def alive(self):
+        return self.popen.poll() is None
+
+    @property
+    def returncode(self):
+        return self.popen.returncode
+
+    def stop(self, wait=3.0):
+        """Ends the process tree, then waits up to `wait` seconds for the process to be gone."""
+        self.stopped = True
+        # elsewhere than Windows the group is ended even when its first process has ended: a child it left is in it
+        if self.popen.poll() is None or os.name != "nt":
+            try:
+                kill_tree(self.pid)
+            except Exception:
+                pass
+        if self.popen.poll() is None:
+            try:
+                self.popen.kill()  # in case the tree kill couldn't reach it
+            except OSError:
+                pass
+        try:
+            self.popen.wait(wait)
+        except subprocess.TimeoutExpired:
+            pass
+        self._procs._forget(self)
+
+    kill = stop  # 1.10's code calls p.kill() on what it keeps in Api.active
+
+
+class DesktopProcs(Procs):
+    in_process = False
+
+    def __init__(self, tools):
+        self.tools = tools
+        self._live, self._lock = set(), threading.Lock()
+
+    def _forget(self, h):
+        with self._lock:
+            self._live.discard(h)
+
+    def run(self, argv, *, timeout=None, input=None, binary=False, cwd=None, env=None):
+        """A tool, to its end: ToolResult(code, out, err). On timeout the whole tree is ended and
+        subprocess.TimeoutExpired is raised, as subprocess.run does."""
+        text = {} if binary else {"text": True, "encoding": "utf-8", "errors": "replace"}
+        p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+                             env=self.tools.env() if env is None else env, cwd=cwd, **text, **_group())
+        h = ProcHandle(self, p)
+        with self._lock:
+            self._live.add(h)
+        try:
+            out, err = p.communicate(input=input, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            h.stop()
+            p.communicate()
+            raise
+        except BaseException:
+            h.stop()
+            raise
+        finally:
+            self._forget(h)
+        return ToolResult(p.returncode, out, err)
+
+    def spawn(self, argv, *, on_line=None, cwd=None, env=None, merge=True):
+        """A tool whose output is read while it runs: iterate handle.lines(), or give on_line and call handle.wait().
+        merge: its errors come in the same lines (else they stay in handle.popen.stderr)."""
+        p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE,
+                             stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                             env=self.tools.env() if env is None else env, cwd=cwd, **_group())
+        h = ProcHandle(self, p, on_line)
+        with self._lock:
+            self._live.add(h)
+        return h
+
+    def stop_all(self, wait=3.0):
+        """The app is closing: every child still running is ended (with its own children)."""
+        with self._lock:
+            live = list(self._live)
+        t = time.time()
+        for h in live:
+            h.stop(wait=max(0.1, wait - (time.time() - t)))
+
+
 def make(name="desktop"):
     paths = DesktopPaths()
-    return Platform(name=name, paths=paths, tools=DesktopTools(paths), procs=Procs(), ml=ML(), mic=Mic(),
+    tools = DesktopTools(paths)
+    return Platform(name=name, paths=paths, tools=tools, procs=DesktopProcs(tools), ml=ML(), mic=Mic(),
                     facts=Facts(), hooks=Hooks())

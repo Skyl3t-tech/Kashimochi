@@ -10,6 +10,7 @@ from pathlib import Path
 from infra import fs
 from media import MediaError, friendly, run
 from paths import DATA, NO_WINDOW, env, tool
+from plat import P
 
 SOURCES = DATA / "sources"
 VIDEOS = DATA / "videos"
@@ -246,12 +247,11 @@ def _is_h264(p):
 
 
 def _ytdlp(args, progress, on_start):
-    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                         errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+    p = P.procs.spawn(args)  # a Stop ends yt-dlp and the ffmpeg it started
     if on_start:
         on_start(p)
     path, tail = "", []
-    for line in p.stdout:
+    for line in p.lines():
         line = line.strip()
         m = re.search(r"\[download\]\s+([\d.]+)%", line)
         if m and progress:
