@@ -4,6 +4,21 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 Each change adds its line under **Unreleased** in the same commit, in the words a user would use. At release, the heading becomes the version number. Lines under **Internal** stay out of the release notes.
 
+## Unreleased
+
+**Fixed**
+- Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.
+- Safety: the app's songs, covers and takes could be read by another program or web page on the computer without the window's key. Everything the window loads now needs it, and the app answers only to its own address.
+- Safety: phones no longer receive your DeepL and Microsoft keys or the list of paired phones, and can't change the computer's own settings (keys, export folder, service addresses, microphone, updates).
+- Restoring a backup only takes the library, settings, covers, takes and songs from the file, and nothing can land outside the app's folder. Big backups no longer need their whole size in memory.
+- Updates are installed only when the downloaded file matches the checksum published with the release; otherwise the app says so and installs nothing. The local AI's download is checked the same way, and the vocals model and fonts pick up where a cut-off download stopped.
+- Songs whose sound file is missing are no longer started over and downloaded again by themselves: the app lists them and asks whether to download them again, remove them, or keep them as they are.
+- An unreadable settings file is kept aside as settings.bad instead of being replaced, and a library made by a newer version is refused instead of opened. Half-written files from a stop are cleaned up at the next start, and deleting a song only removes files inside the app's own folder.
+
+**Internal**
+- Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
+- The window's and phones' servers moved to `app/httpd.py`; calls go through a route table built from the feature manifests (`infra/routes.py`), uploads through `infra/uploads.py`, downloads through `infra/net.py`, the log through `infra/log.py`.
+
 ## 1.10.2
 
 **Changed**
