@@ -5,3 +5,4 @@ local.properties
 app/src/main/jniLibs/
 app/src/main/python/data/tiny.onnx
 app/src/main/python/data/tiny_ref.json
+__pycache__/
