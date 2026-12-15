@@ -17,7 +17,7 @@ import features
 import lang as languages
 import ollama_engine as oe
 from appname import NAME, OLD_NAMES, PUBLISHER, SLUG
-from infra import fs, ops
+from infra import fs, log, ops
 from infra.errors import UserError
 from infra.events import Events
 from infra.uploads import Uploads
@@ -222,7 +222,7 @@ def apply_restore():
             dst.parent.mkdir(parents=True, exist_ok=True)
             fs.move(src, dst)
     fs.delete(RESTORE)
-    print("restored a backup; the previous library is in", aside)
+    log.say("backup", "restored a backup; the previous library is in", aside)
 
 
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
@@ -250,7 +250,7 @@ def fix_install():
                 winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
             for name in ("NoModify", "NoRepair"):
                 winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
-            print("install: uninstall entry now points at", ROOT)
+            log.say("install", "uninstall entry now points at", ROOT)
         winreg.CloseKey(k)
         try:
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + r"\Lyricards")  # the former name's entry
@@ -276,7 +276,7 @@ foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFo
                            text=True, timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
                            env={**os.environ, "K_ROOT": str(ROOT), "K_EXE": str(exe)})
         if r.stdout.strip():
-            print("install:", r.stdout.strip())
+            log.say("install", r.stdout.strip())
     except Exception:
         traceback.print_exc()
 

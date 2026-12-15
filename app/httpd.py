@@ -15,7 +15,6 @@ import queue
 import re
 import threading
 import time
-import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,6 +22,7 @@ from pathlib import Path
 import features
 import video as vid
 from features.party.lan import PartyLan
+from infra import log
 from infra import routes as rt
 from infra.errors import UserError
 from infra.plain import plain
@@ -141,14 +141,14 @@ class Handler(BaseHTTPRequestHandler):
             t0 = time.time()
             result = fn(**args)
             if time.time() - t0 > 0.5:  # in the log, to find what makes a page slow to open
-                print(f"slow: {name} {time.time() - t0:.2f}s")
+                log.say("slow", f"{name} {time.time() - t0:.2f}s")
             self._send(200, json.dumps({"ok": True, "result": result}, ensure_ascii=False, default=str))
         except UserError as e:
             self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
         except TypeError as e:
             self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"TypeError: {e}"}, ensure_ascii=False))
         except Exception as e:
-            traceback.print_exc()
+            log.error("server", f"{name} failed")
             self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
         finally:
             rt.clear_caller()
@@ -379,7 +379,7 @@ def lan_server(api, port):
             srv = LocalServer(("0.0.0.0", p), LanHandler)
             srv.daemon_threads = True
             threading.Thread(target=srv.serve_forever, daemon=True, name="phones").start()
-            print(f"phones: serving on port {p}")
+            log.say("phones", f"serving on port {p}")
             return srv
         except OSError as e:
             last = e

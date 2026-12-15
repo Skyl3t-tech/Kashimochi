@@ -9,7 +9,7 @@ from pathlib import Path
 
 from appname import NAME, NAME_NATIVE, SLUG
 import video as vid
-from infra import fs
+from infra import fs, log
 from infra.errors import UserError
 from paths import AUDIO, CLIPS, COVERS, DATA, RESTORE, TAKES_DIR
 from version import VERSION
@@ -103,7 +103,7 @@ class BackupApi:
                     with z.open(n) as src, open(p, "wb") as dst:
                         shutil.copyfileobj(src, dst, 1 << 20)
                 if skipped:
-                    print(f"restore: left out {skipped} unexpected entries")
+                    log.say("backup", f"restore: left out {skipped} unexpected entries")
         except zipfile.BadZipFile:
             raise UserError(f"This isn't a {NAME_NATIVE} backup.")
         finally:
