@@ -26,7 +26,9 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Area | Where today | Notes |
 |---|---|---|
 | Start-up, window, crash/safe mode | `app/lyricards.pyw` | redirects output to `log.txt`; start-up failures are shown in an alert |
-| Paths, tools, environment | `app/paths.py` | all data folders are named here |
+| Platform layer | `app/plat/` | `base.py` interfaces (Paths, Tools, Procs/Handle, ML: Transcriber, OnnxSession; Mic, Facts, Hooks), `desktop.py` + `desktop_ml.py` (Windows/Mac), `android.py` (stubs until R4), `fake.py` (tests); picked once at import (`KM_PLATFORM` for tests), used as `from plat import P`. Called `plat` because `app/platform/` would hide Python's own `platform` |
+| Paths, tools, environment | `app/paths.py` | the names the code has always used, read from `P.paths` / `P.tools` |
+| Job runner | `app/infra/jobs.py` (+ `jobrows.py`, `jobsignals.py`, `budget.py`, `workers.py`, `proc.py`) | every song step that downloads or listens runs here (below) |
 | Version, GitHub repo | `app/version.py` | read by the Mac build too |
 | Events, user errors, routes, uploads, downloads, log | `app/infra/` | no knowledge of features: `routes.py` (who may call what), `uploads.py` (files sent in pieces), `net.py` (checked downloads), `log.py` (one log format) |
 | The app's name and ids | `app/appname.py` | the one place (rebuild §8) |
@@ -43,9 +45,9 @@ The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, a
 | Translation services, local AI | `app/translators.py`, `app/deepl.py`, `app/ollama_engine.py` | |
 | Learn-from language | `app/bases.py` | |
 | Media helpers, video | `app/media.py`, `app/video.py` | |
-| Voice separation | `app/separate.py` | own process |
-| Transcription | `app/transcribe.py` | own process |
-| Lyric timing | `app/aligner.py` | in-process thread |
+| Voice separation | `app/separate.py` | own process (`P.procs.start_worker("separate")`), model through `P.ml.onnx` |
+| Transcription | `app/transcribe.py` | own process (`start_worker("transcribe")`), faster-whisper through `P.ml.transcriber` |
+| Lyric timing | `app/aligner.py` | in-process thread; model through `P.ml.onnx` |
 | Pitch, melody | `app/pitch.py` | |
 | OCR of burnt-in lyrics | `app/ocr.py` | |
 | Microphone | `app/audio_engine.py` | PortAudio via sounddevice, ~5 ms blocks |
@@ -61,7 +63,7 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 |---|---|
 | app | boot, settings_update, storage, cleanup, export_backup, restore_backup, quit_now, shutdown, problem_report, notices, open_logs |
 | library | songs, add_song, add_batch, check_links, set_tags, tags, rename_tag, delete_song, reset_song, song, update_song, playlists… |
-| processing | retry_song, retranscribe, reanalyze_song, reanalyze, analyze, cancel, the download and transcription workers |
+| processing | retry_song, retranscribe, reanalyze_song, reanalyze, analyze, cancel, the steps registered with the job runner |
 | lyrics | lrclib, search_lrclib, page_lyrics, lyric_sites, site_lyrics, use_lyrics, edit_line, export_srt, set_line_times, set_word_times |
 | study | pick_words, word, set_word_status, known_words, meanings_get, meanings_status, song_review, song_meaning |
 | decks and review | decks, create_deck, copy_decks_to_base, delete_deck, add_cards, deck_notes, review_next, answer, undo_answer, stats, forecast |
@@ -78,8 +80,18 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 |---|---|---|
 | P0 real-time | microphone and monitoring: the callback in its own process (`audio_worker.py`, higher priority, buffers made once), voice shared through memory rings; `audio_engine.py` reads them for the meter, pitch and takes. Delays and lost blocks in the log (`audio: …`), "Measure the delay" for the real round trip | target: hearing yourself under 25 ms (decision 0006), to confirm on V's PC |
 | P1 interactive | HTTP handlers. Calls over 0.5 s are logged as `slow: <api> <s>` | slow calls become jobs |
-| P2 jobs | separation and transcription in child processes; downloads, alignment, keys, translation and meanings in threads | one job runner with slots per resource, cancel and progress events |
+| P2 jobs | the job runner (`infra/jobs.py`, below): downloads, transcription and timing as jobs; separation and transcription in child processes; alignment, keys, melody, OCR, translation and meanings still in threads | those move into the runner and their own processes in later batches |
 | P3 maintenance | resume karaoke after start, update check | after the first screen, skipped while singing |
+
+## Jobs (infra/jobs.py, F09; R2)
+
+- **Steps** are registered by the features (`processing/api.py` `_register_jobs`): `song`, `clip`, `source`, `proxy` (net), `transcribe`, `timing`, `retime`, `relisten` (heavy). `jobs.submit(song, step, args)` queues one; `jobs.stop(song)` is the Stop button (`cancel`).
+- **Slots**: heavy = the "parallel" setting (1–3), sep 1 (also used by the karaoke version's separation through `jobs.hold("sep")`), net 1, light 2; on Android heavy is 1 in total and a separation takes it too. A song never has two jobs running at once; jobs start in the order they came.
+- **Run numbers**: raised by every submit and stop; a job older than the song's last Stop is stale: `ctx.check()` raises `Cancelled`, its progress isn't shown, its final write is dropped, its temp files go. A step submitted while the same step runs for that song runs once more afterwards.
+- **One way out**: every job ends in done, failed or stopped (one `finally`); a silent step is ended by the watchdog (`silence`); a busy library is retried in the store (6 tries), then the job is queued again 10 s later (3 times), then failed.
+- **Restart**: rows live in the `jobs` table (library.db). At start `resume()` puts "queued" rows back in line, gives "running" ones (cut off by a crash) one more attempt (`attempt + 1`, failed with a plain message at the second cut-off), and ends a worker the crash left running, only if it is still one of the app's scripts (`proc.is_ours`). A clean quit (`shutdown`) puts running rows back to "queued" without counting an attempt. Songs left "working" without a row (a 1.10 library) are queued as 1.10 did.
+- **Own processes** (F10): `P.procs.start_worker("transcribe" | "separate")` runs 1.10's scripts with the same command lines; `infra/workers.run_worker` reads `@@` progress and `!!` errors; Stop ends the whole tree (Windows `taskkill /T /F`, elsewhere the process group), within 3 s; children end themselves when the app is gone (`proc.watch_parent`).
+- **Events**: `job` `{id, song, step, state, progress, eta_s, tier, run}` (at most 4 a second per job) beside 1.10's `song` events, which the window still uses unchanged. ETAs from each step's usual length (`job_rates` setting). On a phone, `infra/budget.py` checks free memory against the step's peak before it starts.
 
 ## Events
 
