@@ -10,9 +10,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-from appname import USER_AGENT
+from appname import NAME_NATIVE, USER_AGENT
 import media
-from infra import fs
+from infra import fs, net
 from infra.errors import UserError
 from lyric_fonts import LYRIC_FONTS
 from paths import DATA, FONTS_DIR, GPU_LIBS, MODELS, NO_WINDOW, ROOT, VOCAL_MODEL, env, python
@@ -73,32 +73,19 @@ class ModelsApi:
         self._vocals_busy = True
 
         def work():
-            import hashlib
-            part = VOCAL_MODEL.with_suffix(".part")
-            try:
-                VOCAL_MODEL.parent.mkdir(parents=True, exist_ok=True)
-                req = urllib.request.Request(VOCAL_MODEL_URL, headers={"User-Agent": USER_AGENT})
-                h, got, t0 = hashlib.sha256(), 0, time.time()
-                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
-                    total = int(r.headers.get("Content-Length") or VOCAL_MODEL_SIZE)
-                    while True:
-                        b = r.read(1 << 20)
-                        if not b:
-                            break
-                        f.write(b)
-                        h.update(b)
-                        got += len(b)
-                        el = time.time() - t0
-                        self.events.emit("vocals", progress=got / total, eta=el / got * (total - got) if got else -1,
-                                         step=f"Downloading the vocals model: {got >> 20} of {total >> 20} MB")
-                if h.hexdigest() != VOCAL_MODEL_SHA256:
-                    raise RuntimeError("the download was damaged, try again")
-                part.replace(VOCAL_MODEL)
+            t0 = time.time()
+
+            def report(got, total):
+                total = total or VOCAL_MODEL_SIZE
+                el = time.time() - t0
+                self.events.emit("vocals", progress=got / total, eta=el / got * (total - got) if got else -1,
+                                 step=f"Downloading the vocals model: {got >> 20} of {total >> 20} MB")
+            try:  # resumed if cut off, kept only with the right SHA-256 (F45)
+                net.download(VOCAL_MODEL_URL, VOCAL_MODEL, sha256=VOCAL_MODEL_SHA256, progress=report)
                 self.events.emit("vocals", done=True, step="The vocals model is ready.")
                 for r in self.store.q("SELECT id FROM songs WHERE auto_kara = 1 AND status = 'ready'"):
                     self._auto_karaoke(r["id"])  # songs added from Karaoke that were waiting for the model
             except Exception as e:
-                fs.delete(part)
                 self.events.emit("vocals", error=True, step=f"Couldn't download the vocals model: {e}")
             finally:
                 self._vocals_busy = False
@@ -145,10 +132,41 @@ class ModelsApi:
         want = UPDATE_FILES.get(sys.platform)
         assets = {a.get("name"): a for a in rel.get("assets") or []}
         asset = next((assets[n] for n in want or () if n in assets), None)
+        sha = self._update_sha(rel, asset) if asset else None
         return {"newer": bool(latest) and num(latest) > num(VERSION), "latest": latest or VERSION, "current": VERSION,
                 "url": rel.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases", "notes": (rel.get("body") or "")[:4000],
-                "file": asset and {"name": asset["name"], "url": asset["browser_download_url"], "size": asset.get("size") or 0},
-                "can_install": bool(asset) and self._can_self_update()}
+                "file": asset and {"name": asset["name"], "url": asset["browser_download_url"], "size": asset.get("size") or 0, "sha256": sha},
+                "can_install": bool(asset) and bool(sha) and self._can_self_update()}
+
+    @staticmethod
+    def _update_sha(rel, asset):
+        """The SHA-256 the release publishes for this file (F34): GitHub's own digest of the asset, else a line of the
+        release's SHA256SUMS or update.json. None when the release gives none (then it isn't installed from the app)."""
+        d = (asset.get("digest") or "").lower()
+        if d.startswith("sha256:") and re.fullmatch(r"[0-9a-f]{64}", d[7:]):
+            return d[7:]
+        for a in rel.get("assets") or []:
+            if a.get("name") not in ("SHA256SUMS", "update.json"):
+                continue
+            try:
+                req = urllib.request.Request(a["browser_download_url"], headers={"User-Agent": USER_AGENT})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    text = r.read(1 << 20).decode("utf-8", "replace")
+            except Exception:
+                continue
+            if a["name"] == "update.json":
+                try:
+                    v = (json.loads(text).get("files") or {}).get(asset["name"])
+                    v = v.get("sha256") if isinstance(v, dict) else v
+                    if isinstance(v, str) and re.fullmatch(r"[0-9a-fA-F]{64}", v):
+                        return v.lower()
+                except (ValueError, AttributeError):
+                    pass
+            for line in text.splitlines():
+                m = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(.+)", line.strip())
+                if m and m.group(2).strip() == asset["name"]:
+                    return m.group(1).lower()
+        return None
 
     def _can_self_update(self):
         if os.name == "nt":
@@ -162,6 +180,8 @@ class ModelsApi:
         info = self.check_update()
         if not info["newer"] or not info["file"]:
             raise UserError("There's no update to download.")
+        if not info["file"].get("sha256"):
+            raise UserError("This update can't be checked, so it isn't installed from the app. Download it from the release page.")
         if getattr(self, "_upd_busy", False):
             return True
         self._upd_busy = True
@@ -171,28 +191,13 @@ class ModelsApi:
         def work():
             try:
                 fs.delete(folder)
-                folder.mkdir(parents=True, exist_ok=True)
-                part, done_path = folder / (f["name"] + ".part"), folder / f["name"]
-                req = urllib.request.Request(f["url"], headers={"User-Agent": USER_AGENT})
-                t0, got, last = time.time(), 0, 0
-                with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
-                    total = int(r.headers.get("Content-Length") or f["size"] or 0)
-                    while True:
-                        chunk = r.read(1 << 20)
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                        got += len(chunk)
-                        if time.time() - last > 0.4:
-                            last = time.time()
-                            speed = got / max(0.1, last - t0)
-                            frac = got / total if total else 0
-                            self.events.emit("upd", progress=frac, eta=(total - got) / speed if total and speed else -1,
-                                             step=f"Downloading かしもち {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
-                if total and got < total:
-                    raise RuntimeError("the download stopped early")
-                part.replace(done_path)
-                self._upd_file = done_path
+                t0 = time.time()
+
+                def report(got, total):
+                    speed = got / max(0.1, time.time() - t0)
+                    self.events.emit("upd", progress=got / total if total else 0, eta=(total - got) / speed if total and speed else -1,
+                                     step=f"Downloading {NAME_NATIVE} {info['latest']}… {got / 1e6:.0f} of {total / 1e6:.0f} MB")
+                self._fetch_update(f["url"], folder / f["name"], f.get("sha256"), f.get("size"), report)
                 self.events.emit("upd", progress=1, done=True, step="Downloaded. Ready to install.")
             except Exception as e:
                 self.events.emit("upd", error=True, step=f"Couldn't download the update: {e}")
@@ -201,11 +206,26 @@ class ModelsApi:
         threading.Thread(target=work, daemon=True).start()
         return True
 
+    def _fetch_update(self, url, dest, sha256, size=None, report=None):
+        """The update's file, kept only when its SHA-256 is the release's (F34); -> its path."""
+        if not sha256:
+            raise UserError("This update can't be checked, so it isn't installed from the app.")
+        try:
+            path = net.download(url, dest, sha256=sha256, size=size or None, progress=report)
+        except net.BadDownload as e:
+            raise UserError(f"The downloaded update isn't the published file ({e}). Nothing was installed.")
+        self._upd_file, self._upd_sha = path, sha256
+        return path
+
     def install_update(self):
-        """Closes the app, installs the downloaded version and opens it again."""
+        """Closes the app, installs the downloaded version and opens it again: only a file whose SHA-256 is the one
+        the release published, checked again right before it runs."""
         path = getattr(self, "_upd_file", None)
         if not path or not Path(path).exists():
             raise UserError("Download the update first.")
+        if not getattr(self, "_upd_sha", None) or net.sha256_of(path) != self._upd_sha:
+            fs.delete(Path(path))
+            raise UserError("The downloaded update changed since it was checked. Download it again.")
         if os.name == "nt":
             # the installer replaces the program (your songs, decks and models stay), then opens Kashimochi again
             subprocess.Popen([str(path), "/S", "/UPDATE", f"/D={ROOT}"], close_fds=True,  # /D: update the copy that's running, wherever it is
@@ -240,14 +260,9 @@ class ModelsApi:
         dest = FONTS_DIR / f"{key}.ttf"
         if not dest.exists():
             FONTS_DIR.mkdir(parents=True, exist_ok=True)
-            tmp = dest.with_suffix(".part")
-            try:
-                req = urllib.request.Request("https://raw.githubusercontent.com/google/fonts/main/" + f["file"], headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as out:
-                    shutil.copyfileobj(r, out)
-                tmp.replace(dest)
+            try:  # resumed and retried (Google's font repository publishes no checksums)
+                net.download("https://raw.githubusercontent.com/google/fonts/main/" + f["file"], dest)
             except Exception as e:
-                fs.delete(tmp)
                 raise UserError(f"Couldn't download the font ({e}).")
         return {"url": f"/media/fonts/{key}.ttf"}
 
