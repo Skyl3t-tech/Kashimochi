@@ -10,6 +10,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from appname import USER_AGENT
 import media
 from infra import fs
 from infra.errors import UserError
@@ -76,7 +77,7 @@ class ModelsApi:
             part = VOCAL_MODEL.with_suffix(".part")
             try:
                 VOCAL_MODEL.parent.mkdir(parents=True, exist_ok=True)
-                req = urllib.request.Request(VOCAL_MODEL_URL, headers={"User-Agent": "Kashimochi"})
+                req = urllib.request.Request(VOCAL_MODEL_URL, headers={"User-Agent": USER_AGENT})
                 h, got, t0 = hashlib.sha256(), 0, time.time()
                 with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
                     total = int(r.headers.get("Content-Length") or VOCAL_MODEL_SIZE)
@@ -134,7 +135,7 @@ class ModelsApi:
             return {"newer": False, "latest": VERSION, "url": ""}
         try:
             req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
-                                         headers={"User-Agent": "Kashimochi", "Accept": "application/vnd.github+json"})
+                                         headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 rel = json.loads(r.read())
         except Exception as e:
@@ -172,7 +173,7 @@ class ModelsApi:
                 fs.delete(folder)
                 folder.mkdir(parents=True, exist_ok=True)
                 part, done_path = folder / (f["name"] + ".part"), folder / f["name"]
-                req = urllib.request.Request(f["url"], headers={"User-Agent": "Kashimochi"})
+                req = urllib.request.Request(f["url"], headers={"User-Agent": USER_AGENT})
                 t0, got, last = time.time(), 0, 0
                 with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
                     total = int(r.headers.get("Content-Length") or f["size"] or 0)
@@ -241,7 +242,7 @@ class ModelsApi:
             FONTS_DIR.mkdir(parents=True, exist_ok=True)
             tmp = dest.with_suffix(".part")
             try:
-                req = urllib.request.Request("https://raw.githubusercontent.com/google/fonts/main/" + f["file"], headers={"User-Agent": "Kashimochi"})
+                req = urllib.request.Request("https://raw.githubusercontent.com/google/fonts/main/" + f["file"], headers={"User-Agent": USER_AGENT})
                 with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as out:
                     shutil.copyfileobj(r, out)
                 tmp.replace(dest)
@@ -256,7 +257,7 @@ class ModelsApi:
         latest = ""
         try:
             req = urllib.request.Request("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest",
-                                         headers={"User-Agent": "Kashimochi", "Accept": "application/vnd.github+json"})
+                                         headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
             with urllib.request.urlopen(req, timeout=10) as r:
                 latest = (json.loads(r.read()).get("tag_name") or "").strip()
         except Exception:

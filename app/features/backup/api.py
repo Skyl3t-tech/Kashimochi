@@ -7,6 +7,7 @@ import time
 import traceback
 from pathlib import Path
 
+from appname import NAME, SLUG
 import video as vid
 from infra import fs
 from infra.errors import UserError
@@ -20,7 +21,7 @@ class BackupApi:
         takes; with media, the songs' sound and videos too. Made in the background."""
         import sqlite3
         import zipfile
-        out = self._unique(self._export_folder() / f"Kashimochi backup {time.strftime('%Y-%m-%d')}.zip")
+        out = self._unique(self._export_folder() / f"{SLUG} backup {time.strftime('%Y-%m-%d')}.zip")
 
         def work():
             tmp = Path(tempfile.mkdtemp(prefix="lyricards-bk-"))
@@ -36,7 +37,7 @@ class BackupApi:
                 total = sum(f.stat().st_size for f, _ in files) or 1
                 done = 0
                 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-                    z.writestr("manifest.json", json.dumps({"app": "Kashimochi", "version": VERSION, "created": time.time(), "media": bool(media)}))
+                    z.writestr("manifest.json", json.dumps({"app": NAME, "version": VERSION, "created": time.time(), "media": bool(media)}))
                     z.write(db, "library.db")
                     if (DATA / "settings.json").exists():
                         z.write(DATA / "settings.json", "settings.json")

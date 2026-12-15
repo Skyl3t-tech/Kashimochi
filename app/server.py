@@ -33,6 +33,7 @@ from infra.events import Events
 from paths import (AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, KARAOKE_DIR, NO_WINDOW, RESTORE, ROOT,
                    TAKES_DIR, WEB)
 from store import Settings, Store
+from appname import NAME, OLD_NAMES, PUBLISHER, SLUG
 from version import GITHUB_REPO, VERSION
 
 languages.EXTRA_DIR = EXTRA_DICTS
@@ -492,18 +493,18 @@ def fix_install():
     renamed (or the app took its new name), they're pointed at where it is now; shortcuts the person deleted stay deleted."""
     if sys.platform != "win32":
         return
-    exe = next((ROOT / n for n in ("Kashimochi.exe", "Lyricards.exe") if (ROOT / n).exists()), None)
+    exe = next((ROOT / f"{n}.exe" for n in (SLUG, *OLD_NAMES) if (ROOT / f"{n}.exe").exists()), None)
     if not exe:
         return  # not an installed copy
     import winreg
     try:
-        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + r"\Kashimochi")
+        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + "\\" + SLUG)
         try:
             where = winreg.QueryValueEx(k, "InstallLocation")[0]
         except OSError:
             where = ""
         if os.path.normcase(where.rstrip("\\")) != os.path.normcase(str(ROOT)):
-            for name, value in (("DisplayName", "Kashimochi"), ("DisplayVersion", VERSION), ("Publisher", "Skyl3t-tech"),
+            for name, value in (("DisplayName", NAME), ("DisplayVersion", VERSION), ("Publisher", PUBLISHER),
                                 ("URLInfoAbout", f"https://github.com/{GITHUB_REPO}"), ("DisplayIcon", str(ROOT / "icon.ico")),
                                 ("InstallLocation", str(ROOT)), ("UninstallString", f'"{ROOT / "Uninstall.exe"}"')):
                 winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)

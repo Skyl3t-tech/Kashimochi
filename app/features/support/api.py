@@ -3,6 +3,7 @@ import json
 import threading
 from pathlib import Path
 
+from appname import NAME
 from paths import APP, DATA
 from version import VERSION
 
@@ -26,7 +27,7 @@ class SupportApi:
         home = str(Path.home())
         safe = {k: v for k, v in self.settings.data.items() if k in (
             "model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")}
-        body = "\n".join([f"Kashimochi {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
+        body = "\n".join([f"{NAME} {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
                           f"yt-dlp: {self.ytdlp_version()['version']}", f"Graphics card: {self.gpu_status()}",
                           f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
                           "", "--- end of the log ---", *lines])
