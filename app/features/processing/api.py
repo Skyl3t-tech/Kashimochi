@@ -134,11 +134,13 @@ class ProcessingApi:
         J.register("clip", lambda ctx, sid, a: self._job_clip(sid, a), "net", on_fail=self._fail)
         J.register("source", lambda ctx, sid, a: self._job_source(sid), "net", on_fail=self._fail)
         J.register("proxy", lambda ctx, sid, a: self._job_proxy(sid), "net", on_fail=self._fail)
-        J.register("transcribe", self._step_transcribe, "heavy", on_fail=self._fail)
-        J.register("timing", lambda ctx, sid, a: self._job_timing(sid, ctx=ctx), "heavy", on_fail=self._timing_failed)
+        J.register("transcribe", self._step_transcribe, "heavy", on_fail=self._fail, memory="whisper")
+        J.register("timing", lambda ctx, sid, a: self._job_timing(sid, ctx=ctx), "heavy", on_fail=self._timing_failed,
+                   memory="whisper")
         J.register("retime", lambda ctx, sid, a: self._job_timing(sid, clean=True, ctx=ctx), "heavy",
-                   on_fail=self._timing_failed)
-        J.register("relisten", lambda ctx, sid, a: self._relisten(sid, ctx=ctx), "heavy", on_fail=self._timing_failed)
+                   on_fail=self._timing_failed, memory="whisper")
+        J.register("relisten", lambda ctx, sid, a: self._relisten(sid, ctx=ctx), "heavy", on_fail=self._timing_failed,
+                   memory="whisper")
 
     def _step_transcribe(self, ctx, sid, args):
         if sid in self.stopped:

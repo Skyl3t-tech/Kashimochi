@@ -28,6 +28,7 @@ import time
 
 from infra import fs, log
 from infra.jobrows import ROW_TRIES, LibraryRows, MemoryRows
+from infra.jobsignals import JobSignals
 from plat.base import Cancelled
 
 __all__ = ["Jobs", "JobContext", "LibraryRows", "MemoryRows", "ROW_TRIES", "Cancelled"]
@@ -42,13 +43,18 @@ BUSY_REQUEUES, BUSY_DELAY = 3, 10.0  # a step that found the library busy: queue
 BUSY_FAILED = "The library was busy (another program had it open). Close it, then press Try again."
 
 
+class _Refused(Exception):
+    """Not started: the phone hasn't the memory for it (infra/budget.py). str() is the message."""
+
+
 def _busy(e):
     return isinstance(e, sqlite3.OperationalError) and any(w in str(e).lower() for w in ("locked", "busy"))
 
 
 class Job:
     __slots__ = ("id", "song", "step", "resource", "args", "state", "attempt", "run", "tier", "progress", "eta_s", "error",
-                 "handles", "temps", "again", "seq", "not_before", "beat", "hung", "ended", "thread", "requeues")
+                 "handles", "temps", "again", "seq", "not_before", "beat", "hung", "ended", "thread", "requeues", "started",
+                 "last_emit")
 
     def __init__(self, song, step, resource, args, run, seq, attempt=0):
         self.id, self.song, self.step, self.resource, self.args = None, song, step, resource, dict(args or {})
@@ -56,6 +62,7 @@ class Job:
         self.progress, self.eta_s, self.error = 0.0, -1, ""
         self.handles, self.temps, self.again, self.seq = [], [], None, seq
         self.not_before, self.beat, self.hung, self.ended, self.thread, self.requeues = 0.0, time.time(), False, False, None, 0
+        self.started, self.last_emit = 0.0, 0.0
 
     def public(self):
         return {"id": self.id, "song": self.song, "step": self.step, "state": self.state, "progress": round(self.progress, 4),
@@ -158,7 +165,7 @@ def _stop(handle):
         log.error("jobs", "couldn't stop a step's process")
 
 
-class Jobs:
+class Jobs(JobSignals):
     def __init__(self, rows, events, platform, settings, on_change=None):
         self.rows, self.events, self.P, self.settings = rows or MemoryRows(), events, platform, settings
         self.on_change = on_change  # called (outside the lock) after the queue changed: the Api tells songs their place
@@ -170,14 +177,22 @@ class Jobs:
         self.seq, self.closing, self.started = 0, False, False
         self.busy_delay = BUSY_DELAY
         self.announcing = threading.RLock()  # on_change calls, one at a time (never taken with cond held)
+        self.memory = {}  # step -> "whisper" / "separation" / None
+        try:
+            self.rates = dict(settings.get("job_rates") or {}) if settings is not None else {}
+        except (TypeError, ValueError):
+            self.rates = {}
         self.android = bool(getattr(platform.procs, "in_process", False)) if platform else False
+        self.budget = self.android  # the memory budget: phones only
 
     # ------------------------------------------------------------------ set-up
-    def register(self, step, fn, resource, on_fail=None, silence=None):
+    def register(self, step, fn, resource, on_fail=None, silence=None, memory=None):
         """fn(ctx, song, args) does the step. on_fail(song, message) is told about a failure (not a Stop).
-        silence: seconds without progress or ctx.alive() after which the job counts as hung and is failed."""
+        silence: seconds without progress or ctx.alive() after which the job counts as hung and is failed.
+        memory: "whisper" or "separation": on a phone the memory budget (infra/budget.py) is checked before it starts."""
         assert resource in RESOURCES, resource
         self.steps[step] = (fn, resource, on_fail, silence)
+        self.memory[step] = memory
 
     def start(self):
         if not self.started:
@@ -412,11 +427,16 @@ class Jobs:
         fn, _, on_fail, _ = self.steps[job.step]
         ctx = JobContext(self, job)
         final, message = "done", ""
-        self._write(job, state="running", attempt=job.attempt)
+        job.started = time.time()
+        refused = self._admit(job)
+        self._write(job, state="running", attempt=job.attempt, tier=job.tier)
         self._emit(job)
         self._changed()  # the songs still waiting move up
+        self._hook("job_started", self._title(job))
         try:
             ctx.check()
+            if refused:
+                raise _Refused(refused)
             fn(ctx, job.song, job.args)
             if job.hung:
                 raise Cancelled()
@@ -454,6 +474,8 @@ class Jobs:
                 job.again, job.ended = None, True
                 if not stale and not closing:
                     job.state, job.error = final, message
+                    if final == "done":
+                        job.progress, job.eta_s = 1.0, 0
             self.cond.notify_all()
         if stale or final != "done":
             for f in job.temps:
@@ -464,6 +486,8 @@ class Jobs:
             self._emit(job)
             self._changed()
             return
+        if final == "done" and not stale and not closing:
+            self._learn_rate(job)
         if closing:
             pass  # shutdown() put the row back to "queued": it carries on at the next start
         elif not stale:
@@ -477,6 +501,10 @@ class Jobs:
         if again is not None and not stale and not closing:
             self.submit(job.song, job.step, again)
         self._changed()
+        with self.cond:
+            idle = not self.running and not self.queue
+        if idle:
+            self._hook("jobs_idle")
 
     def _watchdog(self):
         while not self.closing:
@@ -517,12 +545,6 @@ class Jobs:
         except Exception:
             log.error("jobs", "couldn't write a job's state")
 
-    def _emit(self, job):
-        pass  # the "job" event (step 8)
-
-    def _progress(self, job, text):
-        pass  # the "job" event (step 8)
-
     def _changed(self):
         """on_change, one call at a time. A job calls it as it starts, before its step runs, so a "waiting" text
         worked out before the start is always written before the step's own first words."""
@@ -542,9 +564,9 @@ def _message(e):
     from infra.workers import WorkerFailed
     try:
         import media
-        known = (UserError, WorkerFailed, media.MediaError)
+        known = (UserError, WorkerFailed, _Refused, media.MediaError)
     except Exception:
-        known = (UserError, WorkerFailed)
+        known = (UserError, WorkerFailed, _Refused)
     if isinstance(e, known):
         return str(e)
     return plain(e)
