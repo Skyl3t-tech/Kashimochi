@@ -7,9 +7,11 @@ function lyricsSheet(tab = 'paste') {
       <button data-t="paste">${'Paste or edit'}</button><button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button><button data-t="lrclib">LRCLIB</button>${s.video ? `<button data-t="video">${tr("From the video's text")}</button>` : ''}</div>
     <div id="lbody" style="margin-top:16px"></div>
     <div class="field" style="margin-top:16px"><label>Lyrics (one line per line; [mm:ss] time tags are kept)</label><textarea class="input" id="ltext" lang="${s.lang}" placeholder="Lyrics…"></textarea></div>
-    <div class="actions"><span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true });
-  let source = 'Pasted', page = '', retime = false, cur = tab;
-  api('lyrics_text', { id }).then(t => { if (!$('#ltext', sh.el).value) $('#ltext', sh.el).value = t; });
+    <div class="actions"><span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true, canClose: async () => !lyricsUnsaved() ||
+    confirmSheet(tr('Leave without saving?'), tr('Your changes to the lyrics will be lost.'), tr('Leave'), true) });  // (F30: Escape or a press outside)
+  let source = 'Pasted', page = '', retime = false, cur = tab, loaded = '';
+  const lyricsUnsaved = () => ($('#ltext', sh.el)?.value || '').trim() !== loaded.trim();
+  api('lyrics_text', { id }).then(t => { if (!$('#ltext', sh.el).value) { $('#ltext', sh.el).value = t; loaded = t; } });
   const showTab = t => {
     cur = t; $$('#ltabs button', sh.el).forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const body = $('#lbody', sh.el);

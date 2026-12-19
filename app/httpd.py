@@ -164,7 +164,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/events":
             if not self._authorized():
                 return self._send(403, "forbidden", "text/plain")
-            return self._events()
+            since = urllib.parse.parse_qs(parts.query).get("since", [""])[0]
+            return self._events(int(since) if since.isdigit() else None)
         if path.startswith("/media/"):
             kind, _, name = path[7:].partition("/")
             if not self._media_ok(kind):
@@ -243,20 +244,22 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
-    def _events(self):
+    def _events(self, since=None):
+        """Each event with its number (id:), so a window that reconnects asks for what it missed (F30)."""
+        from infra.events import MISSED
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "keep-alive")
         self.end_headers()
-        q = self.api.events.subscribe()
+        q = self.api.events.listen(since)
         try:
             self.wfile.write(b": hi\n\n")
             self.wfile.flush()
-            while True:
+            while not q.overflowed:  # (a window that stopped reading is let go: it reconnects with since=)
                 try:
-                    msg = q.get(timeout=15)
-                    self.wfile.write(f"data: {msg}\n\n".encode("utf-8"))
+                    n, msg = q.get(timeout=15)
+                    self.wfile.write(f"id: {n}\ndata: {msg or MISSED}\n\n".encode("utf-8"))
                 except queue.Empty:
                     self.wfile.write(b": ping\n\n")
                 self.wfile.flush()

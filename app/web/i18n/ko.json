@@ -1934,5 +1934,8 @@
  "Look for them": "찾기",
  "No song is there twice.": "두 번 있는 노래가 없어요.",
  "Looking for the same song twice": "같은 노래를 찾는 중",
- "Same as this computer": "이 컴퓨터와 같게"
+ "Same as this computer": "이 컴퓨터와 같게",
+ "Leave without saving?": "저장하지 않고 나갈까요?",
+ "Your changes to the lyrics will be lost.": "가사 변경 내용이 사라져요.",
+ "Leave": "나가기"
 }

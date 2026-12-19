@@ -176,18 +176,23 @@ function toast(msg, kind = '', action = null, ms = 4200) {
 // A dialog (docs/DESIGN.md): role=dialog and aria-modal, named by its first heading; focus moves into it, Tab stays
 // inside it, Escape or a click outside closes it, and focus goes back to whatever opened it.
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-function sheet(html, { wide = false, onClose } = {}) {
+// canClose (F30): asked before Escape or a press on the dimmed area closes the sheet (false, or a promise of false,
+// keeps it open: "Leave without saving?"); its own buttons call close() as before. Sheets stack: only the top one
+// answers Escape.
+function sheet(html, { wide = false, onClose, canClose } = {}) {
   const opener = document.activeElement;
   const scrim = document.createElement('div');
   scrim.className = 'scrim';
   scrim.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
+  let closed = false;
   const close = () => {
+    if (closed) return; closed = true;
     scrim.remove(); document.removeEventListener('keydown', onKey, true); onClose && onClose();
     if (opener && opener.isConnected) opener.focus?.({ preventScroll: true });
   };
   const onKey = e => {
     if (scrim !== $$('#sheet-root .scrim').pop()) return;  // only the dialog on top
-    if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+    if (e.key === 'Escape') { e.stopPropagation(); ask(); return; }
     if (e.key !== 'Tab') return;
     const f = $$(FOCUSABLE, el).filter(x => x.offsetParent !== null);
     if (!f.length) { e.preventDefault(); el.focus(); return; }
@@ -196,7 +201,8 @@ function sheet(html, { wide = false, onClose } = {}) {
     else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
-  scrim.addEventListener('mousedown', e => { if (e.target === scrim) close(); });
+  const ask = async () => { if (!canClose || (await canClose()) !== false) close(); };
+  scrim.addEventListener('mousedown', e => { if (e.target === scrim && scrim === $$('#sheet-root .scrim').pop()) ask(); });
   document.addEventListener('keydown', onKey, true);
   $('#sheet-root').appendChild(scrim);
   const el = $('.sheet', scrim);
@@ -211,6 +217,43 @@ function sheet(html, { wide = false, onClose } = {}) {
   // a dangerous one (Delete…) starts on Cancel, so Enter never deletes by accident
   (typing || $('.btn.primary', el) || ($('.btn.danger', el) && $('[data-close]', el)) || el).focus({ preventScroll: true });
   return { el, close };
+}
+// Redrawing without flicker (F30): morph(el, html) puts html in el by changing only what differs, so covers aren't
+// loaded again, spinners and progress bars carry on, and the scroll, focus and an open menu stay. Children are matched
+// by data-id / data-song / id when they have one, else by position. Handlers set with .onclick stay on reused nodes.
+// Provenance: tobi-engine 0.72.0, tobi_engine/web/core/core.js lines 129–157 and 291–325, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F30 "publish")
+// (adapted: canClose and the stacking went into this app's own accessible sheet(); the pop-up rules of those lines were
+// not taken: 1.10.2's menus keep theirs).
+function morph(el, html) {
+  if (!el) return;
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  morphKids(el, t.content);
+}
+const morphKey = n => n.nodeType === 1 ? (n.dataset.id || n.dataset.song || n.id || null) : null;
+function morphKids(old, nu) {
+  const keyed = new Map();
+  [...old.childNodes].forEach(c => { const k = morphKey(c); if (k != null) keyed.set(k, c); });
+  let at = old.firstChild;
+  for (const n of [...nu.childNodes]) {
+    const k = morphKey(n);
+    let match = k != null ? keyed.get(k) : at && morphKey(at) == null && at.nodeType === n.nodeType && at.nodeName === n.nodeName ? at : null;
+    if (match && match.nodeName !== n.nodeName) match = null;
+    if (match) {
+      if (match !== at) old.insertBefore(match, at);
+      morphNode(match, n);
+      at = match.nextSibling;
+    } else old.insertBefore(n, at);
+  }
+  while (at) { const next = at.nextSibling; old.removeChild(at); at = next; }
+}
+function morphNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if (a.isEqualNode(b)) return;
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if ('value' in a && a !== document.activeElement && b.getAttribute('value') != null) a.value = b.getAttribute('value');
+  morphKids(a, b);
 }
 // a line of text to type (a name…): the text, or null if cancelled
 function askText(title, value = '') {
@@ -433,10 +476,15 @@ async function refreshBadge() {
 }
 
 // ---------------------------------------------------------------- events from the engine
+// After a dropped connection the window asks for what it missed (since=); when the app no longer has it, "missed"
+// comes instead and the lists are drawn again (F30).
+let EVENTS_LAST = null;
 function connectEvents() {
-  const es = new EventSource('/events?t=' + TOKEN);
+  const es = new EventSource('/events?t=' + TOKEN + (EVENTS_LAST != null ? '&since=' + EVENTS_LAST : ''));
   es.onmessage = e => {
-    const m = JSON.parse(e.data);
+    if (e.lastEventId) EVENTS_LAST = +e.lastEventId;
+    let m = JSON.parse(e.data);
+    if (m.type === 'missed') m = { type: 'songs' };  // (the lists and the page's songs drawn again)
     (S.listeners[m.type] || []).forEach(f => f(m));
     if (m.type === 'song') onSongEvent(m);
     if (m.type === 'songs' && S.page === 'library') loadSongs().then(drawSongGrid);

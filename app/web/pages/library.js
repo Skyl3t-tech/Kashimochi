@@ -113,12 +113,12 @@ async function pageLibrary() {
 function drawProcessing() {
   const box = $('.proc-slot'); if (!box) return;
   const work = S.songs.filter(s => ['working', 'queued'].includes(s.status));
-  box.innerHTML = work.length ? xbanner('processing', `<span class="row" style="gap:var(--sp-2)">${icon('sync', 18)}${tr('Processing')}<span class="faint" style="font-weight:400">${work.length}</span></span>`,
+  morph(box, work.length ? xbanner('processing', `<span class="row" style="gap:var(--sp-2)">${icon('sync', 18)}${tr('Processing')}<span class="faint" style="font-weight:400">${work.length}</span></span>`,
     `${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
       <div class="proc-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon(s.kind === 'video' ? 'film' : 'music', 18)}</div>
       <div style="flex:1;min-width:0"><div class="row" style="gap:var(--sp-2)"><b class="notr ellipsis">${nmH(s)}</b><span class="spacer"></span><span class="live-time faint" data-live="${esc(s.id)}"></span></div>
         <div class="faint step ellipsis">${esc(s.step || (s.status === 'queued' ? 'Waiting…' : ''))}</div>${progressBar(s)}</div>
-      <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}`, true) : '';
+      <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}`, true) : '');
   $('.xbanner', box)?.classList.add('proc-card');
   $$('.proc-row', box).forEach(r => r.onclick = async e => {
     if (e.target.closest('[data-stop]')) { e.stopPropagation(); await call('cancel', { id: r.dataset.id }); loadSongs().then(() => S.page === 'karaoke' ? S.kdraw?.() : drawSongGrid()); return; }
@@ -152,10 +152,10 @@ function drawSongGrid() {
   const filtered = libFiltered();
   const tb = $('#lib-filt');  // filters on: a button in the toolbar says so, and clears them
   if (tb) { tb.hidden = !filtered; tb.title = filtered; tb.onclick = () => { S.libFilter = null; pageLibrary(); }; }
-  g.innerHTML = list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` : !S.songs.length
+  morph(g, list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` : !S.songs.length
     ? `<div class="card empty"><div class="big">🎵</div>No songs yet. Add one with its link, or paste several with Batch links.</div>`
     : `<div class="card empty"><div class="big">🔍</div><div>No songs match.</div>${filtered ? `<div class="muted notr" style="margin-top:var(--sp-2)">${tr('Filters are on: {x}.').replace('{x}', filtered)}</div>
-      <div class="row" style="margin-top:var(--sp-4);justify-content:center"><button class="btn primary" id="lib-clear">${tr('Show everything')}</button></div>` : ''}</div>`;
+      <div class="row" style="margin-top:var(--sp-4);justify-content:center"><button class="btn primary" id="lib-clear">${tr('Show everything')}</button></div>` : ''}</div>`);  // (no flicker while songs are made: F30)
   bindTiles(g);
   $('#lib-clear') && ($('#lib-clear').onclick = () => { S.libFilter = null; pageLibrary(); });
 }

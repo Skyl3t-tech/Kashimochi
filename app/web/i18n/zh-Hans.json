@@ -1934,5 +1934,8 @@
  "Look for them": "查找",
  "No song is there twice.": "没有重复的歌曲。",
  "Looking for the same song twice": "正在查找重复的歌曲",
- "Same as this computer": "与这台电脑相同"
+ "Same as this computer": "与这台电脑相同",
+ "Leave without saving?": "不保存就离开吗？",
+ "Your changes to the lyrics will be lost.": "你对歌词的修改将会丢失。",
+ "Leave": "离开"
 }

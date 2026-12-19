@@ -1934,5 +1934,8 @@
  "Look for them": "Buscarlas",
  "No song is there twice.": "Ninguna canción está dos veces.",
  "Looking for the same song twice": "Buscando canciones repetidas",
- "Same as this computer": "Igual que este ordenador"
+ "Same as this computer": "Igual que este ordenador",
+ "Leave without saving?": "¿Salir sin guardar?",
+ "Your changes to the lyrics will be lost.": "Se perderán tus cambios en la letra.",
+ "Leave": "Salir"
 }

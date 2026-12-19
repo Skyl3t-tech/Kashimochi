@@ -1934,5 +1934,8 @@
  "Look for them": "Les chercher",
  "No song is there twice.": "Aucune chanson n'est en double.",
  "Looking for the same song twice": "Recherche des chansons en double",
- "Same as this computer": "Comme cet ordinateur"
+ "Same as this computer": "Comme cet ordinateur",
+ "Leave without saving?": "Quitter sans enregistrer ?",
+ "Your changes to the lyrics will be lost.": "Tes modifications des paroles seront perdues.",
+ "Leave": "Quitter"
 }

@@ -1934,5 +1934,8 @@
  "Look for them": "探す",
  "No song is there twice.": "重複している曲はありません。",
  "Looking for the same song twice": "重複している曲を探しています",
- "Same as this computer": "このコンピューターと同じ"
+ "Same as this computer": "このコンピューターと同じ",
+ "Leave without saving?": "保存せずに閉じますか？",
+ "Your changes to the lyrics will be lost.": "歌詞の変更は失われます。",
+ "Leave": "閉じる"
 }
