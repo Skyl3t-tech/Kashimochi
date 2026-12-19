@@ -41,10 +41,10 @@ Kashimochi bundles or downloads the following. Each keeps its own licence; thank
 
 | Data | Used for | Licence |
 |---|---|---|
-| [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) (Electronic Dictionary Research and Development Group), via [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Japanese meanings | CC BY-SA 4.0 |
+| [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) (Electronic Dictionary Research and Development Group, [licence](https://www.edrdg.org/edrdg/licence.html)), via [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Japanese meanings | CC BY-SA 4.0 |
 | [CC-CEDICT](https://cc-cedict.org/) (MDBG) | Chinese meanings | CC BY-SA 4.0 |
 | [Kengdic](https://github.com/garfieldnate/kengdic) (Joe Speigle, garfieldnate) | Korean meanings | MPL 2.0 |
-| [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) | How common each word is | data CC BY-SA 4.0 |
+| [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer), built from SUBTLEX (Brysbaert, New, Keuleers et al.), Google Books Ngrams, OpenSubtitles 2018 through OPUS, Wikipedia and the other sources its README lists | How common each word is | data CC BY-SA 4.0, code Apache-2.0 |
 | Wiktionary via [kaikki.org](https://kaikki.org/) and kaikki-to-yomitan (optional download) | Fuller meanings | CC BY-SA |
 | [SwiftF0](https://github.com/lars76/swift-f0) pitch model (Lars Nieradzik): app/data/swiftf0/model.onnx, from the swift-f0 0.3.0 package, unchanged | The singer's melody and the live pitch line in karaoke | MIT (app/data/swiftf0/LICENSE); the windowing in app/pitch.py follows the package's own code (MIT) |
 
@@ -72,6 +72,10 @@ The app's interface font and the icon's lettering (かしもち) are M PLUS Roun
 
 DeepL, Microsoft Translator, LRCLIB, Jellyfin and AnkiConnect are used only when you set them up, under their own terms.
 
+Lyrics found through LRCLIB (or a lyrics site you choose) belong to their owners. They are fetched only when you ask, for your own study, and kept on your device; the app ships no lyrics.
+
+Song details are looked up on MusicBrainz (core data CC0) only when you press "Find the details"; covers come from the Cover Art Archive (each belongs to its owner; kept on your device for that song, never shared) and genres from Wikidata (CC0).
+
 Reading lyrics shown in a video uses PaddleOCR's PP-OCRv6 and PP-OCRv5 (Korean) text models (PaddlePaddle authors, Apache License 2.0), in the ONNX form published by RapidOCR (RapidAI, Apache License 2.0). They are downloaded the first time this is used, not shipped with the app.
 
 Reading and writing Anki deck packages uses Anki's own engine, the `anki` Python package (Ankitects Pty Ltd and contributors, GNU Affero General Public License v3.0 or later; source: https://github.com/ankitects/anki).
@@ -82,8 +86,8 @@ Lyrics fonts picked in Settings › Lyrics look are downloaded from the Google F
 
 The built-in local AI downloads Ollama (https://github.com/ollama/ollama, MIT License) from its GitHub releases when you set it up; translation models are downloaded through it from the Ollama library under their own licenses (Qwen3: Apache 2.0).
 
-Precise lyric timing downloads Meta's MMS forced-alignment model (torchaudio's MMS_FA, from "Scaling Speech Technology to 1,000+ Languages", Pratap et al., 2023), licensed CC BY-NC 4.0, converted to ONNX by this project's "Lyric timing model" workflow.
+Precise lyric timing downloads Meta's MMS forced-alignment model (torchaudio's MMS_FA, from "Scaling Speech Technology to 1,000+ Languages", Pratap et al., 2023), licensed CC BY-NC 4.0 (non-commercial use only; changed: converted to ONNX by this project's "Lyric timing model" workflow).
 
 Where this project publishes a timing model of a language's own (in its "models" release as aligner-<language>.onnx), that model is downloaded and used for that language in place of MMS. These are wav2vec2 models released under Apache-2.0: facebook/wav2vec2-large-960h-lv60-self (English; trained on LibriSpeech, CC BY 4.0, and Libri-Light), w11wo/wav2vec2-xls-r-300m-korean (Korean; Zeroth-Korean, CC BY 4.0), vitouphy/wav2vec2-xls-r-300m-japanese (Japanese; Common Voice, CC0) and jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn (Chinese; partly ST-CMDS, CC BY-NC-ND 4.0), all built on Meta's XLS-R / wav2vec 2.0, converted to ONNX.
 
-Word meanings in other languages than English (downloaded when you learn from one of them) come from JMdict (EDRDG, CC BY-SA 4.0; French and Spanish meanings, through jmdict-simplified) and from the French, Spanish, Japanese, Korean and Chinese Wiktionaries (CC BY-SA 4.0), extracted by kaikki.org (wiktextract); Chinese meanings are converted between Simplified and Traditional characters with OpenCC. Built by this project's "Meaning dictionaries" workflow.
+Word meanings in other languages than English (downloaded when you learn from one of them) come from JMdict (EDRDG, CC BY-SA 4.0; French and Spanish meanings, through jmdict-simplified) and from the French, Spanish, Japanese, Korean and Chinese Wiktionaries (CC BY-SA 4.0), extracted by kaikki.org (wiktextract); Chinese meanings are converted between Simplified and Traditional characters with OpenCC (Carbo Kuo / BYVoid and contributors, Apache-2.0). Built by this project's "Meaning dictionaries" workflow.

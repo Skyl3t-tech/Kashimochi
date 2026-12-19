@@ -3,6 +3,7 @@ file and licence), notes found on made-up tones (a sung A3 and A4, silence never
 page and the scores already use, the microphone's last quarter second at 48 kHz, and YIN taking over when the model
 can't be loaded."""
 import hashlib
+import importlib.util
 import unittest
 from unittest import mock
 
@@ -13,6 +14,7 @@ import kmtest
 import pitch
 
 ROOT = kmtest.ROOT  # (kmtest sets the data folders)
+HAS_ORT = importlib.util.find_spec("onnxruntime") is not None  # (the Ubuntu checks run without it: YIN there)
 SHA = "6385e8c2ebc3872e82c9ff5946228de44cd3be77a750ea53698b7dbfe94b0a22"
 
 
@@ -28,8 +30,9 @@ class SwiftF0Test(unittest.TestCase):
         lic = (pitch.MODEL.parent / "LICENSE").read_text(encoding="utf-8")
         self.assertIn("MIT License", lic)
         self.assertIn("Lars Nieradzik", lic)
-        self.assertEqual(pitch.engine(), "swiftf0")
+        self.assertEqual(pitch.engine(), "swiftf0" if HAS_ORT else "yin")
 
+    @unittest.skipUnless(HAS_ORT, "onnxruntime isn't installed here")
     def test_melody_on_the_20ms_grid(self):
         x = np.concatenate([tone(220.0, 1.5), np.zeros(16000, np.float32), tone(440.0, 1.5)])
         m = pitch.track(x)
@@ -39,6 +42,7 @@ class SwiftF0Test(unittest.TestCase):
         self.assertTrue((f(1.75, 2.3) == 0).all())  # silence: no note
         self.assertAlmostEqual(float(np.median(f(2.8, 3.7))), 69.0, delta=0.3)  # A4
 
+    @unittest.skipUnless(HAS_ORT, "onnxruntime isn't installed here")
     def test_live_note_from_the_microphone(self):
         x = tone(330.0, 0.4, sr=48000)
         self.assertAlmostEqual(pitch.live(x, 48000), 69 + 12 * np.log2(330 / 440), delta=0.3)
