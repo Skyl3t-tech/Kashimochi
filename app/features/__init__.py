@@ -26,6 +26,7 @@ from .settings.api import SettingsApi
 from .samesong.api import SameSongApi
 from .songinfo.api import SongInfoApi
 from .speech.api import SpeechApi
+from .beats.api import BeatsApi
 from .songmeta.api import SongMetaApi
 from .sing.api import SingApi
 from .storage.api import StorageApi
@@ -38,10 +39,10 @@ from .video.api import VideoApi
 MIXINS = (
     SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
     SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
-    DevApi, PhoneApi, IosMediaApi, PartyApi, FilesApi, SongInfoApi, SameSongApi, SpeechApi, SongMetaApi,
+    DevApi, PhoneApi, IosMediaApi, PartyApi, FilesApi, SongInfoApi, SameSongApi, SpeechApi, SongMetaApi, BeatsApi,
 )
 
 # the manifests, for the route table (infra/routes.py)
 MANIFESTS = [__import__(f"features.{n}", fromlist=["FEATURE"]).FEATURE for n in (
-    "anki", "backup", "decks", "dev", "dictionaries", "files", "karaoke", "library", "lyrics", "models", "party", "phone",
+    "anki", "backup", "beats", "decks", "dev", "dictionaries", "files", "karaoke", "library", "lyrics", "models", "party", "phone",
     "processing", "review", "samesong", "settings", "songinfo", "songmeta", "speech", "sing", "storage", "studio", "study", "support", "translation", "video")]
