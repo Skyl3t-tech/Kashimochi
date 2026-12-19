@@ -27,6 +27,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # 3.12 for the English dictionary's tools (as the computer builds); set up first so 3.14 stays the default
+      - uses: actions/setup-python@v6
+        id: py312
+        with:
+          python-version: "3.12"
+
       # Chaquopy's buildPython must match the app's Python major.minor (3.14)
       - uses: actions/setup-python@v6
         with:
@@ -87,6 +93,39 @@ jobs:
         with:
           path: ~/km-wm
           key: whisper-manifest-v1
+
+      - name: Cached dictionaries
+        id: dicts
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/km-dicts
+          key: dicts-v1-${{ hashFiles('build/build_dicts.py', 'build/build_freq.py') }}
+
+      - name: Dictionaries (ja, ko, zh from the "dicts" release, as the computer's; English built here)
+        if: steps.dicts.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        run: |
+          mkdir -p ~/km-dicts/en
+          gh release download dicts --repo "$GITHUB_REPOSITORY" --pattern lyricards-dicts.zip --dir ~/km-dicts
+          "${{ steps.py312.outputs.python-path }}" -m venv /tmp/dictenv && /tmp/dictenv/bin/pip install --quiet wordfreq
+          curl -fsSL -o /tmp/oewn.xml.gz https://github.com/globalwordnet/english-wordnet/releases/download/2024-edition/english-wordnet-2024.xml.gz
+          /tmp/dictenv/bin/python build/build_dicts.py --en ~/km-dicts/en /tmp/oewn.xml.gz
+          /tmp/dictenv/bin/python build/build_freq.py --en ~/km-dicts/en
+          (cd ~/km-dicts/en && zip -q ../dict-en.zip en.db)
+          ls -l ~/km-dicts
+
+      - name: Keep the dictionaries
+        if: steps.dicts.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/km-dicts
+          key: ${{ steps.dicts.outputs.cache-primary-key }}
+
+      - name: Dictionaries into the APK (unpacked at the first start, app/main_android.py)
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp ~/km-dicts/lyricards-dicts.zip android/app/src/main/assets/dicts.zip
+          cp ~/km-dicts/dict-en.zip android/app/src/main/assets/dict-en.zip
 
       - name: The app's Python, label and version
         run: |

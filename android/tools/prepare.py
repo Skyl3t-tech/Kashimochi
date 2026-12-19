@@ -92,7 +92,7 @@ def models(listing_file, out_file):
 def wheels():
     out = ANDROID / "app" / "wheels" / "local"
     out.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-binary", ":all:", "jieba==0.42.1",
+    subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-binary", "jieba", "jieba==0.42.1",
                     "-w", str(out)], check=True)
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)

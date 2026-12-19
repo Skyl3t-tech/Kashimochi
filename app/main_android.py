@@ -93,6 +93,10 @@ def start(token, folders, bridge=None):
     faulthandler.enable(file=log, all_threads=False)
     from plat import P, inproc
     inproc.install()  # steps' prints go to their jobs; the rest to the log
+    try:
+        _dicts(data, VERSION, log)
+    except Exception:
+        traceback.print_exc()
     import server
     srv, api, tok = server.start(port=0, token=token)
     _STATE.update(server=srv, api=api)
@@ -100,6 +104,47 @@ def start(token, folders, bridge=None):
     _defaults(api, P)
     P.hooks.on_stop_pressed(lambda: stop_pressed())
     return int(srv.server_address[1])
+
+
+DICT_ZIPS = ("dicts.zip", "dict-en.zip")  # APK assets (the workflow puts the computer's dictionaries there)
+
+
+def _dicts(data, version, log):
+    """The built-in dictionaries (ja, ko, zh, en), unpacked from the APK into <data>/dicts once per app version."""
+    import zipfile
+    try:
+        from java import jclass
+    except ImportError:  # (on a computer: the tests)
+        return
+    from infra import fs
+    folder = data / "dicts"
+    stamp = folder / ".from-apk"
+    if stamp.exists() and stamp.read_text(encoding="utf-8").strip() == version:
+        return
+    ctx = jclass("com.chaquo.python.Python").getPlatform().getApplication()
+    files = jclass("tech.skyl3t.songstudy.AppFiles")
+    folder.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    for name in DICT_ZIPS:
+        tmp = data / ("unpack-" + name)
+        if files.copyAsset(ctx, name, str(tmp)) < 0:
+            print(f"dictionaries: {name} isn't in this APK", file=log)
+            continue
+        with zipfile.ZipFile(tmp) as z:
+            for m in z.infolist():
+                base = os.path.basename(m.filename)
+                if m.is_dir() or not base.endswith(".db"):
+                    continue
+                with z.open(m) as src, open(folder / (base + ".part"), "wb") as dst:
+                    while True:
+                        b = src.read(1 << 20)
+                        if not b:
+                            break
+                        dst.write(b)
+                fs.move(folder / (base + ".part"), folder / base)
+        fs.delete(tmp)
+    stamp.write_text(version, encoding="utf-8")
+    print(f"dictionaries unpacked in {time.time() - t0:.1f} s: {sorted(p.name for p in folder.glob('*.db'))}", file=log)
 
 
 def _defaults(api, P):

@@ -12,6 +12,7 @@ from pathlib import Path
 import lyrics as lyr
 from infra import fs
 from paths import APP, NO_WINDOW, VOCALS_DIR, env, python
+from plat import P
 
 import media
 
@@ -107,11 +108,22 @@ class MissedSingingApi:
                             "-af", f"atempo={SLOW}", str(slow)], check=True, timeout=300, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
             device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
             model = self.settings.get("model") or "turbo"
-            p = subprocess.run([python(), str(APP / "transcribe.py"), str(slow), s.get("lang") or "auto", model, device, str(out),
-                                str(os.getpid())], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                               env=env(), timeout=1800, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-            if p.returncode != 0 or not out.exists():
-                print("missed singing: the speech model failed:", (p.stdout or "")[-300:])
+            if P.procs.in_process:  # a phone: the same step as a thread (plat/inproc.py)
+                from infra.workers import WorkerFailed, run_worker
+                try:
+                    run_worker("transcribe", {"audio": str(slow), "lang": s.get("lang") or "auto", "model": model,
+                                              "device": device, "out": str(out)})
+                except WorkerFailed as e:
+                    print("missed singing: the speech model failed:", e)
+                    return None
+            else:
+                p = subprocess.run([python(), str(APP / "transcribe.py"), str(slow), s.get("lang") or "auto", model, device,
+                                    str(out), str(os.getpid())], capture_output=True, text=True, encoding="utf-8",
+                                   errors="replace", env=env(), timeout=1800, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+                if p.returncode != 0:
+                    print("missed singing: the speech model failed:", (p.stdout or "")[-300:])
+                    return None
+            if not out.exists():
                 return None
             words = json.loads(out.read_text(encoding="utf-8")).get("words") or []
         finally:
