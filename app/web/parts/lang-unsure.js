@@ -10,14 +10,15 @@ function langAsk(s) {
     <button class="btn small" id="lang-other">${esc(tr('Another language…'))}</button></div></div>`;
 }
 function bindLangAsk(s) {
+  const redraw = () => (S.page === 'sing' ? pageSing : pageSong)({ id: s.id });  // (asked in Karaoke too)
   const yes = $('#lang-yes'), other = $('#lang-other');
-  if (yes) yes.onclick = async () => { await call('set_language', { id: s.id, lang: s.lang }); pageSong({ id: s.id }); };
+  if (yes) yes.onclick = async () => { await call('set_language', { id: s.id, lang: s.lang }); redraw(); };
   if (other) other.onclick = e => menu(e.currentTarget, S.boot.languages.filter(l => l.code !== s.lang).map(l => ({ label: `${l.native} — ${l.name}`, run: async () => {
     await call('set_language', { id: s.id, lang: l.code });
     if (/^Transcription/.test(s.lyrics_source || '')) await call('reanalyze_song', { id: s.id, parts: ['lyrics'] });  // written down again in it
-    pageSong({ id: s.id });
+    redraw();
   } })));
 }
 S.listeners.lang_unsure = [m => {
-  if (S.song?.song?.id === m.id) pageSong({ id: m.id });
+  if (S.song?.song?.id === m.id) (S.page === 'sing' ? pageSing : pageSong)({ id: m.id });
 }];

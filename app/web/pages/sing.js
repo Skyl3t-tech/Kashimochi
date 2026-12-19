@@ -180,7 +180,7 @@ async function pageSing({ id, practice }) {
   $('#main').innerHTML = `<div class="page sing" style="max-width:1400px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
-      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div></div>
+      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div>${langAsk(s)}</div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
         <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
     </div>
@@ -215,7 +215,7 @@ async function pageSing({ id, practice }) {
       </div>
     </div>
   </div>`;
-  $('#back').onclick = () => go('karaoke');
+  $('#back').onclick = () => go('karaoke'); bindLangAsk(s);  // (a song whose language wasn't sure: asked here too)
   $('#to-study').onclick = () => go('song', { id });
   if ($('#sing-make')) $('#sing-make').onclick = () => karaokeSheet(id);
   bindKara();
