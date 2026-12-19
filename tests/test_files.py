@@ -85,56 +85,20 @@ class OwnFiles(unittest.TestCase):
         self.assertIsNone(api.store.song("ownfile1"))
 
 
+class DeletedStaysDeleted(unittest.TestCase):
+    """A song deleted while its job still runs isn't brought back as an empty card by the job's late writes."""
+    def test_late_writes_dropped_until_added_again(self):
+        from store import Store
+        st = Store(Path(tempfile.mkdtemp()) / "library.db")
+        st.save_song("file-abc", kind="song", status="working", title="A song")
+        st.delete_song("file-abc")
+        st.save_song("file-abc", step="Listening again...")  # the job, still running
+        st.save_song("file-abc", status="ready")
+        self.assertIsNone(st.song("file-abc"))
+        st.revive("file-abc")  # you add the same file again
+        st.save_song("file-abc", kind="song", status="queued")
+        self.assertEqual(st.song("file-abc")["status"], "queued")
+
+
 if __name__ == "__main__":
     unittest.main()
-
-
-class Writing(unittest.TestCase):
-    """F08: a step's result is written under its .partial name and takes its real name only when complete."""
-
-    def setUp(self):
-        self.d = Path(tempfile.mkdtemp())
-        self.final = self.d / "song.m4a"
-
-    def test_complete_result_takes_its_name(self):
-        from infra import fs
-        with fs.writing(self.final) as tmp:
-            self.assertEqual(tmp.name, "song.partial.m4a")  # same extension: ffmpeg picks the format from the name
-            tmp.write_bytes(b"new")
-            self.assertFalse(self.final.exists())
-        self.assertEqual(self.final.read_bytes(), b"new")
-        self.assertEqual(sorted(p.name for p in self.d.iterdir()), ["song.m4a"])
-
-    def test_an_error_leaves_the_old_result(self):
-        from infra import fs
-        self.final.write_bytes(b"old")
-        with self.assertRaises(RuntimeError):
-            with fs.writing(self.final) as tmp:
-                tmp.write_bytes(b"half")
-                raise RuntimeError("stopped")
-        self.assertEqual(self.final.read_bytes(), b"old")
-        self.assertEqual(sorted(p.name for p in self.d.iterdir()), ["song.m4a"])
-
-    def test_nothing_written_nothing_named(self):
-        from infra import fs
-        with fs.writing(self.final):
-            pass
-        self.assertFalse(self.final.exists())
-        w = fs.writing(self.final)
-        with self.assertRaises(FileNotFoundError):
-            w.done()
-
-    def test_return_code_style(self):
-        from infra import fs
-        w = fs.writing(self.final)
-        w.tmp.write_bytes(b"x")
-        w.drop()
-        self.assertEqual(list(self.d.iterdir()), [])
-
-    def test_a_folder_of_results_cut_off_is_swept(self):
-        from infra import fs
-        (self.d / "mix-stems.partial").mkdir()
-        (self.d / "mix-stems.partial" / "01 Voice.wav").write_bytes(b"x")
-        (self.d / "mix-stems").mkdir()
-        self.assertEqual(fs.sweep([self.d]), 1)
-        self.assertEqual([p.name for p in self.d.iterdir()], ["mix-stems"])

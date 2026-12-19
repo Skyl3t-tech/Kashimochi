@@ -271,6 +271,7 @@ class ProcessingApi:
                     self._queue_rename(sid, real)  # (a party guest's song keeps its place in the queue: features/party)
                     return
                 self.store.delete_song(sid)
+                self.store.revive(real)  # (a link you added again after deleting its song)
                 self.store.save_song(real, url=info["url"], lang=s.get("lang") or "auto", status="working", hint=s.get("hint"),
                                      tags=json.dumps(tags, ensure_ascii=False), auto_kara=s.get("auto_kara") or 0)
                 self.events.emit("song", id=sid, status="renamed", replaced_by=real)

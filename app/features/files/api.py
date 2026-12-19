@@ -89,6 +89,7 @@ class FilesApi:
                 self.events.emit("songs")
             return {"id": sid, "already": True}
         copy = copy_setting(self.settings, copy)
+        self.store.revive(sid)  # (deleted earlier in this run: added again now)
         st = p.stat()
         artist, title = read.names_from_file(p)
         self.store.save_song(sid, kind="song", status="queued", step="Waiting to be added...", title=title, artist=artist,

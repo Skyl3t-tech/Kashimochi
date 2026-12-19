@@ -83,6 +83,7 @@ class Store:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
+        self.gone = set()  # songs deleted while this run lasts: a job still running can't bring them back (save_song)
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         v = migrations.version(self.db)
         if v > FORMAT:
@@ -196,15 +197,23 @@ class Store:
     def save_song(self, sid, **fields):
         with self.lock:
             if not self.song(sid):
+                if sid in self.gone and "kind" not in fields:  # deleted: a late write from its job is dropped
+                    return None  # (only a new song, which names its kind, or revive() brings the id back)
+                self.gone.discard(sid)
                 self.x("INSERT INTO songs(id, created, status) VALUES(?, ?, 'new')", (sid, time.time()))
             if fields:
                 cols = ", ".join(f"{k} = ?" for k in fields)
                 self.x(f"UPDATE songs SET {cols} WHERE id = ?", (*fields.values(), sid))
         return self.song(sid)
 
+    def revive(self, sid):
+        """The song is being added again on purpose (a file or link added by you): save_song may create it."""
+        self.gone.discard(sid)
+
     @retry_busy
     def delete_song(self, sid):
         with self.lock:
+            self.gone.add(sid)
             for t in ("lines", "transcripts", "translations", "word_times", "song_prints", "lookalikes"):
                 self.db.execute(f"DELETE FROM {t} WHERE song_id = ?", (sid,))
             self.db.execute("UPDATE songs SET same_as = NULL WHERE same_as = ?", (sid,))  # (F06: its other versions)
