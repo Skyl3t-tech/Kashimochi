@@ -33,6 +33,7 @@ class Sections(unittest.TestCase):
     def test_on_the_song_page(self):
         _, api, _ = kmtest.app()
         api.store.save_song("secsong", title="S", kind="song", status="ready", duration=30)
+        self.addCleanup(api.store.delete_song, "secsong")
         api.store.save_lines("secsong", [L("la la", 1, 2), L("la la", 6, 7)])
         out = api.song("secsong")
         self.assertEqual([x["kind"] for x in out["sections_auto"]], ["chorus", "chorus", "outro"])
@@ -68,7 +69,8 @@ class Genre(unittest.TestCase):
     def test_find_genre_asks_wikidata_first(self):
         import genre
         _, api, _ = kmtest.app()
-        api.store.save_song("gensong", title="Love wins all", artist="IU", kind="song", status="ready", lang="ko")
+        api.store.save_song("gensong", title="Love wins all", artist="IU", kind="song", status="new", lang="en")
+        self.addCleanup(api.store.delete_song, "gensong")
         with mock.patch.object(genre, "_wd", self.fake), mock.patch.object(type(api), "_itunes_genre", lambda *a: "Pop"):
             self.assertEqual(api.find_genre("gensong"), "Ballad")
 
