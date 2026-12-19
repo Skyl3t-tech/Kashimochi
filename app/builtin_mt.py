@@ -115,7 +115,7 @@ def engine_source():
     # before all its files are, or without their checksums yet)
     seen = []
     for rel in rels or []:
-        if rel.get("draft") or rel.get("prerelease"):
+        if rel.get("draft"):  # (llama.cpp's builds can be marked pre-release: they're used too)
             continue
         for a in rel.get("assets") or []:
             if re.match(pattern, a.get("name") or ""):
@@ -123,7 +123,9 @@ def engine_source():
                 if d.startswith("sha256:"):
                     return a["browser_download_url"], d[7:], a.get("size") or None
                 seen.append(a.get("name"))
-    log.say("translator", f"no engine file with a SHA-256 for {pattern} in {len(rels or [])} releases (seen: {seen[:3]})")
+    log.say("translator", f"no engine file with a SHA-256 for {pattern} in {len(rels or [])} releases (seen: {seen[:3]}; "
+            f"first: {str([(r.get('tag_name'), r.get('prerelease'), len(r.get('assets') or [])) for r in (rels or [])[:3]])[:300]}; "
+            f"answer: {str(rels)[:200] if not isinstance(rels, list) or not rels else ''})")
     raise MTError("The translator's engine can't be checked right now, so it isn't installed. Try again later.")
 
 

@@ -7,6 +7,10 @@ function karaBar(v) {
     <div class="vdl-track"><span id="kara-fill" style="width:${pct}%"></span></div>
     <div class="faint mono" id="kara-eta" style="margin-top:6px;overflow-wrap:anywhere">${pct}%${v.eta != null ? ' · ' + tr(etaWords(v.eta)) : ''}</div></div>`;
 }
+// the singing screen's "Make the karaoke version" card, once it's started: what's happening instead of the button
+function karaMaking() {
+  return `<h2>${tr('Making the karaoke version…')}</h2><p class="muted">${tr('Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.')}</p>`;
+}
 function bindKara() { const b = $('#kara-stop'); if (b) b.onclick = () => api('stop_karaoke', { id: S.song.song.id }); }
 async function karaokeSheet(id) {
   const v = await api('vocals_status');
@@ -25,10 +29,12 @@ async function karaokeSheet(id) {
 S.listeners.kara = [m => {
   if (!playingPage() || S.song?.song?.id !== m.id) { if (m.done) toast('The karaoke version is ready.'); return; }
   const box = $('#kara-box'); if (!box) return;
-  if (m.stopped) { box.innerHTML = ''; toast('Stopped.'); return; }
-  if (m.error) { box.innerHTML = ''; toast(m.error, 'bad'); return; }
+  const again = () => { if (S.page === 'sing') pageSing({ id: m.id }); };  // (the card asks again)
+  if (m.stopped) { box.innerHTML = ''; toast('Stopped.'); again(); return; }
+  if (m.error) { box.innerHTML = ''; toast(m.error, 'bad'); again(); return; }
   if (m.done) { box.innerHTML = ''; toast('The karaoke version is ready.'); (S.page === 'sing' ? pageSing : pageSong)({ id: m.id }); return; }
   if (!$('#kara-fill')) { box.innerHTML = karaBar(m); bindKara(); }
+  const mk = $('.sing-make .card'); if (mk && $('#sing-make', mk)) mk.innerHTML = karaMaking();  // (V, 19 Dec: the card went on asking)
   const pct = Math.round((m.progress || 0) * 100);
   $('#kara-fill').style.width = pct + '%';
   $('#kara-eta').textContent = `${pct}%${m.eta != null ? ' · ' + tr(etaWords(m.eta)) : ''}${m.step ? ' · ' + tr(m.step) : ''}`;
