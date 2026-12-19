@@ -1937,5 +1937,15 @@
  "Same as this computer": "このコンピューターと同じ",
  "Leave without saving?": "保存せずに閉じますか？",
  "Your changes to the lyrics will be lost.": "歌詞の変更は失われます。",
- "Leave": "閉じる"
+ "Leave": "閉じる",
+ "かしもち can't read this file. Pick a music or video file with sound.": "かしもちはこのファイルを読めません。音の入った音楽か動画のファイルを選んでください。",
+ "This file is copy-protected. Use a copy without protection.": "このファイルはコピー保護されています。保護のないコピーを使ってください。",
+ "A file isn't where it was (moved, renamed, or its drive unplugged). Put it back, or add the song again.": "ファイルが元の場所にありません（移動・名前の変更・ドライブの取り外し）。元に戻すか、曲をもう一度追加してください。",
+ "These are かしもち's own files: their songs are already in your library.": "これはかしもち自身のファイルです。その曲はもうライブラリにあります。",
+ "The drive is full. Free some space, then try again.": "ドライブがいっぱいです。空きを作ってから、もう一度試してください。",
+ "The computer ran out of memory. Close other programs, then try again.": "コンピューターのメモリが足りません。ほかのプログラムを閉じてから、もう一度試してください。",
+ "Another program has the file open. Close it, then try again.": "ほかのプログラムがファイルを開いています。閉じてから、もう一度試してください。",
+ "The internet couldn't be reached. Check the connection, then try again.": "インターネットにつながりませんでした。接続を確かめてから、もう一度試してください。",
+ "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "補助プログラムが途中で止まりました。もう一度試してください。また起きたら、問題の報告をコピーしてください。",
+ "Something went wrong": "問題が起きました"
 }

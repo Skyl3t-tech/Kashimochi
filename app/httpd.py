@@ -25,7 +25,7 @@ from features.party.lan import PartyLan
 from infra import log
 from infra import routes as rt
 from infra.errors import UserError
-from infra.plain import plain
+from infra.plain import plain, plain_code
 from infra.uploads import TooBig
 from paths import AUDIO, CLIPS, COVERS, FONTS_DIR, KARAOKE_DIR, TAKES_DIR, WEB
 
@@ -143,13 +143,15 @@ class Handler(BaseHTTPRequestHandler):
             if time.time() - t0 > 0.5:  # in the log, to find what makes a page slow to open
                 log.say("slow", f"{name} {time.time() - t0:.2f}s")
             self._send(200, json.dumps({"ok": True, "result": result}, ensure_ascii=False, default=str))
-        except UserError as e:
-            self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
+        except UserError as e:  # the code, when it has one, lets the window explain it (F31, docs/errors.md)
+            self._send(200, json.dumps({"ok": False, "error": str(e), **({"code": e.code} if e.code else {})}, ensure_ascii=False))
         except TypeError as e:
-            self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"TypeError: {e}"}, ensure_ascii=False))
+            self._send(200, json.dumps({"ok": False, "error": plain(e), "code": plain_code(e), "detail": f"TypeError: {e}"},
+                                       ensure_ascii=False))
         except Exception as e:
             log.error("server", f"{name} failed")
-            self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+            self._send(200, json.dumps({"ok": False, "error": plain(e), "code": plain_code(e),
+                                        "detail": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
         finally:
             rt.clear_caller()
 

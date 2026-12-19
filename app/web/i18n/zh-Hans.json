@@ -1937,5 +1937,15 @@
  "Same as this computer": "与这台电脑相同",
  "Leave without saving?": "不保存就离开吗？",
  "Your changes to the lyrics will be lost.": "你对歌词的修改将会丢失。",
- "Leave": "离开"
+ "Leave": "离开",
+ "かしもち can't read this file. Pick a music or video file with sound.": "かしもち 读不了这个文件。请选一个有声音的音乐或视频文件。",
+ "This file is copy-protected. Use a copy without protection.": "这个文件有复制保护。请使用没有保护的副本。",
+ "A file isn't where it was (moved, renamed, or its drive unplugged). Put it back, or add the song again.": "有个文件不在原来的位置了（被移动、改名，或驱动器被拔出）。把它放回去，或重新添加这首歌。",
+ "These are かしもち's own files: their songs are already in your library.": "这些是 かしもち 自己的文件：它们的歌已经在你的曲库里了。",
+ "The drive is full. Free some space, then try again.": "驱动器满了。腾出一些空间，然后再试一次。",
+ "The computer ran out of memory. Close other programs, then try again.": "电脑内存不足。关掉其他程序，然后再试一次。",
+ "Another program has the file open. Close it, then try again.": "另一个程序打开了这个文件。关掉它，然后再试一次。",
+ "The internet couldn't be reached. Check the connection, then try again.": "连不上互联网。检查网络连接，然后再试一次。",
+ "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "一个辅助程序中途停止了。再试一次；如果再次发生，请复制问题报告。",
+ "Something went wrong": "出了点问题"
 }

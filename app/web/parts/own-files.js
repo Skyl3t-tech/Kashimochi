@@ -23,7 +23,7 @@ function addedToast(files) {
   const ok = files.filter(x => x.id && !x.already).length, already = files.filter(x => x.already).length, bad = files.filter(x => x.error);
   if (ok) toast(ok === 1 ? tr('Added 1 song.') : tr('Added {n} songs.').replace('{n}', ok), '', ok === 1 ? { label: tr('Open'), run: () => go('song', { id: files.find(x => x.id && !x.already).id }) } : null);
   if (already && !ok) toast(already === 1 ? tr('It\'s already in your songs.') : tr('They\'re already in your songs.'));
-  if (bad.length) toast(bad[0].error, 'bad');
+  if (bad.length) mochiHelp(bad[0].error, { code: bad[0].code });
 }
 async function pickOwnFiles() {
   try {
@@ -31,12 +31,12 @@ async function pickOwnFiles() {
     if (!r.picked) return;
     if (r.added) toast(r.added === 1 ? tr('Added 1 song.') : tr('Added {n} songs.').replace('{n}', r.added), '', r.added === 1 && r.first ? { label: tr('Open'), run: () => go('song', { id: r.first }) } : null);
     else if (r.already) toast(r.already === 1 ? tr('It\'s already in your songs.') : tr('They\'re already in your songs.'));
-    if (r.skipped?.length) toast(r.skipped[0].error, 'bad');
-  } catch (e) { toast(e.message, 'bad'); }
+    if (r.skipped?.length) mochiHelp(r.skipped[0].error, { code: r.skipped[0].code });
+  } catch (e) { mochiHelp(e.message, { code: e.code, detail: e.detail }); }
 }
 async function pickOwnFolder() {
   let r;
-  try { r = await api('pick_songs', { folder: true, ask: true }); } catch (e) { return toast(e.message, 'bad'); }
+  try { r = await api('pick_songs', { folder: true, ask: true }); } catch (e) { return mochiHelp(e.message, { code: e.code, detail: e.detail }); }
   if (r.ask) folderAsk(r.ask);
 }
 // before a folder is added: how many songs, how big, and whether the library's drive has room

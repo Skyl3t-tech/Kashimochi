@@ -1,6 +1,7 @@
 """Window and playing, B6: missed events caught up after a reconnect (F30); the app's language follows the computer's
 until one is picked (F32)."""
 import unittest
+from pathlib import Path
 
 import kmtest
 
@@ -74,3 +75,51 @@ class CatchUp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ErrorCodes(unittest.TestCase):
+    """F31: every error has a stable code the window explains, with a button to what fixes it."""
+    def test_plain_code(self):
+        import errno
+        import subprocess
+        import urllib.error
+        from infra.plain import plain, plain_code
+        cases = [(MemoryError(), "MEMORY"), (OSError(errno.ENOSPC, "No space left on device"), "DISK-FULL"),
+                 (PermissionError("denied"), "FILE-IN-USE"), (urllib.error.URLError("x"), "NETWORK"),
+                 (TimeoutError("timed out"), "NETWORK"), (FileNotFoundError("gone"), "FILE-MISSING"),
+                 (subprocess.CalledProcessError(1, "ffmpeg"), "HELPER-STOPPED"), (KeyError("x"), "UNEXPECTED")]
+        for e, code in cases:
+            self.assertEqual(plain_code(e), code, e)
+            self.assertTrue(plain(e))
+        self.assertIn("Settings › Storage", plain(OSError(errno.ENOSPC, "full")))
+
+    def test_user_error_keeps_its_code(self):
+        from infra.errors import UserError
+        self.assertEqual(UserError("x", "DISK-FULL").code, "DISK-FULL")
+        self.assertIsNone(UserError("x").code)
+
+    def test_a_route_answers_the_code(self):
+        import tempfile
+        from kmtest import window_call
+        gone = str(Path(tempfile.mkdtemp()) / "not-here")
+        code, out, _ = window_call("add_folder", {"path": gone})
+        self.assertEqual((out["ok"], out.get("code")), (False, "FILE-MISSING"), out)
+        code, out, _ = window_call("add_files", {"paths": [gone + ".mp3"]})
+        self.assertEqual(out["result"][0]["code"], "FILE-MISSING", out)
+        code, out, _ = window_call("watch_add", {"path": gone})  # a UserError with no code: none sent
+        self.assertFalse(out["ok"])
+        self.assertNotIn("code", out)
+
+    def test_every_code_is_documented_and_explained(self):
+        import re
+        doc = (ROOT / "docs/errors.md").read_text(encoding="utf-8")
+        js = (ROOT / "app/web/parts/error-help.js").read_text(encoding="utf-8")
+        raised = set()
+        for p in (ROOT / "app").rglob("*.py"):
+            t = p.read_text(encoding="utf-8", errors="ignore")
+            raised |= set(re.findall(r'file_error\("([A-Z-]+)"', t)) | set(re.findall(r'return "([A-Z]+(?:-[A-Z]+)*)"', t)
+                                                                               if p.name == "plain.py" else [])
+        self.assertGreaterEqual(len(raised), 8)
+        for c in raised:
+            self.assertIn(f"| {c} |", doc, c)
+            self.assertIn(f"case '{c}'", js, c)

@@ -1937,5 +1937,15 @@
  "Same as this computer": "Comme cet ordinateur",
  "Leave without saving?": "Quitter sans enregistrer ?",
  "Your changes to the lyrics will be lost.": "Tes modifications des paroles seront perdues.",
- "Leave": "Quitter"
+ "Leave": "Quitter",
+ "かしもち can't read this file. Pick a music or video file with sound.": "かしもち ne peut pas lire ce fichier. Choisis un fichier de musique ou une vidéo avec du son.",
+ "This file is copy-protected. Use a copy without protection.": "Ce fichier est protégé contre la copie. Utilise une copie sans protection.",
+ "A file isn't where it was (moved, renamed, or its drive unplugged). Put it back, or add the song again.": "Un fichier n'est plus à sa place (déplacé, renommé, ou son disque débranché). Remets-le, ou ajoute la chanson à nouveau.",
+ "These are かしもち's own files: their songs are already in your library.": "Ce sont les fichiers de かしもち : leurs chansons sont déjà dans ta bibliothèque.",
+ "The drive is full. Free some space, then try again.": "Le disque est plein. Libère de la place, puis réessaie.",
+ "The computer ran out of memory. Close other programs, then try again.": "L'ordinateur manque de mémoire. Ferme d'autres programmes, puis réessaie.",
+ "Another program has the file open. Close it, then try again.": "Un autre programme a ouvert le fichier. Ferme-le, puis réessaie.",
+ "The internet couldn't be reached. Check the connection, then try again.": "Impossible de joindre Internet. Vérifie la connexion, puis réessaie.",
+ "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "Un programme d'aide s'est arrêté en cours de route. Réessaie ; si ça recommence, copie un rapport de problème.",
+ "Something went wrong": "Un problème est survenu"
 }

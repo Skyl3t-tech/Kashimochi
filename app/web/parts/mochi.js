@@ -275,14 +275,19 @@ async function mochiReport() {
     catch { sheet(`<h2>Problem report</h2><textarea class="input" style="min-height:360px" readonly>${esc(r.text)}</textarea><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); }
   } catch (e) { console.warn('report', e); }
 }
-function mochiHelp(msg, { action = null, detail = '', ms = 4200 } = {}) {
+function mochiHelp(msg, { action = null, detail = '', ms = 4200, code = '' } = {}) {
   msg = String(msg || 'Something went wrong');
+  const help = code && typeof errorHelp === 'function' ? errorHelp(code, msg) : null;  // explained by its code (F31)
+  if (help) {
+    if (help.msg !== msg && help.msg !== tr(msg)) detail = [msg, detail].filter(Boolean).join('\n');
+    msg = help.msg; action = action || help.action;
+  }
   const t = document.createElement('div');
   t.className = 'toast bad mochi-help';
   const sec = mochiSection(msg), report = /problem report/i.test(msg);
   t.innerHTML = `<div class="mh-fig">${mochiFigure('sorry')}</div>
     <div class="mh-body"><div class="mh-say">${esc(msg)}</div>
-      <div class="mh-acts">${action ? `<button data-a="run">${esc(action.label)}</button>` : ''}${sec ? `<button data-a="set">${esc(tr('Open Settings'))} › ${esc(tr(sec.name))}</button>` : ''}${report ? '<button data-a="rep">Copy a problem report</button>' : ''}${detail ? '<button data-a="det">Details</button>' : ''}</div>
+      <div class="mh-acts">${action ? `<button data-a="run">${esc(action.label)}</button>` : ''}${sec ? `<button data-a="set">${esc(tr('Open Settings'))} › ${esc(tr(sec.name))}</button>` : ''}${report && !(action && /problem report/i.test(action.label)) ? `<button data-a="rep">${esc(tr('Copy a problem report'))}</button>` : ''}${detail ? '<button data-a="det">Details</button>' : ''}</div>
       ${detail ? `<div class="mh-detail notr" hidden>${esc(detail)}</div>` : ''}</div>
     <button class="mh-x" data-a="x" title="Close">✕</button>`;
   let timer = null;

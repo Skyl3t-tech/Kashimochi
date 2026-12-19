@@ -1937,5 +1937,15 @@
  "Same as this computer": "이 컴퓨터와 같게",
  "Leave without saving?": "저장하지 않고 나갈까요?",
  "Your changes to the lyrics will be lost.": "가사 변경 내용이 사라져요.",
- "Leave": "나가기"
+ "Leave": "나가기",
+ "かしもち can't read this file. Pick a music or video file with sound.": "かしもち가 이 파일을 읽을 수 없어요. 소리가 있는 음악이나 동영상 파일을 골라 주세요.",
+ "This file is copy-protected. Use a copy without protection.": "이 파일은 복사 방지가 걸려 있어요. 보호가 없는 사본을 사용해 주세요.",
+ "A file isn't where it was (moved, renamed, or its drive unplugged). Put it back, or add the song again.": "파일이 원래 자리에 없어요(이동, 이름 변경, 또는 드라이브 분리). 다시 넣거나 노래를 다시 추가해 주세요.",
+ "These are かしもち's own files: their songs are already in your library.": "かしもち 자체 파일이에요. 그 노래들은 이미 라이브러리에 있어요.",
+ "The drive is full. Free some space, then try again.": "드라이브가 가득 찼어요. 공간을 비운 뒤 다시 해 보세요.",
+ "The computer ran out of memory. Close other programs, then try again.": "컴퓨터 메모리가 부족해요. 다른 프로그램을 닫은 뒤 다시 해 보세요.",
+ "Another program has the file open. Close it, then try again.": "다른 프로그램이 파일을 열고 있어요. 닫은 뒤 다시 해 보세요.",
+ "The internet couldn't be reached. Check the connection, then try again.": "인터넷에 연결할 수 없었어요. 연결을 확인한 뒤 다시 해 보세요.",
+ "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "보조 프로그램이 도중에 멈췄어요. 다시 해 보고, 또 그러면 문제 보고를 복사해 주세요.",
+ "Something went wrong": "문제가 생겼어요"
 }

@@ -27,8 +27,7 @@ class FileError(UserError):
     """A file that can't become a song; .code names why (FILE-FORMAT, FILE-PROTECTED, FILE-MISSING, IN-LIBRARY,
     DISK-FULL)."""
     def __init__(self, msg, code):
-        super().__init__(msg)
-        self.code = code
+        super().__init__(msg, code)
 
 
 def file_error(code, msg):

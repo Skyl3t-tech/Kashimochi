@@ -451,7 +451,7 @@ class FilesApi:
         out = self.add_files(got if isinstance(got, list) else [got])
         bad = [x for x in out if x.get("error")]
         if bad and len(bad) == len(out):
-            raise UserError(bad[0]["error"])
+            raise UserError(bad[0]["error"], bad[0].get("code"))
         return {"picked": len(out), "added": sum(1 for x in out if x.get("id") and not x.get("already")),
                 "already": sum(1 for x in out if x.get("already")), "skipped": bad,
                 "first": next((x["id"] for x in out if x.get("id")), None)}
