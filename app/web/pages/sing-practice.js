@@ -25,6 +25,26 @@ function pracParts() {
   }
   return parts.filter(x => x.to > x.from + 0.5);
 }
+// (V, 19 Dec) any lines picked from the lyrics, first to last, like a part
+const pracTimed = () => S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
+function pracLinePick(pop, go) {
+  const lines = pracTimed(), btns = $$('#pp-lines .prac-line', pop), goBtn = $('#pp-lgo', pop);
+  let a = null, b = null;
+  const draw = () => {
+    const lo = a == null ? -1 : Math.min(a, b ?? a), hi = a == null ? -1 : Math.max(a, b ?? a);
+    btns.forEach((x, i) => x.classList.toggle('on', i >= lo && i <= hi));
+    goBtn.disabled = a == null;
+    $('#pp-lhint', pop).textContent = a == null ? tr('Click the first line, then the last one.') : b == null ? tr('Now the last line (or practise this one).') : tr('{n} lines').replace('{n}', hi - lo + 1);
+  };
+  btns.forEach((x, i) => x.onclick = () => { if (a == null || b != null) { a = i; b = null; } else b = i; draw(); });
+  goBtn.onclick = () => {
+    const lo = Math.min(a, b ?? a), hi = Math.max(a, b ?? a), last = lines[hi];
+    go({ label: hi > lo ? tr('Lines {a}–{b}').replace('{a}', lo + 1).replace('{b}', hi + 1) : tr('Line {a}').replace('{a}', lo + 1),
+      from: lines[lo].start, to: lines[hi + 1]?.start ?? (last.end ?? last.start + 3) + 0.4 });
+  };
+  const cur = $('.prac-line.on', pop) || btns[Math.max(0, lines.findIndex(l => l.start > player().currentTime - (S.song.song.sync || 0)) - 1)];
+  if (cur) { const box = $('#pp-lines', pop); box.scrollTop = cur.offsetTop - box.offsetTop - 40; }  // (the box only, not the page)
+}
 function pracLineNow() {
   const t = player().currentTime - (S.song.song.sync || 0);
   const lines = S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
@@ -40,6 +60,10 @@ function pracPop() {
     <div class="prac-parts">${parts.map((x, i) => `<button class="chip ${pr.on && Math.abs(pr.from - x.from) < 0.05 ? 'on' : ''}" data-i="${i}">${esc(x.label)} <span class="faint mono">${fmtTime(x.from)}</span></button>`).join('')}
       <button class="chip" data-line>${tr('This line')}</button></div>
     ${parts.length ? '' : `<div class="faint" style="margin-top:4px">${tr('Mark sections in the Studio to practise them by name.')}</div>`}
+    <div class="t" style="margin-top:14px">${tr('Or pick the lines')}</div>
+    <div class="prac-lines" id="pp-lines">${pracTimed().map((l, i) => `<button class="prac-line" data-n="${i}"><span class="mono faint">${fmtTime(l.start)}</span> <span class="notr">${esc(l.text || '')}</span></button>`).join('')}</div>
+    <div class="faint" style="margin-top:4px" id="pp-lhint">${tr('Click the first line, then the last one.')}</div>
+    <button class="btn primary rp-big" id="pp-lgo" style="margin-top:8px" disabled>${icon('loop', 18)} ${tr('Practise these lines')}</button>
     <div class="t" style="margin-top:14px">${tr('How')}</div>
     <div class="seg prac-mode"><button data-m="loop" class="${mode === 'loop' ? 'on' : ''}">${tr('Loop')}</button><button data-m="echo" class="${mode === 'echo' ? 'on' : ''}">${tr('Listen, then sing')}</button><button data-m="drill" class="${mode === 'drill' ? 'on' : ''}">${tr('Line drill')}</button></div>
     <div class="faint" style="margin-top:4px" id="pp-mdesc"></div>
@@ -67,6 +91,7 @@ function pracPop() {
   const go = part => { pracStart({ ...part, mode: curMode, guide: $('#pp-guide', pop).checked }); pop.remove(); };
   $$('.prac-parts [data-i]', pop).forEach(b => b.onclick = () => go(parts[+b.dataset.i]));
   $('.prac-parts [data-line]', pop).onclick = () => { const l = pracLineNow(); if (l) go(l); };
+  pracLinePick(pop, go);
   $('#pp-guide', pop).onchange = e => { if (S.prac?.on) { S.prac.guide = e.target.checked; pracGuide(); } };
   const keep = v => { Object.assign(S.boot.settings, v); api('settings_update', { values: v }).catch(() => { }); if (S.prac?.on) { Object.assign(S.prac, { fade: !!S.boot.settings.prac_fade, ramp: !!S.boot.settings.prac_ramp, reps: S.boot.settings.prac_reps ?? 3 }); pracGuide(); pracSpeed(); pracChip(); } };
   $('#pp-fade', pop).onchange = e => keep({ prac_fade: e.target.checked });
