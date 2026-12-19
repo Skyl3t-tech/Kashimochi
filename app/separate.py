@@ -40,12 +40,14 @@ def load(path):
     return np.frombuffer(p.stdout, dtype=np.float32).reshape(-1, 2).T.copy()  # (2, samples)
 
 
-def main():
-    src, dst, model, device = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-    if len(sys.argv) > 5 and sys.argv[5] != "0":
-        watch_parent(int(sys.argv[5]))
-    music = sys.argv[6] if len(sys.argv) > 6 else ""
-    voice_hq = sys.argv[7] if len(sys.argv) > 7 else ""
+def main(argv=None):
+    """argv: the command line without the script's name (on Android the step runs as a thread: plat/inproc.py)."""
+    argv = sys.argv[1:] if argv is None else list(argv)
+    src, dst, model, device = argv[0], argv[1], argv[2], argv[3]
+    if len(argv) > 4 and argv[4] != "0":
+        watch_parent(int(argv[4]))
+    music = argv[5] if len(argv) > 5 else ""
+    voice_hq = argv[6] if len(argv) > 6 else ""
     import numpy as np
     say(0, -1, "Separating the vocals: loading...")
     mix = load(src)
@@ -80,6 +82,7 @@ def main():
         took = time.time() - t0
         say(done, took / done * (1 - done), f"Separating the vocals on the {where}: {i + 1} of {chunks}")
     out /= np.maximum(weight, 1e-8)
+    sess.close()  # (a phone frees the model's memory before saving)
 
     # 16 kHz mono is what the transcription reads; FLAC keeps the file small
     voice = np.clip(out.mean(axis=0), -1, 1).astype(np.float32)

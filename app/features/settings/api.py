@@ -28,7 +28,7 @@ def for_caller(data):
 class SettingsApi:
     def boot(self):
         return {"settings": for_caller(self.settings.shown()), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
-                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "app": {"name": appname.NAME, "native": appname.NAME_NATIVE, "homepage": appname.HOMEPAGE}, "platform": sys.platform, "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
+                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "app": {"name": appname.NAME, "native": appname.NAME_NATIVE, "homepage": appname.HOMEPAGE}, "platform": sys.platform, "android": __import__("plat").NAME == "android", "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
                 "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
                           for c in languages.LANGUAGES},
                 "kanjium": {"ready": __import__("lang.kanjium", fromlist=["get"]).get().ready(),

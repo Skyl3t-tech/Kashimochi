@@ -11,21 +11,28 @@ APP = kmtest.ROOT / "app"
 
 class AndroidStubTest(unittest.TestCase):
     def test_imports_on_a_computer_and_says_not_available(self):
+        """Before the shell gives its folders (and on a computer), what needs the phone says so in a sentence. The
+        working parts are tested in tests/test_android.py (R4)."""
         from plat import android, NotAvailable
-        p = android.make()
-        self.assertEqual(p.name, "android")
-        self.assertTrue(p.procs.in_process)
-        for call in (lambda: p.paths.data(), lambda: p.tools.ffmpeg(), lambda: p.tools.ytdlp(), lambda: p.tools.tool("x"),
-                     lambda: p.procs.run(["x"]), lambda: p.procs.spawn(["x"]), lambda: p.procs.start_worker("transcribe", {}),
-                     lambda: p.ml.transcriber("small"), lambda: p.ml.onnx("m.onnx"), lambda: p.mic.open()):
-            with self.assertRaises(NotAvailable) as e:
-                call()
-            self.assertTrue(str(e.exception).endswith("."), str(e.exception))
-        self.assertIsNone(p.tools.python())
-        self.assertFalse(p.mic.available())
-        self.assertEqual(p.ml.whisper_models(), [])
-        p.hooks.job_started("x")  # no bridge yet: nothing happens
-        p.hooks.jobs_idle()
+        saved = dict(android._CONFIG)
+        android._CONFIG.clear()
+        try:
+            p = android.make()
+            self.assertEqual(p.name, "android")
+            self.assertTrue(p.procs.in_process)
+            for call in (lambda: p.paths.data(), lambda: p.tools.ffmpeg(), lambda: p.tools.tool("x"),
+                         lambda: p.procs.start_worker("x", {}), lambda: p.mic.open()):
+                with self.assertRaises(NotAvailable) as e:
+                    call()
+                self.assertTrue(str(e.exception).endswith("."), str(e.exception))
+            self.assertIsNone(p.tools.python())
+            self.assertIsNone(p.tools.js_runtime())
+            self.assertFalse(p.mic.available())
+            self.assertEqual(p.ml.whisper_models(), ["turbo", "small", "base", "tiny"])
+            p.hooks.job_started("x")  # no bridge yet: nothing happens
+            p.hooks.jobs_idle()
+        finally:
+            android._CONFIG.update(saved)
 
     def test_configure_gives_the_folders(self):
         import tempfile
@@ -35,7 +42,7 @@ class AndroidStubTest(unittest.TestCase):
         calls = []
 
         class Bridge:
-            def job_started(self, title):
+            def jobStarted(self, title):
                 calls.append(title)
         saved = dict(android._CONFIG), dict(android._BRIDGE)
         try:

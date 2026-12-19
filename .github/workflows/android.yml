@@ -1,0 +1,121 @@
+# 2.0 (branch rebuild): the Android beta APK (spec §9 build.yml's Android part, kept apart so a desktop change doesn't
+# rebuild it). A TEST build: signed with the committed test key, id "<app id>.test", version 2.0.0-beta.<run number>.
+# It NEVER publishes anything (read-only token): the APK is a workflow artifact. V's own key comes later as secrets.
+# Proven pieces and versions: the proof app (branch android-proof, proof-app notes).
+name: Android beta
+on:
+  push:
+    branches: [rebuild]
+    paths: ["android/**", "app/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Chaquopy's buildPython must match the app's Python major.minor (3.14)
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Names and version
+        id: n
+        run: |
+          python build/names.py github >> "$GITHUB_OUTPUT"
+          echo "beta=2.0.0-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "code=$((2000000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "qjs=$(gh api repos/quickjs-ng/quickjs/releases/latest --jq .tag_name || echo v0.10.1)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the programs (ffmpeg, ffprobe, qjs)
+        id: natives
+        uses: actions/cache@v4
+        with:
+          path: ~/km-natives
+          key: natives-v1-${{ hashFiles('android/tools/build_natives.sh') }}-${{ steps.n.outputs.qjs }}
+
+      - name: Build ffmpeg, ffprobe (with LAME) and QuickJS-NG for arm64
+        if: steps.natives.outputs.cache-hit != 'true'
+        timeout-minutes: 40
+        run: QJS_TAG="${{ steps.n.outputs.qjs }}" bash android/tools/build_natives.sh ~/km-natives
+
+      - name: Cache the Whisper manifest
+        id: wm
+        uses: actions/cache@v4
+        with:
+          path: ~/km-wm
+          key: whisper-manifest-v1
+
+      - name: Whisper manifest (url, size, SHA-256 of sherpa-onnx's asr-models archives)
+        if: steps.wm.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          mkdir -p ~/km-wm
+          ID=$(gh api repos/k2-fsa/sherpa-onnx/releases/tags/asr-models --jq .id)
+          gh api --paginate "repos/k2-fsa/sherpa-onnx/releases/$ID/assets?per_page=100" --jq '.[]' | jq -s . > /tmp/asr.json
+          python android/tools/prepare.py models /tmp/asr.json ~/km-wm/whisper_models.json
+
+      - name: The app's Python, label and version
+        run: |
+          python android/tools/prepare.py source --version-name "${{ steps.n.outputs.beta }}" --manifest ~/km-wm/whisper_models.json
+          python android/tools/prepare.py wheels
+
+      - name: Patch sherpa-onnx 2.0.3 (its own onnxruntime gets a name of its own)
+        run: |
+          python -m pip download --quiet --no-deps --only-binary=:all: \
+            --platform android_24_arm64_v8a --python-version 3.14 --implementation cp --abi cp314 \
+            sherpa-onnx==2.0.3 sherpa-onnx-core==2.0.3 -d /tmp/sherpa-orig
+          python -I android/tools/patch_sherpa.py /tmp/sherpa-orig android/app/wheels
+
+      - name: Programs into jniLibs (+ libc++_shared for sherpa)
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          OUT=android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$OUT"
+          cp ~/km-natives/lib*.so "$OUT/"
+          cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$OUT/"
+          cat ~/km-natives/VERSIONS.txt; ls -l "$OUT"
+
+      - name: Build the APK
+        working-directory: android
+        run: >
+          gradle --no-daemon --stacktrace assembleRelease
+          -PkmVersionName="${{ steps.n.outputs.beta }}" -PkmVersionCode="${{ steps.n.outputs.code }}"
+
+      - name: Check the APK (16 KB alignment, signature, contents)
+        id: apk
+        run: |
+          SRC=$(ls android/app/build/outputs/apk/release/*.apk)
+          APK="${{ steps.n.outputs.slug }}-${{ steps.n.outputs.beta }}-android-arm64.apk"
+          cp "$SRC" "$APK"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 1
+          "$BT/apksigner" verify --print-certs "$APK" | head -n 3
+          "$BT/aapt2" dump badging "$APK" | head -n 2
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/lib(ffmpeg|ffprobe|qjs|onnxruntime|c\+\+_shared)\.so'
+          ls -l "$APK"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.apk }}-test-${{ steps.n.outputs.short }}
+          path: ${{ steps.apk.outputs.apk }}
+          retention-days: 30

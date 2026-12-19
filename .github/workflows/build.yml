@@ -8,7 +8,7 @@ name: Build installers
 on:
   push:
     branches: [rebuild]
-    paths-ignore: ["docs/**", "**/*.md", "tests/**", ".github/workflows/checks.yml", ".github/workflows/rebuild.yml"]
+    paths-ignore: ["docs/**", "**/*.md", "tests/**", ".github/workflows/checks.yml", ".github/workflows/rebuild.yml", "android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
     inputs:
       only:

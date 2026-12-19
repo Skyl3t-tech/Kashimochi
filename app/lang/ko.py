@@ -51,8 +51,12 @@ class Korean(Language):
 
     def __init__(self, dict_dir, extra_dir=None):
         super().__init__(dict_dir, extra_dir)
-        from kiwipiepy import Kiwi
-        self.kiwi = Kiwi()
+        try:
+            from kiwipiepy import Kiwi
+        except ImportError:  # a phone without Kiwi yet (report B row 15): lines, romanization, no word splitting
+            self.kiwi = None
+        else:
+            self.kiwi = Kiwi()
 
     def words_of(self, tokens):
         """Morphemes -> words, joining a noun or root with the 하다/스럽다 that makes it a verb."""
@@ -78,7 +82,7 @@ class Korean(Language):
         return words
 
     def analyze(self, text):
-        tokens = self.kiwi.tokenize(text)
+        tokens = self.kiwi.tokenize(text) if self.kiwi is not None else []
         words = self.words_of(tokens)
         segs = []
         for m in re.finditer(r"\S+|\s+", text):
@@ -100,7 +104,7 @@ class Korean(Language):
     def word_forms(self, text):
         """Each word of the line as it's written there (without the particles after it): lemma -> (form, part of speech).
         떨림을 -> 떨림 (from 떨리다), 끓이면 -> 끓이면 (from 끓이다)."""
-        tokens = self.kiwi.tokenize(text)
+        tokens = self.kiwi.tokenize(text) if self.kiwi is not None else []
         words = self.words_of(tokens)
         out = {}
         for n, (start, end, lemma, pos, _) in enumerate(words):

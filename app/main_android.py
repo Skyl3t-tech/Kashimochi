@@ -1,0 +1,148 @@
+"""The app on Android: started by the Android shell's foreground service (android/…/MainService.kt) through Chaquopy.
+
+    port = main_android.start(token, folders_json, bridge)
+
+1. The platform layer is given the shell's folders (plat/android.py configure) before anything reads paths.py.
+2. The log goes to <data>/log.txt, as on a computer.
+3. The same server as on a computer starts on 127.0.0.1 (a random port; the token is the shell's, made per launch);
+   the WebView opens http://127.0.0.1:<port>/?t=<token>.
+4. What a phone can't do at 2.0 answers "on a computer for now" (spec §7, decision D3), so no button is dead.
+
+stop_pressed() is the notification's Stop button. Nothing here runs on a computer (tests/test_android.py starts it on
+Linux with fake folders).
+"""
+import json
+import os
+import sys
+import threading
+import time
+import traceback
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+_STATE = {}
+
+# spec §7 "On a computer for now" (D3 as recommended): the calls a phone answers with one plain line
+ON_A_COMPUTER = {
+    "Decks with review progress and Anki on this device: on a computer for now. Plain .apkg export works here.":
+        ("anki_status", "anki_sync", "anki_deck_fields", "anki_import", "import_preview", "import_commit"),
+    "Local AI runs on a computer for now. DeepL or Microsoft keys work here.":
+        ("llm_install", "llm_pull", "mt_install"),
+    "Singing with the microphone needs a computer for now.":
+        ("mic_start", "mic_record_start", "mic_latency", "mic_sync", "mic_devices", "studio_export", "studio_tune",
+         "redetect_melody", "import_take"),
+    "Made on a computer, plays here: karaoke videos, clips and reading lyrics from a video are on a computer for now.":
+        ("export_karaoke_video", "export_karaoke_pack", "make_clips", "pick_file", "iphone_prepare", "iphone_space"),
+    "Hosting a party or pairing a phone works from a computer. This phone can join a computer's party in its browser.":
+        ("party_start", "phone_set", "phone_pair"),
+    "Adding your own music files is on a computer for now. Add songs from a link here.":
+        ("add_files", "add_folder", "folder_info", "pick_songs", "drop_add", "watch_add", "handoff_files"),
+    "Updates on a phone: download the new version from the release page; Android asks to install it.":
+        ("install_gpu", "download_update", "install_update", "update_ytdlp"),
+}
+PHONE_PREFIX = "On a computer for now"
+
+
+def computer_only(api):
+    """Each call in ON_A_COMPUTER answers its line (the window shows it as any other message). -> the names wrapped."""
+    from infra.errors import UserError
+    done = []
+    for text, names in ON_A_COMPUTER.items():
+        for name in names:
+            if hasattr(api, name):
+                def refuse(*a, _t=text, **k):
+                    raise UserError(_t)
+                setattr(api, name, refuse)
+                done.append(name)
+    return done
+
+
+def _log(data):
+    lf = data / "log.txt"
+    try:
+        if lf.exists() and lf.stat().st_size > 2_000_000:
+            lf.replace(data / "log-previous.txt")
+    except OSError:
+        pass
+    log = open(lf, "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = log
+    return log
+
+
+def start(token, folders, bridge=None):
+    """folders: JSON {data, media, models, cache, exports, native}. -> the port the server listens on."""
+    f = json.loads(folders) if isinstance(folders, str) else dict(folders)
+    from plat import android
+    android.configure(bridge=bridge, **{k: v for k, v in f.items() if k in
+                                         ("data", "media", "models", "cache", "exports", "native", "app")})
+    data = Path(f["data"])
+    data.mkdir(parents=True, exist_ok=True)
+    log = _log(data)
+    import platform
+    from appname import NAME
+    from version import VERSION
+    print(f"\n===== {NAME} {VERSION} (Android) started {time.strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
+    print(f"{platform.platform()} · Python {platform.python_version()} · folders {f}", file=log)
+    import faulthandler
+    faulthandler.enable(file=log, all_threads=False)
+    from plat import P, inproc
+    inproc.install()  # steps' prints go to their jobs; the rest to the log
+    import server
+    srv, api, tok = server.start(port=0, token=token)
+    _STATE.update(server=srv, api=api)
+    print("on a computer for now:", ", ".join(computer_only(api)), file=log)
+    _defaults(api, P)
+    P.hooks.on_stop_pressed(lambda: stop_pressed())
+    return int(srv.server_address[1])
+
+
+def _defaults(api, P):
+    """First start on this phone: the speech model by the phone's memory (infra/budget.py tiers)."""
+    from infra import budget
+    s = api.settings
+    if not s.get("android_setup"):
+        t = budget.tier(P.facts.device().ram_total)
+        s.update({"model": t["whisper"], "android_setup": True})
+        print(f"phone memory tier {t['name']}: speech model {t['whisper']}, separation {t['separation']}")
+
+
+def stop_pressed():
+    """The notification's Stop button: every song being worked on now stops (the same as its Stop in the window)."""
+    api = _STATE.get("api")
+    if api is None:
+        return
+    try:
+        _, running = api.jobs.snapshot()
+        for song, _step, _res in running:
+            threading.Thread(target=api.cancel, args=(song,), daemon=True).start()
+    except Exception:
+        traceback.print_exc()
+
+
+def shared_link(text):
+    """A link shared to the app (Android's Share menu): the first http(s) link in the text, or "" (spec §5: shared text
+    is checked to be a link before use)."""
+    import re
+    m = re.search(r"https?://[^\s<>\"']+", str(text or ""))
+    return m.group(0) if m else ""
+
+
+def env_ok():
+    """For the Dev page and the log: what this build has (ffmpeg, QuickJS, yt-dlp, sherpa)."""
+    from plat import P
+    out = {}
+    for name in ("ffmpeg", "qjs"):
+        try:
+            out[name] = os.path.basename(P.tools.tool(name))
+        except Exception as e:
+            out[name] = f"missing: {e}"
+    for mod in ("yt_dlp", "yt_dlp_ejs", "sherpa_onnx", "numpy", "janome", "fsrs", "genanki"):
+        try:
+            m = __import__(mod)
+            out[mod] = str(getattr(m, "__version__", "ok"))
+        except Exception as e:
+            out[mod] = f"missing: {type(e).__name__}"
+    return out

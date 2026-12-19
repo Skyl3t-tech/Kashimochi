@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+# made by tools/prepare.py and the workflow (never committed): the app's Python, the label, natives, wheels
+app/src/main/python/
+app/src/main/res/values/generated.xml
+app/src/main/jniLibs/
+app/wheels/

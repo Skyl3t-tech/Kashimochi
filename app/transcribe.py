@@ -133,11 +133,13 @@ def clock(s):
     return f"{int(s // 60)}:{int(s % 60):02d}"
 
 
-def main():
-    audio, lang, model_name, device, out = sys.argv[1:6]
+def main(argv=None):
+    """argv: the command line without the script's name (on Android the step runs as a thread: plat/inproc.py)."""
+    argv = sys.argv[1:] if argv is None else list(argv)
+    audio, lang, model_name, device, out = argv[0:5]
     asked = lang  # the language the app asked for ("auto" too): what a resumed run is matched on
-    watch_parent(int(sys.argv[6]) if len(sys.argv) > 6 else 0)
-    partial = Path(sys.argv[7]) if len(sys.argv) > 7 else None
+    watch_parent(int(argv[5]) if len(argv) > 5 else 0)
+    partial = Path(argv[6]) if len(argv) > 6 else None
     # a song interrupted earlier (app closed) carries on from where it stopped
     words, offset, saved = [], 0.0, {}
     if partial and partial.exists():
@@ -148,10 +150,13 @@ def main():
                 lang = saved.get("detected") or lang  # (the language found before the cut, kept)
         except (ValueError, KeyError, OSError):
             words, offset = [], 0.0
-    gpu_ready = add_gpu_dlls()
-    if device == "auto":
-        device = "cuda" if gpu_ready and has_cuda() else "cpu"
-    path = model_path(model_name, say)
+    if P.name == "android":  # sherpa-onnx's Whisper files (plat/android_ml.py), on the processor
+        device, path = "cpu", P.ml.model_folder(model_name, say)
+    else:
+        gpu_ready = add_gpu_dlls()
+        if device == "auto":
+            device = "cuda" if gpu_ready and has_cuda() else "cpu"
+        path = model_path(model_name, say)
     say(0.3, "Loading the speech model...")
     # faster-whisper behind the platform layer (plat Transcriber), with 1.10's settings; the graphics card falls back
     # to the processor when it can't load the model
@@ -184,6 +189,7 @@ def main():
     heard = transcriber.transcribe(samples, lang, on_segment=on_segment, offset=offset, prompt=PROMPTS.get(lang))
     fs.atomic_write(out, json.dumps({"words": words, "device": device, "language": heard.lang, "lang_sure": sure,
                                      "lang_votes": votes, "seconds": round(time.time() - t0)}, ensure_ascii=False))  # whole or not there (F08)
+    transcriber.close()  # (a phone frees the model's memory before the next step)
     say(1.0, "Done")
 
 

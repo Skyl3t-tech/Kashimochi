@@ -37,6 +37,16 @@ def reading_of(seg):
 
 
 _TAGGER = []
+
+
+def new_tagger():
+    """MeCab with UniDic (fugashi); on a phone without it, Janome in UniDic's terms (lang/ja_janome.py)."""
+    try:
+        import fugashi
+    except ImportError:
+        from .ja_janome import Tagger
+        return Tagger()
+    return fugashi.Tagger()
 _AS_WORD = {}
 
 
@@ -50,8 +60,7 @@ def name_as_word(w):
         return None
     if w.surface not in _AS_WORD:
         if not _TAGGER:
-            import fugashi
-            _TAGGER.append(fugashi.Tagger())
+            _TAGGER.append(new_tagger())
         again = list(_TAGGER[0](w.surface + "は"))
         g = again[0].feature if again and again[0].surface == w.surface else None
         _AS_WORD[w.surface] = (g.kana, g.lemma) if g is not None and g.pos2 != "固有名詞" and g.kana not in (None, "*") \
@@ -117,8 +126,7 @@ class Japanese(Language):
 
     def __init__(self, dict_dir, extra_dir=None):
         super().__init__(dict_dir, extra_dir)
-        import fugashi
-        self.tagger = fugashi.Tagger()
+        self.tagger = new_tagger()
 
     def lemma_of(self, word):
         f = word.feature
