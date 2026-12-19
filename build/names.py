@@ -45,6 +45,8 @@ def _sh_quote(s):
 
 def main(argv):
     what = argv[1] if len(argv) > 1 else "json"
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # the native name, also where the console's code page can't show it
     v = values()
     if what == "json":
         print(json.dumps({**v, "files": appname.asset_names(v["VERSION"]), "old_update_copies": appname.OLD_UPDATE_COPIES},
