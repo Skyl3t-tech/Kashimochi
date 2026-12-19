@@ -213,6 +213,8 @@ body.vfull-on { overflow: hidden; }
 .k-tile .k-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(0,0,0,.35); opacity: 0; transition: opacity .15s; }
 .k-tile:hover .k-play { opacity: 1; }
 .vbox.novideo { aspect-ratio: 16 / 9; max-height: 70vh; width: 100%; }
+/* Karaoke: the stage fits above the player (sticky at the bottom), so both lyric lines show without full screen */
+.sing .vbox.novideo, .sing .vbox video { max-height: max(240px, calc(100vh - 330px)); }
 .sing-bg { position: absolute; inset: -40px; background: #15161c center / cover no-repeat; filter: blur(28px) brightness(.45); }
 .sing-make { position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; }
 .sing .vsub .seg-w { cursor: default; }
