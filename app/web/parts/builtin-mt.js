@@ -33,6 +33,8 @@ async function drawMt() {
   const b = $('#tr-btn');
   if (b && S.page === 'song' && S.params.id === m.id && !m.done && !m.error) {
     b.disabled = true;
-    b.textContent = `${tr(m.step || 'Translating…')} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}${left}`;
+    // (V, 19 Dec) short on the chip, whatever the language's name: the full step is its tooltip and in Processing
+    b.textContent = `${tr('Translating…')} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}${left}`;
+    b.title = tr(m.step || 'Translating…');
   }
 });
