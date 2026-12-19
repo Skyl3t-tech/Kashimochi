@@ -75,5 +75,79 @@ class Genre(unittest.TestCase):
             self.assertEqual(api.find_genre("gensong"), "Ballad")
 
 
+class LyricsEdit(unittest.TestCase):
+    """F19: one line a row; unchanged and reworded lines keep their time, [mm:ss] tags place a line, a song without
+    lyrics gets them; F20: furigana you set are kept after the song is analysed again; F21: details and Show the file."""
+    def setUp(self):
+        _, self.api, _ = kmtest.app()
+        self.api.store.save_song("edsong", title="E", kind="song", status="ready", duration=60, lang="en")
+        self.api.store.save_lines("edsong", [L("first line", 10, 12), L("second line", 14, 16), L("third line", 20, 22)])
+        self.api._queue_align = lambda *a, **k: None
+        self.addCleanup(lambda: self.api.__dict__.pop("_queue_align", None))
+        self.addCleanup(self.api.store.delete_song, "edsong")
+
+    def lines(self):
+        return [(l["text"], l["start"]) for l in self.api.store.lines("edsong")]
+
+    def test_times_kept_and_tags_placed(self):
+        d = self.api.lyrics_edit("edsong", "first line\nsecond line, reworded\n[00:18.00] a new line\nthird line\n")
+        self.assertEqual(self.lines(), [("first line", 10), ("second line, reworded", 14), ("a new line", 18.0), ("third line", 20)])
+        self.assertTrue(d["lyrics_source"].endswith("(corrected by you)"))
+        self.assertEqual(len(d["lines"]), 4)
+
+    def test_placed_and_refused(self):
+        self.api.lyrics_edit("edsong", "first line\nadded here\nsecond line\nthird line", placed=[{"text": "added here", "at": 12.5}])
+        self.assertEqual(self.lines()[1], ("added here", 12.5))
+        from infra.errors import UserError
+        with self.assertRaises(UserError):
+            self.api.lyrics_edit("edsong", "  \n ")
+        self.api.store.save_song("edsong", status="working")
+        with self.assertRaises(UserError):
+            self.api.lyrics_edit("edsong", "x")
+
+    def test_song_without_lyrics(self):
+        self.api.store.save_lines("edsong", [])
+        self.api.store.save_song("edsong", status="failed")
+        self.api.lyrics_edit("edsong", "one\ntwo")
+        s = self.api.store.song("edsong")
+        self.assertEqual(s["status"], "ready")
+        self.assertTrue(s["lyrics_source"].startswith("Pasted"))
+        self.assertTrue(all(l["start"] is not None for l in self.api.store.lines("edsong")))
+
+    def test_furigana_kept_after_analysis(self):
+        self.api.store.save_song("edsong", lang="ja")
+        self.api.store.save_lines("edsong", [L("運命の人", 1, 3)])
+        self.api.analyze("edsong")
+        self.api.readings_save("edsong", [{"text": "運命の人", "seg": 0, "r": "さだめ"}])
+        self.api.analyze("edsong")  # analysed again: the reading you set stays
+        seg = self.api.store.lines("edsong")[0]["segs"][0]
+        self.assertEqual(seg["rb"], [["運命", "さだめ"]])
+        d = self.api.song_details("edsong")
+        self.assertTrue(d["lines"][0]["words"][0]["fixed"])
+        from infra.errors import UserError
+        with self.assertRaises(UserError):
+            self.api.readings_save("edsong", [{"text": "運命の人", "seg": 0, "r": "unmei"}])
+        # a line you rewrite gets the worked-out reading back
+        self.api.lyrics_edit("edsong", "運命の人", reset_readings=["運命の人"])
+        self.assertEqual(self.api.store.lines("edsong")[0]["segs"][0]["rb"], [["運命", "うんめい"]])
+
+    def test_show_the_file_only_the_songs_own(self):
+        import tempfile
+        from pathlib import Path
+        f = Path(tempfile.mkdtemp()) / "mine.mp3"
+        f.write_bytes(b"x")
+        shown = []
+        with mock.patch.object(type(self.api), "_reveal", staticmethod(lambda p: shown.append(str(p)) or True)):
+            self.api.store.save_song("edsong", source_path=str(f))
+            self.assertTrue(self.api.song_show_file("edsong"))
+            self.assertEqual(shown, [str(f)])
+            self.api.store.save_song("edsong", source_path=None, audio=None)
+            from infra.errors import UserError
+            with self.assertRaises(UserError):
+                self.api.song_show_file("edsong")
+        code, out, _ = kmtest.phone_call("song_show_file", {"id": "edsong"})
+        self.assertFalse(code == 200 and out.get("ok"), out)
+
+
 if __name__ == "__main__":
     unittest.main()

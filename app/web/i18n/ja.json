@@ -1909,5 +1909,9 @@
  "Break": "間奏",
  "Verse {n}": "{n}番",
  "Chorus {n}": "サビ {n}",
- "Part {n}": "パート{n}"
+ "Part {n}": "パート{n}",
+ "Edit furigana": "ふりがなを編集",
+ "Show the file": "ファイルを表示",
+ "Press a word to write how it is read in this song. Leave it empty to go back to the usual reading.": "単語を押して、この曲での読み方を書いてください。空欄にすると通常の読みに戻ります。",
+ "How is {x} read here?": "ここでの{x}の読み方は？"
 }

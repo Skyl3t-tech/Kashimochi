@@ -8,10 +8,10 @@ function lyricsSheet(tab = 'paste') {
     <div id="lbody" style="margin-top:16px"></div>
     <div class="field" style="margin-top:16px"><label>Lyrics (one line per line; [mm:ss] time tags are kept)</label><textarea class="input" id="ltext" lang="${s.lang}" placeholder="Lyrics…"></textarea></div>
     <div class="actions"><span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true });
-  let source = 'Pasted', page = '', retime = false;
+  let source = 'Pasted', page = '', retime = false, cur = tab;
   api('lyrics_text', { id }).then(t => { if (!$('#ltext', sh.el).value) $('#ltext', sh.el).value = t; });
   const showTab = t => {
-    $$('#ltabs button', sh.el).forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    cur = t; $$('#ltabs button', sh.el).forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const body = $('#lbody', sh.el);
     if (t === 'paste') { body.innerHTML = `<div class="hint">Paste the lyrics, or fix the ones below. Lines without time tags get their timing from the transcription.</div>`; source = 'Pasted'; retime = false; }
     if (t === 'video') videoTextTab(body, sh, s, (src) => { source = src; page = ''; retime = true; });
@@ -62,7 +62,10 @@ function lyricsSheet(tab = 'paste') {
     $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing…';
     const stop = busyNote();
     try {
-      const fresh = await call('use_lyrics', { id, text, source, page, retime: retime && /^\[\d/.test(text) });
+      // fixing the lyrics already there (F19): unchanged and reworded lines keep their time, [mm:ss] places a new line
+      const editing = cur === 'paste' && source === 'Pasted' && S.song.lines.length;
+      const fresh = editing ? (await call('lyrics_edit', { id, text }), await api('song', { id }))
+        : await call('use_lyrics', { id, text, source, page, retime: retime && /^\[\d/.test(text) });
       if (!fresh) throw new Error('not saved');
       sh.close(); S.selectedSong = null; await pageSong({ id, preload: fresh }); toast('Lyrics updated.');
     } catch (e) { $('#lsave', sh.el).disabled = false; $('#lsave', sh.el).textContent = 'Use these lyrics'; }

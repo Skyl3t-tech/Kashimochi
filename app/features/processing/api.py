@@ -567,6 +567,8 @@ class ProcessingApi:
         lines = self.store.lines(sid)
         for l in lines:
             l["segs"] = L.analyze(l["text"])
+        if s["lang"] == "ja":  # the furigana you corrected win (F20)
+            lines = self.user_readings(self.store.song(sid) or s, lines)
         self.store.save_lines(sid, lines)
 
     def cancel(self, id):

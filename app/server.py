@@ -190,6 +190,11 @@ class Api(*features.MIXINS):
             ok = False
         if not ok:
             raise UserError("That file isn't one the app made.")
+        return self._reveal(path)
+
+    @staticmethod
+    def _reveal(path):
+        """The computer's file manager, at this file (callers check the path first)."""
         if os.name == "nt":
             subprocess.Popen(["explorer.exe", "/select,", str(Path(path))])
         elif sys.platform == "darwin":

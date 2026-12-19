@@ -499,3 +499,10 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .own-watch { gap: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-s); }
 .drop-card { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--scrim); pointer-events: none; }
 .drop-card .card { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-6) calc(var(--sp-6) * 2); }
+
+/* Edit furigana (parts/song-edit.js) */
+.furi-lines { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); max-height: 60vh; overflow: auto; font-size: var(--fs-l); }
+.furi-line { line-height: 2.4; }
+.furi-w { border: 0; background: var(--surface-2); border-radius: var(--radius); padding: 0 4px; font: inherit; cursor: pointer; color: inherit; }
+.furi-w:hover { background: var(--accent-2); }
+.furi-w.fixed { box-shadow: inset 0 -2px 0 var(--accent); }

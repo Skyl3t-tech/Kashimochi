@@ -15,6 +15,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Practise a part offers the song's sections (intro, verses, chorus, breaks, outro) found from its timed lyrics, when none were marked in the Studio.
 - Genres come from Wikidata first (open data), then from Apple's catalogue as before.
 - The song's language is worked out from four parts of the song, not only its start. When they disagree, the song page asks which language it is, and lyrics written down from the singing are written down again in the one you pick.
+- Editing lyrics keeps the timing of the lines you didn't change or only reworded, understands [mm:ss] tags, and can give lyrics to a song that had none.
+- Edit furigana: on a Japanese song, press a word and write its reading. Your readings are kept when the song is analysed again.
+- Show the file: the song's menu opens the folder that holds its sound file.
 
 **Fixed**
 - Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.

@@ -1909,5 +1909,9 @@
  "Break": "Pausa",
  "Verse {n}": "Estrofa {n}",
  "Chorus {n}": "Estribillo {n}",
- "Part {n}": "Parte {n}"
+ "Part {n}": "Parte {n}",
+ "Edit furigana": "Editar furigana",
+ "Show the file": "Mostrar el archivo",
+ "Press a word to write how it is read in this song. Leave it empty to go back to the usual reading.": "Pulsa una palabra para escribir cómo se lee en esta canción. Déjalo vacío para volver a la lectura habitual.",
+ "How is {x} read here?": "¿Cómo se lee {x} aquí?"
 }

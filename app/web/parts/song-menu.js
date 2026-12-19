@@ -13,6 +13,8 @@ function studySongMenu(anchor, s, where) {
     ...(ready && LANG_NAME[s.lang] ? [{ icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) }] : []),
     ...(ready ? [{ icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) }] : []),
     ...(isSong && ready && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
+    ...(ready && s.lang === 'ja' ? [{ icon: 'edit', label: tr('Edit furigana'), run: () => furiganaSheet(id, again) }] : []),
+    ...(isSong && s.audio && !REMOTE ? [{ icon: 'folder', label: tr('Show the file'), run: () => call('song_show_file', { id }) }] : []),
     ...(isSong && ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => {
       await call('add_video', { id });
       const b = onPage && $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); }
