@@ -20,6 +20,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Show the file: the song's menu opens the folder that holds its sound file.
 - Version 2 installs beside version 1 instead of over it, in its own folder, and keeps your songs and decks in your own user folder: updating or uninstalling the app never touches them. Version 1 and its library stay as they are; the new version offers to copy the library when it opens.
 - Update checks read a small file published with each release that lists every download and its checksum.
+- Android (beta): the app on an Android phone, on its own, without a computer. Add a song from a link (or Share it from YouTube to the app), and the phone downloads it, writes down the lyrics (or finds them on LRCLIB), and you study, make cards, review and sing along to the karaoke as on the computer. Long jobs carry on with the screen off, show their progress in a notification with a Stop button, and pick up where they stopped if the phone closed the app. What a phone can't do yet says "On a computer for now".
 
 **Fixed**
 - Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.
@@ -41,6 +42,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Speech models, the lyric timing model, OCR models and meaning dictionaries are checked against the checksum their publisher lists before they are used, and every download uses a secure connection.
 
 **Internal**
+- Android: android/ (the shell: WebView, foreground service, notification, Share target), app/plat/android.py with steps and yt-dlp as threads (plat/inproc.py), sherpa-onnx and onnxruntime-android (plat/android_ml.py), app/main_android.py, the Android beta workflow (ffmpeg + LAME and QuickJS-NG built for arm64, test key, artifact only).
 - Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
 - The window's and phones' servers moved to `app/httpd.py`; calls go through a route table built from the feature manifests (`infra/routes.py`), uploads through `infra/uploads.py`, downloads through `infra/net.py`, the log through `infra/log.py`.
 - Platform layer `app/plat/` (desktop, Android stubs, a fake for tests), picked once at start (`KM_PLATFORM` for tests); `paths.py` now reads its folders and tools from it, with the same names and values.

@@ -54,8 +54,11 @@ mkdir qjs && tar xzf qjs.tgz -C qjs --strip-components=1
 cmake -S qjs -B qjs-build -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a \
   -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
   -DCMAKE_EXE_LINKER_FLAGS="$LDF" >/dev/null
-cmake --build qjs-build --target qjs -j"$(nproc)" >/dev/null
-cp qjs-build/qjs "$OUT/libqjs.so"
+# the program's target is qjs_exe (target qjs is the library); older tags: build everything
+cmake --build qjs-build --target qjs_exe -j"$(nproc)" >/dev/null 2>&1 || cmake --build qjs-build -j"$(nproc)" >/dev/null
+QJS_BIN=$(find qjs-build -maxdepth 2 -type f -name qjs -perm -u+x | head -n 1)
+[ -n "$QJS_BIN" ] || { echo "qjs not built"; find qjs-build -maxdepth 2 -type f -perm -u+x; exit 1; }
+cp "$QJS_BIN" "$OUT/libqjs.so"
 
 "$TC/bin/llvm-strip" "$OUT"/lib*.so
 echo "$FFMPEG lame-$LAME quickjs-ng-$QJS" > "$OUT/VERSIONS.txt"
