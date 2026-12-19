@@ -12,6 +12,20 @@ from infra.errors import UserError
 from paths import COVERS
 
 MBID = re.compile(r"^[0-9a-f-]{36}$")
+# a cover's video title: "Song (Cover) / Singer", "【歌ってみた】Song", "Song - Singer cover", "Song 커버"...
+COVER = re.compile(r"cover|歌ってみた|弾き語り|歌唱|翻唱|커버|불러보았다|covered by", re.I)
+_BRACKETS = re.compile(r"[【\[(（［][^】\])）］]*[】\])）］]")
+_NOISE = re.compile(r"\b(official|music video|mv|lyrics?|full ver\.?|full|ver\.?|version|feat\.?.*|ft\..*)\b", re.I)
+
+
+def original_title(title):
+    """A cover's title without the singer and the "cover" words: the song it covers ("" when nothing is left)."""
+    t = str(title or "")
+    t = _BRACKETS.sub(" ", t)
+    t = re.split(r"\s*[/／|｜]\s*|\s[-–]\s", t)[0]  # "Song / Singer", "Song - Singer": the part before
+    t = COVER.sub(" ", t)
+    t = _NOISE.sub(" ", t)
+    return " ".join(t.replace("/", " ").split()).strip(" -_~")
 
 
 def _text(v, n=300):
@@ -32,6 +46,16 @@ class SongMetaApi:
                     found = mb.search(t, a, s.get("duration"))
                     if found:
                         return found
+            # nothing for the names as they are: the title alone, cleaned of what videos add ("(Cover) / Singer",
+            # "Official MV"...). A cover (a singer's take on someone else's song) isn't on MusicBrainz but the song it
+            # covers is: picking it keeps the singer as the artist (mb_apply, "cover_of").
+            for t in dict.fromkeys(_text(t, 120) for t, _ in names if t):
+                clean = original_title(t)
+                if clean and not t.startswith("http"):
+                    found = mb.search(clean, "", None)
+                    if found:
+                        cover = bool(COVER.search(t))
+                        return [{**f, "cover_of": cover} for f in found]
         except (OSError, ValueError) as e:
             raise UserError(f"Couldn't reach MusicBrainz ({e}). Check your internet connection.")
         return []
@@ -53,11 +77,13 @@ class SongMetaApi:
             out["title_native"] = title
         else:
             out["title"] = title
-        if mb.NATIVE.search(artist):
+        if pick.get("cover_of"):  # the song this one covers: its title, album and cover; the singer stays the artist
+            artist = ""
+        if artist and mb.NATIVE.search(artist):
             out["artist_native"] = artist
             if pick.get("artist_alphabet"):
                 out["artist"] = _text(pick["artist_alphabet"])
-        else:
+        elif artist:
             out["artist"] = artist
         fields = {"album": album} if album else {}
         if cover and (ids["release_id"] or ids["release_group_id"]):

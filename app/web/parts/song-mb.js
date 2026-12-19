@@ -13,7 +13,8 @@ async function mbFind(s, form, addTag) {
   catch (e) { $('#mb-list', sh.el).textContent = e.message; return; }
   if (!found.length) { $('#mb-list', sh.el).textContent = tr('Nothing found on MusicBrainz for this title and artist.'); return; }
   const mmss = t => t ? `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}` : '';
-  $('#mb-list', sh.el).outerHTML = `<div class="list" id="mb-list" style="max-height:46vh;overflow-y:auto">${found.map((c, i) => `<button class="list-row mb-row" data-i="${i}" style="text-align:left;width:100%">
+  const coverNote = found.some(c => c.cover_of) ? `<div class="muted" style="margin-bottom:var(--sp-2)">${tr('This looks like a cover: here is the song it covers. Picking it keeps the singer’s name as the artist.')}</div>` : '';
+  $('#mb-list', sh.el).outerHTML = `${coverNote}<div class="list" id="mb-list" style="max-height:46vh;overflow-y:auto">${found.map((c, i) => `<button class="list-row mb-row" data-i="${i}" style="text-align:left;width:100%">
     <div style="min-width:0;flex:1"><div class="notr" style="font-weight:600" lang="${esc(s.lang || '')}">${esc(c.title)}</div>
     <div class="faint notr" lang="${esc(s.lang || '')}">${esc(c.artist)}${c.artist_alphabet && c.artist_alphabet !== c.artist ? ` · ${esc(c.artist_alphabet)}` : ''}</div>
     <div class="faint notr" style="font-size:var(--fs-s)">${esc([c.album, c.year, mmss(c.length)].filter(Boolean).join(' · '))}</div></div></button>`).join('')}</div>`;

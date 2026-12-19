@@ -123,6 +123,29 @@ class MusicBrainzTest(unittest.TestCase):
         self.assertEqual(len(self.net.calls), n)
         self.assertFalse(out["result"]["cover"])
 
+    def test_cover_finds_the_song_it_covers(self):  # (V, 19 Dec: nothing found for covers)
+        from features.songmeta.api import original_title
+        self.assertEqual(original_title("【歌ってみた】KICK BACK / 米津玄師 (Cover by Ado)"), "KICK BACK")
+        self.assertEqual(original_title("Lemon - 米津玄師 cover"), "Lemon")
+        self.assertEqual(original_title("다시 만난 세계 커버"), "다시 만난 세계")
+        _, api, _ = kmtest.app()
+        api.store.save_song("mbcover", title="Lemon (Cover) / Some Singer", artist="Some Singer", kind="song", status="ready",
+                            lang="ja", duration=240)
+        self.addCleanup(api.store.delete_song, "mbcover")
+        real = mb.search
+        asked = []
+
+        def search(t, a="", d=None, limit=6):
+            asked.append((t, a))
+            return real(t, a, d, limit) if t == "Lemon" and not a else []
+        with mock.patch.object(mb, "search", search):
+            found = api.mb_search("mbcover")
+        self.assertEqual(asked[-1], ("Lemon", ""))
+        self.assertTrue(found and all(f["cover_of"] for f in found))
+        r = api.mb_apply("mbcover", {**found[0], "artist_id": ""}, cover=False)  # (no genre lookup: no network)
+        self.assertNotIn("artist", r)  # the singer stays the artist
+        self.assertNotIn("artist_native", r)
+
     def test_offline_says_so(self):
         _, api, _ = kmtest.app()
         api.store.save_song("mbsong2", title="Lemon", artist="x", kind="song", status="ready", lang="ja")
