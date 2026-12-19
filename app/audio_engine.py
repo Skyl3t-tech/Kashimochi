@@ -35,6 +35,15 @@ RING = 48000 * 8  # 8 s of voice in shared memory (takes are read from it every 
 TARGET_MS = 25    # hearing yourself (microphone in + sound out) should stay under this
 
 
+def live_note(x, sr):
+    """The note sung (MIDI) by SwiftF0 (pitch.live, report C item 4), or None where it isn't there (then YIN)."""
+    try:
+        import pitch
+        return pitch.live(x, sr)
+    except Exception:
+        return None
+
+
 def yin(x, sr, fmin=70.0, fmax=1000.0):
     """The note being sung in x (a MIDI number), or 0."""
     if len(x) < 512 or np.sqrt(np.mean(x * x)) < 0.008:
@@ -269,7 +278,9 @@ class Engine:
             peak = float(np.abs(self._read(self.raw, w - n, n)).max()) if n else 0.0
             x = self._read(self.raw, w - 2048, 2048) if w >= 2048 else np.zeros(2048, np.float32)
             seen = w
-            self.emit("mic", level=round(peak, 3), pitch=round(yin(x, self.sr), 2))
+            L = int(self.sr * 0.26)  # SwiftF0 looks at the last quarter second
+            note = live_note(self._read(self.raw, w - L, L), self.sr) if w >= L else None
+            self.emit("mic", level=round(peak, 3), pitch=round(yin(x, self.sr) if note is None else note, 2))
             if time.monotonic() - last_log > 30:
                 last_log = time.monotonic()
                 if int(self.hdr[1] + self.hdr[2]) > lost:

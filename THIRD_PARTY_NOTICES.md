@@ -46,6 +46,7 @@ Kashimochi bundles or downloads the following. Each keeps its own licence; thank
 | [Kengdic](https://github.com/garfieldnate/kengdic) (Joe Speigle, garfieldnate) | Korean meanings | MPL 2.0 |
 | [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) | How common each word is | data CC BY-SA 4.0 |
 | Wiktionary via [kaikki.org](https://kaikki.org/) and kaikki-to-yomitan (optional download) | Fuller meanings | CC BY-SA |
+| [SwiftF0](https://github.com/lars76/swift-f0) pitch model (Lars Nieradzik): app/data/swiftf0/model.onnx, from the swift-f0 0.3.0 package, unchanged | The singer's melody and the live pitch line in karaoke | MIT (app/data/swiftf0/LICENSE); the windowing in app/pitch.py follows the package's own code (MIT) |
 
 The dictionary files shipped with the app (dicts/*.db) are adapted from the data above and are shared under the same terms (CC BY-SA 4.0, and MPL 2.0 for the Kengdic part).
 
