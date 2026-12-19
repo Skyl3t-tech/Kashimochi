@@ -13,6 +13,7 @@ from pathlib import Path
 import appname
 import media
 import video as vid
+from features.karaoke import madefrom
 from infra import fs
 from infra.errors import UserError
 from infra.workers import WorkerFailed, run_worker
@@ -79,13 +80,16 @@ class KaraokeApi:
                 raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart かしもち")
             print("separation failed:", "\n".join(failed.tail[-5:]))
             raise RuntimeError(next((x[3:] for x in reversed(failed.tail) if x.startswith("!! ")), "the separation didn't finish"))
-        return music.exists() and sing.exists()
+        if music.exists() and sing.exists():
+            madefrom.remember(sid, src)  # which sound it's from (not a date: features/karaoke/madefrom.py)
+            return True
+        return False
 
     def _karaoke_ready(self, sid, s):
         """The song's two parts (music, voice), when they've been made from its current sound."""
         f, v = KARAOKE_DIR / f"{sid}.m4a", KARAOKE_DIR / f"{sid}.voice.m4a"
         if s.get("audio") and f.exists() and v.exists() and (AUDIO / s["audio"]).exists() \
-                and f.stat().st_mtime >= (AUDIO / s["audio"]).stat().st_mtime:
+                and madefrom.made_from(sid, AUDIO / s["audio"], f):
             return f
         return None
 
