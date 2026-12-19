@@ -98,6 +98,12 @@ class LyricsEdit(unittest.TestCase):
         self.assertTrue(d["lyrics_source"].endswith("(corrected by you)"))
         self.assertEqual(len(d["lines"]), 4)
 
+    def test_tagged_line_typed_elsewhere(self):  # (V, 19 Dec: every line after it lost its timing)
+        self.api.lyrics_edit("edsong", "[0:42] a late line\nfirst line\nsecond line\nthird line\n")
+        self.assertEqual(self.lines(), [("first line", 10), ("second line", 14), ("third line", 20), ("a late line", 42.0)])
+        self.api.lyrics_edit("edsong", "first line\n[0:15] in between\nsecond line\nthird line\na late line")
+        self.assertEqual(self.lines()[:4], [("first line", 10), ("second line", 14), ("in between", 15.0), ("third line", 20)])
+
     def test_placed_and_refused(self):
         self.api.lyrics_edit("edsong", "first line\nadded here\nsecond line\nthird line", placed=[{"text": "added here", "at": 12.5}])
         self.assertEqual(self.lines()[1], ("added here", 12.5))

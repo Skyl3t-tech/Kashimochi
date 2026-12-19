@@ -134,13 +134,14 @@ class SongInfoApi:
                 lines[k]["start"], lines[k]["end"] = round(x["at"], 2), round(x["at"] + 3.0, 2)
                 given.add(k)
                 j = k + 1
+        lines, same, given = _place_given(lines, same, given)  # a line put at a time goes where that time is
         words = self.store.transcript(id)
         if words:  # pasted or reworded lines: placed where the singing has them
             timed = lyr.align([dict(l) for l in lines], words, fill=False)
             for k, (l, a) in enumerate(zip(lines, timed)):
                 if k not in same and k not in given and a["start"] is not None:
                     l["start"], l["end"] = a["start"], a["end"]
-            _keep_order(lines)
+            _keep_order(lines, same | given)
         if any(l["start"] is None for l in lines):
             lyr.fill_gaps(lines, s.get("duration"))
         for k in given:  # (ends before the next line starts)
@@ -253,12 +254,41 @@ def _carry_times(old, rows):
     return out
 
 
-def _keep_order(lines):
+def _place_given(lines, same, given):
+    """Lines you put at a time ([0:42] or "Add a line here") move to where that time falls among the timed lines, so
+    the lines after them keep their own times (left where they were typed, a later line would look out of order and
+    lose its time). -> (lines, same, given) with the indexes renumbered."""
+    if not given:
+        return lines, same, given
+    tagged = [dict(l, _same=k in same, _given=k in given) for k, l in enumerate(lines)]
+    moved = [l for l in tagged if l["_given"]]
+    rest = [l for l in tagged if not l["_given"]]
+    for l in sorted(moved, key=lambda l: l["start"]):
+        at = next((i for i, r in enumerate(rest) if r["start"] is not None and r["start"] > l["start"]), None)
+        if at is None:  # after every timed line: after the last of them (untimed lines after it stay after)
+            last = max((i for i, r in enumerate(rest) if r["start"] is not None), default=-1)
+            at = last + 1
+        rest.insert(at, l)
+    out = [{k: v for k, v in l.items() if not k.startswith("_")} for l in rest]
+    return out, {k for k, l in enumerate(rest) if l["_same"]}, {k for k, l in enumerate(rest) if l["_given"]}
+
+
+def _keep_order(lines, fixed=frozenset()):
+    """Lines timed out of order lose their time (filled in between their neighbours after). The fixed ones (unchanged,
+    or put at a time by you) always keep theirs: a realigned line that lands outside its fixed neighbours is the one
+    that goes."""
+    for k, l in enumerate(lines):
+        if k in fixed or l["start"] is None:
+            continue
+        before = max((lines[i]["start"] for i in fixed if i < k and lines[i]["start"] is not None), default=None)
+        after = min((lines[i]["start"] for i in fixed if i > k and lines[i]["start"] is not None), default=None)
+        if (before is not None and l["start"] < before - 0.5) or (after is not None and l["start"] > after + 0.5):
+            l["start"] = l["end"] = None
     last = -1.0
-    for l in lines:
+    for k, l in enumerate(lines):
         if l["start"] is None:
             continue
-        if l["start"] < last - 0.5:
+        if l["start"] < last - 0.5 and k not in fixed:
             l["start"] = l["end"] = None
         else:
             last = l["start"]
