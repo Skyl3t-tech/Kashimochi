@@ -66,13 +66,16 @@ class Genre(unittest.TestCase):
         with mock.patch.object(genre, "_wd", side_effect=OSError("offline")):
             self.assertIsNone(genre.wikidata_genre("a", "b"))
 
-    def test_find_genre_asks_wikidata_first(self):
+    def test_find_genre_asks_wikidata_only(self):
         import genre
         _, api, _ = kmtest.app()
         api.store.save_song("gensong", title="Love wins all", artist="IU", kind="song", status="new", lang="en")
         self.addCleanup(api.store.delete_song, "gensong")
-        with mock.patch.object(genre, "_wd", self.fake), mock.patch.object(type(api), "_itunes_genre", lambda *a: "Pop"):
+        with mock.patch.object(genre, "_wd", self.fake):
             self.assertEqual(api.find_genre("gensong"), "Ballad")
+        self.assertFalse(hasattr(api, "_itunes_genre"))  # decision D6: Apple's iTunes Search dropped
+        with mock.patch.object(genre, "_wd", side_effect=OSError("offline")):
+            self.assertIsNone(api.find_genre("gensong"))
 
 
 class LyricsEdit(unittest.TestCase):

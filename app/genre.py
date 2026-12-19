@@ -1,6 +1,6 @@
 """A song's genre from Wikidata (CC0 data, no account; F22): the song's own genre when an item for the song names the
-artist as its performer, else the artist's first genre. Asked first; Apple's iTunes Search is still tried after it
-(features/library find_genre) until the owner decides whether to drop it (spec decision D6).
+artist as its performer, else the artist's first genre. The only genre source since 2.0 (decision D6: Apple's iTunes
+Search dropped); genre_of_item() answers for an item MusicBrainz links to (report C item 3).
 
 Provenance: tobi-engine 0.72.0, tobi_engine/server/songinfo.py lines 59–61 and 499–548, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F22 "publish")
 (adapted: this app's User-Agent; network errors give None).
@@ -71,6 +71,18 @@ def wikidata_genre(title, artist, lang="en"):
                 if set(_values(e, "P175")) & set(artists) and _values(e, "P136"):
                     return _label(_values(e, "P136")[0]) or None
         return _label(_values(found[artists[0]], "P136")[0]) or None
+    except (OSError, ValueError) as e:
+        print("genre lookup (Wikidata):", e)
+        return None
+
+
+def genre_of_item(qid):
+    """The first genre of a Wikidata item (an artist MusicBrainz links to), or None."""
+    if not re.fullmatch(r"Q\d+", str(qid or "")):
+        return None
+    try:
+        g = _values((_entities([qid]) or {}).get(qid) or {}, "P136")
+        return (_label(g[0]) or None) if g else None
     except (OSError, ValueError) as e:
         print("genre lookup (Wikidata):", e)
         return None

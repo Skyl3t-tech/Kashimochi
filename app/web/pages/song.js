@@ -513,7 +513,7 @@ function editSongInfo(song, after) {
   const hasNative = t => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(t || '');
   // a title still in the native script (as most sites give it) starts the native fields
   const tn = s.title_native || (hasNative(s.title) ? s.title : ''), an = s.artist_native || (hasNative(s.artist) ? s.artist : '');
-  const sh = sheet(`<h2>Song details</h2><div class="stack" style="margin-top:14px">
+  const sh = sheet(`<div class="row" style="justify-content:space-between;align-items:center"><h2>Song details</h2><button class="btn small tonal" id="mb-find">${icon('search', 16)} ${tr('Find the details')}</button></div><div class="stack" style="margin-top:14px">
     <div class="field"><label>${tr('Title')} <span class="faint">${tr('(alphabet)')}</span></label><input class="input notr" id="t" value="${esc(s.title)}"></div>
     <div class="field"><label>${tr('Artist')} <span class="faint">${tr('(alphabet)')}</span></label><input class="input notr" id="a" value="${esc(s.artist || '')}"></div>
     ${native ? `<div class="section-title" style="margin:6px 0 -4px">${tr('Native script (optional)')}</div>
@@ -552,6 +552,7 @@ function editSongInfo(song, after) {
   $('#tgn', sh.el).onkeydown = e => { if ((e.key === 'Enter' && !$('.tag-sug .on')) || e.key === ',') { e.preventDefault(); addTag(); } };
   tagSuggest($('#tgn', sh.el), v => addTag(v), () => tags, gone => { tags = tags.filter(t => t !== gone); drawTags(); });
   drawTags();
+  $('#mb-find', sh.el).onclick = () => mbFind(s, sh, addTag);  // MusicBrainz, covers, Wikidata (parts/song-mb.js)
   $('#g-find', sh.el).onclick = async () => {
     const b = $('#g-find', sh.el); b.disabled = true;
     try { const g = await api('find_genre', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); if (g) addTag(g); else toast("No genre found for this song. You can type one."); }

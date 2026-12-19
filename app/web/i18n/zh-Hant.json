@@ -2023,5 +2023,12 @@
  "Pitch accent and kanji": "重音和漢字",
  "Downloading pitch accent and kanji details…": "正在下載音高重音和漢字詳情…",
  "Downloading pitch accent and kanji details… {n}%": "正在下載音高重音和漢字詳情… {n}%",
- "Pitch accent and kanji details ready: {n} words, {m} kanji.": "音高重音和漢字詳情已就緒：{n} 個詞，{m} 個漢字。"
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "音高重音和漢字詳情已就緒：{n} 個詞，{m} 個漢字。",
+ "Find the details": "查找詳情",
+ "Looking on MusicBrainz…": "正在 MusicBrainz 上查找…",
+ "Use the album’s cover": "使用專輯封面",
+ "Details from MusicBrainz (CC0), covers from the Cover Art Archive (they belong to their owners and stay on this device), genres from Wikidata (CC0).": "詳情來自 MusicBrainz（CC0），封面來自 Cover Art Archive（歸其所有者所有，只保存在此裝置上），曲風來自 Wikidata（CC0）。",
+ "Nothing found on MusicBrainz for this title and artist.": "在 MusicBrainz 上找不到這個標題和歌手。",
+ "Album and cover saved. Check the names, then press Save.": "專輯和封面已儲存。請檢查名稱，然後按「儲存」。",
+ "Album saved. Check the names, then press Save.": "專輯已儲存。請檢查名稱，然後按「儲存」。"
 }

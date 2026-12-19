@@ -1,6 +1,5 @@
 """The library: songs and videos, tags, playlists, opening, editing, deleting and resetting a song. The window's API methods (/api/<name>), mixed into server.Api.
 """
-import difflib
 import json
 import re
 import secrets
@@ -13,7 +12,6 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-import appname
 import bases
 import lang as languages
 import media
@@ -463,9 +461,9 @@ class LibraryApi:
         return {"title": rom(title), "artist": rom(artist)}
 
     def find_genre(self, id, title=None, artist=None):
-        """The song's genre: from Wikidata first (CC0, F22: genre.py), else Apple's music catalog (the iTunes Search
-        API, no account needed): the store of the song's language first (K-Pop, J-Pop…), then the US one. None when
-        nothing matches."""
+        """The song's genre from Wikidata (CC0, F22: genre.py), by the native names first, then the alphabet ones.
+        None when nothing matches. (Apple's iTunes Search was asked after it until 2.0: dropped, decision D6, since
+        its terms tie the data to promoting the store.)"""
         import genre
         s = self.store.song(id) or {}
         names = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (title or s.get("title"), artist or s.get("artist"))]
@@ -474,33 +472,6 @@ class LibraryApi:
                 g = genre.wikidata_genre(t, a, s.get("lang") or "")
                 if g:
                     return g
-        for t, a in dict.fromkeys(((t or "").strip(), (a or "").strip()) for t, a in names):
-            if t and not t.startswith("http"):
-                g = self._itunes_genre(t, a, s.get("lang") or "")
-                if g:
-                    return g
-        return None
-
-    def _itunes_genre(self, title, artist, lang):
-        term = urllib.parse.quote_plus(f"{artist} {title}".strip())
-        for country in dict.fromkeys([{"ko": "kr", "ja": "jp", "zh": "tw"}.get(lang, "us"), "us"]):
-            try:
-                req = urllib.request.Request(f"https://itunes.apple.com/search?term={term}&entity=song&limit=5&country={country}",
-                                             headers={"User-Agent": appname.USER_AGENT})
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    res = json.loads(r.read().decode("utf-8")).get("results") or []
-            except Exception as e:
-                print("genre lookup:", e)
-                continue
-            def score(x):  # the result whose title and artist look most like the song's
-                a = difflib.SequenceMatcher(None, (x.get("trackName") or "").lower(), title.lower()).ratio()
-                b = difflib.SequenceMatcher(None, (x.get("artistName") or "").lower(), artist.lower()).ratio() if artist else 0.5
-                return a + b
-            res = [x for x in res if x.get("primaryGenreName")]
-            if res:
-                best = max(res, key=score)
-                if score(best) >= 0.9:
-                    return best["primaryGenreName"]
         return None
 
     def _set_genre(self, sid, g):

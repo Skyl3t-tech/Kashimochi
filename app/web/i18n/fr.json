@@ -2023,5 +2023,12 @@
  "Pitch accent and kanji": "Accent et kanji",
  "Downloading pitch accent and kanji details…": "Téléchargement de l’accent de hauteur et des détails des kanji…",
  "Downloading pitch accent and kanji details… {n}%": "Téléchargement de l’accent de hauteur et des détails des kanji… {n} %",
- "Pitch accent and kanji details ready: {n} words, {m} kanji.": "Accent de hauteur et détails des kanji prêts : {n} mots, {m} kanji."
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "Accent de hauteur et détails des kanji prêts : {n} mots, {m} kanji.",
+ "Find the details": "Trouver les infos",
+ "Looking on MusicBrainz…": "Recherche sur MusicBrainz…",
+ "Use the album’s cover": "Utiliser la pochette de l’album",
+ "Details from MusicBrainz (CC0), covers from the Cover Art Archive (they belong to their owners and stay on this device), genres from Wikidata (CC0).": "Infos de MusicBrainz (CC0), pochettes du Cover Art Archive (elles appartiennent à leurs propriétaires et restent sur cet appareil), genres de Wikidata (CC0).",
+ "Nothing found on MusicBrainz for this title and artist.": "Rien trouvé sur MusicBrainz pour ce titre et cet artiste.",
+ "Album and cover saved. Check the names, then press Save.": "Album et pochette enregistrés. Vérifie les noms, puis appuie sur Enregistrer.",
+ "Album saved. Check the names, then press Save.": "Album enregistré. Vérifie les noms, puis appuie sur Enregistrer."
 }

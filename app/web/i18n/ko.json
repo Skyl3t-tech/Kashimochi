@@ -2023,5 +2023,12 @@
  "Pitch accent and kanji": "악센트와 한자",
  "Downloading pitch accent and kanji details…": "피치 악센트와 한자 정보를 받는 중…",
  "Downloading pitch accent and kanji details… {n}%": "피치 악센트와 한자 정보를 받는 중… {n}%",
- "Pitch accent and kanji details ready: {n} words, {m} kanji.": "피치 악센트와 한자 정보 준비 완료: 단어 {n}개, 한자 {m}자."
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "피치 악센트와 한자 정보 준비 완료: 단어 {n}개, 한자 {m}자.",
+ "Find the details": "정보 찾기",
+ "Looking on MusicBrainz…": "MusicBrainz에서 찾는 중…",
+ "Use the album’s cover": "앨범 커버 사용",
+ "Details from MusicBrainz (CC0), covers from the Cover Art Archive (they belong to their owners and stay on this device), genres from Wikidata (CC0).": "정보는 MusicBrainz(CC0), 커버는 Cover Art Archive(저작권은 각 소유자에게 있으며 이 기기에만 저장), 장르는 Wikidata(CC0)에서 가져와요.",
+ "Nothing found on MusicBrainz for this title and artist.": "이 제목과 아티스트로는 MusicBrainz에서 찾지 못했어요.",
+ "Album and cover saved. Check the names, then press Save.": "앨범과 커버를 저장했어요. 이름을 확인하고 저장을 누르세요.",
+ "Album saved. Check the names, then press Save.": "앨범을 저장했어요. 이름을 확인하고 저장을 누르세요."
 }
