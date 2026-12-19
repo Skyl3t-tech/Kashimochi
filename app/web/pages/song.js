@@ -353,7 +353,9 @@ function setupPlayer(d) {
   const pp = $('#pp');
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
   pp.onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
-  p.onplay = p.onpause = () => { setIcon(); $('#lyrics')?.classList.toggle('playing', !p.paused || p.currentTime > 0); if (p.paused) savePosition(true); };
+  const markPlaying = () => $('#lyrics')?.classList.toggle('playing', !p.paused || p.currentTime > 0);
+  p.onplay = p.onpause = () => { setIcon(); markPlaying(); if (p.paused) savePosition(true); };
+  markPlaying();  // a page drawn while the song plays (Video › Audio, Karaoke › Audio) gets no play event: the lit line needs it now
   p.ontimeupdate = () => {
     const dur = p.duration || d.song.duration || 1;
     if (!seek.matches(':active')) { seek.value = (p.currentTime / dur) * 1000; fillRange(seek); }
