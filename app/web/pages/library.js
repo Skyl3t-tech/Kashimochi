@@ -27,6 +27,28 @@ function songTile(s) {
          <span class="spacer"></span>${s.cards ? `<span class="tag accent">${plural(s.cards, 'card')}</span>` : ''}</div>`}
     </div></div>`;
 }
+// work on a song that is already usable (Re-analyze › Lyric timing, precise timing, the built-in translator): shown
+// in Processing too, with its own bar from the runner's "job" events
+const BG_STEP = { relisten: 'Timing the lyrics again…', timing: 'Timing the lyrics…', retime: 'Timing the lyrics…', translate: 'Translating…' };
+function bgJob(s) { return !['working', 'queued'].includes(s.status) && s.job && BG_STEP[s.job] ? s.job : ''; }
+function bgStep(s) { const j = S.jobLive?.[s.id]; return tr(BG_STEP[s.job]) + (j?.state === 'queued' ? ' · ' + tr('Waiting…') : ''); }
+function bgBar(s) {
+  const j = S.jobLive?.[s.id];
+  return j && j.state === 'running' && j.progress > 0 ? `<div class="progress"><div style="width:${j.progress * 100}%"></div></div>` : '<div class="progress indet"><div></div></div>';
+}
+S.listeners.job = [m => {
+  (S.jobLive ||= {})[m.song] = m;
+  const shown = (S.songs || []).find(x => x.id === m.song);
+  if (!shown || ['working', 'queued'].includes(shown.status)) return;  // (its own "song" events draw it)
+  const live = ['running', 'queued'].includes(m.state);
+  if (live === !!bgJob(shown) && (!live || shown.job === m.step)) {  // the same work: only its bar moves
+    const bar = $(`.proc-row[data-id="${CSS.escape(m.song)}"] .progress`);
+    if (bar && m.state === 'running' && m.progress > 0) { bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
+    return;
+  }
+  clearTimeout(S.jobRedraw);  // started or ended: the list again (once for several at a time)
+  S.jobRedraw = setTimeout(() => loadSongs().then(() => S.page === 'karaoke' ? S.kdraw?.() : S.page === 'library' && drawSongGrid()), 150);
+}];
 function progressBar(s) {
   if (s.status === 'queued') return '<div class="progress"><div style="width:0"></div></div>';
   const l = S.live[s.id] || s.live;
@@ -122,13 +144,13 @@ async function pageLibrary() {
 // the step and its progress, in an expandable banner (open until it's closed)
 function drawProcessing() {
   const box = $('.proc-slot'); if (!box) return;
-  const work = S.songs.filter(s => ['working', 'queued'].includes(s.status))
+  const work = S.songs.filter(s => ['working', 'queued'].includes(s.status) || bgJob(s))
     .map((s, i) => [s, s.queue_at ?? 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);  // in the work's order
   morph(box, work.length ? xbanner('processing', `<span class="row" style="gap:var(--sp-2)">${icon('sync', 18)}${tr('Processing')}<span class="faint" style="font-weight:400">${work.length}</span></span>`,
     `${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
       <div class="proc-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon(s.kind === 'video' ? 'film' : 'music', 18)}</div>
       <div style="flex:1;min-width:0"><div class="row" style="gap:var(--sp-2)"><b class="notr ellipsis">${nmH(s)}</b><span class="spacer"></span><span class="live-time faint" data-live="${esc(s.id)}"></span></div>
-        <div class="faint step ellipsis">${esc(s.step || (s.status === 'queued' ? 'Waiting…' : ''))}</div>${progressBar(s)}</div>
+        <div class="faint step ellipsis">${esc(bgJob(s) ? bgStep(s) : s.step || (s.status === 'queued' ? 'Waiting…' : ''))}</div>${bgJob(s) ? bgBar(s) : progressBar(s)}</div>
       <button class="icon-btn" data-stop title="${tr('Stop')}">${icon('close', 18)}</button></div>`).join('')}`, true) : '');
   $('.xbanner', box)?.classList.add('proc-card');
   $$('.proc-row', box).forEach(r => r.onclick = async e => {

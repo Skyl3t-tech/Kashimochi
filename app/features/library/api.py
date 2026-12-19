@@ -62,9 +62,13 @@ class LibraryApi:
         out = [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
         try:  # the Processing list in the order songs joined the line (a song tried again or added goes last)
             order = {sid: i for i, sid in enumerate(self.jobs.order())}
+            waiting, running = self.jobs.snapshot()
+            step = {}
+            for sid, name, _ in running + waiting:  # its running step, else the next one (a ready song's timing...)
+                step.setdefault(sid, name)
             for x in out:
                 if x["id"] in order:
-                    x["queue_at"] = order[x["id"]]
+                    x["queue_at"], x["job"] = order[x["id"]], step.get(x["id"])
         except AttributeError:
             pass
         return out
