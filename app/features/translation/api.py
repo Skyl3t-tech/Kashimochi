@@ -4,6 +4,7 @@ import threading
 import traceback
 
 import bases
+import builtin_mt as mt
 import lang as languages
 import ollama_engine as oe
 import video as vid
@@ -13,9 +14,10 @@ from paths import BUILD_FLAVOUR
 from translators import LocalLLM, Microsoft, TranslateError
 
 from . import split
+from .builtin import BuiltinMTApi
 
 
-class TranslationApi:
+class TranslationApi(BuiltinMTApi):
     def _mt_key(self, choice):
         """How a translation is filed in the saved translations (the local AI's model is part of it)."""
         if choice.startswith("deepl:"):
@@ -31,6 +33,8 @@ class TranslationApi:
         name = bases.BASES.get(t, t)
         if p == "llm":
             return f"Local AI → {name}"
+        if p == "builtin":
+            return f"Built-in → {name}"
         return f"{self.PROVIDERS.get(p, p)} → {name}"
 
     def _default_target(self):
@@ -72,15 +76,19 @@ class TranslationApi:
         return [] if c == "off" or self._into_own(s, c) else [c]
 
     def _tr_providers(self):
-        """The translation services set up here (the others aren't offered)."""
+        """The translation services set up here (the others aren't offered); the default one first. The built-in
+        translator is always offered where it runs: it downloads itself the first time."""
         st, out = self.settings, []
+        if mt.supported():
+            out.append({"id": "builtin", "label": "Built-in"})
         if oe.installed() or st.get("llm_url") or self._ai_available():
             out.append({"id": "llm", "label": "Local AI"})
         if st.get("deepl_key"):
             out.append({"id": "deepl", "label": "DeepL"})
         if st.get("ms_key"):
             out.append({"id": "ms", "label": "Microsoft"})
-        return out
+        first = st.get("tr_default")
+        return sorted(out, key=lambda p: p["id"] != first)
 
     def _choice_for(self, prov, lang):
         if prov == "deepl":
@@ -129,6 +137,9 @@ class TranslationApi:
         langs = [l for l in langs if l in bases.BASES and bases.SAME.get(l) != s.get("lang")]  # never into its own language
         if not langs:
             raise UserError("Pick a language to translate into (other than the song's own).")
+        if prov == "builtin":  # in the background, on the job runner: the song page updates when it's done
+            self._mt_submit(id, langs)
+            return {**self.song(id), "mt_queued": True}
         done = []
         for lang in langs:
             choice = self._choice_for(prov, lang)
@@ -180,13 +191,15 @@ class TranslationApi:
         lang, st = s.get("lang"), self.settings
         sent = 0
         try:
-            if prov in ("deepl", "ms"):
+            if prov in ("deepl", "ms", "builtin"):
                 # whole sentences (only the groups with a line still to do), then one part per line
                 groups = split.sentence_groups(lines, lang)
                 texts = [split.joiner(lang).join(lines[a:b + 1]) for a, b in groups]
                 need = [k for k, (a, b) in enumerate(groups) if any(lines[i] not in have for i in range(a, b + 1))]
                 ask = list(dict.fromkeys(texts[k] for k in need))
-                if prov == "deepl":
+                if prov == "builtin":
+                    got = self._mt_translate(ask, lang, target)
+                elif prov == "deepl":
                     got = DeepL(st.get("deepl_key")).translate(ask, lang, target, context="\n".join(lines))
                 else:
                     got = Microsoft(st.get("ms_key"), st.get("ms_region")).translate(ask, lang, target)
@@ -323,6 +336,10 @@ class TranslationApi:
         if s.get("lang") not in languages.LANGUAGES or bases.SAME.get(bases.base_of(st)) == s.get("lang"):
             return  # its language isn't known, or it's already in the language learnt from
         choice = self._default_target()
+        if prov == "builtin":
+            if mt.supported():
+                self._mt_submit(sid, [choice.partition(":")[2]])
+            return
         try:
             self._fill(s, choice)
             self.store.save_song(sid, tr_choice=choice)

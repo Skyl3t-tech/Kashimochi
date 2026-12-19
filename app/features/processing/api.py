@@ -140,6 +140,7 @@ class ProcessingApi:
                    memory="whisper")
         J.register("retime", lambda ctx, sid, a: self._job_timing(sid, clean=True, ctx=ctx), "heavy",
                    on_fail=self._timing_failed, memory="whisper")
+        J.register("translate", self._job_translate, "heavy", on_fail=self._mt_failed)  # the built-in translator
         J.register("relisten", lambda ctx, sid, a: self._relisten(sid, ctx=ctx), "heavy", on_fail=self._timing_failed,
                    memory="whisper")
 

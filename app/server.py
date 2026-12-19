@@ -76,6 +76,7 @@ class Api(*features.MIXINS):
             self.settings.update({"sync_reset": True})
         self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
+        self._mt_new_user()  # new users translate with the built-in translator; others keep their service
         self._files_init()  # songs from your own files (features/files, F01–F03)
         # the job runner (infra/jobs.py, F09): downloads one after another ("net"), transcriptions and timing ("heavy";
         # how many run together is the "parallel" setting, 1 by default), one voice separation at a time ("sep")
@@ -134,7 +135,7 @@ class Api(*features.MIXINS):
 
     # ------------------------------------------------------------------ translations
     # choices: "subs" (the clip's own English subtitles), "deepl:EN-US|EN-GB|FR", "ms:en|fr", "llm:en|fr", "off"
-    PROVIDERS = {"deepl": "DeepL", "ms": "Microsoft", "llm": "Local AI"}
+    PROVIDERS = {"deepl": "DeepL", "ms": "Microsoft", "llm": "Local AI", "builtin": "Built-in"}
 
 
     # ------------------------------------------------------------------ first run, updates, problem reports
