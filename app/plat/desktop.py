@@ -272,6 +272,8 @@ class DesktopProcs(Procs):
                                *([a["music"], a["sing"]] if a.get("music") else [])],
         # keyshift.py IN OUT SEMITONES PARENT_PID (F11)
         "keyshift": lambda a: ["keyshift.py", a["src"], a["out"], str(int(a["semi"])), str(os.getpid())],
+        # songmatch.py ITEMS_JSON OUT_JSONL PARENT_PID (F06: a big library's fingerprints)
+        "prints": lambda a: ["songmatch.py", a["items"], a["out"], str(os.getpid())],
     }
 
     def start_worker(self, kind, args, ctx=None, *, on_line=None):

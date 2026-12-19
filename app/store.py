@@ -205,8 +205,9 @@ class Store:
     @retry_busy
     def delete_song(self, sid):
         with self.lock:
-            for t in ("lines", "transcripts", "translations", "word_times"):
+            for t in ("lines", "transcripts", "translations", "word_times", "song_prints", "lookalikes"):
                 self.db.execute(f"DELETE FROM {t} WHERE song_id = ?", (sid,))
+            self.db.execute("UPDATE songs SET same_as = NULL WHERE same_as = ?", (sid,))  # (F06: its other versions)
             self.db.execute("DELETE FROM songs WHERE id = ?", (sid,))
             self.db.commit()
 

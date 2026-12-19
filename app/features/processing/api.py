@@ -175,6 +175,7 @@ class ProcessingApi:
     def _done(self, sid):
         self.live.pop(sid, None)
         self._auto_karaoke(sid)
+        threading.Thread(target=self._check_lookalikes, args=(sid,), daemon=True, name="lookalikes").start()  # F06
         s = self.store.song(sid)
         if s and (s.get("kind") or "song") == "song" and not s.get("genre"):
             def genre():

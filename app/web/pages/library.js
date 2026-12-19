@@ -142,7 +142,8 @@ function drawSongGrid() {
   if (!g) return;
   const f = S.libFilter || { lang: 'all', q: '' };
   const q = (f.q || '').toLowerCase();
-  let list = S.songs.filter(s => (f.lang === 'all' || s.lang === f.lang || (f.lang === 'mine' && learnLangs().includes(s.lang))) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
+  const ids = new Set(S.songs.map(s => s.id));  // the same song twice (F06): the newer one is shown as the older
+  let list = S.songs.filter(s => !(s.same_as && ids.has(s.same_as)) && (f.lang === 'all' || s.lang === f.lang || (f.lang === 'mine' && learnLangs().includes(s.lang))) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
     && (!f.tag || (s.tags || []).includes(f.tag)) && (f.status !== 'attention' || ['failed', 'stopped'].includes(s.status))
     && (!q || [nmAll(s), s.source_title, ...(s.tags || [])].join(' ').toLowerCase().includes(q)));
   const by = { title: (a, b) => nm(a).localeCompare(nm(b)), artist: (a, b) => nm(a, 'artist').localeCompare(nm(b, 'artist')) || nm(a).localeCompare(nm(b)),
