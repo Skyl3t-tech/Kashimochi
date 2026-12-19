@@ -61,7 +61,7 @@ jobs:
           python3 build/release_feed.py dist "${{ needs.gate.outputs.version }}"
           ls -l dist
           python3 -c "import json; print(json.load(open('dist/update.json'))['notes'])" > notes.md
-      - name: Create the release (a draft: V publishes it)
+      - name: Create the release as a draft (V publishes it)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
