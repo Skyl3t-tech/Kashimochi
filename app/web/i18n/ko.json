@@ -1947,5 +1947,9 @@
  "Another program has the file open. Close it, then try again.": "다른 프로그램이 파일을 열고 있어요. 닫은 뒤 다시 해 보세요.",
  "The internet couldn't be reached. Check the connection, then try again.": "인터넷에 연결할 수 없었어요. 연결을 확인한 뒤 다시 해 보세요.",
  "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "보조 프로그램이 도중에 멈췄어요. 다시 해 보고, 또 그러면 문제 보고를 복사해 주세요.",
- "Something went wrong": "문제가 생겼어요"
+ "Something went wrong": "문제가 생겼어요",
+ "Getting the video ready for iPhone…": "iPhone용 동영상을 준비하고 있어요…",
+ "{t} left": "{t} 남음",
+ "The video is ready: tap to play": "동영상이 준비됐어요. 눌러서 재생하세요",
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone용 동영상을 준비하지 못했어요. 소리만 재생할게요."
 }

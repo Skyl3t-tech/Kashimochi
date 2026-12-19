@@ -1947,5 +1947,9 @@
  "Another program has the file open. Close it, then try again.": "ほかのプログラムがファイルを開いています。閉じてから、もう一度試してください。",
  "The internet couldn't be reached. Check the connection, then try again.": "インターネットにつながりませんでした。接続を確かめてから、もう一度試してください。",
  "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "補助プログラムが途中で止まりました。もう一度試してください。また起きたら、問題の報告をコピーしてください。",
- "Something went wrong": "問題が起きました"
+ "Something went wrong": "問題が起きました",
+ "Getting the video ready for iPhone…": "iPhone 用に動画を準備しています…",
+ "{t} left": "残り {t}",
+ "The video is ready: tap to play": "動画の準備ができました。タップして再生",
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone 用の動画を準備できませんでした。音だけを再生します。"
 }

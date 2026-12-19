@@ -28,7 +28,10 @@ function loadSong(d, scrollFn) {
   const st = (d.karaoke_view && d.stems_key) || d.stems;
   let music = st ? st.music : d.audio, voice = st ? st.voice : '';
   const plain = music;
-  if (IOS) { music = iosSource(d, music, voice); voice = ''; }  // one sound on iPhones (parts/media-mix.js)
+  if (IOS) {  // one sound on iPhones (parts/media-mix.js); null: its video file is being made, the player waits (F26)
+    music = iosSource(d, music, voice); voice = '';
+    if (music === null) { iosHold(d); vo.pause(); vo.removeAttribute('src'); delete vo.dataset.src; return true; }
+  }
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) {  // same music: only the voice may have changed
     if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
@@ -40,6 +43,7 @@ function loadSong(d, scrollFn) {
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone
     if (p.dataset.key !== key) return;
+    iosLost(music);  // an iPhone file let go to keep within the size: asked for again next time
     const at = p.currentTime || 0; p.src = media(plain); p.dataset.key = `${d.song.id}|${plain}`;
     p.addEventListener('loadedmetadata', () => { p.currentTime = at; }, { once: true });
   }, { once: true });

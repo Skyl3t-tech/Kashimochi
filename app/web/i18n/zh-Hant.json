@@ -1947,5 +1947,9 @@
  "Another program has the file open. Close it, then try again.": "另一個程式開啟了這個檔案。關掉它，然後再試一次。",
  "The internet couldn't be reached. Check the connection, then try again.": "連不上網際網路。檢查網路連線，然後再試一次。",
  "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "一個輔助程式中途停止了。再試一次；如果再次發生，請複製問題報告。",
- "Something went wrong": "出了點問題"
+ "Something went wrong": "出了點問題",
+ "Getting the video ready for iPhone…": "正在為 iPhone 準備影片…",
+ "{t} left": "還剩 {t}",
+ "The video is ready: tap to play": "影片已準備好：輕點播放",
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "無法為 iPhone 準備影片：只播放聲音。"
 }

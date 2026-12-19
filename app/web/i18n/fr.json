@@ -1947,5 +1947,9 @@
  "Another program has the file open. Close it, then try again.": "Un autre programme a ouvert le fichier. Ferme-le, puis réessaie.",
  "The internet couldn't be reached. Check the connection, then try again.": "Impossible de joindre Internet. Vérifie la connexion, puis réessaie.",
  "A helper program stopped halfway. Try again; if it happens again, copy a problem report.": "Un programme d'aide s'est arrêté en cours de route. Réessaie ; si ça recommence, copie un rapport de problème.",
- "Something went wrong": "Un problème est survenu"
+ "Something went wrong": "Un problème est survenu",
+ "Getting the video ready for iPhone…": "Préparation de la vidéo pour l'iPhone…",
+ "{t} left": "encore {t}",
+ "The video is ready: tap to play": "La vidéo est prête : touche pour la lire",
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "Impossible de préparer la vidéo pour l'iPhone : lecture du son seul."
 }

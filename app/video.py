@@ -132,7 +132,9 @@ def probe(path_or_url):
     for m in re.finditer(r"Stream #\d+:(\d+)(?:\[\w+\])?(?:\((\w+)\))?: (Video|Audio|Subtitle): (\w+)([^\n]*)", err):
         idx, lang, kind, codec, rest = m.groups()
         if kind == "Video":  # cover: a picture in the tags (a song's cover art), not a video
-            info["video"].append({"codec": codec, "cover": "attached pic" in rest})
+            size = re.search(r"\b(\d{2,5})x(\d{2,5})\b", rest)
+            info["video"].append({"codec": codec, "cover": "attached pic" in rest,
+                                  "width": int(size.group(1)) if size else 0, "height": int(size.group(2)) if size else 0})
         elif kind == "Audio":
             info["audio"].append({"n": n_aud, "lang": norm_lang(lang), "codec": codec})
             n_aud += 1
