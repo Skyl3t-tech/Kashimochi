@@ -468,9 +468,7 @@ function bindTrChip(data) {
     menu(e.currentTarget, [
       ...data.tr_available.map(a => ({ label: (cur.includes(a.id) ? '✓ ' : '') + `${trLangName(data, a.id)} (${a.id === 'subs' ? a.label : a.label.split(' → ')[0]})`,
         run: () => set(cur.includes(a.id) ? cur.filter(x => x !== a.id) : [...cur, a.id].slice(-2)) })),
-      '-',
-      { label: tr('Hide the translations'), run: () => set([]) },
-    ]);
+    ]);  // (V, 19 Dec: no "Hide the translations" here: unticking does it)
   };
 }
 function translateSheet(data) {
