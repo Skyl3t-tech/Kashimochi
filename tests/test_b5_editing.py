@@ -123,6 +123,11 @@ class LyricsEdit(unittest.TestCase):
         self.assertTrue(s["lyrics_source"].startswith("Pasted"))
         self.assertTrue(all(l["start"] is not None for l in self.api.store.lines("edsong")))
 
+    def test_reading_choices(self):  # (suggestions in Edit furigana: a list of kana, empty without a dictionary)
+        r = self.api.reading_choices("運命", "運命")
+        self.assertIsInstance(r, list)
+        self.assertTrue(all(isinstance(x, str) and x for x in r))
+
     def test_furigana_kept_after_analysis(self):
         self.api.store.save_song("edsong", lang="ja")
         self.api.store.save_lines("edsong", [L("運命の人", 1, 3)])

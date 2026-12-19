@@ -67,7 +67,8 @@ class SongInfoApi:
             for o, l in zip(out["lines"], lines):
                 f = fixed.get(l["text"]) or {}
                 o["words"] = [{"t": g.get("t", ""), "rb": g.get("rb") or [[g.get("t", ""), ""]],
-                               "k": any(_kanji(c) for c in g.get("t", "")), "fixed": str(i) in f}
+                               "k": any(_kanji(c) for c in g.get("t", "")), "fixed": str(i) in f,
+                               "l": ((g.get("w") or [{}])[0] or {}).get("k") or ""}
                               for i, g in enumerate(l.get("segs") or [])]
         out["busy"] = self._lyrics_busy(id, s)
         return out
@@ -167,6 +168,24 @@ class SongInfoApi:
         return self.song_details(id)
 
     # ------------------------------------------------------------------ furigana (F20)
+    def reading_choices(self, word, lemma=None):
+        """Readings to offer for a word in Edit furigana: the dictionary's, in hiragana, most common first. -> [kana]"""
+        from lang.kana import to_hiragana
+        L = self.lang("ja")
+        out = []
+        for w in (word, lemma):
+            if not w:
+                continue
+            try:
+                found = L.lookup(w, 8)
+            except Exception:  # (no Japanese dictionary yet: nothing to offer)
+                found = []
+            for e in found:
+                r = to_hiragana(e.get("reading") or "")
+                if r and r not in out:
+                    out.append(r)
+        return out[:6]
+
     def readings_save(self, id, fixes):
         """fixes: [{"text": the line, "seg": the word's index, "r": its reading in kana, or "" to go back to the
         worked-out one}]. Kept by line text and word, over the readings the app works out, also after the song is

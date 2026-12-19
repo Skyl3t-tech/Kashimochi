@@ -12,7 +12,9 @@ async function furiganaSheet(id, done = () => {}) {
   $$('.furi-w', sh.el).forEach(b => b.onclick = async () => {
     const l = d.lines[+b.dataset.line], w = l.words[+b.dataset.i];
     const now = w.rb.map(([, r]) => r).join('');
-    const r = await askText(tr('How is {x} read here?').replace('{x}', w.t), now);
+    const lemma = w.l || '';
+    const choices = await api('reading_choices', { word: w.t, lemma }).catch(() => []);
+    const r = await askText(tr('How is {x} read here?').replace('{x}', w.t), now, choices.filter(c => c !== now));
     if (r === null) return;
     try {
       d = await api('readings_save', { id, fixes: [{ text: l.text, seg: +b.dataset.i, r }] });

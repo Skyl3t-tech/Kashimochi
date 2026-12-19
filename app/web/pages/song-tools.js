@@ -69,7 +69,7 @@ function lyricsSheet(tab = 'paste') {
       const fresh = editing ? (await call('lyrics_edit', { id, text }), await api('song', { id }))
         : await call('use_lyrics', { id, text, source, page, retime: retime && /^\[\d/.test(text) });
       if (!fresh) throw new Error('not saved');
-      sh.close(); S.selectedSong = null; await pageSong({ id, preload: fresh }); toast('Lyrics updated.');
+      sh.close(); S.selectedSong = null; await (S.page === 'sing' ? pageSing({ id }) : pageSong({ id, preload: fresh })); toast('Lyrics updated.');
     } catch (e) { $('#lsave', sh.el).disabled = false; $('#lsave', sh.el).textContent = 'Use these lyrics'; }
     finally { stop(); }
   };

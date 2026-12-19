@@ -44,6 +44,9 @@ function karaSongMenu(anchor, s, where) {
     { icon: 'decks', label: 'Add to a playlist', run: () => playlistPick(anchor, s.id) },
     { icon: 'edit', label: 'Edit the details', run: () => editSongInfo(s, again) },
     ...(ready && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
+    // the lyrics are fixed from Karaoke too (V, 19 Dec): the same sheets as in Study
+    ...(ready && onPage && S.song?.song?.id === s.id ? [{ icon: 'edit', label: tr('Edit lyrics'), run: () => lyricsSheet() }] : []),
+    ...(ready && s.lang === 'ja' ? [{ icon: 'edit', label: tr('Edit furigana'), run: () => furiganaSheet(s.id, again) }] : []),
     ...(ready ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, again) }] : []),
     { icon: 'cards', label: 'Study this song', run: () => go('song', { id: s.id }) },
   ]);

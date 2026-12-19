@@ -259,14 +259,17 @@ function morphNode(a, b) {
   morphKids(a, b);
 }
 // a line of text to type (a name…): the text, or null if cancelled
-function askText(title, value = '') {
+function askText(title, value = '', choices = []) {
   return new Promise(res => {
     let done = false;
-    const sh = sheet(`<h2>${esc(title)}</h2><input class="input" id="at" value="${esc(value)}" style="margin-top:14px;width:100%">
+    // choices: suggestions shown as chips above the box (a press fills it in)
+    const chips = choices.length ? `<div class="row" style="gap:var(--sp-2);flex-wrap:wrap;margin-top:14px">${choices.map(c => `<button class="chip" data-pick="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '';
+    const sh = sheet(`<h2>${esc(title)}</h2>${chips}<input class="input" id="at" value="${esc(value)}" style="margin-top:14px;width:100%">
       <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">OK</button></div>`, { onClose: () => { if (!done) res(null); } });
     const inp = $('#at', sh.el); inp.focus(); inp.select();
     const ok = () => { done = true; res(inp.value.trim()); sh.close(); };
     $('#ok', sh.el).onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+    $$('[data-pick]', sh.el).forEach(b => b.onclick = () => { inp.value = b.dataset.pick; inp.focus(); });
   });
 }
 function confirmSheet(title, text, okLabel = 'OK', danger = false) {
