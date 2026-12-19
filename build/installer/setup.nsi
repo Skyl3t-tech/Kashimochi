@@ -1,23 +1,33 @@
 ﻿Unicode true
+; The Windows installer of 2.0. Every name, id and the version come from app/appname.py and app/version.py through
+; ..\stage\names.nsh (written by build\make_stage.ps1 with build\names.py): nothing here spells the app's name.
+; 2.0 installs into its OWN folder (%LOCALAPPDATA%\Programs\<INSTALL_SLUG>) and keeps the library outside it
+; (%LOCALAPPDATA%\<DATA_ID>, spec §4). It never installs into a 1.x folder, never runs 1.x's uninstaller and never
+; changes 1.x's shortcuts or uninstall entry: 2.0 offers to copy the 1.x library when it first opens (app/libmove.py).
+!include "..\stage\names.nsh"
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "nsDialogs.nsh"
+!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall"
+!define HOME "$LOCALAPPDATA\${DATA_ID}"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-Name "Kashimochi"
-OutFile "..\Kashimochi-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\Kashimochi"
-InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi" "InstallLocation"
+Name "${INSTALL_NAME}"
+OutFile "..\${WIN_SETUP}"
+InstallDir "$LOCALAPPDATA\Programs\${INSTALL_SLUG}"
+InstallDirRegKey HKCU "${UNKEY}\${INSTALL_SLUG}" "InstallLocation"
 RequestExecutionLevel user
-BrandingText "Kashimochi · free software (GPL-3.0)"
-VIProductVersion "1.10.2.0"
-VIAddVersionKey "ProductName" "Kashimochi"
-VIAddVersionKey "FileDescription" "Kashimochi setup"
-VIAddVersionKey "FileVersion" "1.10.2"
-VIAddVersionKey "LegalCopyright" "© 2026 Skyl3t-tech · GPL-3.0"
+BrandingText "${INSTALL_NAME} ${VERSION} · free software (GPL-3.0)"
+VIProductVersion "${VERSION_NUM}"
+VIAddVersionKey "ProductName" "${INSTALL_NAME}"
+VIAddVersionKey "FileDescription" "${INSTALL_NAME} setup"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "© 2026 ${PUBLISHER} · GPL-3.0"
 ShowInstDetails show
 Var Existing
+Var FromOld
+Var OldDir
 Var Dlg
 Var LangCombo
 Var ModelCombo
@@ -26,13 +36,14 @@ Var Model
 !define MUI_ICON "..\stage\icon.ico"
 !define MUI_UNICON "..\stage\icon.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "Kashimochi"
-!define MUI_WELCOMEPAGE_TEXT "Learn Korean, Japanese and Chinese from the songs you love.$\r$\n$\r$\nThe app takes about 1.2 GB. You can download the speech model that writes down lyrics (about 1.6 GB) during the installation, or later with your first song.$\r$\n$\r$\nYour songs and decks are kept when you update."
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose where to install Kashimochi. Pick a drive with a few GB free; your songs and the speech model are kept in this folder too."
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Kashimochi.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open Kashimochi"
+!define MUI_WELCOMEPAGE_TITLE "${INSTALL_NAME} ${VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "Learn Korean, Japanese and Chinese from the songs you love.$\r$\n$\r$\nThe app takes about 1.2 GB. You can download the speech model that writes down lyrics (about 1.6 GB) during the installation, or later with your first song.$\r$\n$\r$\nYour songs and decks are kept in your own folder (${HOME}), so updating or uninstalling never touches them. A library from version 1 stays where it is: the app offers to copy it when it opens."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose where to install ${INSTALL_NAME}. Your songs, decks and speech models are not kept here but in ${HOME}."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${INSTALL_SLUG}.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Open ${INSTALL_NAME}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\stage\LICENSE"
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom OptionsPage OptionsLeave
 !insertmacro MUI_PAGE_INSTFILES
@@ -41,38 +52,69 @@ Page custom OptionsPage OptionsLeave
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; $R8 = a folder -> $R9 = "1" when a 1.x install is there (its library is inside it, or its launcher without ours)
+Function OldInstallAt
+  StrCpy $R9 "0"
+  ${If} ${FileExists} "$R8\data\*.*"
+    StrCpy $R9 "1"
+  ${ElseIf} ${FileExists} "$R8\${OLD_NAME_1}.exe"
+  ${OrIf} ${FileExists} "$R8\${OLD_NAME_2}.exe"
+    ${IfNot} ${FileExists} "$R8\${INSTALL_SLUG}.exe"
+      StrCpy $R9 "1"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
-  ; started with /D (the app's own updater gives its folder): that folder; otherwise where it was installed
-  StrCpy $0 ""
-  ${If} ${FileExists} "$INSTDIR\Kashimochi.exe"
-  ${OrIf} ${FileExists} "$INSTDIR\Lyricards.exe"
-    StrCpy $0 $INSTDIR
-  ${EndIf}
-  ${If} $0 == ""
-    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi" "InstallLocation"
-  ${EndIf}
-  ${If} $0 != ""
-  ${AndIfNot} ${FileExists} "$0\*.*"
-    StrCpy $0 ""  ; that folder isn't there any more (moved or renamed)
-  ${EndIf}
-  ${If} $0 == ""
-    ; the app's former name: an update keeps the folder it was installed in
-    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards" "InstallLocation"
-    ${IfNot} ${FileExists} "$0\*.*"
-      StrCpy $0 ""
+  StrCpy $FromOld "0"
+  StrCpy $OldDir ""
+  ; 1.x's own updater runs this file as "/S /UPDATE /D=<its folder>": 2.0 goes into its own folder instead, beside it
+  StrCpy $R8 $INSTDIR
+  Call OldInstallAt
+  ${If} $R9 == "1"
+    StrCpy $FromOld "1"
+    StrCpy $OldDir $INSTDIR
+    ReadRegStr $0 HKCU "${UNKEY}\${INSTALL_SLUG}" "InstallLocation"
+    ${If} $0 == ""
+    ${OrIfNot} ${FileExists} "$0\*.*"
+      StrCpy $0 "$LOCALAPPDATA\Programs\${INSTALL_SLUG}"
     ${EndIf}
-  ${EndIf}
-  StrCpy $Existing "0"
-  ${If} $0 != ""
     StrCpy $INSTDIR $0
-    ; already installed: this is an update, so the app's language and speech model stay as they are
-    ${If} ${FileExists} "$0\Kashimochi.exe"
-    ${OrIf} ${FileExists} "$0\Lyricards.exe"
-      StrCpy $Existing "1"
-    ${EndIf}
+  ${EndIf}
+  ${If} $OldDir == ""
+    ReadRegStr $OldDir HKCU "${UNKEY}\${OLD_NAME_1}" "InstallLocation"
+  ${EndIf}
+  ${If} $OldDir == ""
+    ReadRegStr $OldDir HKCU "${UNKEY}\${OLD_NAME_2}" "InstallLocation"
+  ${EndIf}
+  ; already installed (2.0 or later): an update, so the app's language and speech model stay as they are
+  StrCpy $Existing "0"
+  ${If} ${FileExists} "$INSTDIR\${INSTALL_SLUG}.exe"
+    StrCpy $Existing "1"
   ${EndIf}
   StrCpy $UiLang "en"
   StrCpy $Model "turbo"
+  ; /MODEL=small|turbo|…|none: the speech model for a silent install (none: download it with the first song)
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/MODEL=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $Model $R1
+    StrCmp $Model "none" 0 +2
+      StrCpy $Model ""
+  ${EndIf}
+  ${If} $FromOld == "1"
+    StrCpy $Model ""  ; coming from 1.x: its models are copied with its library, nothing to download now
+  ${EndIf}
+FunctionEnd
+
+Function DirLeave
+  StrCpy $R8 $INSTDIR
+  Call OldInstallAt
+  ${If} $R9 == "1"
+    MessageBox MB_ICONEXCLAMATION "This folder holds version 1 of the app and its library. Choose another folder: version 1 stays as it is, and ${INSTALL_NAME} offers to copy its library when it opens."
+    Abort
+  ${EndIf}
 FunctionEnd
 
 Function OptionsPage
@@ -103,7 +145,9 @@ Function OptionsPage
   ${NSD_CB_AddString} $ModelCombo "Medium (1.5 GB)"
   ${NSD_CB_AddString} $ModelCombo "Large: most accurate, slowest (3 GB)"
   ${NSD_CB_AddString} $ModelCombo "Don't download now (it downloads with the first song)"
-  ${If} ${FileExists} "$INSTDIR\models\turbo\model.bin"
+  ; already on this computer (2.0's models, or version 1's, which are copied with its library)
+  ${If} ${FileExists} "${HOME}\models\turbo\model.bin"
+  ${OrIf} ${FileExists} "$OldDir\models\turbo\model.bin"
     ${NSD_CB_SelectString} $ModelCombo "Don't download now (it downloads with the first song)"
   ${Else}
     ${NSD_CB_SelectString} $ModelCombo "Turbo: accurate and fast (1.6 GB, recommended)"
@@ -140,19 +184,14 @@ Function OptionsLeave
     StrCpy $Model "large-v3"
 FunctionEnd
 
-Section "Kashimochi"
-  ; close a running copy so its files can be replaced
+Section "${INSTALL_NAME}"
+  ; close a running copy of THIS install so its files can be replaced (version 1, in its own folder, is left alone)
   nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -like '$INSTDIR\python\*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
   Sleep 500
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\python"
   SetOutPath "$INSTDIR"
-  File "..\stage\Kashimochi.exe"
-  ; the former name's launcher, shortcuts and uninstall entry
-  Delete "$INSTDIR\Lyricards.exe"
-  Delete "$SMPROGRAMS\Lyricards.lnk"
-  Delete "$DESKTOP\Lyricards.lnk"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lyricards"
+  File "..\stage\${INSTALL_SLUG}.exe"
   File "..\stage\icon.ico"
   File "..\stage\LICENSE"
   File "..\stage\THIRD_PARTY_NOTICES.md"
@@ -160,28 +199,30 @@ Section "Kashimochi"
   File /r "..\stage\python"
   File /r "..\stage\tools"
   File /r "..\stage\dicts"
-  CreateDirectory "$INSTDIR\models"
-  CreateDirectory "$INSTDIR\data"
+  ; the installer's choices, for the app's first start (never over a library that's already there)
   ${If} $Existing != "1"
-    FileOpen $0 "$INSTDIR\data\install.json" w
+  ${AndIf} $FromOld != "1"
+  ${AndIfNot} ${FileExists} "${HOME}\data\library.db"
+    CreateDirectory "${HOME}\data"
+    FileOpen $0 "${HOME}\data\install.json" w
     FileWrite $0 '{"ui_lang": "$UiLang", "model": "$Model"}'
     FileClose $0
   ${EndIf}
   ${If} $Existing != "1"
   ${AndIf} $Model != ""
-  ${AndIfNot} ${FileExists} "$INSTDIR\models\$Model\model.bin"
+  ${AndIfNot} ${FileExists} "${HOME}\models\$Model\model.bin"
     DetailPrint "Downloading the speech model ($Model). This can take a few minutes..."
     nsExec::ExecToLog '"$INSTDIR\python\python.exe" -u "$INSTDIR\app\fetch_model.py" $Model'
     Pop $0
   ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Kashimochi.lnk" "$INSTDIR\Kashimochi.exe" "" "$INSTDIR\icon.ico"
-  CreateShortcut "$DESKTOP\Kashimochi.lnk" "$INSTDIR\Kashimochi.exe" "" "$INSTDIR\icon.ico"
-  !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi"
-  WriteRegStr HKCU "${KEY}" "DisplayName" "Kashimochi"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.10.2"
-  WriteRegStr HKCU "${KEY}" "Publisher" "Skyl3t-tech"
-  WriteRegStr HKCU "${KEY}" "URLInfoAbout" "https://github.com/Skyl3t-tech/Kashimochi"
+  CreateShortcut "$SMPROGRAMS\${INSTALL_NAME}.lnk" "$INSTDIR\${INSTALL_SLUG}.exe" "" "$INSTDIR\icon.ico"
+  CreateShortcut "$DESKTOP\${INSTALL_NAME}.lnk" "$INSTDIR\${INSTALL_SLUG}.exe" "" "$INSTDIR\icon.ico"
+  !define KEY "${UNKEY}\${INSTALL_SLUG}"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "${INSTALL_NAME}"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${KEY}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKCU "${KEY}" "URLInfoAbout" "${HOMEPAGE}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\icon.ico"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -189,12 +230,12 @@ Section "Kashimochi"
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${KEY}" "EstimatedSize" $0
-  ; started by the app's own updater: open Kashimochi again when done
+  ; started by an updater (this app's, or version 1's): open the app again when done
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/UPDATE" $R1
   ${IfNot} ${Errors}
-    Exec '"$INSTDIR\Kashimochi.exe"'
+    Exec '"$INSTDIR\${INSTALL_SLUG}.exe"'
   ${EndIf}
 SectionEnd
 
@@ -206,17 +247,15 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\tools"
   RMDir /r "$INSTDIR\dicts"
   RMDir /r "$INSTDIR\gpu"
-  Delete "$INSTDIR\Kashimochi.exe"
+  Delete "$INSTDIR\${INSTALL_SLUG}.exe"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
-  Delete "$SMPROGRAMS\Kashimochi.lnk"
-  Delete "$DESKTOP\Kashimochi.lnk"
-  MessageBox MB_YESNO|MB_ICONQUESTION "Also delete your songs, decks and the downloaded speech models?$\r$\n$\r$\nChoose No to keep them for a later install." IDNO keep
-    RMDir /r "$INSTDIR\data"
-    RMDir /r "$INSTDIR\models"
-  keep:
+  Delete "$SMPROGRAMS\${INSTALL_NAME}.lnk"
+  Delete "$DESKTOP\${INSTALL_NAME}.lnk"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kashimochi"
+  DeleteRegKey HKCU "${UNKEY}\${INSTALL_SLUG}"
+  ; the library is never deleted here (spec §4): it's the person's, in its own folder
+  DetailPrint "Your songs, decks and speech models were kept in ${HOME}."
 SectionEnd

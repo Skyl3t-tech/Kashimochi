@@ -19,7 +19,7 @@ from paths import MEANINGS_DIR
 from store import pos_kind
 from translators import LANG_NAMES, Microsoft, TranslateError, explain_song
 
-MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/meanings/"
+MEANINGS_URL = f"https://github.com/{REPO}/releases/download/meanings/"
 
 
 class StudyApi:

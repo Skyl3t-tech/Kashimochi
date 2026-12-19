@@ -1,4 +1,5 @@
 # Builds build\stage (everything the installer packs) on Windows, then the installer with NSIS.
+# The name, icon and version come from app/appname.py and app/version.py (build/names.py writes stage\names.nsh).
 # Used by .github/workflows/build.yml; can also be run by hand from the repository root:
 #   powershell -ExecutionPolicy Bypass -File build\make_stage.ps1
 # Needs: Python 3.12 on PATH (a full install, copied into the app), NSIS (makensis) on PATH,
@@ -10,6 +11,9 @@ $stage = Join-Path $PSScriptRoot "stage"
 $dl    = Join-Path $PSScriptRoot "downloads"
 New-Item -ItemType Directory -Force $stage, $dl | Out-Null
 Remove-Item -Recurse -Force "$stage\*" -ErrorAction SilentlyContinue
+python "$PSScriptRoot\names.py" nsh "$stage\names.nsh"
+if ($LASTEXITCODE) { throw "build\names.py failed" }
+$names = (python "$PSScriptRoot\names.py" json) -join "`n" | ConvertFrom-Json
 
 # 1. Python: a copy of the build machine's Python 3.12, with the app's packages in it
 $py = (Get-Command python).Source | Split-Path -Parent
@@ -34,9 +38,11 @@ if (Test-Path "$dl\kashimochi-dict-en.zip") { Expand-Archive -Force "$dl\kashimo
 # 4. The app, its icon, the launcher, the licences
 Copy-Item -Recurse "$root\app" "$stage\app"
 Get-ChildItem "$stage\app" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
-Copy-Item "$root\icon.ico" "$stage\"
+Copy-Item (Join-Path $root $names.ICON_WIN) "$stage\icon.ico"
 Copy-Item "$root\LICENSE", "$root\THIRD_PARTY_NOTICES.md" "$stage\"
 New-Item -ItemType Directory -Force "$stage\models" | Out-Null
 makensis /INPUTCHARSET UTF8 "$PSScriptRoot\installer\launcher.nsi"
+if ($LASTEXITCODE) { throw "makensis (launcher) failed" }
 makensis /INPUTCHARSET UTF8 "$PSScriptRoot\installer\setup.nsi"
-Write-Host "Built $PSScriptRoot\Kashimochi-Setup.exe"
+if ($LASTEXITCODE) { throw "makensis (setup) failed" }
+Write-Host "Built $PSScriptRoot\$($names.WIN_SETUP)"

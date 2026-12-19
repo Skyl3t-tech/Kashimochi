@@ -1,9 +1,10 @@
 #!/bin/bash
-# Builds build/Kashimochi.app and a disk image. Used by .github/workflows/build.yml; can also be run by hand from
+# Builds build/<INSTALL_NAME>.app and a disk image. Used by .github/workflows/build.yml; can also be run by hand from
 # the repository root: bash build/make_mac.sh [main|legacy|intel]
-#   main    Apple Silicon, macOS 14 and newer (the current onnxruntime and PyAV need 14)  → Kashimochi-mac.dmg
-#   legacy  Apple Silicon, macOS 12 and newer                                            → Kashimochi-mac-legacy.dmg
-#   intel   Intel Macs, macOS 12 and newer (run it on an Intel Mac)                     → Kashimochi-mac-intel.dmg
+# The name, ids, icon and version come from app/appname.py and app/version.py (build/names.py); file names:
+#   main    Apple Silicon, macOS 14 and newer (the current onnxruntime and PyAV need 14)  → <SLUG>-<version>-mac-arm64.dmg
+#   legacy  Apple Silicon, macOS 12 and newer                                            → <SLUG>-<version>-mac-arm64-legacy.dmg
+#   intel   Intel Macs, macOS 12 and newer (run it on an Intel Mac)                     → <SLUG>-<version>-mac-intel.dmg
 #   legacy and intel use older onnxruntime (1.19.2) and PyAV (14.0.1), with wheels for older macOS versions;
 #   macOS 12 is the floor: ffmpeg, deno and protobuf need it (ctranslate2 alone would go to 11).
 # Needs: curl, unzip, clang (Xcode command line tools), the GitHub CLI (gh) to find the Python build,
@@ -12,14 +13,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 DL="$ROOT/build/downloads"
-APP="$ROOT/build/Kashimochi.app"
+eval "$(python3 build/names.py sh)"   # KM_INSTALL_NAME, KM_INSTALL_SLUG, KM_DATA_ID, KM_VERSION, KM_MAC_* …
+APP="$ROOT/build/$KM_INSTALL_NAME.app"
 C="$APP/Contents"
-VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' app/version.py)
 FLAVOUR="${1:-main}"
 case "$FLAVOUR" in
-  main)   ARCH=arm64;  MIN=14.0; DMG="Kashimochi-mac.dmg" ;;
-  legacy) ARCH=arm64;  MIN=12.0; DMG="Kashimochi-mac-legacy.dmg" ;;
-  intel)  ARCH=x86_64; MIN=12.0; DMG="Kashimochi-mac-intel.dmg" ;;
+  main)   ARCH=arm64;  MIN=14.0; DMG="$KM_MAC_ARM64" ;;
+  legacy) ARCH=arm64;  MIN=12.0; DMG="$KM_MAC_ARM64_LEGACY" ;;
+  intel)  ARCH=x86_64; MIN=12.0; DMG="$KM_MAC_INTEL" ;;
   *) echo "unknown build: $FLAVOUR"; exit 1 ;;
 esac
 if [ "$ARCH" = arm64 ]; then PBS=aarch64; FFA=arm64; DENO=aarch64; else PBS=x86_64; FFA=amd64; DENO=x86_64; fi
@@ -77,7 +78,8 @@ cp -a "$DL/python/bin/." "$C/MacOS/"
 cp -a "$DL/python/lib" "$C/lib"
 
 # 2. The launcher (the app's main program)
-clang -O2 -arch "$ARCH" -mmacosx-version-min="$MIN" -o "$C/MacOS/Kashimochi" build/mac/launcher.c
+clang -O2 -arch "$ARCH" -mmacosx-version-min="$MIN" -DAPP_NAME="\"$KM_INSTALL_NAME\"" -DDATA_ID="\"$KM_DATA_ID\"" \
+  -o "$C/MacOS/$KM_INSTALL_SLUG" build/mac/launcher.c
 
 # 3. Tools: yt-dlp (macOS build), ffmpeg (static arm64 build from ffmpeg.martin-riedl.de), deno (yt-dlp uses it for YouTube)
 curl -fsSL -o "$C/Resources/tools/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
@@ -93,8 +95,9 @@ unzip -o -q "$DL/lyricards-dicts.zip" -d "$C/Resources/dicts"
 cp -R app "$C/Resources/app"
 find "$C/Resources/app" -name "__pycache__" -type d -prune -exec rm -rf {} +
 cp LICENSE THIRD_PARTY_NOTICES.md "$C/Resources/"
-cp build/mac/icon.icns "$C/Resources/icon.icns"
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@MINOS@/$MIN/g" build/mac/Info.plist > "$C/Info.plist"
+cp "$KM_ICON_MAC" "$C/Resources/icon.icns"
+python3 build/names.py plist build/mac/Info.plist "$C/Info.plist" "$MIN"
+plutil -lint "$C/Info.plist"
 [ "$FLAVOUR" = main ] || echo "mac-$FLAVOUR" > "$C/Resources/build.txt"   # so it updates from its own disk image
 
 # 4b. Everything compiled inside must run on macOS $MIN: list any program or library built for a newer one
@@ -137,7 +140,7 @@ xattr -cr "$APP"
 find "$C" -type f \( -perm -u+x -o -name "*.so" -o -name "*.dylib" \) -print0 | while IFS= read -r -d '' f; do
   # the app's main program is signed with the app below: signed on its own, it's taken for the whole app and
   # refused while anything inside is still unsigned (on Intel, nothing comes signed)
-  [ "$f" = "$C/MacOS/Kashimochi" ] && continue
+  [ "$f" = "$C/MacOS/$KM_INSTALL_SLUG" ] && continue
   if file -b "$f" | grep -q "Mach-O"; then codesign --force --sign - "$f"; fi
 done
 codesign --force --sign - "$APP"
@@ -147,13 +150,13 @@ codesign --verify --verbose "$APP" || echo "warning: the signature check reporte
 mkdir -p build/dmg && cp -a "$APP" build/dmg/ && ln -s /Applications build/dmg/Applications
 # the app itself opens (a window on the build machine's screen) and keeps running
 open "$APP" && sleep 25
-if pgrep -f "Kashimochi.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
+if pgrep -f "$KM_INSTALL_NAME.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
 screencapture -x build/mac-screenshot.png || true
 if [ -n "${CI:-}" ] && [ -f build/mac-screenshot.png ]; then  # a small copy in the log, to look at without downloading
   sips -Z 1100 -s format jpeg -s formatOptions 70 build/mac-screenshot.png --out /tmp/shot.jpg > /dev/null && echo "SHOT-BEGIN" && base64 -i /tmp/shot.jpg && echo "SHOT-END"
 fi
-tail -20 "$HOME/Library/Application Support/Lyricards/data/log.txt" 2>/dev/null || true
-pkill -f "Kashimochi.app/Contents/MacOS/python3" || true
+tail -20 "$HOME/Library/Application Support/$KM_DATA_ID/data/log.txt" 2>/dev/null || true
+pkill -f "$KM_INSTALL_NAME.app/Contents/MacOS/python3" || true
 sleep 2
-hdiutil create -volname "Kashimochi" -srcfolder build/dmg -ov -format UDZO "build/$DMG"
+hdiutil create -volname "$KM_INSTALL_NAME" -srcfolder build/dmg -ov -format UDZO "build/$DMG"
 echo "Built build/$DMG"

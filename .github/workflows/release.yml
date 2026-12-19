@@ -1,0 +1,70 @@
+# Publishes a 2.0 release (spec §9), and ONLY when every gate below opens:
+#  1. a version tag v2.* is pushed (nothing else starts it: no branch push, no manual run);
+#  2. the repository variable RELEASE_2_ENABLED is "yes" (Settings › Secrets and variables › Actions › Variables;
+#     not set while 2.0 is being built, so this workflow skips everything);
+#  3. the tag is exactly "v" + app/version.py's VERSION, which is not a "-dev" version, and the tagged commit is on main
+#     (2.0 is released after rebuild is merged; a tag on rebuild alone is refused);
+#  4. the "release" environment (Settings › Environments: add V as required reviewer) approves the publish job.
+# Then it builds everything with build.yml, makes the copies under 1.x's names, update.json and SHA256SUMS
+# (build/release_feed.py), and creates the GitHub release as a DRAFT: V reads it and presses Publish. Only a
+# published release is "latest", so 1.x copies (and the feed) see 2.0 only from that click.
+name: Release (2.0)
+on:
+  push:
+    tags: ["v2.*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: vars.RELEASE_2_ENABLED == 'yes' && github.repository == 'Skyl3t-tech/Kashimochi' && startsWith(github.ref, 'refs/tags/v2.')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          version=$(python3 build/names.py github | sed -n 's/^version=//p')
+          tag="${GITHUB_REF#refs/tags/}"
+          [ "$tag" = "v$version" ] || { echo "::error::tag $tag is not v$version (app/version.py)"; exit 1; }
+          case "$version" in *-dev*) echo "::error::$version is a development version"; exit 1 ;; esac
+          git fetch -q origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$tag is not on main"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: gate
+    uses: ./.github/workflows/build.yml
+    with:
+      release: true
+
+  publish:
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Copies under 1.x's names, update.json, SHA256SUMS
+        run: |
+          rm -f dist/*.png
+          python3 build/release_feed.py dist "${{ needs.gate.outputs.version }}"
+          ls -l dist
+          python3 -c "import json; print(json.load(open('dist/update.json'))['notes'])" > notes.md
+      - name: Create the release (a draft: V publishes it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(python3 build/names.py github | sed -n 's/^name=//p')
+          gh release create "${GITHUB_REF#refs/tags/}" dist/* --draft --verify-tag \
+            --title "$name ${{ needs.gate.outputs.version }}" --notes-file notes.md

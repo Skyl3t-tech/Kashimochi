@@ -1,33 +1,47 @@
-# Builds the Windows installer and the Mac apps (Apple Silicon macOS 14+, Apple Silicon macOS 12-13, Intel macOS 12+). Runs when a release with a version tag (v1.2.0, …) is published, and attaches
-# both to it; can also be run by hand from the Actions tab (the installer is then kept as an artifact; with "release",
-# it's attached to that release too; with "only", just those builds are made, e.g. "legacy intel").
-# The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip), uploaded once; the English one is built
-# here from Open English WordNet and wordfreq.
-name: Build installer
+# 2.0 (branch rebuild): builds the Windows installer and the Mac disk images (Apple Silicon macOS 14+, Apple Silicon
+# macOS 12-13, Intel macOS 12+) and keeps them as workflow artifacts (test builds: "<file>-test-<commit>"). It NEVER
+# publishes anything (read-only permissions): the release workflow (release.yml) calls it and publishes the files.
+# Runs on pushes to rebuild (not for docs- or tests-only changes), by hand from the Actions tab, and from release.yml.
+# Names, icon and version come from app/appname.py and app/version.py (build/names.py).
+# The dictionaries come from the release tagged "dicts" (asset lyricards-dicts.zip); English is built here.
+name: Build installers
 on:
-  release:
-    types: [published]
+  push:
+    branches: [rebuild]
+    paths-ignore: ["docs/**", "**/*.md", "tests/**", ".github/workflows/checks.yml", ".github/workflows/rebuild.yml"]
   workflow_dispatch:
     inputs:
-      release:
-        description: "Attach the files to this release (a tag like v1.6.0); empty: keep them as artifacts only"
-        required: false
-        default: ""
       only:
         description: "Only these builds (windows main legacy intel); empty: all"
         required: false
         default: ""
+  workflow_call:
+    inputs:
+      release:
+        description: "Files for a release (artifact names without -test-<commit>)"
+        type: boolean
+        default: false
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   windows:
-    if: (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')) && (github.event_name == 'release' || inputs.only == '' || contains(inputs.only, 'windows'))
+    if: inputs.only == '' || inputs.only == null || contains(inputs.only, 'windows')
     runs-on: windows-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Names (app/appname.py)
+        id: n
+        shell: bash
+        run: |
+          python build/names.py github >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.release }}" = "true" ]; then echo "suffix=" >> "$GITHUB_OUTPUT"; else echo "suffix=-test-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"; fi
       - name: Install NSIS
         run: choco install nsis -y
       - name: Get the dictionaries
@@ -50,43 +64,85 @@ jobs:
         run: |
           $env:PATH = "C:\Program Files (x86)\NSIS;" + $env:PATH
           .\build\make_stage.ps1
+      - name: Try the installer (install, open, install over a 1.x folder, uninstall)
+        shell: pwsh
+        env:
+          SETUP: build\${{ steps.n.outputs.win_setup }}
+          SLUG: ${{ steps.n.outputs.install_slug }}
+          DATA_ID: ${{ steps.n.outputs.data_id }}
+          OLD_EXE: ${{ steps.n.outputs.old_name_1 }}.exe
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dest = "$env:LOCALAPPDATA\Programs\$env:SLUG"
+          $home2 = "$env:LOCALAPPDATA\$env:DATA_ID"
+          "1. silent install, no model download"
+          Start-Process $env:SETUP -ArgumentList '/S', '/MODEL=none' -Wait
+          if (-not (Test-Path "$dest\$env:SLUG.exe")) { throw "not installed in $dest" }
+          if (Test-Path "$dest\data") { throw "the installer made a data folder in the install folder" }
+          $loc = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:SLUG").InstallLocation
+          if ($loc -ne $dest) { throw "uninstall entry points at '$loc'" }
+          "2. the installed Python runs the app's server; the library goes to $home2"
+          $p = Start-Process "$dest\python\python.exe" -ArgumentList '-s', "$dest\app\server.py", '8799' -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\server.log" -RedirectStandardError "$env:RUNNER_TEMP\server.err"
+          $ok = $false
+          foreach ($i in 1..60) { try { Invoke-WebRequest http://127.0.0.1:8799/ -UseBasicParsing | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
+          if (-not $ok) { Get-Content "$env:RUNNER_TEMP\server.err" -Tail 30; throw "the app's server didn't answer" }
+          $boot = Invoke-RestMethod -Method Post -Headers @{ "X-Token" = "dev" } -Body '{}' http://127.0.0.1:8799/api/boot
+          "boot: version " + $boot.result.version
+          $word = Invoke-RestMethod -Method Post -Headers @{ "X-Token" = "dev" } -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes('{"lang":"ja","lemma":"歌"}')) http://127.0.0.1:8799/api/word
+          "word: reading " + $word.result.reading
+          Stop-Process -Id $p.Id -Force
+          if (-not (Test-Path "$home2\data\library.db")) { throw "no library in $home2\data" }
+          "3. run as 1.x's updater runs it (/S /D=<a 1.x folder>): installs beside it, the 1.x folder untouched"
+          $old = "$env:RUNNER_TEMP\Old1x"
+          New-Item -ItemType Directory -Force "$old\data" | Out-Null
+          Set-Content "$old\data\library.db" "1.x library"
+          Set-Content "$old\$env:OLD_EXE" "1.x launcher"
+          $before = (Get-ChildItem -Recurse $old | ForEach-Object { $_.FullName + $_.Length }) -join "|"
+          Start-Process $env:SETUP -ArgumentList '/S', "/D=$old" -Wait
+          $after = (Get-ChildItem -Recurse $old | ForEach-Object { $_.FullName + $_.Length }) -join "|"
+          if ($before -ne $after) { throw "the 1.x folder changed" }
+          if (Test-Path "$old\$env:SLUG.exe") { throw "installed into the 1.x folder" }
+          if (-not (Test-Path "$dest\$env:SLUG.exe")) { throw "not in its own folder" }
+          "4. uninstall: the program goes, the library stays"
+          Start-Process "$dest\Uninstall.exe" -ArgumentList '/S', "_?=$dest" -Wait
+          if (Test-Path "$dest\app") { throw "the program is still there" }
+          if (-not (Test-Path "$home2\data\library.db")) { throw "the uninstaller removed the library" }
+          if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:SLUG") { throw "uninstall entry left" }
+          "installer ok: " + (Get-Item $env:SETUP).Length + " bytes"
       - uses: actions/upload-artifact@v4
         with:
-          name: Kashimochi-Setup
-          path: build/Kashimochi-Setup.exe
-      # copies under the former name: copies from 1.4 (Lyricards) look for these and install them by themselves
-      - name: Copy under the former name
-        if: github.event_name == 'release' || inputs.release != ''
-        run: Copy-Item build/Kashimochi-Setup.exe build/Lyricards-Setup.exe
-      - name: Attach to the release
-        if: github.event_name == 'release' || inputs.release != ''
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.release.tag_name || inputs.release }}
-          files: |
-            build/Kashimochi-Setup.exe
-            build/Lyricards-Setup.exe
+          name: ${{ steps.n.outputs.win_setup }}${{ steps.n.outputs.suffix }}
+          path: build/${{ steps.n.outputs.win_setup }}
+          if-no-files-found: error
+          compression-level: 0
 
   mac:
-    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     strategy:
       fail-fast: false
       matrix:
         include:
           - flavour: main     # Apple Silicon, macOS 14+
             runner: macos-latest
-            dmg: Kashimochi-mac.dmg
+            file: mac_arm64
           - flavour: legacy   # Apple Silicon, macOS 12-13
             runner: macos-15
-            dmg: Kashimochi-mac-legacy.dmg
+            file: mac_arm64_legacy
           - flavour: intel    # Intel Macs, macOS 12+
             runner: macos-15-intel
-            dmg: Kashimochi-mac-intel.dmg
+            file: mac_intel
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
     env:
-      RUN: ${{ github.event_name == 'release' || inputs.only == '' || contains(inputs.only, matrix.flavour) }}
+      RUN: ${{ inputs.only == '' || inputs.only == null || contains(inputs.only, matrix.flavour) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Names (app/appname.py)
+        id: n
+        if: env.RUN == 'true'
+        run: |
+          python3 build/names.py github >> "$GITHUB_OUTPUT"
+          echo "dmg=$(python3 build/names.py github | sed -n 's/^${{ matrix.file }}=//p')" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.release }}" = "true" ]; then echo "suffix=" >> "$GITHUB_OUTPUT"; else echo "suffix=-test-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"; fi
       - name: Get the dictionaries
         if: env.RUN == 'true'
         env:
@@ -106,28 +162,17 @@ jobs:
         if: env.RUN == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          bash build/make_mac.sh ${{ matrix.flavour }}
+        run: bash build/make_mac.sh ${{ matrix.flavour }}
       - uses: actions/upload-artifact@v4
         if: env.RUN == 'true'
         with:
-          name: Kashimochi-mac-${{ matrix.flavour }}
-          path: build/${{ matrix.dmg }}
+          name: ${{ steps.n.outputs.dmg }}${{ steps.n.outputs.suffix }}
+          path: build/${{ steps.n.outputs.dmg }}
+          if-no-files-found: error
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         if: always() && env.RUN == 'true'
         with:
-          name: mac-screenshot-${{ matrix.flavour }}
+          name: mac-screenshot-${{ matrix.flavour }}${{ steps.n.outputs.suffix }}
           path: build/mac-screenshot.png
           if-no-files-found: ignore
-      - name: Copy under the former name (main build only, for copies from 1.4)
-        if: env.RUN == 'true' && matrix.flavour == 'main' && (github.event_name == 'release' || inputs.release != '')
-        run: cp "build/${{ matrix.dmg }}" build/Lyricards-mac.dmg
-      - name: Attach to the release
-        if: env.RUN == 'true' && (github.event_name == 'release' || inputs.release != '')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.release.tag_name || inputs.release }}
-          fail_on_unmatched_files: false
-          files: |
-            build/${{ matrix.dmg }}
-            build/Lyricards-mac.dmg

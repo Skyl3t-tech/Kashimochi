@@ -4,6 +4,9 @@ const TOKEN = new URLSearchParams(location.search).get('t') || (() => { try { re
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// the app's name comes from the server (app/appname.py, in boot): the static one in index.html is only the first paint
+const appName = () => (S.boot && S.boot.app && S.boot.app.native) || document.title;
+function applyName() { const n = appName(); document.title = n; const b = document.querySelector('.brand span'); if (b) b.textContent = n; }
 // a label for work in progress (as HTML): the words, then three dots that bounce on the baseline, not the … character
 // (which some fonts draw in the middle of the line)
 const busy = text => `<span class="busy">${esc(tr(String(text).replace(/…$/, '')))}<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></span>`;

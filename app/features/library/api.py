@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import appname
 import bases
 import lang as languages
 import media
@@ -485,7 +486,7 @@ class LibraryApi:
         for country in dict.fromkeys([{"ko": "kr", "ja": "jp", "zh": "tw"}.get(lang, "us"), "us"]):
             try:
                 req = urllib.request.Request(f"https://itunes.apple.com/search?term={term}&entity=song&limit=5&country={country}",
-                                             headers={"User-Agent": "Kashimochi"})
+                                             headers={"User-Agent": appname.USER_AGENT})
                 with urllib.request.urlopen(req, timeout=10) as r:
                     res = json.loads(r.read().decode("utf-8")).get("results") or []
             except Exception as e:

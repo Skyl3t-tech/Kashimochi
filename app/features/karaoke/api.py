@@ -10,6 +10,7 @@ import time
 import traceback
 from pathlib import Path
 
+import appname
 import media
 import video as vid
 from infra import fs
@@ -348,7 +349,7 @@ class KaraokeApi:
         if s.get("duration"):
             d = float(s["duration"])
             head.append(f"[length:{int(d // 60):02d}:{int(d % 60):02d}]")
-        head.append("[re:Kashimochi]")
+        head.append(f"[re:{appname.NAME}]")
         out = []
         for l in lines:
             kt, words = l.get("kt") or [], []

@@ -1,6 +1,6 @@
 // Settings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SETTINGS
-async function reloadBoot() { S.boot = await api('boot'); applyTheme(); langLabels(); outSinkRefresh(); }
+async function reloadBoot() { S.boot = await api('boot'); applyName(); applyTheme(); langLabels(); outSinkRefresh(); }
 async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
   const sw = (k, on) => `<label class="switch"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}><span></span></label>`;
@@ -131,7 +131,7 @@ async function pageSettings() {
     <div class="section-title" data-sec="about">About</div>
     <div class="card">
       ${S.boot.dev ? `<div class="setting notr"><div><div class="t">Developer tools</div><div class="d">Only on this computer (data/dev.txt). Ctrl+Shift+D</div></div><div class="c"><button class="btn" id="dev-open">Open</button></div></div>` : ''}
-      <div class="setting"><div class="row" style="gap:var(--sp-4);align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">かしもち ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
+      <div class="setting"><div class="row" style="gap:var(--sp-4);align-items:center"><img src="logo.svg" alt="" style="width:52px;height:52px"><div><div class="t">${esc(appName())} ${S.boot.version}</div><div class="d">${tr('Lyrics that stick. Learn the words, sing the song.')}</div></div></div></div>
       <div class="setting"><div class="row" style="gap:var(--sp-3);align-items:center"><img src="mochi.svg" alt="" style="width:40px"><div><div class="t">Mochi</div><div class="d">${tr('What changed in the latest version.')}</div></div></div><div class="c"><button class="btn small" id="mochi-news">${tr("What's new")}</button></div></div>
       <div class="setting"><div><div class="t">${tr("Mochi's messages")}</div><div class="d">${tr('A few kind words in a corner when かしもち opens.')}</div></div><div class="c"><div class="seg" id="mochi-cheer">${[['always', 'Every time'], ['random', 'Sometimes'], ['off', 'Never']].map(([k, l]) => `<button data-v="${k}" class="${(S.boot.settings.mochi_cheer || 'always') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">${tr('Updates')}</div><div class="d" id="upd-step">${S.boot.settings.update_check ? 'Checks for a new version once a day.' : 'Automatic update checks are off.'}</div></div><div class="c"><button class="btn small" id="upd">Check for updates</button>${sw('update_check', st.update_check)}</div></div>
@@ -185,7 +185,7 @@ async function pageSettings() {
     $$('#mochi-cheer button').forEach(x => x.classList.toggle('on', x === b));
     mochiSave({ mochi_cheer: b.dataset.v }); if (b.dataset.v !== 'off') mochiCheer(true); else mochiAway();
   });
-  $('#gh').onclick = () => api('open_url', { url: 'https://github.com/Skyl3t-tech/Kashimochi' });
+  $('#gh').onclick = () => api('open_url', { url: S.boot.app.homepage });
   $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };
   $('#site-add').onclick = () => siteSheet();
   $('#site-reset').onclick = async () => { S.boot.settings = await api('settings_update', { values: { lyric_sites: null } }); drawSites(); };

@@ -10,15 +10,17 @@ import time
 import urllib.request
 from pathlib import Path
 
+import appname
 from appname import NAME_NATIVE, USER_AGENT
+import updatefeed
 import media
-from infra import fs, net
+from infra import fs, log, net
 from infra.errors import UserError
 from lyric_fonts import LYRIC_FONTS
-from paths import DATA, FONTS_DIR, GPU_LIBS, MODELS, NO_WINDOW, ROOT, VOCAL_MODEL, env, python
-from version import GITHUB_REPO, VERSION
+from paths import BUILD_FLAVOUR, DATA, FONTS_DIR, GPU_LIBS, MODELS, NO_WINDOW, ROOT, VOCAL_MODEL, env, python
+from version import VERSION
 
-from .downloads import MAC_UPDATE_SCRIPT, ORT_GPU, UPDATE_FILES, VOCAL_MODEL_SHA256, VOCAL_MODEL_SIZE, VOCAL_MODEL_URL
+from .downloads import MAC_UPDATE_SCRIPT, ORT_GPU, update_file_names, VOCAL_MODEL_SHA256, VOCAL_MODEL_SIZE, VOCAL_MODEL_URL
 
 
 class ModelsApi:
@@ -118,24 +120,36 @@ class ModelsApi:
         return True
 
     def check_update(self):
-        """The newest release on GitHub, compared with this version, with the file for this computer."""
-        if not GITHUB_REPO:
+        """The newest release, compared with this version, with the file for this computer. First the update feed
+        (update.json of the latest release, appname.FEED_URL: every release from 2.0 on has one); without one (a 1.x
+        release is the latest), GitHub's release list as 1.x does."""
+        if not appname.REPO:
             return {"newer": False, "latest": VERSION, "url": ""}
+        key = updatefeed.platform_key(sys.platform, BUILD_FLAVOUR)
         try:
-            req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
-                                         headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                rel = json.loads(r.read())
+            feed = updatefeed.parse(net.fetch_json(appname.FEED_URL, timeout=15))
+        except ValueError as e:  # there, but not one the app can trust: say so in the log, and ask GitHub instead
+            log.say("update", "the update feed was refused:", e)
+            feed = None
+        except Exception:  # no feed in the latest release (1.x), or no network: the release list says which
+            feed = None
+        if feed:
+            f = updatefeed.pick(feed, key) if key else None
+            return {"newer": updatefeed.newer(feed["version"], VERSION), "latest": feed["version"], "current": VERSION,
+                    "url": feed["notes_url"] or appname.HOMEPAGE + "/releases", "notes": feed["notes"], "via": "feed",
+                    "file": f and {"name": f["name"], "url": f["url"], "size": f["size"], "sha256": f["sha256"]},
+                    "can_install": bool(f) and self._can_self_update()}
+        try:
+            rel = net.fetch_json(appname.RELEASES_API, timeout=15, headers={"Accept": "application/vnd.github+json"})
         except Exception as e:
             raise UserError(f"Couldn't check for updates ({e}).")
         latest = (rel.get("tag_name") or "").lstrip("vV")
-        num = lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3])  # noqa: E731
-        want = UPDATE_FILES.get(sys.platform)
+        want = update_file_names(latest, key)
         assets = {a.get("name"): a for a in rel.get("assets") or []}
-        asset = next((assets[n] for n in want or () if n in assets), None)
+        asset = next((assets[n] for n in want if n in assets), None)
         sha = self._update_sha(rel, asset) if asset else None
-        return {"newer": bool(latest) and num(latest) > num(VERSION), "latest": latest or VERSION, "current": VERSION,
-                "url": rel.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases", "notes": (rel.get("body") or "")[:4000],
+        return {"newer": updatefeed.newer(latest, VERSION), "latest": latest or VERSION, "current": VERSION, "via": "releases",
+                "url": rel.get("html_url") or appname.HOMEPAGE + "/releases", "notes": (rel.get("body") or "")[:4000],
                 "file": asset and {"name": asset["name"], "url": asset["browser_download_url"], "size": asset.get("size") or 0, "sha256": sha},
                 "can_install": bool(asset) and bool(sha) and self._can_self_update()}
 
@@ -170,8 +184,8 @@ class ModelsApi:
         return None
 
     def _can_self_update(self):
-        if os.name == "nt":
-            return (ROOT / "Kashimochi.exe").exists() or (ROOT / "Lyricards.exe").exists()  # an installed copy (not from the source code)
+        if os.name == "nt":  # an installed copy (not from the source code)
+            return any((ROOT / f"{n}.exe").exists() for n in (appname.INSTALL_SLUG, *appname.OLD_NAMES))
         if sys.platform == "darwin":
             return ROOT.parent.parent.suffix == ".app"
         return False
@@ -228,7 +242,7 @@ class ModelsApi:
             fs.delete(Path(path))
             raise UserError("The downloaded update changed since it was checked. Download it again.")
         if os.name == "nt":
-            # the installer replaces the program (your songs, decks and models stay), then opens Kashimochi again
+            # the installer replaces the program (your songs, decks and models stay), then opens the app again
             subprocess.Popen([str(path), "/S", "/UPDATE", f"/D={ROOT}"], close_fds=True,  # /D: update the copy that's running, wherever it is
                              creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         elif sys.platform == "darwin":

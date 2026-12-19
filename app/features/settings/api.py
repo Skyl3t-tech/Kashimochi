@@ -9,6 +9,7 @@ from paths import DICTS
 from infra.errors import UserError
 from infra.routes import caller
 from version import VERSION
+import appname
 
 from . import FEATURE
 
@@ -27,7 +28,7 @@ def for_caller(data):
 class SettingsApi:
     def boot(self):
         return {"settings": for_caller(self.settings.shown()), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
-                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "platform": sys.platform, "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
+                "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "app": {"name": appname.NAME, "native": appname.NAME_NATIVE, "homepage": appname.HOMEPAGE}, "platform": sys.platform, "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
                 "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
                           for c in languages.LANGUAGES},
                 "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},

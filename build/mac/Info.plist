@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- A template: build/names.py fills the @…@ values from app/appname.py and app/version.py (build/make_mac.sh). -->
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Kashimochi</string>
-  <key>CFBundleDisplayName</key><string>Kashimochi</string>
-  <key>CFBundleIdentifier</key><string>io.github.skyl3t-tech.lyricards</string>
-  <key>CFBundleExecutable</key><string>Kashimochi</string>
+  <key>CFBundleName</key><string>@INSTALL_NAME@</string>
+  <key>CFBundleDisplayName</key><string>@INSTALL_NAME@</string>
+  <key>CFBundleIdentifier</key><string>@APP_ID@</string>
+  <key>CFBundleExecutable</key><string>@INSTALL_SLUG@</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
-  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION_SHORT@</string>
+  <key>CFBundleVersion</key><string>@VERSION_SHORT@</string>
   <key>LSMinimumSystemVersion</key><string>@MINOS@</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Kashimochi records your voice when you sing in Karaoke or practise shadowing.</string>
-  <key>NSHumanReadableCopyright</key><string>Kashimochi, free software under the GPL-3.0 licence</string>
+  <key>NSMicrophoneUsageDescription</key><string>@NAME@ records your voice when you sing in Karaoke or practise shadowing.</string>
+  <key>NSHumanReadableCopyright</key><string>@NAME@ @VERSION@, free software under the GPL-3.0 licence</string>
 </dict>
 </plist>

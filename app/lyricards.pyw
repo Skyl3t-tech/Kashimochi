@@ -1,4 +1,4 @@
-"""Kashimochi: learn Korean, Japanese and Chinese from the songs you love.
+"""The app (its name: appname.py): learn Korean, Japanese and Chinese from the songs you love.
 Opens the window (WebView2 on Windows, WebKit on a Mac) on the local engine in server.py.
 
 Window.listen_drops: Provenance: tobi-engine 0.72.0, tobi_engine/launcher.py lines 257–283, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F04 "publish")
@@ -15,6 +15,7 @@ os.chdir(HERE)
 
 import webview  # noqa: E402
 
+from appname import INSTALL_SLUG, NAME, NAME_NATIVE  # noqa: E402
 import handoff  # noqa: E402
 import server  # noqa: E402
 from paths import DATA, MODELS, ROOT, TOOLS, USER_TOOLS  # noqa: E402
@@ -179,7 +180,7 @@ PIDFILE = DATA / "app.pid"
 
 
 def single_instance(log):
-    """Windows: one Kashimochi at a time. Opening it again brings the open window forward; a copy still running without
+    """Windows: one copy at a time. Opening it again brings the open window forward; a copy still running without
     a window (stuck) is closed first, so invisible copies don't pile up."""
     if os.name != "nt":
         return True
@@ -191,7 +192,7 @@ def single_instance(log):
     k.TerminateProcess.argtypes = (H, wintypes.UINT)
     k.CloseHandle.argtypes = (H,)
     k.QueryFullProcessImageNameW.argtypes = (H, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
-    single_instance.mutex = k.CreateMutexW(None, False, "Local\\Kashimochi")  # kept while this copy runs
+    single_instance.mutex = k.CreateMutexW(None, False, "Local\\" + INSTALL_SLUG)  # kept while this copy runs
     if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
         return True
     try:
@@ -214,7 +215,7 @@ def single_instance(log):
             if p.value == pid and u.IsWindowVisible(hwnd) and u.GetWindowTextLengthW(hwnd):
                 t = ctypes.create_unicode_buffer(256)
                 u.GetWindowTextW(hwnd, t, 256)
-                if t.value in ("かしもち", "Kashimochi"):
+                if t.value in (NAME_NATIVE, NAME):
                     found.append(hwnd)
             return True
         u.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(each), 0)
@@ -252,7 +253,7 @@ def main():
     except OSError:
         pass
     log = open(lf, "a", encoding="utf-8", buffering=1)
-    print(f"\n===== Kashimochi started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
+    print(f"\n===== {NAME} started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
     sys.stdout = sys.stderr = log
     import warnings
     warnings.filterwarnings("ignore", category=SyntaxWarning)  # old escapes in jieba's source: harmless, only noise in the log
@@ -293,16 +294,16 @@ def main():
 def couldnt_open(why, plain=False):
     """The window couldn't open: say so on screen instead of quitting silently (otherwise nothing shows). plain: why
     is already a message for the person (the library is too new), shown as it is."""
-    msg = why if plain else f"かしもち couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
+    msg = why if plain else f"{NAME_NATIVE} couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
     if sys.platform == "darwin":
         import subprocess
         q = msg.replace("\\", "\\\\").replace('"', '\\"')
-        subprocess.run(["osascript", "-e", f'display alert "かしもち" message "{q}" as critical'], capture_output=True)
+        subprocess.run(["osascript", "-e", f'display alert "{NAME_NATIVE}" message "{q}" as critical'], capture_output=True)
     elif sys.platform == "win32":
         import ctypes
         if "webview2" in why.lower() or "edgechromium" in why.lower():
-            msg += "\n\nWindows' WebView2 Runtime seems missing: install it from Microsoft (go.microsoft.com/fwlink/p/?LinkId=2124703), then open かしもち again."
-        ctypes.windll.user32.MessageBoxW(None, msg, "かしもち", 0x10)
+            msg += "\n\nWindows' WebView2 Runtime seems missing: install it from Microsoft (go.microsoft.com/fwlink/p/?LinkId=2124703), then open " + NAME_NATIVE + " again."
+        ctypes.windll.user32.MessageBoxW(None, msg, NAME_NATIVE, 0x10)
     else:
         print(msg)
 
@@ -324,7 +325,7 @@ def run(log, files=()):
     handoff.announce(DATA, srv.server_address[1], token)  # a second start hands its files to this one (F04)
     handoff.listen_mac_open(lambda paths: api.handoff_files(paths))
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
-    win.main = webview.create_window("かしもち", url, width=1360, height=880, min_size=(980, 640),
+    win.main = webview.create_window(NAME_NATIVE, url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
     loaded = threading.Event()
 
@@ -360,7 +361,7 @@ def run(log, files=()):
 
 def allow_microphone():
     """Windows' web view (WebView2) asks for the microphone each time the app opens and doesn't remember the answer.
-    Kashimochi' own page (on this computer) gets it without asking; nothing else does, and no other permission."""
+    The app's own page (on this computer) gets it without asking; nothing else does, and no other permission."""
     if os.name != "nt":
         return
     try:

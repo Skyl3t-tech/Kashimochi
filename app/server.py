@@ -16,7 +16,7 @@ import features
 import lang as languages
 import ollama_engine as oe
 import media
-from appname import NAME, OLD_NAMES, PUBLISHER, SLUG
+from appname import HOMEPAGE, INSTALL_NAME, INSTALL_SLUG, PUBLISHER
 from infra import fs, log, ops, proc
 from infra.errors import UserError
 from infra.events import Events
@@ -25,7 +25,7 @@ from infra.uploads import Uploads
 from paths import DATA, DICTS, EXTRA_DICTS, INCOMING, NO_WINDOW, RESTORE, ROOT
 from plat import P
 from store import Settings, Store
-from version import GITHUB_REPO, VERSION
+from version import VERSION
 
 languages.EXTRA_DIR = EXTRA_DICTS
 
@@ -255,52 +255,47 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
 
 
 def fix_install():
-    """Windows: the uninstall entry and the shortcuts follow the app's folder and name. After the folder was moved or
-    renamed (or the app took its new name), they're pointed at where it is now; shortcuts the person deleted stay deleted."""
+    """Windows: this install's uninstall entry and shortcuts follow its folder. After the folder was moved or renamed,
+    they're pointed at where it is now; shortcuts the person deleted stay deleted. Only 2.0's own entry
+    (appname.INSTALL_SLUG) and shortcut (INSTALL_NAME) are touched: a 1.x install beside it keeps its own."""
     if sys.platform != "win32":
         return
-    exe = next((ROOT / f"{n}.exe" for n in (SLUG, *OLD_NAMES) if (ROOT / f"{n}.exe").exists()), None)
-    if not exe:
-        return  # not an installed copy
+    exe = ROOT / f"{INSTALL_SLUG}.exe"
+    if not exe.exists():
+        return  # not an installed 2.0 copy (from the source code, or a 1.x-style folder)
     import winreg
     try:
-        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + "\\" + SLUG)
+        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + "\\" + INSTALL_SLUG)
         try:
             where = winreg.QueryValueEx(k, "InstallLocation")[0]
         except OSError:
             where = ""
         if os.path.normcase(where.rstrip("\\")) != os.path.normcase(str(ROOT)):
-            for name, value in (("DisplayName", NAME), ("DisplayVersion", VERSION), ("Publisher", PUBLISHER),
-                                ("URLInfoAbout", f"https://github.com/{GITHUB_REPO}"), ("DisplayIcon", str(ROOT / "icon.ico")),
+            for name, value in (("DisplayName", INSTALL_NAME), ("DisplayVersion", VERSION), ("Publisher", PUBLISHER),
+                                ("URLInfoAbout", HOMEPAGE), ("DisplayIcon", str(ROOT / "icon.ico")),
                                 ("InstallLocation", str(ROOT)), ("UninstallString", f'"{ROOT / "Uninstall.exe"}"')):
                 winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
             for name in ("NoModify", "NoRepair"):
                 winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
             log.say("install", "uninstall entry now points at", ROOT)
         winreg.CloseKey(k)
-        try:
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + r"\Lyricards")  # the former name's entry
-        except OSError:
-            pass
     except Exception:
         traceback.print_exc()
-    # shortcuts (Desktop and Start menu, wherever Windows keeps them): Lyricards.lnk becomes Kashimochi.lnk, and one
-    # pointing at the old place points here
+    # the shortcut (Desktop and Start menu, wherever Windows keeps them), when it points somewhere else
     ps = r"""
-$root = $env:K_ROOT; $exe = $env:K_EXE; $sh = New-Object -ComObject WScript.Shell
+$root = $env:K_ROOT; $exe = $env:K_EXE; $name = $env:K_NAME; $sh = New-Object -ComObject WScript.Shell
 foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
-  $old = Join-Path $dir 'Lyricards.lnk'; $new = Join-Path $dir 'Kashimochi.lnk'
-  if (-not ((Test-Path $old) -or (Test-Path $new))) { continue }
-  if ((Test-Path $new) -and -not (Test-Path $old) -and ($sh.CreateShortcut($new).TargetPath -eq $exe)) { continue }
-  Remove-Item $old -ErrorAction SilentlyContinue
-  $l = $sh.CreateShortcut($new); $l.TargetPath = $exe; $l.WorkingDirectory = $root; $l.IconLocation = "$root\icon.ico,0"; $l.Save()
-  Write-Output "shortcut: $new"
+  $lnk = Join-Path $dir "$name.lnk"
+  if (-not (Test-Path $lnk)) { continue }
+  if ($sh.CreateShortcut($lnk).TargetPath -eq $exe) { continue }
+  $l = $sh.CreateShortcut($lnk); $l.TargetPath = $exe; $l.WorkingDirectory = $root; $l.IconLocation = "$root\icon.ico,0"; $l.Save()
+  Write-Output "shortcut: $lnk"
 }
 """
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], capture_output=True,
                            text=True, timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
-                           env={**os.environ, "K_ROOT": str(ROOT), "K_EXE": str(exe)})
+                           env={**os.environ, "K_ROOT": str(ROOT), "K_EXE": str(exe), "K_NAME": INSTALL_NAME})
         if r.stdout.strip():
             log.say("install", r.stdout.strip())
     except Exception:
