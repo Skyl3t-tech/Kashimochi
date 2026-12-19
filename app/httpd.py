@@ -351,6 +351,16 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
     def do_GET(self):
         if not self._local():
             return self._send(403, "forbidden", "text/plain")
+        path = urllib.parse.urlsplit(self.path).path
+        if path.startswith("/xfer/"):  # computer → phone app (features/transfer): a file by its number in the manifest
+            if not (self._host_ok() and self._authorized()):
+                return self._send(403, "forbidden", "text/plain")
+            xid, _, n = path[6:].partition("/")
+            f = self.api._transfer_file(xid, n) if n.isdigit() else None
+            if not f:
+                return self._send(404, "not found", "text/plain")
+            self._file(f)
+            return self.api._transfer_sent(f.stat().st_size)
         return super().do_GET()
 
     def do_POST(self):

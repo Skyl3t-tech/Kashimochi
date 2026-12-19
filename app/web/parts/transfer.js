@@ -1,0 +1,85 @@
+// Computer → phone app (features/transfer, spec §4). On a computer: Settings › Your phone › "Send my songs to the phone
+// app" opens a 30-minute window with an address and a code. In the Android app: the same section is "Get songs from my
+// computer": type them, the songs come over the Wi-Fi (resumable, each file checked), and the library is put in place
+// at the next start.
+const gbs = n => (n / 1024 ** 3).toFixed(n < 10 * 1024 ** 3 ? 2 : 1) + ' GB';
+
+// ---- the computer
+async function drawTransfer(box) {
+  let st; try { st = await api('transfer_status'); } catch (e) { return; }
+  let row = $('#xfer-row', box);
+  if (!row) { row = document.createElement('div'); row.className = 'setting'; row.id = 'xfer-row'; box.appendChild(row); }
+  if (!st.open) {
+    row.innerHTML = `<div><div class="t">${tr('Send my songs to the phone app')}</div>
+      <div class="d">${tr('The Android app gets this computer’s songs with their lyrics, timings, translations, decks, cards and review progress, over the same Wi-Fi. The phone’s own songs are replaced (kept aside on the phone). Settings and keys stay here.')}</div></div>
+      <div class="c"><button class="btn" id="xfer-open">${tr('Open for 30 minutes')}</button></div>`;
+    $('#xfer-open', row).onclick = async () => { await call('transfer_open'); drawTransfer(box); };
+    clearInterval(S.xferT); return;
+  }
+  const mins = Math.max(1, Math.round(st.left / 60));
+  const ready = st.state === 'ready';
+  row.innerHTML = `<div style="flex:1"><div class="t">${tr('Send my songs to the phone app')}</div>
+    ${st.state === 'error' ? `<div class="d" style="color:var(--bad)">${esc(st.error)}</div>` : ''}
+    ${st.state === 'preparing' ? `<div class="d">${tr('Getting the songs ready…')} ${Math.round(st.progress * 100)}%</div>
+      <div class="progress"><div style="width:${st.progress * 100}%"></div></div>` : ''}
+    ${ready ? `<div class="d">${tr('Ready: {n} files, {x}.').replace('{n}', st.files).replace('{x}', gbs(st.size))}${st.served ? ' ' + tr('Sent: {x}.').replace('{x}', gbs(st.served)) : ''}</div>` : ''}
+    <div class="d">${tr('In the phone app: Settings › Your phone › Get songs from my computer, then type this address and code:')}</div>
+    <div class="ph-code notr"><span class="mono">${esc((st.urls[0] || '').replace(/^https?:\/\/|\/$/g, ''))}</span><b class="mono">${esc(st.pair?.code || '')}</b></div>
+    ${st.urls.length > 1 ? `<div class="d">${tr('Phone can’t connect? Try another address of this computer:')} <span class="mono notr">${st.urls.slice(1).map(u => esc(u.replace(/^https?:\/\/|\/$/g, ''))).join(' · ')}</span></div>` : ''}
+    <div class="d">${tr('Open for {n} more minutes. A code works for one phone, for 5 minutes; a new one shows by itself.').replace('{n}', mins)}</div></div>
+    <div class="c"><button class="btn" id="xfer-close">${tr('Stop sending')}</button></div>`;
+  $('#xfer-close', row).onclick = async () => { await call('transfer_close'); drawTransfer(box); };
+  clearInterval(S.xferT);
+  S.xferT = setInterval(() => { if ($('#xfer-row')) drawTransfer(box); else clearInterval(S.xferT); }, 3000);
+}
+
+// ---- the Android app
+async function drawPull(box) {
+  let st; try { st = await api('pull_status'); } catch (e) { box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
+  box.setAttribute('data-pc', '');  // (not replaced by android.js's "on a computer" card)
+  const note = `<div class="setting"><div><div class="d faint">${esc(tr(ANDROID_PC.phone))}</div></div></div>`;
+  const head = `<div class="t">${tr('Get songs from my computer')}</div>`;
+  if (st.state === 'working') {
+    const frac = st.progress || 0;
+    box.innerHTML = `<div class="setting"><div style="flex:1">${head}
+      <div class="d" id="pull-step">${esc(tr(st.step || ''))}</div>
+      <div class="progress" id="pull-bar"><div style="width:${frac * 100}%"></div></div>
+      <div class="d" id="pull-size">${st.total ? tr('{a} of {b}').replace('{a}', gbs(st.done)).replace('{b}', gbs(st.total)) : ''}</div></div>
+      <div class="c"><button class="btn" id="pull-stop">${tr('Stop')}</button></div></div>${note}`;
+    $('#pull-stop', box).onclick = () => api('pull_stop');
+    return;
+  }
+  if (st.state === 'done' || st.waiting) {
+    box.innerHTML = `<div class="setting"><div style="flex:1">${head}
+      <div class="d">${st.songs != null ? tr('{n} songs are here.').replace('{n}', st.songs) + ' ' : ''}${tr('They replace this phone’s library when the app starts again (the library here now is kept aside).')}</div></div>
+      <div class="c" style="gap:8px"><button class="btn" id="pull-cancel">${tr('Cancel')}</button><button class="btn primary" id="pull-quit">${tr('Close the app now')}</button></div></div>${note}`;
+    $('#pull-cancel', box).onclick = async () => { await call('cancel_restore'); toast(tr('Cancelled: this phone keeps its own library.')); drawPull(box); };
+    $('#pull-quit', box).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast(tr('Close the app and open it again to finish.')); };
+    return;
+  }
+  const again = st.from && ['error', 'stopped'].includes(st.state);
+  box.innerHTML = `<div class="setting"><div style="flex:1">${head}
+    <div class="d">${tr('On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).')}</div>
+    ${st.error ? `<div class="d" style="color:var(--bad)">${esc(tr(st.error))}</div>` : ''}
+    ${st.state === 'stopped' ? `<div class="d">${tr('Stopped. Continue carries on from where it stopped.')}</div>` : ''}
+    <div class="row notr" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+      <input class="input mono" id="pull-addr" placeholder="192.168.1.20:47280" inputmode="url" autocapitalize="off" spellcheck="false" style="flex:2;min-width:180px" value="${esc(st.from || '')}">
+      <input class="input mono" id="pull-code" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" maxlength="12" style="flex:1;min-width:110px"></div></div>
+    <div class="c" style="gap:8px">${again ? `<button class="btn" id="pull-again">${tr('Continue')}</button>` : ''}<button class="btn primary" id="pull-go">${tr('Get the songs')}</button></div></div>${note}`;
+  $('#pull-go', box).onclick = async () => {
+    try { await api('pull_start', { address: $('#pull-addr', box).value, code: $('#pull-code', box).value }); } catch (e) { mochiHelp(e.message, { detail: e.detail }); }
+    drawPull(box);
+  };
+  if (again) $('#pull-again', box).onclick = async () => { try { await api('pull_start', {}); } catch (e) { mochiHelp(e.message); } drawPull(box); };
+}
+S.listeners.pull = [m => {
+  const box = $('#phone-set'); if (!box || !androidOn()) return;
+  if (m.state === 'working' && $('#pull-bar', box)) {
+    if (m.step) $('#pull-step', box).textContent = tr(m.step);
+    $('#pull-bar', box).firstElementChild.style.width = ((m.progress || 0) * 100) + '%';
+    if (m.total) $('#pull-size', box).textContent = tr('{a} of {b}').replace('{a}', gbs(m.done)).replace('{b}', gbs(m.total));
+    return;
+  }
+  drawPull(box);
+}];
+S.listeners.transfer = [() => { const box = $('#phone-set'); if (box && !androidOn() && $('#xfer-row', box)) drawTransfer(box); }];

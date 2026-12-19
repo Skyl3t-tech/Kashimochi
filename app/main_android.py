@@ -103,7 +103,7 @@ def start(token, folders, bridge=None):
     except Exception:
         traceback.print_exc()
     import server
-    srv, api, tok = server.start(port=0, token=token)
+    srv, api, tok = server.start(port=0, token=token, hooks={"quit": quit_app})
     _STATE.update(server=srv, api=api)
     print("on a computer for now:", ", ".join(computer_only(api)), file=log)
     _defaults(api, P)
@@ -161,6 +161,15 @@ def _defaults(api, P):
         exports = P.paths.exports()
         s.update({"model": t["whisper"], "android_setup": True, **({"export_folder": str(exports)} if exports else {})})
         print(f"phone memory tier {t['name']}: speech model {t['whisper']}, separation {t['separation']}")
+
+
+def quit_app():
+    """The window's "Close the app now" (a restored backup, or songs from a computer, are put in place at the next
+    start): the shell stops its service and ends the app; opening it again starts Python afresh."""
+    from plat import android
+    b = android._BRIDGE.get("it")
+    if b is not None and hasattr(b, "quitApp"):
+        b.quitApp()
 
 
 def stop_pressed():

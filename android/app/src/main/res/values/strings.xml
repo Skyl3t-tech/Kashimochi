@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The shell's few texts (English for the beta). The app's name is generated (values/generated.xml, tools/prepare.py). -->
+<!-- The shell's few texts (English; values-<language>/ has the app's 6 other languages). The app's name is generated (values/generated.xml, tools/prepare.py). -->
 <resources>
     <string name="server_running">Ready</string>
     <string name="all_done">Done</string>

@@ -34,7 +34,7 @@ function androidCards(root) {
   // Settings: the sections a phone can't use yet
   $$('.section-title[data-sec]', root).forEach(t => {
     const text = ANDROID_PC[t.dataset.sec], card = t.nextElementSibling;
-    if (text && card && !card.hasAttribute('data-pc')) card.outerHTML = androidCard(text);
+    if (text && card && !card.hasAttribute('data-pc') && t.dataset.sec !== 'phone') card.outerHTML = androidCard(text);  // (Your phone: parts/transfer.js)
   });
   $$('.card h2', root).forEach(h => {
     if (/^Local AI/.test(h.textContent.trim()) && !h.closest('[data-pc]')) h.closest('.card').outerHTML = androidCard(ANDROID_PC.llm);

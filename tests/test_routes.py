@@ -10,7 +10,7 @@ import kmtest
 
 WEB = kmtest.ROOT / "app" / "web"
 # pages a phone never opens: the Studio is computer-only (app.js isPhone), the developer page is off for everyone
-NOT_ON_PHONES = re.compile(r"pages/(studio[\w-]*|dev)\.js$|parts/(own-files|same-song)\.js$")  # own-files, same-song: not drawn on phones (REMOTE)
+NOT_ON_PHONES = re.compile(r"pages/(studio[\w-]*|dev)\.js$|parts/(own-files|same-song|transfer)\.js$")  # own-files, same-song, transfer: not drawn on phones (REMOTE)
 # what 1.10.2's PHONE_REFUSED kept from phones (so the pages on a phone never got these to work)
 REFUSED_BEFORE = ("phone_", "dev_", "quit_now", "window_", "show_in_folder", "open_url", "open_logs", "pick_", "install_update",
                   "download_update", "mic_")

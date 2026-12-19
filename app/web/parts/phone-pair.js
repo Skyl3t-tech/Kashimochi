@@ -46,6 +46,7 @@ function qrScript() {  // the QR code library (MIT, Kazuhiko Arase), only when n
 }
 async function drawPhone() {
   const box = $('#phone-set'); if (!box || REMOTE) return;
+  if (typeof androidOn === 'function' && androidOn()) return drawPull(box);  // the Android app: get songs from a computer (parts/transfer.js)
   let st;
   try { st = await api('phone_status'); } catch (e) { box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
   const when = t => t ? new Date(t * 1000).toLocaleDateString(uiLocale()) : '';
@@ -69,6 +70,7 @@ async function drawPhone() {
     ${st.devices.length ? `<div class="setting"><div style="flex:1"><div class="t">${tr('Phones')}</div>
       ${st.devices.map(d => `<div class="row" style="gap:10px;margin-top:8px"><span>${esc(tr(d.name))}</span><span class="faint">${tr('added {x}').replace('{x}', when(d.added))} · ${tr('last used {x}').replace('{x}', when(d.seen))}</span><span class="spacer"></span><button class="btn small tonal" data-forget="${esc(d.id)}">${tr('Forget')}</button></div>`).join('')}</div></div>` : ''}`;
   if (st.on) drawIphoneSpace(box);
+  drawTransfer(box);  // send the songs to the phone app (parts/transfer.js)
   $('#ph-on', box).onchange = async e => { try { await api('phone_set', { on: e.target.checked }); } catch (x) { mochiHelp(x.message, { detail: x.detail }); } drawPhone(); };
   $$('[data-addr]', box).forEach(b => b.onclick = () => { S.phoneAddr = +b.dataset.addr; drawPhone(); });
   if ($('#ph-pair', box)) $('#ph-pair', box).onclick = async () => { await call('phone_pair'); drawPhone(); };

@@ -34,9 +34,11 @@ class BackupApi:
                 fmt = dst.execute("PRAGMA user_version").fetchone()[0]
                 dst.close()
                 src.close()
-                folders = [COVERS, TAKES_DIR] + ([AUDIO, CLIPS, vid.VIDEOS] if media else [])
-                files = [(f, f.relative_to(DATA)) for d in folders if d.exists() for f in d.rglob("*") if f.is_file()
-                         and not fs.PARTIAL_TAG + "." in f.name]
+                folders = backup_folders()
+                names = ["covers", "takes"] + (["audio", "clips", "videos"] if media else [])
+                # (named by folder, not by place: on a phone the songs' sound isn't inside the data folder)
+                files = [(f, Path(n) / f.relative_to(folders[n])) for n in names if folders[n].exists()
+                         for f in folders[n].rglob("*") if f.is_file() and not fs.PARTIAL_TAG + "." in f.name]
                 total = sum(f.stat().st_size for f, _ in files) or 1
                 done = 0
                 sums = {}
@@ -144,6 +146,12 @@ class BackupApi:
     def cancel_restore(self):
         fs.delete(RESTORE)
         return True
+
+
+def backup_folders():
+    """A backup's folders by name -> where they are on this device (on a phone the songs' sound, clips and takes are
+    in the app's external folder, not in the data folder)."""
+    return {"covers": COVERS, "takes": TAKES_DIR, "audio": AUDIO, "clips": CLIPS, "videos": vid.VIDEOS}
 
 
 VERIFIED = ".verified"  # in the restore folder: written only after the checks; apply_restore needs it

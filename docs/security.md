@@ -24,7 +24,7 @@ something that could name a file (F39). Batch R1 of the rebuild, December 2026.
 - Arguments named like ids (`id`, `sid`, `song_id`, `deck_id`, `card_id`, `source_id`, `song`, `pl`, `lang`, and the
   lists `ids`, `songs`, `note_ids`, `langs`) must be numbers or `[A-Za-z0-9_-]` words; `take` must be a take name. Checked
   before every call (109 listed calls take one of these).
-- Phones never receive `deepl_key`, `ms_key` or `phone_devices` (emptied in `boot` and `settings_update`), and can't
+- Phones never receive `deepl_key`, `ms_key`, `phone_devices` or `pull_from` (emptied in `boot` and `settings_update`), and can't
   change the settings in `phone_no_write` (keys, export folder, service addresses, the computer's microphone, updates,
   phones). Declared in `app/features/settings/__init__.py`.
 - Uploads (`POST /upload`) are written in 1 MB pieces into `data/incoming/`; the token is good once, for one hour, and
@@ -63,6 +63,7 @@ no caller can make the app read, write, copy, open or delete a file of the calle
 | 31 | `restore_backup(token)` | zip entries like `../restore-pending-x/…` got out (text-prefix check); any name was restored | only the names a backup holds, each resolved inside the restore folder; the start-up restore moves only those names |
 | 32 | `import_take(token)`, `import_preview(token)`, `import_commit(token)`, `studio_export(project.renders)` | an upload token of another caller | tokens are tied to their sender and expire |
 | 33 | `/media/<kind>/<name>` (not a method, same risk) | served without the token | token or key needed; the name must resolve inside its folder (1.10.2 already refused `../`) |
+| 35 | 2.0 (R8): `transfer_manifest()` and `GET /xfer/<transfer id>/<number>` (computer → phone app) | – (new) | phone class, and only while the window's user opened the 30-minute window (`transfer_open`, window only); files are asked for by their number in the manifest the computer made, never by a name or a path; the phones' server rules apply (paired key, home-network address, IP `Host`). The phone app's side (`pull_start(address, code)`, window only) contacts only a private IPv4 address, writes only `<known folder>/<plain name>` from the manifest, and keeps a file only when its size and SHA-256 match |
 | 34 | 2.0: `add_files(paths)`, `add_folder(path)`, `folder_info(path)`, `drop_add(paths)`, `handoff_files(paths)`, `watch_add(path)`, `watch_remove(path)`, `pick_songs(folder)` (songs from your own files, F01–F04) | – (new) | window only (not on the phone list; phones get `imports`, `stop_import`, `watch_folders`, which take no path). The files are only read (tags, content key) and copied into the library or noted where they are; the app's own folders and other song libraries are refused; nothing outside the data folder is ever deleted (removing an import goes through `delete_song`). `watch_folders` can't be written by a phone (`phone_no_write`). `/media/own/<song>/<audio\|video>` serves only a song's own file, the one the window added (`source_path`), never a path from the address |
 
 Other parameters read and found safe: `download_model(name)` (must be in the model list), `font_ensure(key)` (font
@@ -73,4 +74,4 @@ list), `cleanup(what)` (fixed kinds), `anki_import(deck, model)` (AnkiConnect qu
 
 - The token still stays in the window's address (`?t=`); removing it needs the page to keep it in memory first.
 - Pick tokens for files chosen in the native dialog (row 4) and restoring a backup straight from where the file is.
-- Rate limits beyond pairing codes, and the 30-minute transfer window (spec §4) arrive with the transfer batch.
+- Rate limits beyond pairing codes. (The 30-minute transfer window of spec §4 came with R8: row 35.)

@@ -90,6 +90,20 @@ class MainService : Service() {
         fun jobStarted(title: String) = s.onJob(title, 0.0, -1)
         fun jobProgress(title: String, fraction: Double, etaS: Int) = s.onJob(title, fraction, etaS)
         fun jobsIdle() = s.onIdle()
+        fun quitApp() = s.quitApp()
+    }
+
+    /** "Close the app now" (a restore or songs from a computer wait for the next start): the service stops and the
+     *  process ends; the next open starts Python afresh, which puts the new library in place first. */
+    fun quitApp() {
+        keepAwake(false)
+        url = null
+        starting = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }, 300)
     }
 
     @Synchronized

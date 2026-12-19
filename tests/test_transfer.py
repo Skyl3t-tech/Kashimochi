@@ -1,0 +1,281 @@
+"""Computer → phone (R8, features/transfer): the computer's window, manifest and files (only to a paired phone, only
+while open, only by number); the phone's checks on what it is sent; and a whole transfer into a real Android-mode app
+in its own process (its own folders, the songs' sound outside its data folder), resumed after a cut, then put in
+place at its next start.
+
+    python tests/run.py transfer
+"""
+import hashlib
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+import kmtest
+from kmtest import phone_call, phone_server, request, window_call, window_port
+
+APP = kmtest.ROOT / "app"
+
+
+def sha(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def library():
+    """A small library on the "computer": a song with sound, a cover and karaoke files, one whose file was left
+    where it is (an absolute path), a deck with a reviewed card, and a job row."""
+    _, api, _ = kmtest.app()
+    import paths
+    for d in (paths.AUDIO, paths.COVERS, paths.KARAOKE_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+    (paths.AUDIO / "xfsong1.m4a").write_bytes(os.urandom(700_000))
+    (paths.COVERS / "xfsong1.jpg").write_bytes(os.urandom(5000))
+    (paths.KARAOKE_DIR / "xfsong1.m4a").write_bytes(os.urandom(300_000))
+    (paths.KARAOKE_DIR / "xfsong1.align.json").write_text('{"lines": []}', encoding="utf-8")
+    (paths.AUDIO / "half.partial.m4a").write_bytes(b"cut")  # a result being written: never sent
+    own = Path(tempfile.mkdtemp()) / "My Song.mp3"
+    own.write_bytes(os.urandom(200_000))
+    api.store.save_song("xfsong1", title="Sent", artist="A", kind="song", status="ready", audio="xfsong1.m4a",
+                        thumb="xfsong1.jpg")
+    api.store.save_song("xfown1", title="Own", artist="B", kind="song", status="ready", audio=str(own),
+                        source_path=str(own), file_copy=0)
+    if _has(api, "jobs"):
+        api.store.x("INSERT OR REPLACE INTO jobs(id, song, step, state) VALUES(987654, 'xfsong1', 'transcribe', 'failed')")
+    return api, own
+
+
+def _has(api, table):
+    return bool(api.store.q("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)))
+
+
+def lan_get(port, path, key=None, headers=None):
+    return request(port, "GET", path, None, {**({"X-Token": key} if key else {}), **(headers or {})}, raw=True)
+
+
+class ComputerSide(unittest.TestCase):
+    def setUp(self):
+        self.api, self.own = library()
+        self.port, self.key = phone_server()
+
+    def tearDown(self):
+        window_call("transfer_close")
+
+    def wait_ready(self):
+        for _ in range(200):
+            st = window_call("transfer_status")[1]["result"]
+            if st["state"] != "preparing":
+                return st
+            time.sleep(0.05)
+        self.fail("the copy wasn't made")
+
+    def test_closed_window_answers_nothing(self):
+        code, out, _ = phone_call("transfer_manifest")
+        self.assertFalse(out["ok"])
+        self.assertIn("Send my songs", out["error"])
+        self.assertEqual(lan_get(self.port, "/xfer/abc/0", self.key)[0], 404)
+
+    def test_manifest_and_files(self):
+        st = window_call("transfer_open")[1]["result"]
+        self.assertTrue(st["open"])
+        self.assertTrue(st["pair"]["code"])
+        st = self.wait_ready()
+        self.assertEqual(st["state"], "ready", st)
+        man = phone_call("transfer_manifest")[1]["result"]
+        names = {f["name"]: f for f in man["files"]}
+        self.assertEqual(man["files"][0]["name"], "library.db")
+        for n in ("audio/xfsong1.m4a", "covers/xfsong1.jpg", "karaoke/xfsong1.m4a", "karaoke/xfsong1.align.json",
+                  "audio/own-xfown1.mp3"):
+            self.assertIn(n, names)
+        self.assertNotIn("audio/half.partial.m4a", names)
+        self.assertFalse(any("settings" in n for n in names), "settings stay on the computer")
+        # a file by its number, whole and from the middle (a cut transfer resumes)
+        f = names["audio/xfsong1.m4a"]
+        code, body, _ = lan_get(self.port, f"/xfer/{man['id']}/{f['n']}", self.key)
+        self.assertEqual(code, 200)
+        self.assertEqual(hashlib.sha256(body).hexdigest(), f["sha256"])
+        code, part, hdr = lan_get(self.port, f"/xfer/{man['id']}/{f['n']}", self.key, {"Range": "bytes=1000-"})
+        self.assertEqual(code, 206)
+        self.assertEqual(part, body[1000:])
+        # the copy of the library: the own file renamed, no job rows
+        db = sqlite3.connect(str(next(Path(x["path"]) for x in self.api._xfer["files"] if x["name"] == "library.db")))
+        self.assertEqual(db.execute("SELECT audio, file_copy FROM songs WHERE id = 'xfown1'").fetchone(), ("own-xfown1.mp3", 1))
+        if _has(self.api, "jobs"):
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0], 0)
+        db.close()
+        # the computer's own library is unchanged
+        self.assertEqual(self.api.store.song("xfown1")["audio"], str(self.own))
+
+    def test_only_paired_phones_only_numbers_only_while_open(self):
+        window_call("transfer_open")
+        self.wait_ready()
+        xid = self.api._xfer["id"]
+        self.assertEqual(lan_get(self.port, f"/xfer/{xid}/0")[0], 403, "no key")
+        self.assertEqual(lan_get(self.port, f"/xfer/{xid}/0", "not-a-key")[0], 403, "unknown key")
+        self.assertEqual(lan_get(self.port, f"/xfer/{xid}/0", self.key)[0], 200)
+        for bad in (f"/xfer/{xid}/999", f"/xfer/{xid}/-1", "/xfer/other/0", f"/xfer/{xid}/..%2F..%2Fsettings.json",
+                    f"/xfer/{xid}/0/../../settings.json", f"/xfer/{xid}/audio%2Fxfsong1.m4a"):
+            self.assertIn(lan_get(self.port, bad, self.key)[0], (403, 404), bad)
+        # the window's own server doesn't serve them
+        code, _, _ = request(window_port(), "GET", f"/xfer/{xid}/0", None, {"X-Token": kmtest.app()[2]}, raw=True)
+        self.assertEqual(code, 404)
+        # a web page can't rename itself to reach the phones' server
+        self.assertEqual(lan_get(self.port, f"/xfer/{xid}/0", self.key, {"Host": "evil.example"})[0], 403)
+        # the window ran out: nothing more
+        self.api._xfer["until"] = time.time() - 1
+        self.assertEqual(lan_get(self.port, f"/xfer/{xid}/0", self.key)[0], 404)
+        self.assertFalse(phone_call("transfer_manifest")[1]["ok"])
+
+    def test_phones_cannot_open_or_close_it(self):
+        for name in ("transfer_open", "transfer_close", "transfer_status", "pull_start", "pull_status", "pull_stop"):
+            code, out, _ = phone_call(name)
+            self.assertEqual(code, 403, name)
+
+
+class PhoneChecks(unittest.TestCase):
+    def test_addresses(self):
+        from features.transfer.pull import parse_address
+        from infra.errors import UserError
+        self.assertEqual(parse_address("192.168.1.20:47281"), ("192.168.1.20", 47281, ""))
+        self.assertEqual(parse_address("http://10.0.0.5:47280/?pair=ABCD-EFGH"), ("10.0.0.5", 47280, "ABCD-EFGH"))
+        self.assertEqual(parse_address(" 192.168.1.20 ", "WXYZ-2345"), ("192.168.1.20", 47280, "WXYZ-2345"))
+        for bad in ("", "example.com:47280", "8.8.8.8:47280", "https://192.168.1.20:47280/", "169.254.1.1:47280",
+                    "file:///etc/passwd", "192.168.1.20:port"):
+            with self.assertRaises(UserError, msg=bad):
+                parse_address(bad)
+
+    def test_manifest_names(self):
+        from features.transfer.pull import checked_files
+        from infra.errors import UserError
+        h = "a" * 64
+        ok = {"files": [{"n": 0, "name": "library.db", "size": 10, "sha256": h},
+                        {"n": 1, "name": "audio/x.m4a", "size": 10, "sha256": "b" * 64}]}
+        self.assertEqual(len(checked_files(ok)), 2)
+        for name in ("../library.db", "audio/../x", "audio/sub/x.m4a", "settings.json", "bin/x", "audio/.hidden",
+                     "/etc/x", "audio\\x", "audio/", "audio/x:y"):
+            bad = {"files": ok["files"] + [{"n": 2, "name": name, "size": 1, "sha256": h}]}
+            with self.assertRaises(UserError, msg=name):
+                checked_files(bad)
+        with self.assertRaises(UserError):
+            checked_files({"files": ok["files"][1:]})  # no library
+        with self.assertRaises(UserError):
+            checked_files({"files": [dict(ok["files"][0], sha256="zz")]})
+        with self.assertRaises(UserError):
+            checked_files({"files": [dict(ok["files"][0], size=-1)]})
+
+
+PHONE = r"""
+import json, sys, time, urllib.request
+import main_android
+port = main_android.start('tok', json.dumps({'data': D + '/data', 'media': D + '/media', 'models': D + '/models',
+                                             'native': D + '/native'}))
+def call(n, **a):
+    r = urllib.request.Request(f'http://127.0.0.1:{port}/api/' + n, data=json.dumps(a).encode(),
+                               headers={'X-Token': 'tok', 'Content-Type': 'application/json'})
+    return json.loads(urllib.request.urlopen(r, timeout=30).read())
+out = {}
+if MODE == 'pull':
+    out['start'] = call('pull_start', address=ADDR, code=CODE)
+    for _ in range(600):
+        st = call('pull_status')['result']
+        if st['state'] != 'working':
+            break
+        time.sleep(0.1)
+    out['status'] = st
+else:
+    out['boot'] = call('boot')['ok']
+sys.__stdout__.write(json.dumps(out) + chr(10))
+"""
+
+
+def run_phone(d, mode, addr="", code=""):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("LYRICARDS_")}
+    env["KM_PLATFORM"] = "android"
+    src = f"D = {str(d)!r}\nMODE = {mode!r}\nADDR = {addr!r}\nCODE = {code!r}\n" + PHONE
+    p = subprocess.run([sys.executable, "-c", src], cwd=str(APP), capture_output=True, text=True, timeout=180, env=env)
+    assert p.returncode == 0, p.stderr[-2000:] + p.stdout[-500:]
+    return json.loads(p.stdout.strip().splitlines()[-1])
+
+
+class WholeTransfer(unittest.TestCase):
+    """The computer (this process) sends; a real app in Android mode (another process) gets."""
+
+    def setUp(self):
+        self.api, self.own = library()
+        self.port, _ = phone_server()
+
+    def tearDown(self):
+        window_call("transfer_close")
+
+    def test_pull_resume_and_put_in_place(self):
+        st = window_call("transfer_open")[1]["result"]
+        for _ in range(200):
+            if self.api._xfer["state"] == "ready":
+                break
+            time.sleep(0.05)
+        files = {f["name"]: f for f in self.api._xfer["files"]}
+        d = Path(tempfile.mkdtemp(prefix="km-phone-"))
+        # a cut transfer: half of one file already there, and a damaged piece of another
+        stage = d / "media" / "transfer-in"
+        stage.mkdir(parents=True)
+        a = files["audio/xfsong1.m4a"]
+        (stage / (a["sha256"] + ".part")).write_bytes(Path(a["path"]).read_bytes()[:350_000])
+        k = files["karaoke/xfsong1.m4a"]
+        (stage / (k["sha256"] + ".part")).write_bytes(b"\0" * 1000)
+        import httpd
+        ranges = []
+        real = httpd.Handler._file
+
+        def spy(h, p):
+            ranges.append((p.name, h.headers.get("Range")))
+            return real(h, p)
+        httpd.LanHandler._file = spy
+        try:
+            out = run_phone(d, "pull", f"127.0.0.1:{self.port}", st["pair"]["code"])
+        finally:
+            del httpd.LanHandler._file
+        self.assertTrue(out["start"]["ok"], out)
+        self.assertEqual(out["status"]["state"], "done", out["status"])
+        self.assertEqual(out["status"]["songs"], self.api.store.one("SELECT COUNT(*) AS n FROM songs")["n"])
+        self.assertIn(("xfsong1.m4a", "bytes=350000-"), ranges, "the half file was resumed, not sent again")
+        # the songs' files in the phone's own folders (sound outside its data folder), each the same bytes
+        self.assertEqual(sha(d / "media" / "audio" / "xfsong1.m4a"), a["sha256"])
+        self.assertEqual(sha(d / "media" / "karaoke" / "xfsong1.m4a"), k["sha256"], "the damaged piece was fetched again")
+        self.assertEqual(sha(d / "media" / "audio" / "own-xfown1.mp3"), sha(self.own))
+        self.assertEqual(sha(d / "data" / "covers" / "xfsong1.jpg"), files["covers/xfsong1.jpg"]["sha256"])
+        self.assertTrue((d / "data" / "restore-pending" / ".verified").is_file())
+        self.assertFalse(stage.exists(), "the staging folder is cleared")
+        phone_settings = json.loads((d / "data" / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual(phone_settings["pull_from"]["host"], "127.0.0.1")
+        # the computer now lists the phone app as a paired phone
+        self.assertIn("Android app", [x["name"] for x in self.api.settings.get("phone_devices")])
+        # next start: the library is in place, the phone's own settings kept
+        run_phone(d, "start")
+        db = sqlite3.connect(str(d / "data" / "library.db"))
+        try:
+            got = dict(db.execute("SELECT id, audio FROM songs WHERE id IN ('xfsong1', 'xfown1')").fetchall())
+        finally:
+            db.close()
+        self.assertEqual(got, {"xfsong1": "xfsong1.m4a", "xfown1": "own-xfown1.mp3"})
+        self.assertFalse((d / "data" / "restore-pending").exists())
+        kept = json.loads((d / "data" / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual(kept.get("pull_from", {}).get("host"), "127.0.0.1", "the phone's own settings are kept")
+        self.assertTrue(kept.get("android_setup"), "first-start choices are made once (the speech model isn't reset)")
+        self.assertTrue(list((d / "data").glob("before-restore-*")), "the phone's old library is kept aside")
+
+    def test_a_closed_window_stops_the_phone_with_a_plain_message(self):
+        st = window_call("transfer_open")[1]["result"]
+        code = st["pair"]["code"]
+        window_call("transfer_close")
+        d = Path(tempfile.mkdtemp(prefix="km-phone-"))
+        out = run_phone(d, "pull", f"127.0.0.1:{self.port}", code)
+        self.assertEqual(out["status"]["state"], "error")
+        self.assertFalse((d / "data" / "restore-pending").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

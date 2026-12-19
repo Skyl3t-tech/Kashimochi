@@ -22,7 +22,12 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Update checks read a small file published with each release that lists every download and its checksum.
 - Android (beta): the app on an Android phone, on its own, without a computer. Add a song from a link (or Share it from YouTube to the app), and the phone downloads it, writes down the lyrics (or finds them on LRCLIB), and you study, make cards, review and sing along to the karaoke as on the computer. Long jobs carry on with the screen off, show their progress in a notification with a Stop button, and pick up where they stopped if the phone closed the app. What a phone can't do yet says "On a computer for now".
 
+- Songs from the computer to the phone app: on the computer, Settings › Your phone › "Send my songs to the phone app" opens for 30 minutes and shows an address and a code; in the Android app, Settings › Your phone › "Get songs from my computer" takes them, over the same Wi-Fi. Lyrics, timings, translations, decks, cards and review progress come with the songs' sound, covers and karaoke versions. A cut transfer carries on from where it stopped, every file is checked, and the phone's own library is kept aside.
+- The Android app's own texts, and most messages added in version 2, in all seven languages.
+
 **Fixed**
+- Android (beta): the speech model picked in Settings › Transcription is no longer reset at every start.
+- Restoring a backup on the phone puts the songs' sound in the phone's media folder.
 - Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.
 - Safety: the app's songs, covers and takes could be read by another program or web page on the computer without the window's key. Everything the window loads now needs it, and the app answers only to its own address.
 - Safety: phones no longer receive your DeepL and Microsoft keys or the list of paired phones, and can't change the computer's own settings (keys, export folder, service addresses, microphone, updates).
@@ -42,6 +47,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Speech models, the lyric timing model, OCR models and meaning dictionaries are checked against the checksum their publisher lists before they are used, and every download uses a secure connection.
 
 **Internal**
+- Computer → phone transfer (R8): app/features/transfer (api.py: the 30-minute window, a library copy made with SQLite's backup call, numbered files with SHA-256, served on the phones' server by number with Range; pull.py: the phone's pairing, checked manifest names, staging by SHA-256 with resume, install through the restore folder). tests/test_transfer.py runs a real Android-mode app in its own process against the test computer.
 - Android: android/ (the shell: WebView, foreground service, notification, Share target), app/plat/android.py with steps and yt-dlp as threads (plat/inproc.py), sherpa-onnx and onnxruntime-android (plat/android_ml.py), app/main_android.py, the Android beta workflow (ffmpeg + LAME and QuickJS-NG built for arm64, test key, artifact only).
 - Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
 - The window's and phones' servers moved to `app/httpd.py`; calls go through a route table built from the feature manifests (`infra/routes.py`), uploads through `infra/uploads.py`, downloads through `infra/net.py`, the log through `infra/log.py`.

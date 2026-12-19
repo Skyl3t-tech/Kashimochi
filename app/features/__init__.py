@@ -34,15 +34,18 @@ from .studio.api import StudioApi
 from .study.api import StudyApi
 from .support.api import SupportApi
 from .translation.api import TranslationApi
+from .transfer.api import TransferApi
+from .transfer.pull import PullApi
 from .video.api import VideoApi
 
 MIXINS = (
     SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
     SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
     DevApi, PhoneApi, IosMediaApi, PartyApi, FilesApi, SongInfoApi, SameSongApi, SpeechApi, SongMetaApi, BeatsApi,
+    TransferApi, PullApi,
 )
 
 # the manifests, for the route table (infra/routes.py)
 MANIFESTS = [__import__(f"features.{n}", fromlist=["FEATURE"]).FEATURE for n in (
     "anki", "backup", "beats", "decks", "dev", "dictionaries", "files", "karaoke", "library", "lyrics", "models", "party", "phone",
-    "processing", "review", "samesong", "settings", "songinfo", "songmeta", "speech", "sing", "storage", "studio", "study", "support", "translation", "video")]
+    "processing", "review", "samesong", "settings", "songinfo", "songmeta", "speech", "sing", "storage", "studio", "study", "support", "transfer", "translation", "video")]

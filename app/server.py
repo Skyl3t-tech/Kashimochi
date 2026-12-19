@@ -240,11 +240,13 @@ def apply_restore():
     for name in ("library.db", "library.db-wal", "library.db-shm", "settings.json"):
         if (DATA / name).exists():
             fs.move(DATA / name, aside / name)
-    from features.backup.api import BackupApi
+    from features.backup.api import BackupApi, backup_folders
+    where = backup_folders()
     for src in RESTORE.rglob("*"):
         rel = src.relative_to(RESTORE).as_posix()
         if src.is_file() and rel != "manifest.json" and BackupApi._restore_target(rel):  # only what a backup holds (F35)
-            dst = DATA / src.relative_to(RESTORE)
+            folder, _, name = rel.partition("/")
+            dst = where[folder] / name if name else DATA / rel  # (on a phone the songs' sound is outside the data folder)
             dst.parent.mkdir(parents=True, exist_ok=True)
             fs.move(src, dst)
     fs.delete(RESTORE)
