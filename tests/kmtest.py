@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+os.environ.setdefault("KM_TESTS", "1")  # (never the computer's real credential store: app/keystore.py)
 if "LYRICARDS_DATA" not in os.environ:  # a test file run on its own: python tests/test_x.py
     _tmp = Path(tempfile.mkdtemp(prefix="km-tests-"))
     os.environ["LYRICARDS_DATA"] = str(_tmp / "data")

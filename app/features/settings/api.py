@@ -17,7 +17,8 @@ PHONE_NO_WRITE = frozenset(FEATURE["phone_no_write"])
 
 
 def for_caller(data):
-    """The settings as the caller may see them: a phone gets every secret empty (F44)."""
+    """The settings as the caller may see them: a phone gets every secret empty (F44); the window gets the keys masked
+    (they're in the computer's credential store, F33)."""
     if caller()[0] == "window":
         return data
     return {k: ("" if isinstance(v, str) else type(v)()) if k in SECRET else v for k, v in data.items()}
@@ -25,7 +26,7 @@ def for_caller(data):
 
 class SettingsApi:
     def boot(self):
-        return {"settings": for_caller(self.settings.data), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
+        return {"settings": for_caller(self.settings.shown()), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
                 "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "platform": sys.platform, "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
                 "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
                           for c in languages.LANGUAGES},
@@ -39,7 +40,8 @@ class SettingsApi:
             raise UserError("Nothing to change.")
         if caller()[0] != "window":  # a phone changes only its own kind of settings (F44)
             values = {k: v for k, v in values.items() if k in self.settings.DEFAULTS and k not in PHONE_NO_WRITE}
-        out = for_caller(self.settings.update(values))
+        self.settings.update(values)
+        out = for_caller(self.settings.shown())
         if {"base_lang", "learn_langs", "ui_lang"} & set(values):
             self.meanings_get()  # the meaning dictionaries for the language learnt from, in the background
         if "parallel" in values:

@@ -100,7 +100,7 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 ## Settings
 
 - `Settings.DEFAULTS` in `app/store.py` is the single list of settings and defaults. `settings.get("key")` takes the key only (checked).
-- Known gaps: keys have no feature prefix; API keys (`deepl_key`, `ms_key`) are kept in `settings.json`. The framework keeps secrets in the OS credential store, which is a later change with a migration.
+- Known gaps: keys have no feature prefix. API keys (`deepl_key`, `ms_key`) are kept in the computer's credential store since 2.0 (`app/keystore.py`, F33: Windows Credential Manager, a Mac's keychain, elsewhere `secrets.json` readable by the user alone); `settings.json` holds "" for them and the window gets a mask.
 
 ## Files and safe operations
 

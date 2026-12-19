@@ -316,11 +316,50 @@ class Settings:
             self.data["format"] = SETTINGS_FORMAT
         for k, v in self.DEFAULTS.items():
             self.data.setdefault(k, v)
+        self._secrets = {}
+        moved = {k: self.data[k] for k in self.SECRETS if self.data.get(k)}
+        if moved:  # keys from before (1.10 kept them in settings.json): into the computer's credential store (F33)
+            kept = [k for k, v in moved.items() if self._keep_secret(k, v)]
+            if kept:
+                self.update({})
+                log.say("settings", f"{len(kept)} keys moved to the computer's credential store")
+
+    # keys kept in the computer's credential store (keystore.py, F33): settings.json holds "" for them; the window gets
+    # SECRET_MASK when one is kept, never the key, and a mask sent back changes nothing
+    SECRETS = ("deepl_key", "ms_key")
+    SECRET_MASK = "••••••••"
+
+    def _keep_secret(self, k, v):
+        import keystore
+        v = str(v or "").strip()
+        if not keystore.put(k, v, self.path.parent):
+            self.data[k] = v  # (no credential store that works here: it stays where it was)
+            return False
+        self._secrets[k] = v
+        self.data[k] = ""
+        return True
 
     def get(self, k):
+        if k in self.SECRETS:
+            if self.data.get(k):  # (a credential store that refused it)
+                return self.data[k]
+            if k not in self._secrets:
+                import keystore
+                self._secrets[k] = keystore.get(k, self.path.parent)
+            return self._secrets[k]
         return self.data.get(k, self.DEFAULTS.get(k))
 
+    def shown(self):
+        """The settings for the window: the keys masked (only whether one is kept)."""
+        return {**self.data, **{k: self.SECRET_MASK if self.get(k) else "" for k in self.SECRETS}}
+
     def update(self, values):
+        values = dict(values)
+        for k in self.SECRETS:
+            if k in values:
+                v = values.pop(k)
+                if v != self.SECRET_MASK:
+                    self._keep_secret(k, v)
         with self.lock:
             for k, v in values.items():
                 if k in self.DEFAULTS:

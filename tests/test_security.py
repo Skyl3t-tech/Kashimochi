@@ -237,9 +237,39 @@ class PhoneSecrets(unittest.TestCase):
         self.assertNotEqual(api.settings.get("export_folder"), "/tmp/x")
         self.assertEqual(api.settings.get("font_size"), 110)  # a phone's own kind of setting still changes
 
-    def test_window_still_sees_its_keys(self):
+    def test_window_sees_a_mask(self):
+        """F33: the window is told a key is kept, never the key; the mask sent back changes nothing."""
+        _, api, _ = kmtest.app()
         code, out, _ = window_call("boot")
-        self.assertEqual(out["result"]["settings"]["deepl_key"], "SECRET-DEEPL:fx")
+        self.assertEqual(out["result"]["settings"]["deepl_key"], api.settings.SECRET_MASK)
+        self.assertNotIn("SECRET-DEEPL", json.dumps(out))
+        window_call("settings_update", {"values": {"deepl_key": api.settings.SECRET_MASK}})
+        self.assertEqual(api.settings.get("deepl_key"), "SECRET-DEEPL:fx")
+
+
+class KeysInTheCredentialStore(unittest.TestCase):
+    """F33: DeepL and Microsoft keys kept in the computer's credential store (here: secrets.json, the user's alone),
+    settings.json holds none; keys a 1.10 settings.json had are moved there at start."""
+    def test_moved_and_kept(self):
+        import os
+        import stat
+        import tempfile
+        from pathlib import Path
+        from store import Settings
+        d = Path(tempfile.mkdtemp())
+        (d / "settings.json").write_text(json.dumps({"deepl_key": "OLD-KEY:fx", "ui_lang": "fr"}), encoding="utf-8")
+        st = Settings(d / "settings.json")
+        self.assertEqual(st.get("deepl_key"), "OLD-KEY:fx")
+        on_disk = json.loads((d / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual((on_disk["deepl_key"], on_disk["ui_lang"]), ("", "fr"))
+        self.assertEqual(json.loads((d / "secrets.json").read_text(encoding="utf-8"))["deepl_key"], "OLD-KEY:fx")
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE((d / "secrets.json").stat().st_mode), 0o600)
+        st.update({"ms_key": "NEW-MS"})
+        self.assertNotIn("NEW-MS", (d / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual(Settings(d / "settings.json").get("ms_key"), "NEW-MS")  # read back after a restart
+        st.update({"ms_key": ""})
+        self.assertEqual(Settings(d / "settings.json").get("ms_key"), "")
 
 
 if __name__ == "__main__":
