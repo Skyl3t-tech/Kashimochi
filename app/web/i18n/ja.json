@@ -60,6 +60,8 @@
  "Chinese": "中国語",
  "Click a line to play it, a word to look it up, + to make a sentence card.": "行をクリックで再生、単語をクリックで検索、＋で文カードを作成。",
  "Close": "閉じる",
+ "Pick the translations shown under the lyrics (two at most)": "歌詞の下に表示する翻訳を選ぶ（最大2つ）",
+ "translations": "件の翻訳",
  "You can close this window: it carries on, and the song plays here once it’s ready.": "このウィンドウは閉じても大丈夫です。処理は続き、準備ができたらここで再生されます。",
  "Colour": "カラー",
  "Coming up": "これからの予定",

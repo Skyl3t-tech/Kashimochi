@@ -451,7 +451,8 @@ const trLangName = (d, id) => { const a = (d.tr_available || []).find(x => x.id 
 function trChip(data) {
   const shown = (data.tr_shown || []).map(c => trLangName(data, c)).filter(Boolean);
   return `<button class="chip" id="tr-btn">${icon('translate', 15)} ${tr('Translate')}</button>` +
-    ((data.tr_available || []).length ? `<button class="chip ${shown.length ? 'on' : ''}" id="tr-show" title="${tr('Translations shown under the lyrics (two at most)')}">${icon('eye', 15)} <span class="notr">${esc(shown.join(' · ') || tr('Hidden'))}</span></button>` : '');
+    ((data.tr_available || []).length ? `<button class="chip ${shown.length ? 'on' : ''}" id="tr-show" aria-haspopup="menu" title="${tr('Pick the translations shown under the lyrics (two at most)')}">${icon('eye', 15)} <span class="notr">${esc(shown.join(' · ') || tr('Hidden'))}</span>` +
+      `${data.tr_available.length > 1 ? ` <span class="faint">· ${data.tr_available.length} ${tr('translations')}</span>` : ''} <span style="display:inline-flex;transform:rotate(90deg)">${icon('chevron', 13)}</span></button>` : '');  // (V, 19 Dec: show plainly there's a choice)
 }
 function bindTrChip(data) {
   const b = $('#tr-btn'); if (!b) return;
