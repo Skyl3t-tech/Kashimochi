@@ -1951,5 +1951,7 @@
  "Getting the video ready for iPhone…": "Préparation de la vidéo pour l'iPhone…",
  "{t} left": "encore {t}",
  "The video is ready: tap to play": "La vidéo est prête : touche pour la lire",
- "Couldn't get the video ready for iPhone: playing the sound alone.": "Impossible de préparer la vidéo pour l'iPhone : lecture du son seul."
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "Impossible de préparer la vidéo pour l'iPhone : lecture du son seul.",
+ "Or drag the lyrics anywhere in the preview": "Ou fais glisser les paroles n’importe où dans l’aperçu",
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "Une ligne d’exemple, comme dans le lecteur. Fais-la glisser pour placer les paroles."
 }

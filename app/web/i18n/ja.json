@@ -1951,5 +1951,7 @@
  "Getting the video ready for iPhone…": "iPhone 用に動画を準備しています…",
  "{t} left": "残り {t}",
  "The video is ready: tap to play": "動画の準備ができました。タップして再生",
- "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone 用の動画を準備できませんでした。音だけを再生します。"
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone 用の動画を準備できませんでした。音だけを再生します。",
+ "Or drag the lyrics anywhere in the preview": "歌詞をドラッグしてプレビューの好きな場所に移動できます",
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "プレーヤーでの表示と同じように流れるサンプルの行です。ドラッグして歌詞の位置を決められます。"
 }

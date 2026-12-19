@@ -123,3 +123,25 @@ class ErrorCodes(unittest.TestCase):
         for c in raised:
             self.assertIn(f"| {c} |", doc, c)
             self.assertIn(f"case '{c}'", js, c)
+
+
+class LookEditor(unittest.TestCase):
+    """F27: the lyrics dragged anywhere in Settings' preview are kept (sub_pos "custom", sub_xy in % of the picture);
+    looks saved by name, apart for Study and Karaoke."""
+    def test_dragged_place_and_named_looks_kept(self):
+        from kmtest import window_call
+        look = {"sub_pos": "custom", "sub_xy": [31.5, 40], "kara_style": "dot"}
+        names = {"study": [], "karaoke": [{"name": "Mine", "v": look}]}
+        code, out, _ = window_call("settings_update", {"values": {"look_karaoke": look, "look_profiles": names}})
+        self.assertTrue(out["ok"], out)
+        st = out["result"]
+        self.assertEqual(st["look_karaoke"]["sub_xy"], [31.5, 40])
+        self.assertEqual(st["look_profiles"]["karaoke"][0]["name"], "Mine")
+        window_call("settings_update", {"values": {"look_karaoke": None, "look_profiles": None}})
+
+    def test_the_preview_can_be_dragged(self):
+        js = (ROOT / "app/web/pages/video-look.js").read_text(encoding="utf-8")
+        body = js[js.index("function lookSettings"):]
+        self.assertIn("box.onpointerdown", body)
+        self.assertIn("sub_pos: 'custom'", body)
+        self.assertIn("redrawCtl()", body)  # the panel shows "Moved" after a drag

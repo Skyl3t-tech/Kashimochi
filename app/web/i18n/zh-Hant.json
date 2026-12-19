@@ -1951,5 +1951,7 @@
  "Getting the video ready for iPhone…": "正在為 iPhone 準備影片…",
  "{t} left": "還剩 {t}",
  "The video is ready: tap to play": "影片已準備好：輕點播放",
- "Couldn't get the video ready for iPhone: playing the sound alone.": "無法為 iPhone 準備影片：只播放聲音。"
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "無法為 iPhone 準備影片：只播放聲音。",
+ "Or drag the lyrics anywhere in the preview": "也可以把歌詞拖到預覽中的任意位置",
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "一行範例，就像在播放器中一樣播放。拖動它來放置歌詞。"
 }

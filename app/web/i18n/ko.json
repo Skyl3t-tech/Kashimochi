@@ -1951,5 +1951,7 @@
  "Getting the video ready for iPhone…": "iPhone용 동영상을 준비하고 있어요…",
  "{t} left": "{t} 남음",
  "The video is ready: tap to play": "동영상이 준비됐어요. 눌러서 재생하세요",
- "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone용 동영상을 준비하지 못했어요. 소리만 재생할게요."
+ "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone용 동영상을 준비하지 못했어요. 소리만 재생할게요.",
+ "Or drag the lyrics anywhere in the preview": "가사를 끌어서 미리보기의 원하는 곳으로 옮길 수 있습니다",
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "플레이어에서처럼 재생되는 예시 줄입니다. 끌어서 가사 위치를 정할 수 있습니다."
 }
