@@ -5,7 +5,7 @@ function karaBar(v) {
   return `<div class="vdl"><div class="vdl-head"><span class="vdl-t">${icon('mic', 16)} ${tr('Making the karaoke version')}</span>
     <button class="icon-btn" id="kara-stop" title="Stop" style="width:28px;height:28px">${icon('close', 14)}</button></div>
     <div class="vdl-track"><span id="kara-fill" style="width:${pct}%"></span></div>
-    <div class="faint mono ellipsis" id="kara-eta" style="max-width:260px">${pct}%${v.eta != null ? ' · ' + tr(etaWords(v.eta)) : ''}</div></div>`;
+    <div class="faint mono" id="kara-eta" style="margin-top:6px;overflow-wrap:anywhere">${pct}%${v.eta != null ? ' · ' + tr(etaWords(v.eta)) : ''}</div></div>`;
 }
 function bindKara() { const b = $('#kara-stop'); if (b) b.onclick = () => api('stop_karaoke', { id: S.song.song.id }); }
 async function karaokeSheet(id) {

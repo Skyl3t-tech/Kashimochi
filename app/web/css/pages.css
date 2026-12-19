@@ -109,6 +109,8 @@ body.vfull-on { overflow: hidden; }
 .vdl-track span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s; }
 .vdl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .vdl #vdl-eta { margin-top: 6px; }
+/* a song's step under its progress bar: up to two lines, never cut to "..." in the middle of what it's doing */
+.step.ellipsis { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 #vsub { zoom: var(--sub-scale, 1); }
 .sync-ctl [data-subsz] { font-size: var(--fs-s); font-weight: var(--fw-bold); width: 34px; }
 
