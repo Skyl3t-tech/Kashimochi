@@ -18,7 +18,9 @@ import media
 import scoring
 import video as vid
 from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables, snap_to_voice
+from features.library import filetags
 from infra import fs, log, ops
+from plat import P
 from infra.errors import UserError
 from paths import AUDIO, COVERS, DATA, KARAOKE_DIR, VOCALS_DIR
 
@@ -446,6 +448,7 @@ class LibraryApi:
             fields.pop("title")  # a song always keeps a main title
         self.store.save_song(id, **fields)
         self.events.emit("songs")
+        filetags.write_soon(P, self.store, id)  # the names in the library's sound file too (File Explorer)
         return True
 
     def romanize_names(self, id, title="", artist=""):

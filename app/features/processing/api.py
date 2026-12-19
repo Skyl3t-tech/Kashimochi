@@ -12,6 +12,8 @@ import lang as languages
 import lyrics as lyr
 import media
 import video as vid
+from features.library import filetags
+from plat import P
 from infra import fs
 from infra.errors import UserError
 from infra.workers import WorkerFailed, run_worker
@@ -175,6 +177,7 @@ class ProcessingApi:
 
     def _done(self, sid):
         self.live.pop(sid, None)
+        filetags.write_soon(P, self.store, sid)  # its names in the library's sound file (File Explorer)
         self._auto_karaoke(sid)
         threading.Thread(target=self._check_lookalikes, args=(sid,), daemon=True, name="lookalikes").start()  # F06
         s = self.store.song(sid)

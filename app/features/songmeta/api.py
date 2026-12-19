@@ -7,7 +7,9 @@ Written for 2.0 (report C item 3); no engine code.
 import re
 
 import musicbrainz as mb
+from features.library import filetags
 from infra import fs, log
+from plat import P
 from infra.errors import UserError
 from paths import COVERS
 
@@ -113,4 +115,5 @@ class SongMetaApi:
         if fields:
             self.store.save_song(id, **fields)
             self.events.emit("songs")
+            filetags.write_soon(P, self.store, id)
         return out
