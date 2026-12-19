@@ -1,7 +1,9 @@
 """Window and playing, B6 (F32 so far): the app's language follows the computer's until one is picked."""
 import unittest
 
-import kmtest  # noqa: F401  (sets the data folder)
+import kmtest
+
+ROOT = kmtest.ROOT  # (kmtest sets the data folder)
 
 
 class AppLanguage(unittest.TestCase):
