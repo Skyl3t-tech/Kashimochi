@@ -5,12 +5,20 @@ const trLangName = (d, id) => { const a = (d.tr_available || []).find(x => x.id 
 // the shown translations swapped in each lyric line as it is: nothing else redrawn or scrolled (V, 19 Dec)
 function trInPlace() {
   const by = Object.fromEntries(S.song.lines.map(l => [l.idx, l]));
-  $$('#lyrics .line').forEach(el => {
+  const add = (box, before, t, cls, tag = 'span') => { if (!t) return; const x = document.createElement(tag); x.className = cls; x.textContent = t; box.insertBefore(x, before || null); };
+  $$('#lyrics .line').forEach(el => {  // Study
     $$('.ltr', el).forEach(x => x.remove());
-    const l = by[el.dataset.idx], at = $('.ro', el);
-    if (!l) return;
-    for (const [t, c] of [[l.tr, 'ltr'], [l.tr2, 'ltr tr2']]) if (t) { const x = document.createElement('span'); x.className = c; x.textContent = t; el.insertBefore(x, at); }
+    const l = by[el.dataset.idx]; if (!l) return;
+    const at = $('.ro', el); add(el, at, l.tr, 'ltr'); add(el, at, l.tr2, 'ltr tr2');
   });
+  const showTr = lk('show_translation');
+  $$('#vlines .vline').forEach(el => {  // the Video view's list of lines
+    $$('.vtr', el).forEach(x => x.remove());
+    const l = by[el.dataset.idx], box = $('.vtext', el)?.parentNode; if (!l || !box || !showTr) return;
+    add(box, null, l.tr, 'vtr', 'div'); add(box, null, l.tr2, 'vtr tr2', 'div');
+  });
+  if (!$('#vsub')) return;  // the subtitle under the video, drawn again on its own
+  if (S.song.karaoke_view) { const { a, timed } = karaokeAt(songClock().currentTime); drawKaraokeSub(a, timed); } else drawVideoSub(S.vid?.shown ?? -1);
 }
 function trChip(data) {
   const shown = (data.tr_shown || []).map(c => trLangName(data, c)).filter(Boolean);
@@ -27,9 +35,10 @@ function bindTrChip(data) {
     const set = async list => {
       const fresh = await call('set_shown', { id: data.song.id, choices: list });
       if (list.length && !lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
-      if (S.page !== 'song' || S.song?.song?.kind === 'video' || !$('#lyrics') || !$('#tr-btn')) return pageSong({ id: fresh.song.id });
+      if (S.page !== 'song' || S.song?.song?.id !== fresh.song.id || !($('#lyrics') || $('#vlines')) || !$('#tr-btn')) return pageSong({ id: fresh.song.id });
       // (V, 19 Dec) only the lyrics and these chips are drawn again, so the page doesn't move
-      Object.assign(S.song, { lines: fresh.lines, tr_shown: fresh.tr_shown, tr_available: fresh.tr_available }); trInPlace();
+      Object.assign(S.song, { lines: fresh.lines, tr_shown: fresh.tr_shown, tr_available: fresh.tr_available, translation: fresh.translation }); trInPlace();
+      const vt = $('#v-tr'); if (vt) { vt.disabled = !fresh.translation; vt.classList.toggle('on', !!fresh.translation && lk('show_translation')); }
       $('#tr-show')?.remove(); $('#tr-btn').outerHTML = trChip(S.song); bindTrChip(S.song);
     };
     menu(e.currentTarget, [
