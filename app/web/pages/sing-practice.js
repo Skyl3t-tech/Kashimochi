@@ -27,6 +27,30 @@ function pracParts() {
 }
 // (V, 19 Dec) any lines picked from the lyrics, first to last, like a part
 const pracTimed = () => S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
+// (V, 19 Dec) the lyrics in their own box beside the player, as in Study: the line singing now lights up; click the
+// first line then the last to practise them
+function pracLyricsBox(go) {
+  const box = $('#prac-lyrics'); if (!box) return;
+  box.innerHTML = `<div class="t">${tr('Lyrics')}</div>
+    <div class="prac-lines" id="pp-lines">${pracTimed().map((l, i) => `<button class="prac-line" data-n="${i}"><span class="mono faint">${fmtTime(l.start)}</span> <span class="notr">${esc(l.text || '')}</span></button>`).join('')}</div>
+    <div class="faint" style="margin-top:6px" id="pp-lhint">${tr('Click the first line, then the last one.')}</div>
+    <button class="btn primary rp-big" id="pp-lgo" style="margin-top:8px" disabled>${icon('loop', 18)} ${tr('Practise these lines')}</button>`;
+  pracLinePick(box, go);
+  const p = player();
+  if (!p._pracNow) { p._pracNow = true; p.addEventListener('timeupdate', pracNowMark); }
+  pracNowMark();
+}
+function pracNowMark() {
+  const box = $('#pp-lines'); if (!box) return;
+  const t = player().currentTime - (S.song.song.sync || 0), lines = pracTimed();
+  let n = -1; lines.forEach((l, i) => { if (l.start <= t + 0.15) n = i; });
+  const el = box.children[n], old = $('.prac-line.now', box);
+  if (old === el) return;
+  old?.classList.remove('now'); if (!el) return;
+  el.classList.add('now');
+  if (!player().paused && (el.offsetTop < box.scrollTop || el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight))  // the box only, never the page
+    box.scrollTo({ top: el.offsetTop - box.clientHeight / 3, behavior: 'smooth' });
+}
 function pracLinePick(pop, go) {
   const lines = pracTimed(), btns = $$('#pp-lines .prac-line', pop), goBtn = $('#pp-lgo', pop);
   let a = null, b = null;
@@ -37,13 +61,14 @@ function pracLinePick(pop, go) {
     $('#pp-lhint', pop).textContent = a == null ? tr('Click the first line, then the last one.') : b == null ? tr('Now the last line (or practise this one).') : tr('{n} lines').replace('{n}', hi - lo + 1);
   };
   btns.forEach((x, i) => x.onclick = () => { if (a == null || b != null) { a = i; b = null; } else b = i; draw(); });
+  if (S.prac?.on) { const inside = lines.map((l, i) => l.start >= S.prac.from - 0.05 && l.start < S.prac.to ? i : -1).filter(i => i >= 0); if (inside.length) { a = inside[0]; b = inside[inside.length - 1]; draw(); } }
   goBtn.onclick = () => {
     const lo = Math.min(a, b ?? a), hi = Math.max(a, b ?? a), last = lines[hi];
     go({ label: hi > lo ? tr('Lines {a}–{b}').replace('{a}', lo + 1).replace('{b}', hi + 1) : tr('Line {a}').replace('{a}', lo + 1),
       from: lines[lo].start, to: lines[hi + 1]?.start ?? (last.end ?? last.start + 3) + 0.4 });
   };
   const cur = $('.prac-line.on', pop) || btns[Math.max(0, lines.findIndex(l => l.start > player().currentTime - (S.song.song.sync || 0)) - 1)];
-  if (cur) { const box = $('#pp-lines', pop); box.scrollTop = cur.offsetTop - box.offsetTop - 40; }  // (the box only, not the page)
+  if (cur) { const box = $('#pp-lines', pop); box.scrollTop = cur.offsetTop - 40; }  // (the box only, not the page)
 }
 function pracLineNow() {
   const t = player().currentTime - (S.song.song.sync || 0);
@@ -58,28 +83,25 @@ function pracPop() {
   const pr = S.prac || {}, parts = pracParts(), mem = S.boot.settings.prac_mem ?? 0, mode = pr.mode || 'loop';
   const pop = side || document.createElement('div'); pop.className = side ? 'prac-side prac-pop' : 'vlook-pop prac-pop';
   const done = () => side ? pracPop() : pop.remove();
-  pop.innerHTML = `<div class="t">${tr('Practise a part')}</div>
+  pop.innerHTML = `<div class="pc"><div class="t">${tr('Practise a part')}</div>
     <div class="prac-parts">${parts.map((x, i) => `<button class="chip ${pr.on && Math.abs(pr.from - x.from) < 0.05 ? 'on' : ''}" data-i="${i}">${esc(x.label)} <span class="faint mono">${fmtTime(x.from)}</span></button>`).join('')}
       <button class="chip" data-line>${tr('This line')}</button></div>
     ${parts.length ? '' : `<div class="faint" style="margin-top:4px">${tr('Mark sections in the Studio to practise them by name.')}</div>`}
-    <div class="t" style="margin-top:14px">${tr('Or pick the lines')}</div>
-    <div class="prac-lines" id="pp-lines">${pracTimed().map((l, i) => `<button class="prac-line" data-n="${i}"><span class="mono faint">${fmtTime(l.start)}</span> <span class="notr">${esc(l.text || '')}</span></button>`).join('')}</div>
-    <div class="faint" style="margin-top:4px" id="pp-lhint">${tr('Click the first line, then the last one.')}</div>
-    <button class="btn primary rp-big" id="pp-lgo" style="margin-top:8px" disabled>${icon('loop', 18)} ${tr('Practise these lines')}</button>
+    ${side ? `<div class="faint" style="margin-top:4px">${tr('Or pick lines in the lyrics.')}</div>` : ''}
     <div class="t" style="margin-top:14px">${tr('How')}</div>
     <div class="seg prac-mode"><button data-m="loop" class="${mode === 'loop' ? 'on' : ''}">${tr('Loop')}</button><button data-m="echo" class="${mode === 'echo' ? 'on' : ''}">${tr('Listen, then sing')}</button><button data-m="drill" class="${mode === 'drill' ? 'on' : ''}">${tr('Line drill')}</button></div>
     <div class="faint" style="margin-top:4px" id="pp-mdesc"></div>
     <div class="row" style="gap:10px;margin-top:8px" id="pp-repsrow" ${mode === 'drill' ? '' : 'hidden'}><span style="flex:1">${tr('Times per line')}</span><div class="seg" id="pp-reps">${[2, 3, 5].map(n => `<button data-n="${n}" class="${(S.boot.settings.prac_reps ?? 3) === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-    <label class="row rp-row" style="padding:8px 2px"><span style="flex:1">${tr('Guide vocal while practising')}</span><label class="switch"><input type="checkbox" id="pp-guide" ${pr.guide ?? true ? 'checked' : ''}><span></span></label></label>
+    </div><div class="pc"><label class="row rp-row" style="padding:8px 2px"><span style="flex:1">${tr('Guide vocal while practising')}</span><label class="switch"><input type="checkbox" id="pp-guide" ${pr.guide ?? true ? 'checked' : ''}><span></span></label></label>
     <label class="row rp-row" style="padding:2px 2px 0"><span style="flex:1">${tr('Fade the singer out')}</span><label class="switch"><input type="checkbox" id="pp-fade" ${S.boot.settings.prac_fade ? 'checked' : ''}><span></span></label></label>
     <div class="faint" style="margin:0 2px 6px">${tr('Quieter each time round, until you sing alone.')}</div>
     <label class="row rp-row" style="padding:2px 2px 0"><span style="flex:1">${tr('Start slow, speed up')}</span><label class="switch"><input type="checkbox" id="pp-ramp" ${S.boot.settings.prac_ramp ? 'checked' : ''}><span></span></label></label>
     <div class="faint" style="margin:0 2px 6px">${tr('From 70% speed, 10% faster each time round, up to normal speed.')}</div>
-    <div class="t" style="margin-top:6px">${tr('The words')}</div>
+    </div><div class="pc"><div class="t">${tr('The words')}</div>
     <div class="seg prac-mem">${MEM_LEVELS.map(([n, v]) => `<button data-v="${v}" class="${mem === v ? 'on' : ''}">${tr(n)}</button>`).join('')}</div>
     <div class="faint" style="margin-top:4px">${tr('Hide words to learn them by heart; each one shows as it is sung.')}</div>
     <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="pp-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="pp-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
-    ${pr.on ? `<button class="btn danger rp-big" id="pp-stop" style="margin-top:14px">${icon('stop', 18)} ${tr('Stop practising')}</button>` : ''}`;
+    ${pr.on ? `<button class="btn danger rp-big" id="pp-stop" style="margin-top:14px">${icon('stop', 18)} ${tr('Stop practising')}</button>` : ''}</div>`;
   if (!side) $('.prac-wrap').appendChild(pop);
   hydrate(pop);
   $$('input[type=range]', pop).forEach(fillRange);
@@ -94,7 +116,7 @@ function pracPop() {
   const go = part => { pracStart({ ...part, mode: curMode, guide: $('#pp-guide', pop).checked }); done(); };
   $$('.prac-parts [data-i]', pop).forEach(b => b.onclick = () => go(parts[+b.dataset.i]));
   $('.prac-parts [data-line]', pop).onclick = () => { const l = pracLineNow(); if (l) go(l); };
-  pracLinePick(pop, go);
+  if (side) pracLyricsBox(go);
   $('#pp-guide', pop).onchange = e => { if (S.prac?.on) { S.prac.guide = e.target.checked; pracGuide(); } };
   const keep = v => { Object.assign(S.boot.settings, v); api('settings_update', { values: v }).catch(() => { }); if (S.prac?.on) { Object.assign(S.prac, { fade: !!S.boot.settings.prac_fade, ramp: !!S.boot.settings.prac_ramp, reps: S.boot.settings.prac_reps ?? 3 }); pracGuide(); pracSpeed(); pracChip(); } };
   $('#pp-fade', pop).onchange = e => keep({ prac_fade: e.target.checked });

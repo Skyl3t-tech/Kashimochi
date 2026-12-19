@@ -217,7 +217,7 @@ async function pageSing({ id, practice }) {
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
         <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
       </div>
-    </div>${pracMode ? '<aside id="prac-side" aria-label="Practice"></aside></div>' : ''}
+    </div>${pracMode ? '<section id="prac-side" aria-label="Practice"></section><aside id="prac-lyrics" aria-label="Lyrics"></aside></div>' : ''}
   </div>`;
   $('#back').onclick = () => go('karaoke'); bindLangAsk(s);  // (a song whose language wasn't sure: asked here too)
   $('#to-study').onclick = () => go('song', { id });

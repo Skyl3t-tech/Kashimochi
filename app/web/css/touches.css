@@ -74,13 +74,18 @@ h2, h3 { font-weight: var(--fw-bold); }
 .prac-pop .seg { display: flex; margin-top: 6px; }
 .prac-pop .seg button { flex: 1; font-size: var(--fs-s); padding: 6px 4px; white-space: normal; line-height: 1.15; min-width: 0; text-align: center; justify-content: center; }
 .prac-pop .rp-big { width: 100%; justify-content: center; }
-.prac-layout { display: flex; gap: 16px; align-items: flex-start; }
-.prac-layout #vstage { flex: 1; min-width: 0; }
-.prac-side { width: 320px; flex: none; position: sticky; top: 10px; max-height: calc(100vh - 150px); overflow-y: auto; right: auto;
+.prac-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.prac-layout #vstage { grid-column: 1; grid-row: 1; min-width: 0; }
+#prac-side.prac-side { grid-column: 1; grid-row: 2; width: auto; max-height: none; overflow: visible; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 22px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-sizing: border-box; }
 .prac-side .t { font-weight: var(--fw-bold); margin-bottom: 6px; display: flex; justify-content: space-between; }
 .prac-side input[type=range] { width: 100%; margin: 4px 0; }
-@media (max-width: 900px) { .prac-layout { flex-direction: column; } .prac-side { width: 100%; position: static; max-height: none; } }
+#prac-lyrics { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 10px; display: flex; flex-direction: column; max-height: calc(100vh - 120px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-sizing: border-box; }
+#prac-lyrics .t { font-weight: var(--fw-bold); margin-bottom: 6px; }
+#prac-lyrics .prac-lines { flex: 1; min-height: 120px; max-height: none; position: relative; }
+.prac-line.now:not(.on) { background: var(--surface-2); font-weight: var(--fw-bold); }
+@media (max-width: 900px) { .prac-layout { grid-template-columns: 1fr; } #prac-lyrics { grid-column: 1; grid-row: 3; position: static; max-height: 60vh; } }
 .prac-chip { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px;
   border-radius: 999px; background: rgba(20, 16, 30, .72); color: #fff; font-size: 14px; backdrop-filter: blur(6px); white-space: nowrap; }
 .prac-chip .icon-btn { width: 28px; height: 28px; color: #fff; }
