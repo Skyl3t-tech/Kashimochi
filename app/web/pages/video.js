@@ -41,7 +41,7 @@ function pageVideo(data) {
           <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(st.guide_vocal > 0) : `<input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span>`}</span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('subtitles')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
-          <button class="icon-btn ${lk('show_translation') ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
+          <button class="icon-btn ${lk('show_translation') && data.translation ? 'on' : ''}" id="v-tr" title="${data.translation ? 'Show the translation (T)' : 'No translation for this song yet'}" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
           ${hasRo(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="${s.lang === 'ko' ? 'Romanization' : 'Rōmaji'}"><span style="font-weight:700;font-size:13px">Aa</span></button>` : ''}
           <button class="icon-btn" id="v-shadow" title="Shadowing: say the line after it (R)">${icon('mic')}</button>
@@ -223,7 +223,8 @@ function setupVideo(d) {
   $('#v-rep').onclick = () => { const { idx } = lineAt(v.currentTime); playLine(idx >= 0 ? idx : d.lines[0]?.idx); };
   $('#v-auto').onclick = async () => { S.vid.autoPause = !S.vid.autoPause; $('#v-auto').classList.toggle('on', S.vid.autoPause); S.vid.stopAt = null; S.vid.pausedAt = -1; S.boot.settings = await api('settings_update', { values: { auto_pause: S.vid.autoPause } }); };
   $('#v-hide').onclick = () => { S.vid.hide = !S.vid.hide; S.vid.revealed = new Set(); $('#v-hide').classList.toggle('on', S.vid.hide); highlightVideoLine(true); };
-  $('#v-tr').onclick = async () => { S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: !lk('show_translation') }) }); $('#v-tr').classList.toggle('on', !!lk('show_translation')); drawVideoPane(); highlightVideoLine(true); };
+  $('#v-tr').onclick = async () => {
+    if (!data.translation) return;  // (none yet: the button stays off) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: !lk('show_translation') }) }); $('#v-tr').classList.toggle('on', !!lk('show_translation')); drawVideoPane(); highlightVideoLine(true); };
   const lang = d.song.lang;
   if ($('#v-ruby')) $('#v-ruby').onclick = async () => { await setRdg(lang, 'ruby', !rdg(lang, 'ruby')); $('#v-ruby').classList.toggle('on', rdg(lang, 'ruby')); applySubLook(); drawVideoPane(); S.vid.ka = undefined; S.vid.shown = undefined; highlightVideoLine(true); };
   bindSync();
