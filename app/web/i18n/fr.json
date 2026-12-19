@@ -1097,7 +1097,7 @@
  "Practice": "Entraînement",
  "All the words": "Toutes les paroles",
  "Hints": "Indices",
- "Gaps": "Trous",
+ "Gaps": "Coupures",
  "From memory": "De mémoire",
  "Lines {a}–{b}": "Lignes {a}–{b}",
  "Line {a}": "Ligne {a}",
@@ -1953,5 +1953,14 @@
  "The video is ready: tap to play": "La vidéo est prête : touche pour la lire",
  "Couldn't get the video ready for iPhone: playing the sound alone.": "Impossible de préparer la vidéo pour l'iPhone : lecture du son seul.",
  "Or drag the lyrics anywhere in the preview": "Ou fais glisser les paroles n’importe où dans l’aperçu",
- "A sample line, playing as it would in the player. Drag it to place the lyrics.": "Une ligne d’exemple, comme dans le lecteur. Fais-la glisser pour placer les paroles."
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "Une ligne d’exemple, comme dans le lecteur. Fais-la glisser pour placer les paroles.",
+ "Hold one earcup against the microphone. Measuring…": "Tiens un écouteur contre le micro. Calcul…",
+ "The click wasn't heard back. Hold the earcup right on the microphone and turn the volume up a little.": "Le clic n'a pas été entendu. Tiens l'écouteur juste contre le micro et monte un peu le volume.",
+ "With headphones": "Avec un casque",
+ "Hold one earcup against the microphone, then press": "Tiens un écouteur contre le micro, puis appuie",
+ "Some sound was lost while recording ({n} times). Close other programs while you record, then try again.": "Du son a été perdu pendant l'enregistrement ({n} fois). Ferme les autres programmes pendant que tu enregistres, puis réessaie.",
+ "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "Ta voix était par endroits trop forte pour le micro. Baisse un peu le niveau du micro, ou chante un peu plus loin.",
+ "Some sound was lost while recording": "Du son a été perdu pendant l'enregistrement",
+ "Too loud for the microphone in places": "Trop fort pour le micro par endroits",
+ "Too loud": "Trop fort"
 }

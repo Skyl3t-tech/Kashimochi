@@ -65,6 +65,7 @@ async function studioRecStop() {
     try {
       const t = await api('mic_record_stop'); if (!t) return toast('Too short to keep.');
       if (t.bleed > 0.25) bleedWarn();
+      takeReport(t);
       ST.d.takes.unshift(t);
       if (r.loop && await compFromTake(t, r, into)) return;
       await addLayer(t.name, name, place, into);

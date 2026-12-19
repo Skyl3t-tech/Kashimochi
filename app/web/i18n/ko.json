@@ -1097,7 +1097,7 @@
  "Practice": "연습",
  "All the words": "가사 모두",
  "Hints": "힌트",
- "Gaps": "빈칸",
+ "Gaps": "끊김",
  "From memory": "외워서",
  "Lines {a}–{b}": "{a}–{b}줄",
  "Line {a}": "{a}줄",
@@ -1953,5 +1953,14 @@
  "The video is ready: tap to play": "동영상이 준비됐어요. 눌러서 재생하세요",
  "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone용 동영상을 준비하지 못했어요. 소리만 재생할게요.",
  "Or drag the lyrics anywhere in the preview": "가사를 끌어서 미리보기의 원하는 곳으로 옮길 수 있습니다",
- "A sample line, playing as it would in the player. Drag it to place the lyrics.": "플레이어에서처럼 재생되는 예시 줄입니다. 끌어서 가사 위치를 정할 수 있습니다."
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "플레이어에서처럼 재생되는 예시 줄입니다. 끌어서 가사 위치를 정할 수 있습니다.",
+ "Hold one earcup against the microphone. Measuring…": "헤드폰 한쪽을 마이크에 대 주세요. 측정 중…",
+ "The click wasn't heard back. Hold the earcup right on the microphone and turn the volume up a little.": "클릭 소리가 들리지 않았어요. 이어컵을 마이크에 바로 대고 볼륨을 조금 올려 주세요.",
+ "With headphones": "헤드폰으로",
+ "Hold one earcup against the microphone, then press": "헤드폰 한쪽을 마이크에 댄 뒤 누르세요",
+ "Some sound was lost while recording ({n} times). Close other programs while you record, then try again.": "녹음 중에 소리가 끊겼어요({n}번). 녹음하는 동안 다른 프로그램을 닫고 다시 해 보세요.",
+ "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "군데군데 목소리가 마이크에 너무 컸어요. 마이크 레벨을 조금 낮추거나 조금 떨어져서 불러 보세요.",
+ "Some sound was lost while recording": "녹음 중에 소리가 끊겼어요",
+ "Too loud for the microphone in places": "군데군데 마이크에 너무 큼",
+ "Too loud": "너무 큼"
 }

@@ -1097,7 +1097,7 @@
  "Practice": "Práctica",
  "All the words": "Toda la letra",
  "Hints": "Pistas",
- "Gaps": "Huecos",
+ "Gaps": "Cortes",
  "From memory": "De memoria",
  "Lines {a}–{b}": "Líneas {a}–{b}",
  "Line {a}": "Línea {a}",
@@ -1953,5 +1953,14 @@
  "The video is ready: tap to play": "El vídeo está listo: toca para reproducir",
  "Couldn't get the video ready for iPhone: playing the sound alone.": "No se pudo preparar el vídeo para el iPhone: se reproduce solo el sonido.",
  "Or drag the lyrics anywhere in the preview": "O arrastra la letra a cualquier lugar de la vista previa",
- "A sample line, playing as it would in the player. Drag it to place the lyrics.": "Una línea de ejemplo, como se vería en el reproductor. Arrástrala para colocar la letra."
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "Una línea de ejemplo, como se vería en el reproductor. Arrástrala para colocar la letra.",
+ "Hold one earcup against the microphone. Measuring…": "Sostén un auricular contra el micrófono. Midiendo…",
+ "The click wasn't heard back. Hold the earcup right on the microphone and turn the volume up a little.": "No se oyó el clic. Pon el auricular justo sobre el micrófono y sube un poco el volumen.",
+ "With headphones": "Con auriculares",
+ "Hold one earcup against the microphone, then press": "Sostén un auricular contra el micrófono y pulsa",
+ "Some sound was lost while recording ({n} times). Close other programs while you record, then try again.": "Se perdió sonido durante la grabación ({n} veces). Cierra otros programas mientras grabas y vuelve a intentarlo.",
+ "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "Tu voz fue demasiado fuerte para el micrófono en algunos momentos. Baja un poco el nivel del micrófono o canta un poco más lejos.",
+ "Some sound was lost while recording": "Se perdió sonido durante la grabación",
+ "Too loud for the microphone in places": "Demasiado fuerte para el micrófono en algunos momentos",
+ "Too loud": "Demasiado fuerte"
 }

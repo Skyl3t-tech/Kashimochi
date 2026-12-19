@@ -66,6 +66,7 @@ async function takeStop() {
       const t = await api('mic_record_stop');
       if (!t) return toast('Too short to keep.');
       if (t.bleed > 0.25) bleedWarn(); else toast('Take saved.', '', { label: 'Listen', run: () => takesSheet(tk.id, t.name) });
+      takeReport(t);
     } catch (e) { toast(e.message, 'bad'); }
     return;
   }
@@ -87,7 +88,7 @@ async function takesSheet(id, play) {
   const sh = sheet(`<h2>Your takes</h2>
     ${list.length ? `<div class="takes">${list.map(t => `<div class="take" data-n="${esc(t.name)}">
       <div class="row" style="gap:10px"><b>${esc(t.label || new Date(t.created * 1000).toLocaleString(uiLocale()))}</b><span class="faint mono">${fmtTime(t.duration)}</span>
-        ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
+        ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.dropouts > 0 ? `<span class="tag" title="${esc(tr('Some sound was lost while recording'))}">${esc(tr('Gaps'))}</span>` : ''}${t.clipped > 0 ? `<span class="tag" title="${esc(tr('Too loud for the microphone in places'))}">${esc(tr('Too loud'))}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
         <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button>${t.locked ? `<span class="faint" title="${tr('Locked in the Studio: unlock it there to delete it')}">${icon('lock', 18)}</span>` : `<button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button>`}</div>
       <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>` :
       `<p class="muted">No takes yet. Press the record button (or R) while singing: your voice is recorded with its echo, then mixed with the music.</p>`}

@@ -69,6 +69,19 @@ def yin(x, sr, fmin=70.0, fmax=1000.0):
     return float(69 + 12 * np.log2(sr / tt / 440.0)) if tt > 0 else 0.0
 
 
+LOUD_FLOOR, QUIET_FLOOR = 0.01, 0.002  # the quietest click heard back: from the speakers; from headphones held to the mic
+CLIP = 0.995  # a sample this loud: the microphone (or its level) ran out of room
+
+
+def clipped_runs(x):
+    """How many times the voice hit the top in x (the level of each sample, 0–1): runs of 3 samples or more at CLIP,
+    so a single loud sample doesn't count."""
+    hot = np.concatenate(([False], x >= CLIP, [False]))
+    edges = np.flatnonzero(hot[1:] != hot[:-1])
+    starts, ends = edges[::2], edges[1::2]
+    return int(np.count_nonzero(ends - starts >= 3))
+
+
 class Engine:
     def __init__(self, emit):
         self.emit = emit
@@ -285,10 +298,11 @@ class Engine:
                      f"lost blocks in {r['input_lost']} out {r['output_lost']}")
         return r
 
-    def measure(self, clicks=3):
+    def measure(self, clicks=3, quiet=False):
         """The real round trip: half a second after asking, three clicks go out of the speakers one after the other, and
         the microphone times each coming back; the answer is their average. Needs the microphone to hear the speakers
-        (or a cable from the output to the input); with headphones nothing comes back."""
+        (or a cable from the output to the input). quiet: headphones held against the microphone (an earcup on it),
+        so much quieter clicks are listened for (F38; own code, written for 2.0)."""
         if not self.running:
             raise RuntimeError("the microphone isn't on")
         got = []
@@ -297,11 +311,11 @@ class Engine:
         if int(self.hdr[3]) == n0:
             print("audio: round trip not measured: no sound is coming from the microphone")
             raise RuntimeError("No sound is coming from the microphone. Turn it off and on again.")
-        self._ask(cmd="set", monitor=False)  # hearing yourself through the speakers would feed back into the clicks
+        self._ask(cmd="set", monitor=False, ping_floor=QUIET_FLOOR if quiet else LOUD_FLOOR)  # no feedback into the clicks
         try:
             got = self._clicks(clicks)
         finally:
-            self._ask(cmd="set", monitor=self.cfg_monitor)
+            self._ask(cmd="set", monitor=self.cfg_monitor, ping_floor=LOUD_FLOOR)
         heard = [m for m in got if m]
         # two streams (Windows): the click goes straight out, but your voice also waits between the two streams
         ring = round(float(self.hdr[7]) / self.sr * 1000, 1) if self.info.get("split") else 0.0
@@ -336,7 +350,7 @@ class Engine:
         self._sync = int(self.hdr[0])
         return True
 
-    def sync_end(self, times=(0.5, 1.0, 1.5)):
+    def sync_end(self, times=(0.5, 1.0, 1.5), quiet=False):
         """Finds each click in what the microphone heard since sync_begin. Each one's lateness is exactly what a take
         has to be moved earlier by: the window's sound going out, the microphone coming in, and the call between."""
         start = getattr(self, "_sync", None)
@@ -345,8 +359,8 @@ class Engine:
         end = int(self.hdr[0])
         self._ask(cmd="set", monitor=self.cfg_monitor)
         x = np.abs(self._read(self.raw, start, min(end - start, RING)))
-        quiet = x[:max(1, int((times[0] - 0.15) * self.sr))]
-        thr = max(0.01, float(quiet.max()) * 3)
+        room, floor = x[:max(1, int((times[0] - 0.15) * self.sr))], QUIET_FLOOR if quiet else LOUD_FLOOR
+        thr = max(floor, float(room.max()) * 3)
         got = []
         for t in times:
             a = int(t * self.sr)
@@ -363,7 +377,9 @@ class Engine:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(self.sr)
-        r = {"wave": w, "path": str(path), "frames": 0, "from": int(self.hdr[0])}
+        # what a take reports (F38): sound lost while it was recorded, and the voice too loud for the microphone
+        r = {"wave": w, "path": str(path), "frames": 0, "from": int(self.hdr[0]), "lost0": int(self.hdr[1] + self.hdr[2]),
+             "peak": 0.0, "clipped": 0}
         self.rec = r
 
         def writer(r):
@@ -375,6 +391,10 @@ class Engine:
                     pos = end - RING
                 if end > pos:
                     y = self._read(self.wet, pos, end - pos)
+                    x = np.abs(self._read(self.raw, pos, end - pos))
+                    if len(x):
+                        r["peak"] = max(r["peak"], float(x.max()))
+                        r["clipped"] += clipped_runs(x)
                     r["wave"].writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
                     r["frames"] += len(y)
                     pos = end
@@ -391,4 +411,5 @@ class Engine:
         if not r:
             return None
         r["thread"].join(timeout=3)
-        return {"path": r["path"], "duration": r["frames"] / self.sr}
+        return {"path": r["path"], "duration": r["frames"] / self.sr, "dropouts": max(0, int(self.hdr[1] + self.hdr[2]) - r["lost0"]),
+                "clipped": r["clipped"], "peak": round(r["peak"], 3)}

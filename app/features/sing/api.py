@@ -68,13 +68,14 @@ class SingApi:
     def mic_set(self, monitor=None, echo=None, vol=None):
         return self._engine().set(monitor, echo, vol)
 
-    def mic_latency(self, measure=False):
+    def mic_latency(self, measure=False, quiet=False):
         """How late you hear yourself: what the sound card reports, the callback's time and lost blocks; with measure,
-        the real round trip (a click out, heard back by the microphone)."""
+        the real round trip (a click out, heard back by the microphone). quiet: headphones held against the microphone.
+        Provenance: tobi-engine 0.72.0, tobi_engine/sing.py lines 105–116, 141–157 and 164–191 (mic_latency, mic_sync and mic_record_stop with quiet clicks and the take's report), written by V; published under this repo's GPL-3.0 on 2026-12-19 (F38 "publish")"""
         if not getattr(self, "_eng", None) or not self._eng.running:
             raise UserError("Turn the app's microphone on first.")
         try:
-            r = self._eng.measure() if measure else self._eng.latency_report()
+            r = self._eng.measure(quiet=bool(quiet)) if measure else self._eng.latency_report()
         except RuntimeError as e:
             raise UserError(str(e))
         if measure and r.get("ms"):  # kept per microphone: takes are lined up with it (mic_record_start)
@@ -104,16 +105,17 @@ class SingApi:
             self.mic_start(device, channels, monitor, echo, vol)
         return {"rows": rows}
 
-    def mic_sync(self, step, lead=0.0):
+    def mic_sync(self, step, lead=0.0, quiet=False):
         """Lining takes up: step "begin" just before the window plays its clicks, "end" once they've played. The
-        result is kept per microphone and used for every take (mic_record_start)."""
+        result is kept per microphone and used for every take (mic_record_start). quiet: headphones held against the
+        microphone (an earcup on it): it listens for much quieter clicks, as mic_latency(measure=True, quiet=True) does."""
         eng = getattr(self, "_eng", None)
         if not eng or not eng.running:
             raise UserError("Turn the app's microphone on first.")
         try:
             if step == "begin":
                 return eng.sync_begin()
-            r = eng.sync_end()
+            r = eng.sync_end(quiet=bool(quiet))
         except RuntimeError as e:
             raise UserError(str(e))
         if r["ms"] is not None:  # kept without the clicks' own scheduling lead: each take adds its own
@@ -150,7 +152,8 @@ class SingApi:
             fs.delete(Path(got["path"]))
             return None
         try:
-            return self._save_take(r["id"], Path(got["path"]), start=r["start"], offset=r["offset"], duration=got["duration"])
+            return self._save_take(r["id"], Path(got["path"]), start=r["start"], offset=r["offset"], duration=got["duration"],
+                                   stats={k: got[k] for k in ("dropouts", "clipped", "peak") if k in got})
         finally:
             fs.delete(Path(got["path"]))  # the app's own recording (audio_engine made it)
 
@@ -167,8 +170,9 @@ class SingApi:
         finally:
             fs.delete(Path(up["path"]))
 
-    def _save_take(self, id, src, start=0.0, offset=0.0, duration=0.0):
-        """The take from a voice file the app holds (an upload or its own recording); the caller removes src."""
+    def _save_take(self, id, src, start=0.0, offset=0.0, duration=0.0, stats=None):
+        """The take from a voice file the app holds (an upload or its own recording); the caller removes src. stats
+        (the app's own recording): sound lost while recording (dropouts), times the voice hit the top (clipped), peak."""
         s = self.store.song(id)
         if not s or not src.is_file():
             raise UserError("The recording didn't arrive.")
@@ -206,6 +210,7 @@ class SingApi:
         meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start, "offset": round(offset, 4),
                 "duration": round(dur, 2), "key": key, "created": time.time(), "voice": voice.name}
         meta["bleed"] = self._bleed(voice, music, start)
+        meta.update({k: v for k, v in (stats or {}).items() if k in ("dropouts", "clipped", "peak")})
         fs.atomic_write(TAKES_DIR / f"{name}.json", json.dumps(meta, ensure_ascii=False))
         return self._take_out(meta)
 

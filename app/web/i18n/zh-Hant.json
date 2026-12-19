@@ -1097,7 +1097,7 @@
  "Practice": "練習",
  "All the words": "顯示全部歌詞",
  "Hints": "提示",
- "Gaps": "填空",
+ "Gaps": "斷音",
  "From memory": "背唱",
  "Lines {a}–{b}": "第 {a}–{b} 行",
  "Line {a}": "第 {a} 行",
@@ -1953,5 +1953,14 @@
  "The video is ready: tap to play": "影片已準備好：輕點播放",
  "Couldn't get the video ready for iPhone: playing the sound alone.": "無法為 iPhone 準備影片：只播放聲音。",
  "Or drag the lyrics anywhere in the preview": "也可以把歌詞拖到預覽中的任意位置",
- "A sample line, playing as it would in the player. Drag it to place the lyrics.": "一行範例，就像在播放器中一樣播放。拖動它來放置歌詞。"
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "一行範例，就像在播放器中一樣播放。拖動它來放置歌詞。",
+ "Hold one earcup against the microphone. Measuring…": "把一隻耳罩貼住麥克風。正在測量…",
+ "The click wasn't heard back. Hold the earcup right on the microphone and turn the volume up a little.": "沒有聽到喀噠聲。把耳罩緊貼麥克風，並把音量調大一點。",
+ "With headphones": "用耳機",
+ "Hold one earcup against the microphone, then press": "把一隻耳罩貼住麥克風，然後按下",
+ "Some sound was lost while recording ({n} times). Close other programs while you record, then try again.": "錄音時遺失了聲音（{n} 次）。錄音時關掉其他程式，然後再試一次。",
+ "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "有些地方你的聲音對麥克風來說太大了。把麥克風音量調低一點，或離遠一點唱。",
+ "Some sound was lost while recording": "錄音時遺失了聲音",
+ "Too loud for the microphone in places": "有些地方對麥克風來說太響",
+ "Too loud": "太響"
 }

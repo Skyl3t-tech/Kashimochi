@@ -1097,7 +1097,7 @@
  "Practice": "練習",
  "All the words": "歌詞をすべて表示",
  "Hints": "ヒント",
- "Gaps": "穴あき",
+ "Gaps": "途切れ",
  "From memory": "暗記",
  "Lines {a}–{b}": "{a}～{b}行目",
  "Line {a}": "{a}行目",
@@ -1953,5 +1953,14 @@
  "The video is ready: tap to play": "動画の準備ができました。タップして再生",
  "Couldn't get the video ready for iPhone: playing the sound alone.": "iPhone 用の動画を準備できませんでした。音だけを再生します。",
  "Or drag the lyrics anywhere in the preview": "歌詞をドラッグしてプレビューの好きな場所に移動できます",
- "A sample line, playing as it would in the player. Drag it to place the lyrics.": "プレーヤーでの表示と同じように流れるサンプルの行です。ドラッグして歌詞の位置を決められます。"
+ "A sample line, playing as it would in the player. Drag it to place the lyrics.": "プレーヤーでの表示と同じように流れるサンプルの行です。ドラッグして歌詞の位置を決められます。",
+ "Hold one earcup against the microphone. Measuring…": "ヘッドホンの片方をマイクに当ててください。測定中…",
+ "The click wasn't heard back. Hold the earcup right on the microphone and turn the volume up a little.": "クリック音が聞き取れませんでした。イヤーカップをマイクにぴったり当てて、音量を少し上げてください。",
+ "With headphones": "ヘッドホンで",
+ "Hold one earcup against the microphone, then press": "ヘッドホンの片方をマイクに当ててから押してください",
+ "Some sound was lost while recording ({n} times). Close other programs while you record, then try again.": "録音中に音が途切れました（{n} 回）。録音中はほかのプログラムを閉じて、もう一度試してください。",
+ "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "ところどころ声がマイクには大きすぎました。マイクのレベルを少し下げるか、少し離れて歌ってください。",
+ "Some sound was lost while recording": "録音中に音が途切れました",
+ "Too loud for the microphone in places": "ところどころマイクには大きすぎ",
+ "Too loud": "大きすぎ"
 }

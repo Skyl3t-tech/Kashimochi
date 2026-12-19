@@ -268,7 +268,7 @@ async function micOn() {
 }
 // three clicks played the way Studio plays the music (Web Audio, right after the call that starts a take), timed by the
 // microphone: what a take needs to move to sit on the music
-async function windowClicks() {
+async function windowClicks(quiet = false) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   try {
     await outSinkCtx(ctx);  // the same output as hearing yourself and the music (parts/out-sink.js)
@@ -279,7 +279,7 @@ async function windowClicks() {
     await api('mic_sync', { step: 'begin' });
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(ctx.currentTime + lead);
     await new Promise(r => setTimeout(r, 2400));
-    return await api('mic_sync', { step: 'end', lead });
+    return await api('mic_sync', { step: 'end', lead, quiet });
   } finally { ctx.close(); }
 }
 // how late you hear yourself: the microphone coming in, plus the sound going out (in ms)
@@ -322,19 +322,33 @@ requestAnimationFrame(micLoop);
 // Measure the delay (written to the log too): first how late you hear yourself (clicks from the microphone's own
 // process), then how much takes must move to sit on the grid: clicks played by the window, as it plays the music.
 // From the microphone menu and from Settings › Karaoke and microphone (which turns the microphone on for it).
-async function measureDelay(btn, out) {
-  btn.disabled = true; out.textContent = tr('Measuring…');
+// With headphones (quiet): one earcup held against the microphone, which then listens for much quieter clicks (F38).
+async function measureDelay(btn, out, quiet = false) {
+  btn.disabled = true; out.textContent = tr(quiet ? 'Hold one earcup against the microphone. Measuring…' : 'Measuring…');
   try {
     if (!S.mic) await micOn();
-    const r = await api('mic_latency', { measure: true });
-    const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr("The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
+    const r = await api('mic_latency', { measure: true, quiet });
+    const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr(quiet ? "The click wasn't heard back. Hold the earcup right on the microphone and turn the volume up a little." : "The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
     if (r.ms) {
-      const t = await windowClicks();
+      const t = await windowClicks(quiet);
       lines.push(t.ms != null ? tr('Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).').replace('{n}', t.ms).replace('{k}', t.heard) : tr("The window's clicks weren't heard: takes keep the delay the sound card reports."));
     }
     out.textContent = lines.join(' · ');
+    if (!r.ms && !quiet) {  // headphones on: the speakers are silent, so the clicks are listened for through an earcup
+      const b = document.createElement('button');
+      b.className = 'btn small'; b.style.marginLeft = '8px'; b.textContent = tr('With headphones');
+      b.title = tr('Hold one earcup against the microphone, then press');
+      b.onclick = () => measureDelay(btn, out, true);
+      out.append(' ', b);
+    }
   } catch (e) { out.textContent = e.message; }
   btn.disabled = false;
+}
+// a take recorded by the app's microphone says when sound was lost or the voice was too loud (F38)
+function takeReport(t) {
+  if (!t) return;
+  if (t.dropouts > 0) mochiHelp(tr('Some sound was lost while recording ({n} times). Close other programs while you record, then try again.').replace('{n}', t.dropouts));
+  else if (t.clipped > 0) mochiHelp(tr('Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.'));
 }
 async function micPop(refresh) {
   const old = $('.mic-pop');

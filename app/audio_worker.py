@@ -7,10 +7,16 @@ buffers are made once, before the stream starts.
 
 Commands arrive as JSON lines on stdin, answers go out as JSON lines on stdout:
     {"cmd": "start", "device": .., "chans": [..], "monitor": .., "echo": .., "vol": .., "shm": name, "ring": n}
-    {"cmd": "set", "monitor": .., "echo": .., "vol": ..}
+    {"cmd": "set", "monitor": .., "echo": .., "vol": .., "ping_floor": ..}
     {"cmd": "stop"}
 The round-trip measure is asked through the shared memory (header slot 4 = 1): a click goes out, and the frames
-until the microphone hears it come back in slot 5. The process ends when stdin closes (the app quit)."""
+until the microphone hears it come back in slot 5 (ping_floor: the quietest click listened for; lower when headphones
+are held to the microphone). The process ends when stdin closes (the app quit).
+
+The callbacks make no new arrays (F38): every buffer they use, the click measure's and the two streams' resampling
+included, is made once when the stream opens.
+Provenance: tobi-engine 0.72.0, tobi_engine/audio_worker.py lines 87–108 (_resample), 122–127 (the device list read again), 179 and 211–235 (the click measure's buffers, ping_floor), 300–305 and 344–346 (the resampling's buffers), 498–501 (set ping_floor), written by V; published under this repo's GPL-3.0 on 2026-12-19 (F38 "publish")
+"""
 import json
 import os
 import sys
@@ -145,15 +151,45 @@ def say(**msg):
     sys.stdout.flush()
 
 
+def _resample(mon, r, step, frames, idx, pb, flb, frb, fb32, i0b, i1b, a0b, a1b, vb):
+    """frames samples read from the ring mon from position r, step apart (linear), into vb; no new arrays."""
+    p, fl, fr = pb[:frames], flb[:frames], frb[:frames]
+    np.multiply(idx[:frames], step, out=p)
+    p += r
+    np.floor(p, out=fl)
+    np.subtract(p, fl, out=fr)
+    f = fb32[:frames]
+    f[:] = fr
+    i0, i1 = i0b[:frames], i1b[:frames]
+    i0[:] = fl
+    M = len(mon)
+    np.add(i0, 1, out=i1)
+    np.remainder(i0, M, out=i0)
+    np.remainder(i1, M, out=i1)
+    a0, a1, v = a0b[:frames], a1b[:frames], vb[:frames]
+    mon.take(i0, out=a0)
+    mon.take(i1, out=a1)
+    np.subtract(a1, a0, out=v)
+    v *= f
+    v += a0
+    return v
+
+
 class Worker:
     def __init__(self):
         self.stream = None
         self.streams = []  # Windows: the microphone's and the speakers' streams (see start)
         self.shm = None
-        self.cfg = {"monitor": False, "echo": 0.3, "vol": 1.0}
+        self.cfg = {"monitor": False, "echo": 0.3, "vol": 1.0, "ping_floor": 0.01}
 
     def start(self, c):
         self.stop()
+        if not c.get("out_name"):  # Windows' default output, read again: it may have changed since this process began
+            try:
+                sd._terminate()
+                sd._initialize()
+            except Exception as e:  # (private calls of sounddevice; the old list then)
+                print(f"audio worker: device list not refreshed: {e}", file=sys.stderr)
         self.shm = shared_memory.SharedMemory(name=c["shm"])
         if os.name != "nt":  # the app owns the block: this process mustn't remove it when it ends
             try:
@@ -190,6 +226,7 @@ class Worker:
         nout = min(2, max(1, sd.query_devices(dev_out)["max_output_channels"]))
         cfg = self.cfg
         xb, yb = np.zeros(MAXF, np.float32), np.zeros(MAXF, np.float32)
+        ab, hitb = np.zeros(MAXF, np.float32), np.zeros(MAXF, bool)  # the click measure's level and "heard" mask
         c0, rest, inv = chans[0], chans[1:], 1.0 / len(chans)
         ping = {"noise": 0.0, "count": 0, "at": 0, "sent": 0}
         # the click: 12 ms of a 1 kHz tone at full level (easier for a microphone to pick up from the speakers than a tick)
@@ -225,16 +262,17 @@ class Worker:
                 if ping["count"] == 0:
                     ping["noise"] = 0.0
                 if ping["count"] >= listen - sr * 0.2:  # the room's level over the last 0.2 s (the last click has died out)
-                    ping["noise"] = max(ping["noise"], float(np.abs(x).max()))
+                    ping["noise"] = max(ping["noise"], float(np.abs(x, out=ab[:frames]).max()))
                 ping["count"] += frames
                 if ping["count"] >= listen:
                     ping["at"], ping["count"], ping["sent"] = w, 0, 0
                     hdr[4] = s = 2
             elif s == 2:
-                thr = max(0.01, ping["noise"] * 3)
-                hit = np.flatnonzero(np.abs(x) > thr)
-                if len(hit) and w + int(hit[0]) > ping["at"]:
-                    hdr[5] = w + int(hit[0]) - ping["at"]
+                thr = max(cfg["ping_floor"], ping["noise"] * 3)  # (quieter with headphones held to the microphone)
+                hit = np.greater(np.abs(x, out=ab[:frames]), thr, out=hitb[:frames])
+                first_hit = int(hit.argmax()) if hit.any() else -1
+                if first_hit >= 0 and w + first_hit > ping["at"]:
+                    hdr[5] = w + first_hit - ping["at"]
                     hdr[4] = 3
                     ping["count"] = 0
                 else:
@@ -300,6 +338,11 @@ class Worker:
                 M = len(mon)
                 pos = {"w": 0, "r": 0.0, "inmax": BLOCK, "outmax": 0}
                 ratio0 = sr / out_sr  # microphone samples per speaker sample
+                # the resampling's buffers, made once
+                idx = np.arange(MAXF, dtype=np.float64)
+                pb, flb, frb = np.zeros(MAXF), np.zeros(MAXF), np.zeros(MAXF)
+                fb32, i0b, i1b = np.zeros(MAXF, np.float32), np.zeros(MAXF, np.int64), np.zeros(MAXF, np.int64)
+                a0b, a1b, vb = np.zeros(MAXF, np.float32), np.zeros(MAXF, np.float32), np.zeros(MAXF, np.float32)
 
                 def cb_in(indata, frames, t, status):
                     t0 = perf()
@@ -340,12 +383,7 @@ class Worker:
                     else:
                         # a little faster or slower (at most 0.5%) to keep the ring at its depth: the two clocks drift
                         step = ratio0 * (1 + max(-0.005, min(0.005, (fill - target) / (target * 8))))
-                        p = r + step * np.arange(frames)
-                        i0 = np.floor(p)
-                        f = (p - i0).astype(np.float32)
-                        i0 = i0.astype(np.int64)
-                        a0, a1 = mon[i0 % M], mon[(i0 + 1) % M]
-                        v = a0 + (a1 - a0) * f
+                        v = _resample(mon, r, step, frames, idx, pb, flb, frb, fb32, i0b, i1b, a0b, a1b, vb)
                         for k in range(outdata.shape[1]):
                             outdata[:, k] = v
                         r += frames * step
@@ -494,6 +532,8 @@ def main():
                 for k in ("monitor", "echo", "vol"):
                     if c.get(k) is not None:
                         w.cfg[k] = bool(c[k]) if k == "monitor" else float(c[k])
+                if c.get("ping_floor") is not None:  # the quietest click the round-trip measure listens for
+                    w.cfg["ping_floor"] = min(0.05, max(0.0005, float(c["ping_floor"])))
                 say(ok=True, result=True)
             elif cmd == "stop":
                 w.stop()
