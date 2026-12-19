@@ -190,5 +190,21 @@ def kmtest_drain(q):
         out.append(json.loads(m) if isinstance(m, str) else m)
 
 
-if __name__ == "__main__":
     unittest.main()
+
+
+class EngineSource(unittest.TestCase):
+    """V, 19 Dec: "doesn't download": the newest llama.cpp release had no checked file for this computer yet."""
+    def test_newest_release_with_a_checked_file(self):
+        from unittest import mock
+        key = next(iter(mt.ASSETS))
+        name = {("win32", "x64"): "llama-b7000-bin-win-cpu-x64.zip", ("win32", "arm64"): "llama-b7000-bin-win-cpu-arm64.zip",
+                ("darwin", "arm64"): "llama-b7000-bin-macos-arm64.zip", ("darwin", "x64"): "llama-b7000-bin-macos-x64.zip"}[key]
+        rels = [{"tag_name": "b7001", "assets": [{"name": name.replace("7000", "7001"), "browser_download_url": "u1"}]},  # no digest yet
+                {"tag_name": "b7000", "assets": [{"name": name, "browser_download_url": "u0", "digest": "sha256:" + "a" * 64, "size": 5}]}]
+        with mock.patch.object(mt, "ASSETS", {key: mt.ASSETS[key]}), mock.patch.object(mt.sys, "platform", key[0]), \
+                mock.patch.object(mt, "machine", lambda: key[1]), mock.patch.object(mt.net, "fetch_json", lambda *a, **k: rels):
+            self.assertEqual(mt.engine_source(), ("u0", "a" * 64, 5))
+            rels[1]["assets"][0].pop("digest")
+            with self.assertRaises(mt.MTError):
+                mt.engine_source()

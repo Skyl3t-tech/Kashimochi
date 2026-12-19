@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from infra import fs, net
+from infra import log, fs, net
 from paths import MODELS
 
 DIR = MODELS / "builtin-mt"
@@ -39,7 +39,7 @@ MODEL_SHA256 = "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699
 MODEL_SIZE = 1133080448
 
 # the engine: llama.cpp's latest release, the build for this computer; its SHA-256 is GitHub's digest of the file
-RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10"  # newest first
 ASSETS = {  # (sys.platform, machine) -> the release file's name
     ("win32", "x64"): r"^llama-b\d+-bin-win-cpu-x64\.zip$",
     ("win32", "arm64"): r"^llama-b\d+-bin-win-cpu-arm64\.zip$",
@@ -106,15 +106,24 @@ def engine_source():
     if not pattern:
         raise MTError("The built-in translator isn't available on this computer.")
     try:
-        rel = net.fetch_json(RELEASE_API, headers={"Accept": "application/vnd.github+json"})
+        rels = net.fetch_json(RELEASE_API, headers={"Accept": "application/vnd.github+json"})
     except (OSError, ValueError) as e:
         raise MTError(f"Couldn't reach GitHub to get the translator's engine ({e}). Check your internet connection.")
-    for a in rel.get("assets") or []:
-        if re.match(pattern, a.get("name") or ""):
-            d = (a.get("digest") or "").lower()
-            if not d.startswith("sha256:"):
-                break
-            return a["browser_download_url"], d[7:], a.get("size") or None
+    if isinstance(rels, dict):  # (one release, as /releases/latest gives)
+        rels = [rels]
+    # the newest release that has this computer's file with its SHA-256 (V, 19 Dec: the newest one can be published
+    # before all its files are, or without their checksums yet)
+    seen = []
+    for rel in rels or []:
+        if rel.get("draft") or rel.get("prerelease"):
+            continue
+        for a in rel.get("assets") or []:
+            if re.match(pattern, a.get("name") or ""):
+                d = (a.get("digest") or "").lower()
+                if d.startswith("sha256:"):
+                    return a["browser_download_url"], d[7:], a.get("size") or None
+                seen.append(a.get("name"))
+    log.say("translator", f"no engine file with a SHA-256 for {pattern} in {len(rels or [])} releases (seen: {seen[:3]})")
     raise MTError("The translator's engine can't be checked right now, so it isn't installed. Try again later.")
 
 
