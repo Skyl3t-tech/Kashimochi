@@ -7,12 +7,13 @@ the backup file names, the update feed and its file names, the Windows installer
 build/stage/names.nsh from here), the Mac bundle (Info.plist, launcher.c and make_mac.sh get the values from
 build/names.py) and the CI workflows (build/names.py --github). build/checks/name.py fails when a build file spells a name.
 
-The new name is not chosen yet, so NAME, NAME_NATIVE and SLUG hold a TEMPORARY PLACEHOLDER: today's (1.10.2) values.
-While they equal an old name (PLACEHOLDER is True), 2.0 installs as "<NAME> 2" in its own folder and uninstall entry, so
-a test build never lands in, or takes over, a 1.10 install. APP_ID, DATA_ID, ENV_PREFIX and the Anki names never change
+V decided (19 Dec 2026): the free app KEEPS the name Kashimochi / かしもち (the paid app gets a new name instead), so
+NAME, NAME_NATIVE and SLUG below are final. Because they equal a 1.x name, PLACEHOLDER stays True for the betas: a beta
+installs as "<NAME> 2" in its own folder and uninstall entry, so it never lands in, or takes over, a 1.10 install. How
+the 2.0 release replaces 1.10 in place (same name, data moved by libmove) is a release-day step (rebuild-log, R10). APP_ID, DATA_ID, ENV_PREFIX and the Anki names never change
 (they are in users' files, folders and Anki collections).
 """
-# ---- chosen by V (placeholder until then) -------------------------------------------------------------------------
+# ---- chosen by V: Kashimochi (19 Dec) ---------------------------------------------------------------------------------
 NAME = "Kashimochi"  # display name in Latin letters (installer, shortcuts, Apps & features, Mac app, update notes)
 NAME_NATIVE = "かしもち"  # the name as the app shows it in its own texts (window title, About, messages)
 SLUG = "Kashimochi"  # file-name form: installer, executable, disk image, backup file names (letters, digits, -)
