@@ -114,6 +114,13 @@ class AddFiles(unittest.TestCase):
         for name in ("_queue_timing", "_queue_transcription", "_done"):
             setattr(api, name, (lambda n: lambda sid, *a: self.queued.append((n, sid)))(name))
         self.addCleanup(lambda: [api.__dict__.pop(n, None) for n in ("_queue_timing", "_queue_transcription", "_done")])
+        self.addCleanup(self.settle)
+
+    def settle(self):
+        """The songs this test added stop before the stand-ins go (no speech model download in the background)."""
+        for r in self.api.store.q("SELECT id FROM songs WHERE id LIKE 'file-%' AND status IN ('queued', 'working', 'new')"):
+            self.api.cancel(r["id"])
+        wait(lambda: not any(step == "file" for _, step, _ in self.api.jobs.snapshot()[1]), 5)
 
     def song(self, sid):
         return self.api.store.song(sid) or {}

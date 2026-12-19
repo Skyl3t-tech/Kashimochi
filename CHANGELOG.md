@@ -12,6 +12,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Watched folders: music and videos saved into them are added by themselves.
 - Drop files or folders on the window to add them, or use "Open with" on a file: an app that's already open takes it.
 - Key changes use Signalsmith Stretch, so the voice sounds clearer in other keys, and run in their own process. A key picked for a song that doesn't have its karaoke version yet is kept and made first once it has one.
+- Practise a part offers the song's sections (intro, verses, chorus, breaks, outro) found from its timed lyrics, when none were marked in the Studio.
+- Genres come from Wikidata first (open data), then from Apple's catalogue as before.
 - The song's language is worked out from four parts of the song, not only its start. When they disagree, the song page asks which language it is, and lyrics written down from the singing are written down again in the one you pick.
 
 **Fixed**

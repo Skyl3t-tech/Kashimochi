@@ -1905,5 +1905,9 @@
  "Not sure which language this song is in.": "不確定這首歌是什麼語言。",
  "Is it {lang}?": "是{lang}嗎？",
  "Yes": "是",
- "Another language…": "其他語言…"
+ "Another language…": "其他語言…",
+ "Break": "間奏",
+ "Verse {n}": "主歌 {n}",
+ "Chorus {n}": "副歌 {n}",
+ "Part {n}": "第 {n} 部分"
 }

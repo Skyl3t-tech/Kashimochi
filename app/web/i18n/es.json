@@ -1905,5 +1905,9 @@
  "Not sure which language this song is in.": "No está claro en qué idioma está esta canción.",
  "Is it {lang}?": "¿Es {lang}?",
  "Yes": "Sí",
- "Another language…": "Otro idioma…"
+ "Another language…": "Otro idioma…",
+ "Break": "Pausa",
+ "Verse {n}": "Estrofa {n}",
+ "Chorus {n}": "Estribillo {n}",
+ "Part {n}": "Parte {n}"
 }

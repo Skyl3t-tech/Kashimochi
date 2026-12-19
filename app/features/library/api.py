@@ -1,7 +1,6 @@
 """The library: songs and videos, tags, playlists, opening, editing, deleting and resetting a song. The window's API methods (/api/<name>), mixed into server.Api."""
 import difflib
 import json
-import os
 import re
 import secrets
 import subprocess
@@ -34,17 +33,6 @@ class LibraryApi:
         live = self.live.setdefault(sid, {"started": time.time()})
         live.update(step=step, progress=frac, eta=eta if eta is not None and eta >= 0 else None, at=time.time())
         self.events.emit("song", id=sid, status="working", **live)
-
-    @staticmethod
-    def media_url(s, which):
-        """The window's address of a song's sound or video: in the library, or (a song left where its file is, F01)
-        /media/own/<song>/<which>, which serves only that song's own file (FilesApi.own_media)."""
-        name = s.get(which) or ""
-        if not name:
-            return ""
-        if os.path.isabs(name):
-            return f"/media/own/{s['id']}/{which}{os.path.splitext(name)[1].lower()}"
-        return f"/media/{'audio' if which == 'audio' else 'videos'}/{urllib.parse.quote(name)}"
 
     def song_summary(self, s, vocab_cache=None):
         out = dict(s)
@@ -359,7 +347,7 @@ class LibraryApi:
             for l in lines:  # lyrics of a language not studied yet, made before they got their plain pieces
                 l["segs"] = l["segs"] or languages.plain(l["text"])
             self.store.save_lines(id, lines)
-        out = {"song": self.song_summary(s), "lines": lines, "words": [],
+        out = {"song": self.song_summary(s), "lines": lines, "words": [], "sections_auto": self._sections_auto(s, lines),
                "audio": self.media_url(s, "audio"), "video": self.media_url(s, "video"),
                "has_transcript": self.store.transcript(id) is not None, "translation": ""}
         shown = self._shown(s)
@@ -470,10 +458,17 @@ class LibraryApi:
         return {"title": rom(title), "artist": rom(artist)}
 
     def find_genre(self, id, title=None, artist=None):
-        """The song's genre from Apple's music catalog (the iTunes Search API, no account needed): the store of the
-        song's language first (K-Pop, J-Pop…), then the US one. None when nothing matches."""
+        """The song's genre: from Wikidata first (CC0, F22: genre.py), else Apple's music catalog (the iTunes Search
+        API, no account needed): the store of the song's language first (K-Pop, J-Pop…), then the US one. None when
+        nothing matches."""
+        import genre
         s = self.store.song(id) or {}
         names = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (title or s.get("title"), artist or s.get("artist"))]
+        for t, a in dict.fromkeys(((t or "").strip(), (a or "").strip()) for t, a in names):
+            if t and not t.startswith("http"):
+                g = genre.wikidata_genre(t, a, s.get("lang") or "")
+                if g:
+                    return g
         for t, a in dict.fromkeys(((t or "").strip(), (a or "").strip()) for t, a in names):
             if t and not t.startswith("http"):
                 g = self._itunes_genre(t, a, s.get("lang") or "")

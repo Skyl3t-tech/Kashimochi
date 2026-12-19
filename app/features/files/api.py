@@ -30,6 +30,7 @@ import shutil
 import threading
 import time
 import traceback
+import urllib.parse
 from pathlib import Path
 
 import lang as languages
@@ -256,6 +257,17 @@ class FilesApi:
         return True
 
     # ------------------------------------------------------------------ playing a file left where it is
+    @staticmethod
+    def media_url(s, which):
+        """The window's address of a song's sound or video: in the library, or (a song left where its file is, F01)
+        /media/own/<song>/<which>, which serves only that song's own file (FilesApi.own_media)."""
+        name = s.get(which) or ""
+        if not name:
+            return ""
+        if os.path.isabs(name):
+            return f"/media/own/{s['id']}/{which}{os.path.splitext(name)[1].lower()}"
+        return f"/media/{'audio' if which == 'audio' else 'videos'}/{urllib.parse.quote(name)}"
+
     def own_media(self, sid, which):
         """/media/own/<song>/<audio|video>: a song's own file left where it is (never any other path)."""
         s = self.store.song(sid) if sid else None

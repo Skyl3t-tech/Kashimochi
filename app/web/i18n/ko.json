@@ -1905,5 +1905,9 @@
  "Not sure which language this song is in.": "이 노래가 어떤 언어인지 확실하지 않아요.",
  "Is it {lang}?": "{lang}인가요?",
  "Yes": "네",
- "Another language…": "다른 언어…"
+ "Another language…": "다른 언어…",
+ "Break": "간주",
+ "Verse {n}": "{n}절",
+ "Chorus {n}": "후렴 {n}",
+ "Part {n}": "파트 {n}"
 }

@@ -1905,5 +1905,9 @@
  "Not sure which language this song is in.": "この曲の言語がはっきりしません。",
  "Is it {lang}?": "{lang}ですか？",
  "Yes": "はい",
- "Another language…": "別の言語…"
+ "Another language…": "別の言語…",
+ "Break": "間奏",
+ "Verse {n}": "{n}番",
+ "Chorus {n}": "サビ {n}",
+ "Part {n}": "パート{n}"
 }

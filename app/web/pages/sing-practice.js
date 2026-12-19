@@ -5,12 +5,20 @@
 // out a little more each time round, and the speed can start slow and go up each time round. The words can be hidden bit by bit to learn them by heart; a word
 // shows as it's sung. With the pitch lane on, each pass of a loop gets a score.
 const MEM_LEVELS = [['All the words', 0], ['Hints', 1], ['Gaps', 2], ['From memory', 3]];
+// a section found from the lyrics (F14): its name in the app's language
+function sectionName(x) {
+  const fixed = { intro: 'Intro', break: 'Break', outro: 'Outro' }[x.kind];
+  if (fixed) return tr(fixed);
+  const pat = x.kind === 'verse' ? 'Verse {n}' : x.kind === 'chorus' ? (x.n > 1 ? 'Chorus {n}' : 'Chorus') : 'Part {n}';
+  return tr(pat).replace('{n}', x.n);
+}
 function pracParts() {
   const s = S.song.song, end = s.outro ?? (player().duration || s.duration || 0);
   const lines = S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
   let secs = []; try { secs = JSON.parse(s.sections || '[]'); } catch (e) { }
   const parts = [];
   if (secs.length) secs.forEach((x, i) => parts.push({ label: x.name || tr('Section'), from: x.t, to: secs[i + 1]?.t ?? end }));
+  else if ((S.song.sections_auto || []).some(x => x.kind !== 'part')) S.song.sections_auto.forEach(x => parts.push({ label: sectionName(x), from: x.t, to: x.end }));  // found from the lyrics (F14)
   else for (let i = 0; i < lines.length; i += 4) {
     const grp = lines.slice(i, i + 4);
     parts.push({ label: grp.length > 1 ? tr('Lines {a}–{b}').replace('{a}', i + 1).replace('{b}', i + grp.length) : tr('Line {a}').replace('{a}', i + 1), from: grp[0].start, to: lines[i + 4]?.start ?? Math.max(...grp.map(l => l.end ?? l.start)) + 1 });
