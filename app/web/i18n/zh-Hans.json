@@ -1962,5 +1962,12 @@
  "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "有些地方你的声音对麦克风来说太大了。把麦克风音量调低一点，或离远一点唱。",
  "Some sound was lost while recording": "录音时丢失了声音",
  "Too loud for the microphone in places": "有些地方对麦克风来说太响",
- "Too loud": "太响"
+ "Too loud": "太响",
+ "Check the dictionaries": "检查词典",
+ "Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.": "每个添加的词典都会在旁边的 NOTICES.md 中列出来源和许可，并附有一个指纹，可看出之后是否有变化。",
+ "Check": "检查",
+ "No dictionaries added yet: the built-in ones come with the app.": "还没有添加词典：内置词典随应用提供。",
+ "All {n} added dictionaries are as they were installed.": "添加的 {n} 个词典都和安装时一样。",
+ "listed, but the file is gone": "列表中有，但文件不见了",
+ "changed since it was installed (damaged, or replaced outside the app): remove it and add it again": "安装后发生了变化（已损坏，或在应用之外被替换）：请删除后重新添加"
 }

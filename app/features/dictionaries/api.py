@@ -1,4 +1,5 @@
-"""Extra dictionaries: downloading, importing (Yomitan) and removing them. The window's API methods (/api/<name>), mixed into server.Api."""
+"""Extra dictionaries: downloading, importing (Yomitan) and removing them, each listed in the folder's manifest.json
+and NOTICES.md (F36, manifest.py). The window's API methods (/api/<name>), mixed into server.Api."""
 import tempfile
 import threading
 import time
@@ -8,7 +9,9 @@ import lang as languages
 from core.fmt import eta_words
 from infra import fs
 from infra.errors import UserError
-from paths import DICTS, EXTRA_DICTS
+from paths import DICTS, EXTRA_DICTS, MEANINGS_DIR
+
+from . import manifest
 
 
 class DictionariesApi:
@@ -33,6 +36,8 @@ class DictionariesApi:
                 yomitan.download(yomitan.WIKTIONARY.format(code=lang), zpath, dl)
                 EXTRA_DICTS.mkdir(parents=True, exist_ok=True)
                 n = yomitan.build(zpath, EXTRA_DICTS / f"{lang}-extra.db", lambda f, t: rep(0.6 + f * 0.4, t))
+                manifest.record(EXTRA_DICTS, f"{lang}-extra.db", lang=lang, url=yomitan.WIKTIONARY.format(code=lang),
+                                title=f"Wiktionary ({lang})", **manifest.WIKTIONARY)
                 self.events.emit("dict", lang=lang, done=True, step=f"Wiktionary dictionary ready: {n:,} entries.")
             except Exception as e:
                 self.events.emit("dict", lang=lang, error=True, step=f"Couldn't set up the dictionary: {e}")
@@ -52,6 +57,7 @@ class DictionariesApi:
         EXTRA_DICTS.mkdir(parents=True, exist_ok=True)
         try:
             n = yomitan.build(up["path"], EXTRA_DICTS / f"{lang}-extra.db")
+            manifest.record(EXTRA_DICTS, f"{lang}-extra.db", lang=lang, source=f"Your file: {up.get('name') or 'a Yomitan .zip'}")
         except (ValueError, KeyError) as e:
             raise UserError(f"Couldn't read this dictionary: {e}")
         except Exception as e:
@@ -69,4 +75,15 @@ class DictionariesApi:
             L._local.extra = None
             L._local.extra_stamp = None
         fs.delete(p)
+        manifest.forget(EXTRA_DICTS, p.name)
         return True
+
+    def dict_check(self, full=True):
+        """Each added dictionary against its folder's manifest (F36): {"files": [{"file", "lang", "kind", "title",
+        "state": ok | changed | missing | unlisted}], "notices": the NOTICES.md to show}. Unlisted ones (from 1.10)
+        are taken into the manifest."""
+        files = manifest.check(EXTRA_DICTS, full=bool(full)) + manifest.check(MEANINGS_DIR, full=bool(full))
+        notices = EXTRA_DICTS / manifest.NOTICES
+        if not notices.exists() and (MEANINGS_DIR / manifest.NOTICES).exists():
+            notices = MEANINGS_DIR / manifest.NOTICES
+        return {"files": files, "notices": str(notices) if notices.exists() else ""}

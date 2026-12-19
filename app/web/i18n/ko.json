@@ -54,7 +54,7 @@
  "Check for updates": "업데이트 확인",
  "Check links": "링크 확인",
  "Check the meanings. Each word gets the lyric line and its audio as an example.": "뜻을 확인하세요. 각 단어에는 가사 줄과 그 오디오가 예문으로 붙습니다.",
- "Checking…": "확인하는 중…",
+ "Checking…": "확인하고 있어요…",
  "Checks for a new version once a day.": "하루에 한 번 새 버전을 확인합니다.",
  "Automatic update checks are off.": "자동 업데이트 확인이 꺼져 있습니다.",
  "Chinese": "중국어",
@@ -1962,5 +1962,12 @@
  "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "군데군데 목소리가 마이크에 너무 컸어요. 마이크 레벨을 조금 낮추거나 조금 떨어져서 불러 보세요.",
  "Some sound was lost while recording": "녹음 중에 소리가 끊겼어요",
  "Too loud for the microphone in places": "군데군데 마이크에 너무 큼",
- "Too loud": "너무 큼"
+ "Too loud": "너무 큼",
+ "Check the dictionaries": "사전 확인",
+ "Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.": "추가한 사전은 옆의 NOTICES.md에 출처와 라이선스가 적히고, 그 뒤에 바뀌었는지 알 수 있는 지문도 남아요.",
+ "Check": "확인",
+ "No dictionaries added yet: the built-in ones come with the app.": "아직 추가한 사전이 없어요. 기본 사전은 앱에 들어 있어요.",
+ "All {n} added dictionaries are as they were installed.": "추가한 사전 {n}개 모두 설치했을 때 그대로예요.",
+ "listed, but the file is gone": "목록에는 있지만 파일이 없어요",
+ "changed since it was installed (damaged, or replaced outside the app): remove it and add it again": "설치한 뒤에 바뀌었어요(손상되었거나 앱 밖에서 바뀜). 삭제하고 다시 추가해 주세요"
 }

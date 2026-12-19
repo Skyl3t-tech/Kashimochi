@@ -275,6 +275,9 @@ class StudyApi:
                         for k in [k for k in (getattr(self, "_pairs", None) or {}) if f"{k[0]}-{k[1]}" == pair]:
                             self._pairs.pop(k).close()  # the old one is open: Windows won't replace an open file
                         fs.move(tmp, MEANINGS_DIR / f"{pair}.db")
+                        from features.dictionaries import manifest  # listed with its source and licence (F36)
+                        manifest.record(MEANINGS_DIR, f"{pair}.db", lang=pair, kind="meanings", url=url,
+                                        title=f"Meanings {pair}", **manifest.MEANINGS)
                         self.events.emit("meanings", pair=pair, done=True)
                     except Exception as e:
                         print(f"meaning dictionary {pair}:", e)

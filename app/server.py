@@ -338,6 +338,7 @@ def start(port=0, hooks=None, token=None):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=api._cleanup_voice_tries, daemon=True).start()
     threading.Thread(target=api._repair_missing, daemon=True).start()
+    threading.Thread(target=api.dict_check, kwargs={"full": False}, daemon=True).start()  # 1.10's dictionaries listed (F36)
     if api.settings.get("phone_on"):  # Settings › Your phone was left on
         threading.Thread(target=api.phone_status, daemon=True).start()
     t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from

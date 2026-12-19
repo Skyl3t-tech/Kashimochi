@@ -111,6 +111,8 @@ async function pageSettings() {
         <div class="d" id="dict-step-${c}"></div></div>
         <div class="c">${d.extra ? `<button class="btn small" data-dict-rm="${c}">Remove</button>` : `<button class="btn small tonal" data-dict-dl="${c}">${icon('download', 16)} Wiktionary</button>`}
           <button class="btn small" data-dict-imp="${c}" title="Import a Yomitan dictionary (.zip)">${icon('upload', 16)} Yomitan .zip</button></div></div>`).join('')}
+      ${REMOTE ? '' : `<div class="setting"><div><div class="t">${tr('Check the dictionaries')}</div><div class="d">${tr('Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.')}</div><div class="d" id="dict-check-res"></div></div>
+        <div class="c"><button class="btn small" id="dict-check">${tr('Check')}</button><button class="btn small" id="dict-notices" hidden>${icon('folder', 16)} NOTICES.md</button></div></div>`}
     </div>
     ${REMOTE ? '' : `<div class="section-title" data-sec="files">${tr('Your own files')}</div><div class="card" id="files-set"></div>`}
     <div class="section-title" data-sec="storage">Storage</div>
@@ -228,6 +230,7 @@ async function pageSettings() {
   }).catch(() => { });
   $$('[data-dict-dl]').forEach(b => b.onclick = async () => { await call('dict_download', { lang: b.dataset.dictDl }); b.disabled = true; $('#dict-step-' + b.dataset.dictDl).textContent = 'Starting…'; });
   $$('[data-dict-rm]').forEach(b => b.onclick = async () => { await call('dict_remove', { lang: b.dataset.dictRm }); await reloadBoot(); pageSettings(); });
+  if ($('#dict-check')) $('#dict-check').onclick = () => dictCheck();
   $$('[data-dict-imp]').forEach(b => b.onclick = () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip';
     inp.onchange = async () => { const f = inp.files[0]; if (!f) return; $('#dict-step-' + b.dataset.dictImp).textContent = 'Building the dictionary…';
@@ -257,4 +260,19 @@ async function pageSettings() {
     e.target.value = '';
   };
   settingsTabs();
+}
+// Settings › Dictionaries › Check: each added dictionary against its folder's manifest.json (F36)
+async function dictCheck() {
+  const out = $('#dict-check-res'), btn = $('#dict-check'); if (!out) return;
+  btn.disabled = true; out.textContent = tr('Checking…');
+  try {
+    const r = await api('dict_check', { full: true });
+    const bad = r.files.filter(f => f.state === 'changed' || f.state === 'missing');
+    if (!r.files.length) out.textContent = tr('No dictionaries added yet: the built-in ones come with the app.');
+    else if (!bad.length) out.textContent = tr('All {n} added dictionaries are as they were installed.').replace('{n}', r.files.length);
+    else out.innerHTML = bad.map(f => `<div style="color:var(--bad)">${esc(f.title || f.file)}: ${esc(tr(f.state === 'missing' ? 'listed, but the file is gone' : 'changed since it was installed (damaged, or replaced outside the app): remove it and add it again'))}</div>`).join('');
+    const n = $('#dict-notices');
+    if (n && r.notices) { n.hidden = false; n.onclick = () => api('show_in_folder', { path: r.notices }); }
+  } catch (e) { out.textContent = e.message; }
+  btn.disabled = false;
 }

@@ -1962,5 +1962,12 @@
  "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "Tu voz fue demasiado fuerte para el micrófono en algunos momentos. Baja un poco el nivel del micrófono o canta un poco más lejos.",
  "Some sound was lost while recording": "Se perdió sonido durante la grabación",
  "Too loud for the microphone in places": "Demasiado fuerte para el micrófono en algunos momentos",
- "Too loud": "Demasiado fuerte"
+ "Too loud": "Demasiado fuerte",
+ "Check the dictionaries": "Comprobar los diccionarios",
+ "Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.": "Cada diccionario añadido figura con su origen y su licencia en NOTICES.md, a su lado, y con una huella que muestra si ha cambiado desde entonces.",
+ "Check": "Comprobar",
+ "No dictionaries added yet: the built-in ones come with the app.": "Aún no has añadido diccionarios: los integrados vienen con la app.",
+ "All {n} added dictionaries are as they were installed.": "Los {n} diccionarios añadidos están tal como se instalaron.",
+ "listed, but the file is gone": "figura en la lista, pero el archivo ya no está",
+ "changed since it was installed (damaged, or replaced outside the app): remove it and add it again": "ha cambiado desde que se instaló (dañado o sustituido fuera de la app): quítalo y vuelve a añadirlo"
 }

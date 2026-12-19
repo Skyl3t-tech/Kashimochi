@@ -1962,5 +1962,12 @@
  "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "有些地方你的聲音對麥克風來說太大了。把麥克風音量調低一點，或離遠一點唱。",
  "Some sound was lost while recording": "錄音時遺失了聲音",
  "Too loud for the microphone in places": "有些地方對麥克風來說太響",
- "Too loud": "太響"
+ "Too loud": "太響",
+ "Check the dictionaries": "檢查詞典",
+ "Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.": "每個加入的詞典都會在旁邊的 NOTICES.md 中列出來源和授權，並附有一個指紋，可看出之後是否有變化。",
+ "Check": "檢查",
+ "No dictionaries added yet: the built-in ones come with the app.": "還沒有加入詞典：內建詞典隨應用程式提供。",
+ "All {n} added dictionaries are as they were installed.": "加入的 {n} 個詞典都和安裝時一樣。",
+ "listed, but the file is gone": "清單中有，但檔案不見了",
+ "changed since it was installed (damaged, or replaced outside the app): remove it and add it again": "安裝後發生了變化（已損壞，或在應用程式之外被替換）：請刪除後重新加入"
 }

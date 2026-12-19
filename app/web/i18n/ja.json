@@ -54,7 +54,7 @@
  "Check for updates": "アップデートを確認",
  "Check links": "リンクを確認",
  "Check the meanings. Each word gets the lyric line and its audio as an example.": "意味を確認してください。各単語には歌詞の行とその音声が例文として付きます。",
- "Checking…": "確認中…",
+ "Checking…": "確認しています…",
  "Checks for a new version once a day.": "1日1回、新しいバージョンを確認します。",
  "Automatic update checks are off.": "自動アップデート確認はオフです。",
  "Chinese": "中国語",
@@ -1962,5 +1962,12 @@
  "Your voice was too loud for the microphone in places. Turn the microphone level down a little, or sing a bit further away.": "ところどころ声がマイクには大きすぎました。マイクのレベルを少し下げるか、少し離れて歌ってください。",
  "Some sound was lost while recording": "録音中に音が途切れました",
  "Too loud for the microphone in places": "ところどころマイクには大きすぎ",
- "Too loud": "大きすぎ"
+ "Too loud": "大きすぎ",
+ "Check the dictionaries": "辞書を確認",
+ "Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.": "追加した辞書は、その横の NOTICES.md に出典とライセンスが記録され、その後変わったかどうかがわかる指紋も残ります。",
+ "Check": "確認",
+ "No dictionaries added yet: the built-in ones come with the app.": "まだ辞書は追加されていません。内蔵の辞書はアプリに含まれています。",
+ "All {n} added dictionaries are as they were installed.": "追加した {n} 個の辞書はすべてインストールしたときのままです。",
+ "listed, but the file is gone": "一覧にはありますが、ファイルがありません",
+ "changed since it was installed (damaged, or replaced outside the app): remove it and add it again": "インストール後に変わっています（壊れたか、アプリの外で置き換えられました）。削除してもう一度追加してください"
 }
