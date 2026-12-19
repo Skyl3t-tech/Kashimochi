@@ -114,8 +114,13 @@ class ApiQueueTest(unittest.TestCase):
         self.assertTrue(until(lambda: self.status(c) == "ready", 10))
         self.assertEqual([x for x in self.started() if x in ("qa", "qb", "qc")], ["qa", "qb", "qc"])
         self.assertEqual([l["text"] for l in self.api.store.lines(a)], ["Hola mundo", "otra vez"])
-        ready = [e for e in self.drain() if e["type"] == "song" and e.get("status") == "ready"]
-        self.assertEqual([e["id"] for e in ready], ["qa", "qb", "qc"])
+        ev = []
+
+        def ready():  # (the event comes just after the status is saved: waited for)
+            ev.extend(self.drain())
+            return [e["id"] for e in ev if e["type"] == "song" and e.get("status") == "ready"]
+        until(lambda: len(ready()) >= 3, 10)
+        self.assertEqual(ready(), ["qa", "qb", "qc"])
 
     def test_failure_message_is_1_10s(self):
         sid = self.song("qfail")
