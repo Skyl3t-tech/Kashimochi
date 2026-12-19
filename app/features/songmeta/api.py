@@ -56,6 +56,8 @@ class SongMetaApi:
                     if found:
                         cover = bool(COVER.search(t))
                         return [{**f, "cover_of": cover} for f in found]
+        except mb.Busy:
+            raise UserError("MusicBrainz is busy right now. Try again in a minute.")
         except (OSError, ValueError) as e:
             raise UserError(f"Couldn't reach MusicBrainz ({e}). Check your internet connection.")
         return []

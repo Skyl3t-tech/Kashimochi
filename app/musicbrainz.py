@@ -42,17 +42,29 @@ FETCH = _fetch  # (url, headers, binary=False, max_size=...) -> parsed JSON or b
 SLEEP, CLOCK = time.sleep, time.monotonic
 
 
+class Busy(OSError):
+    """MusicBrainz answered 503: too many requests at once (its own limit, or the server is busy)."""
+
+
 def _mb(path, params):
-    """One MusicBrainz request, waiting so that two are never less than a second apart."""
+    """One MusicBrainz request, waiting so that two are never less than a second apart. A 503 (MusicBrainz busy or
+    asking to slow down) is tried again twice, 2 then 4 seconds later; still busy: Busy."""
     q = urllib.parse.urlencode({**params, "fmt": "json"})
-    with _lock:
-        wait = _last[0] + 1.0 - CLOCK()
-        if wait > 0:
-            SLEEP(wait)
-        try:
-            return FETCH(f"{MB}{path}?{q}", {"User-Agent": USER_AGENT, "Accept": "application/json"})
-        finally:
-            _last[0] = CLOCK()
+    for attempt in range(3):
+        with _lock:
+            wait = _last[0] + 1.0 - CLOCK()
+            if wait > 0:
+                SLEEP(wait)
+            try:
+                return FETCH(f"{MB}{path}?{q}", {"User-Agent": USER_AGENT, "Accept": "application/json"})
+            except OSError as e:
+                if "503" not in str(e) and getattr(e, "code", None) != 503:
+                    raise
+                if attempt == 2:
+                    raise Busy("MusicBrainz is busy") from e
+                SLEEP(2.0 * (attempt + 1))
+            finally:
+                _last[0] = CLOCK()
 
 
 def _lucene(s):

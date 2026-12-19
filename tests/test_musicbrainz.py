@@ -146,6 +146,24 @@ class MusicBrainzTest(unittest.TestCase):
         self.assertNotIn("artist", r)  # the singer stays the artist
         self.assertNotIn("artist_native", r)
 
+    def test_busy_tried_again_then_said(self):  # (V, 19 Dec: "HTTP Error 503" shown as no internet)
+        n = [0]
+
+        def busy(url, headers, binary=False, max_size=0):
+            n[0] += 1
+            if n[0] < 3:
+                raise OSError("HTTP Error 503: Service Temporarily Unavailable")
+            return SEARCH
+        with mock.patch.object(mb, "FETCH", busy):
+            self.assertTrue(mb.search("Lemon", "Kenshi Yonezu"))
+        self.assertEqual(n[0], 3)
+        _, api, _ = kmtest.app()
+        api.store.save_song("mbbusy", title="Lemon", artist="x", kind="song", status="ready", lang="ja")
+        self.addCleanup(api.store.delete_song, "mbbusy")
+        with mock.patch.object(mb, "FETCH", side_effect=OSError("HTTP Error 503: Service Temporarily Unavailable")):
+            st, out, _ = kmtest.window_call("mb_search", {"id": "mbbusy"})
+        self.assertIn("busy", out["error"])
+
     def test_offline_says_so(self):
         _, api, _ = kmtest.app()
         api.store.save_song("mbsong2", title="Lemon", artist="x", kind="song", status="ready", lang="ja")
