@@ -97,6 +97,8 @@ function pracPop() {
     <div class="faint" style="margin:0 2px 6px">${tr('Quieter each time round, until you sing alone.')}</div>
     <label class="row rp-row" style="padding:2px 2px 0" title="${tr('From 70% speed, 10% faster each time round, up to normal speed.')}"><span style="flex:1">${tr('Start slow, speed up')}</span><label class="switch"><input type="checkbox" id="pp-ramp" ${S.boot.settings.prac_ramp ? 'checked' : ''}><span></span></label></label>
     <div class="faint" style="margin:0 2px 6px">${tr('From 70% speed, 10% faster each time round, up to normal speed.')}</div>
+    <label class="row rp-row" style="padding:2px 2px 0" title="${tr('One bar of metronome clicks after each pass, then the part again on the beat. Parts start and end on a bar line.')}"><span style="flex:1">${tr('A bar between passes')}</span><label class="switch"><input type="checkbox" id="pp-gap" ${S.boot.settings.prac_gap ? 'checked' : ''}><span></span></label></label>
+    <label class="row rp-row" style="padding:2px 2px 0" title="${tr('A click on every beat while practising, louder on the first beat of a bar.')}"><span style="flex:1">${icon('metronome', 15)} ${tr('Metronome')}</span><label class="switch"><input type="checkbox" id="pp-click" ${S.boot.settings.prac_click ? 'checked' : ''}><span></span></label></label>
     </div><div class="pc"><div class="t">${tr('The words')}</div>
     <div class="seg prac-mem" title="${tr('Hide words to learn them by heart; each one shows as it is sung.')}">${MEM_LEVELS.map(([n, v]) => `<button data-v="${v}" class="${mem === v ? 'on' : ''}">${tr(n)}</button>`).join('')}</div>
     <div class="faint" style="margin-top:4px">${tr('Hide words to learn them by heart; each one shows as it is sung.')}</div>
@@ -122,6 +124,15 @@ function pracPop() {
   const keep = v => { Object.assign(S.boot.settings, v); api('settings_update', { values: v }).catch(() => { }); if (S.prac?.on) { Object.assign(S.prac, { fade: !!S.boot.settings.prac_fade, ramp: !!S.boot.settings.prac_ramp, reps: S.boot.settings.prac_reps ?? 3 }); pracGuide(); pracSpeed(); pracChip(); } };
   $('#pp-fade', pop).onchange = e => keep({ prac_fade: e.target.checked });
   $('#pp-ramp', pop).onchange = e => keep({ prac_ramp: e.target.checked });
+  const beatsFor = async e => {  // the song's beats, found the first time (the model may download first)
+    if (!e.target.checked || pbKnown()) return;
+    toast(tr('Finding the song\'s beats…'));
+    if (!(await pracBeats())) { toast(tr('Couldn\'t find the beats of this song.'), 'bad'); e.target.checked = false; keep({ [e.target.id === 'pp-gap' ? 'prac_gap' : 'prac_click']: false }); }
+    else if (S.prac?.on && e.target.id === 'pp-gap') pracStart({ ...S.prac });  // the part again, on bar lines
+  };
+  $('#pp-gap', pop).onchange = e => { keep({ prac_gap: e.target.checked }); beatsFor(e); };
+  $('#pp-click', pop).onchange = e => { keep({ prac_click: e.target.checked }); beatsFor(e); };
+  if (S.boot.settings.prac_gap || S.boot.settings.prac_click) pracBeats();
   $$('#pp-reps button', pop).forEach(b => b.onclick = () => { $$('#pp-reps button', pop).forEach(x => x.classList.toggle('on', x === b)); keep({ prac_reps: +b.dataset.n }); });
   $$('.prac-mem button', pop).forEach(b => b.onclick = () => {
     $$('.prac-mem button', pop).forEach(x => x.classList.toggle('on', x === b));
@@ -132,6 +143,7 @@ function pracPop() {
   if (!side) setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
 function pracStart(part) {
+  if ((S.boot.settings.prac_gap || S.boot.settings.prac_click) && !part.label?.startsWith?.(tr('This line'))) part = pbSnap(part);  // on bar lines (parts/prac-beats.js)
   const p = player(), sync = S.song.song.sync || 0;
   const lines = S.song.lines.filter(l => l.start != null && l.start >= part.from - 0.05 && l.start < part.to).sort((a, b) => a.start - b.start);
   const st = S.boot.settings, speed0 = S.prac?.on ? S.prac.speed0 : p.playbackRate;
@@ -154,7 +166,7 @@ function pracSave() {
 function pracStop(quiet) {
   if (!S.prac) return;
   const speed0 = S.prac.ramp ? S.prac.speed0 : null;
-  S.prac = null; S.guideOverride = null; applyMix();
+  clearTimeout(PB.timer); S.prac = null; S.guideOverride = null; applyMix();
   if (speed0) { const p = player(); p.playbackRate = speed0; S.player_speed = speed0; }
   $('#s-prac')?.classList.remove('on');
   const c = $('#s-pracind'); if (c) c.hidden = true;
@@ -216,7 +228,9 @@ function pracTick(p) {
   if (t >= end) {
     const run = typeof PT !== 'undefined' && PT.run;
     if (run && run.ref > 20) { pr.scores.push(Math.round(run.hits / run.ref * 100)); pracSave(); }
-    pr.pass++; jump(pr.from - 1); pracGuide(); pracSpeed(); pracChip();
+    pr.pass++;
+    if (S.boot.settings.prac_gap) pracGap(p, pr.from); else jump(pr.from - 1);  // (V, 19 Dec) one bar of clicks, then on the beat
+    pracGuide(); pracSpeed(); pracChip();
   }
 }
 // hidden words for learning them by heart: every other word (hints blur it, gaps leave a blank), or all of them
