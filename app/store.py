@@ -155,6 +155,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS reviews_card ON reviews(card_id);
         """)
         self.db.commit()
+        self._orphans_guarded = False
 
     @retry_busy
     def q(self, sql, args=()):
@@ -210,8 +211,29 @@ class Store:
         """The song is being added again on purpose (a file or link added by you): save_song may create it."""
         self.gone.discard(sid)
 
+    SONG_PARTS = ("lines", "transcripts", "translations", "word_times", "song_prints", "lookalikes", "song_meaning")
+
+    def guard_orphans(self):
+        """A song's parts (lyrics, transcript, translation…) written for a song that isn't there (deleted while a job
+        still ran) are dropped by the library itself, whatever wrote them; parts left so by earlier versions go.
+        Called once the library's tables are all made (server start), and again by delete_song."""
+        with self.lock:
+            have = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            for t in self.SONG_PARTS:
+                if t not in have:
+                    continue
+                self.db.execute(f"CREATE TRIGGER IF NOT EXISTS {t}_no_orphan AFTER INSERT ON {t} "
+                                f"WHEN NOT EXISTS (SELECT 1 FROM songs WHERE id = NEW.song_id) "
+                                f"BEGIN DELETE FROM {t} WHERE rowid = NEW.rowid; END")
+                if not self._orphans_guarded:
+                    self.db.execute(f"DELETE FROM {t} WHERE song_id NOT IN (SELECT id FROM songs)")
+            self.db.commit()
+            self._orphans_guarded = True
+
     @retry_busy
     def delete_song(self, sid):
+        if not self._orphans_guarded:
+            self.guard_orphans()
         with self.lock:
             self.gone.add(sid)
             for t in ("lines", "transcripts", "translations", "word_times", "song_prints", "lookalikes"):

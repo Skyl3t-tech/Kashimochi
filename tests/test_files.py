@@ -95,6 +95,9 @@ class DeletedStaysDeleted(unittest.TestCase):
         st.save_song("file-abc", step="Listening again...")  # the job, still running
         st.save_song("file-abc", status="ready")
         self.assertIsNone(st.song("file-abc"))
+        st.save_lines("file-abc", [{"text": "late", "start": 1, "end": 2}])  # its lyrics, its transcript: dropped too
+        st.save_transcript("file-abc", [{"w": "late", "s": 1, "e": 2}], "turbo")
+        self.assertEqual((st.lines("file-abc"), st.transcript("file-abc")), ([], None))
         st.revive("file-abc")  # you add the same file again
         st.save_song("file-abc", kind="song", status="queued")
         self.assertEqual(st.song("file-abc")["status"], "queued")

@@ -338,6 +338,7 @@ def start(port=0, hooks=None, token=None):
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=api._cleanup_voice_tries, daemon=True).start()
+    api.store.guard_orphans()  # (a deleted song's late parts dropped by the library itself)
     threading.Thread(target=api._repair_missing, daemon=True).start()
     threading.Thread(target=lambda: filetags.write_all_once(P, api.store, api.settings), daemon=True, name="filetags").start()
     threading.Thread(target=api.dict_check, kwargs={"full": False}, daemon=True).start()  # 1.10's dictionaries listed (F36)

@@ -13,7 +13,7 @@ import lyrics as lyr
 import media
 import video as vid
 from features.library import filetags
-from plat import P
+from plat import Cancelled, P
 from infra import fs
 from infra.errors import UserError
 from infra.workers import WorkerFailed, run_worker
@@ -426,8 +426,10 @@ class ProcessingApi:
             raise UserError("No singing was found in this song. You can paste the lyrics instead.")
         try:  # singing no line covers (fast, quiet...): listened to again, slowed down (needs the separated voice)
             self.progress(sid, "Listening again to the parts without lyrics...", 0.96)
-            lines = self.fill_missed_singing(sid, lines) or lines
-        except Exception:
+            lines = self.fill_missed_singing(sid, lines, ctx=ctx) or lines
+        except Exception as e:
+            if isinstance(e, Cancelled):
+                raise
             traceback.print_exc()
         self._check(ctx)
         self.store.save_lines(sid, lines)
@@ -455,12 +457,14 @@ class ProcessingApi:
             self.store.save_transcript(sid, result["words"], model)
         if clean and (s.get("lyrics_source") or "").startswith("Transcription"):
             try:  # the separated voice is new: singing no line covers is listened to again
-                lines = self.fill_missed_singing(sid)
+                lines = self.fill_missed_singing(sid, ctx=ctx)  # (Stop: it raises, nothing is written)
                 if lines:
                     self.store.save_lines(sid, lines)
                     self.analyze(sid)
                     threading.Thread(target=self._auto_translate, args=(sid,), daemon=True).start()
                     self.events.emit("song", id=sid, status="ready")
+            except Cancelled:
+                raise
             except Exception:
                 traceback.print_exc()
         self.events.emit("timing", id=sid)

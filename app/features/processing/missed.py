@@ -4,15 +4,13 @@ again on their own: cut from the separated voice, slowed down (same pitch) so fa
 with the lines around them as a hint. What it finds is added as new lines, in place. Runs on its own only for lyrics
 that came from a transcription (never over pasted or edited lyrics)."""
 import json
-import os
 import subprocess
 import tempfile
 from pathlib import Path
 
 import lyrics as lyr
 from infra import fs
-from paths import APP, NO_WINDOW, VOCALS_DIR, env, python
-from plat import P
+from paths import NO_WINDOW, VOCALS_DIR
 
 import media
 
@@ -78,7 +76,7 @@ def missed(parts, lines, min_gap=MIN_GAP):
 
 
 class MissedSingingApi:
-    def fill_missed_singing(self, sid, lines=None):
+    def fill_missed_singing(self, sid, lines=None, ctx=None):
         """Listens again to the singing no line covers. lines: the lines to check (default: the song's); returns the
         lines with what was found added, or None when nothing was added (or there's no separated voice yet)."""
         s = self.store.song(sid)
@@ -108,21 +106,17 @@ class MissedSingingApi:
                             "-af", f"atempo={SLOW}", str(slow)], check=True, timeout=300, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
             device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
             model = self.settings.get("model") or "turbo"
-            if P.procs.in_process:  # a phone: the same step as a thread (plat/inproc.py)
-                from infra.workers import WorkerFailed, run_worker
-                try:
-                    run_worker("transcribe", {"audio": str(slow), "lang": s.get("lang") or "auto", "model": model,
-                                              "device": device, "out": str(out)})
-                except WorkerFailed as e:
-                    print("missed singing: the speech model failed:", e)
-                    return None
-            else:
-                p = subprocess.run([python(), str(APP / "transcribe.py"), str(slow), s.get("lang") or "auto", model, device,
-                                    str(out), str(os.getpid())], capture_output=True, text=True, encoding="utf-8",
-                                   errors="replace", env=env(), timeout=1800, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-                if p.returncode != 0:
-                    print("missed singing: the speech model failed:", (p.stdout or "")[-300:])
-                    return None
+            # the same worker as the song's transcription, in the song's job (ctx): Stop ends it (V, 19 Dec: a stopped
+            # song kept listening here, then wrote its lines back after it was deleted)
+            from infra.workers import WorkerFailed, run_worker
+            try:
+                run_worker("transcribe", {"audio": str(slow), "lang": s.get("lang") or "auto", "model": model,
+                                          "device": device, "out": str(out)}, ctx=ctx)
+            except WorkerFailed as e:
+                print("missed singing: the speech model failed:", e)
+                return None
+            if ctx is not None:
+                ctx.check()
             if not out.exists():
                 return None
             words = json.loads(out.read_text(encoding="utf-8")).get("words") or []
