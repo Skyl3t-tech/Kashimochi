@@ -27,8 +27,11 @@ concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
+  beatmodel:  # the beat model, shipped inside the app (V, 19 Dec)
+    uses: ./.github/workflows/beat-model-export.yml
   windows:
     if: inputs.only == '' || inputs.only == null || contains(inputs.only, 'windows')
+    needs: beatmodel
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
@@ -59,6 +62,11 @@ jobs:
           python build\build_dicts.py --en build\downloads\en build\downloads\oewn.xml.gz
           python build\build_freq.py --en build\downloads\en
           Compress-Archive -Force build\downloads\en\en.db build\downloads\kashimochi-dict-en.zip
+      - name: The beat model, inside the app
+        uses: actions/download-artifact@v4
+        with:
+          name: beat-model-${{ github.sha }}
+          path: app/models/beats
       - name: Build
         shell: pwsh
         run: |
@@ -130,12 +138,19 @@ jobs:
           - flavour: intel    # Intel Macs, macOS 12+
             runner: macos-15-intel
             file: mac_intel
+    needs: beatmodel
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
       RUN: ${{ inputs.only == '' || inputs.only == null || contains(inputs.only, matrix.flavour) }}
     steps:
       - uses: actions/checkout@v5
+      - name: The beat model, inside the app
+        if: env.RUN == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: beat-model-${{ github.sha }}
+          path: app/models/beats
       - name: Names (app/appname.py)
         id: n
         if: env.RUN == 'true'

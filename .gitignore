@@ -9,3 +9,4 @@ build/stage/
 build/*.exe
 build/downloads/
 *.part
+app/models/

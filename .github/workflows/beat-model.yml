@@ -7,7 +7,7 @@ name: Beat model
 on:
   push:
     branches: [rebuild]
-    paths: ["build/models/export_beat_this.py", "app/beats.py", ".github/workflows/beat-model.yml"]
+    paths: ["build/models/export_beat_this.py", "app/beats.py", ".github/workflows/beat-model.yml", ".github/workflows/beat-model-export.yml"]
   workflow_dispatch:
     inputs:
       attach:
@@ -17,25 +17,7 @@ permissions:
   contents: read
 jobs:
   export:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - name: Install
-        run: |
-          pip install --quiet torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet onnx onnxruntime numpy soxr rotary-embedding-torch einops
-          pip install --quiet "beat_this @ https://github.com/CPJKU/beat_this/archive/main.zip"
-          pip show beat_this | head -3
-      - name: Export and check
-        run: python build/models/export_beat_this.py out small0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: beat-model-${{ github.sha }}
-          path: out/
+    uses: ./.github/workflows/beat-model-export.yml
   attach:
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.attach == 'yes'
     needs: export

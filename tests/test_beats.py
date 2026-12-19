@@ -54,16 +54,29 @@ class BeatsTest(unittest.TestCase):
 
     def test_download_needs_a_published_sha256(self):
         from infra import net
-        with mock.patch.object(B, "model_path", lambda: ROOT / "no" / "such" / B.MODEL_FILE), \
+        with mock.patch.object(B, "BUNDLED", ROOT / "no" / "such" / B.MODEL_FILE), \
+                mock.patch.object(B, "model_path", lambda: ROOT / "no" / "such" / B.MODEL_FILE), \
                 mock.patch.object(net, "github_asset", lambda *a: ("https://example.invalid/x.onnx", None, 10)), \
                 mock.patch.object(net, "download", side_effect=AssertionError("must not download")):
             with self.assertRaises(NotAvailable) as c:
                 B.ensure()
             self.assertIn("SHA-256", str(c.exception))
-        with mock.patch.object(B, "model_path", lambda: ROOT / "no" / "such" / B.MODEL_FILE), \
+        with mock.patch.object(B, "BUNDLED", ROOT / "no" / "such" / B.MODEL_FILE), \
+                mock.patch.object(B, "model_path", lambda: ROOT / "no" / "such" / B.MODEL_FILE), \
                 mock.patch.object(net, "github_asset", side_effect=net.BadDownload("not in the release")):
             with self.assertRaises(NotAvailable):
                 B.ensure()
+
+    def test_shipped_model_used_first(self):
+        """The copy the installers put inside the app (V, 19 Dec) is used: nothing asked of GitHub."""
+        import tempfile
+        from pathlib import Path
+        from infra import net
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / B.MODEL_FILE
+            f.write_bytes(b"x")
+            with mock.patch.object(B, "BUNDLED", f), mock.patch.object(net, "github_asset", side_effect=AssertionError("must not ask")):
+                self.assertEqual(B.ensure(), f)
 
     def test_route_without_sound(self):
         st, out, _ = kmtest.window_call("song_beats", {"id": "no-such-song"})

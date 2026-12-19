@@ -1,0 +1,38 @@
+# The beat model's export and checks (Beat This!, CPJKU, code and weights MIT; build/models/export_beat_this.py),
+# called by beat-model.yml and by the build workflows (build.yml, android.yml), which put the file inside the app
+# (V, 19 Dec: shipped, not downloaded at first use). Kept in a cache until the export script changes.
+name: Beat model export
+on:
+  workflow_call: {}
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: out/beat_this_small.onnx
+          key: beat-model-${{ hashFiles('build/models/export_beat_this.py') }}
+      - uses: actions/setup-python@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+      - name: Install
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install --quiet torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet onnx onnxruntime numpy soxr rotary-embedding-torch einops
+          pip install --quiet "beat_this @ https://github.com/CPJKU/beat_this/archive/main.zip"
+          pip show beat_this | head -3
+      - name: Export and check
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python build/models/export_beat_this.py out small0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beat-model-${{ github.sha }}
+          path: out/beat_this_small.onnx
+          if-no-files-found: error

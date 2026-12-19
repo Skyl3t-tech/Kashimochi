@@ -24,6 +24,11 @@ MODEL_FILE = "beat_this_small.onnx"
 RELEASE_TAG = "models"
 
 
+# shipped with the app by the installers (V, 19 Dec: no download at first use): app/models/beats/, put there by the
+# build workflows (beat-model-export.yml)
+BUNDLED = Path(__file__).resolve().parent / "models" / "beats" / MODEL_FILE
+
+
 def model_path():
     from plat import P
     return Path(P.paths.models()) / "beats" / MODEL_FILE
@@ -32,6 +37,8 @@ def model_path():
 def ensure(progress=None):
     """The model file, downloaded (checked) when it isn't there. NotAvailable when it isn't published yet or the
     release gives no SHA-256 for it."""
+    if BUNDLED.is_file():
+        return BUNDLED
     p = model_path()
     if p.is_file():
         return p
