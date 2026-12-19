@@ -6,7 +6,6 @@ import threading
 import time
 import traceback
 import unicodedata
-import urllib.request
 
 import bases
 import lang as languages
@@ -156,7 +155,7 @@ class StudyApi:
             merged += list(mine.values())[:max(0, 10 - len(merged))]
             key_words = merged
         key_lines.sort(key=lambda x: x["idx"])
-        return {"song": self.song_summary(s), "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
+        return {"song": self.song_summary(s), "audio": self.media_url(s, "audio"),
                 "lines": lines, "words": words, "key_lines": key_lines, "key_words": key_words,
                 "translation": label, "meaning": ai, "base": base,
                 "meaning_busy": id in self._meaning_busy, "ai": self._ai_available()}

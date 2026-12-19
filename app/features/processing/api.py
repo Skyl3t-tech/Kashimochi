@@ -132,6 +132,7 @@ class ProcessingApi:
         J = self.jobs
         J.register("song", lambda ctx, sid, a: self._job_song(sid, ctx=ctx), "net", on_fail=self._fail)
         J.register("clip", lambda ctx, sid, a: self._job_clip(sid, a), "net", on_fail=self._fail)
+        J.register("file", lambda ctx, sid, a: self._job_file(sid, ctx=ctx), "light", on_fail=self._fail)
         J.register("source", lambda ctx, sid, a: self._job_source(sid), "net", on_fail=self._fail)
         J.register("proxy", lambda ctx, sid, a: self._job_proxy(sid), "net", on_fail=self._fail)
         J.register("transcribe", self._step_transcribe, "heavy", on_fail=self._fail, memory="whisper")
@@ -156,12 +157,12 @@ class ProcessingApi:
     def _resume_keep(self, sid, step):
         """Which of the runner's rows from the last run carry on: a song's own steps while the song still waits for
         them (1.10 picked up only songs left "working" or "queued"); timing for a song that is ready."""
-        if step not in ("song", "transcribe", "timing", "retime", "relisten"):
+        if step not in ("song", "file", "transcribe", "timing", "retime", "relisten"):
             return False
         s = self.store.song(sid)
         if not s:
             return False
-        if step in ("song", "transcribe"):
+        if step in ("song", "file", "transcribe"):
             return s.get("status") in ("working", "queued")
         return s.get("status") == "ready"
 
@@ -245,6 +246,9 @@ class ProcessingApi:
         s = self.store.song(sid)
         if not s or s.get("status") == "stopped":
             return
+        if s.get("source_path") and not s.get("url"):  # a song from your own file (features/files): no download
+            if not s.get("audio"):
+                return self._job_file(sid, ctx=ctx)
         self.stopped.discard(sid)
         self.store.save_song(sid, status="working")
         if sid.startswith("pending-") or not s.get("audio"):
@@ -400,6 +404,14 @@ class ProcessingApi:
         heard = result.get("language")
         if lang not in languages.LANGUAGES and lang not in languages.OTHER and (heard in languages.LANGUAGES or heard in languages.OTHER):
             self.store.save_song(sid, lang=heard)  # a language not studied yet is kept too (Spanish...)
+        if s.get("lyrics_given") and self._given_lyrics(sid, words):  # lyrics that came with the file (features/files)
+            self.analyze(sid)
+            self.store.save_song(sid, status="ready", step="", error="")
+            self._done(sid)
+            threading.Thread(target=self._auto_translate, args=(sid,), daemon=True).start()
+            self.events.emit("song", id=sid, status="ready")
+            self.events.emit("songs")
+            return
         lines = lyr.lines_from_transcript(words)
         if not lines:
             raise UserError("No singing was found in this song. You can paste the lyrics instead.")

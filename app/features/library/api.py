@@ -1,6 +1,7 @@
 """The library: songs and videos, tags, playlists, opening, editing, deleting and resetting a song. The window's API methods (/api/<name>), mixed into server.Api."""
 import difflib
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -33,6 +34,17 @@ class LibraryApi:
         live = self.live.setdefault(sid, {"started": time.time()})
         live.update(step=step, progress=frac, eta=eta if eta is not None and eta >= 0 else None, at=time.time())
         self.events.emit("song", id=sid, status="working", **live)
+
+    @staticmethod
+    def media_url(s, which):
+        """The window's address of a song's sound or video: in the library, or (a song left where its file is, F01)
+        /media/own/<song>/<which>, which serves only that song's own file (FilesApi.own_media)."""
+        name = s.get(which) or ""
+        if not name:
+            return ""
+        if os.path.isabs(name):
+            return f"/media/own/{s['id']}/{which}{os.path.splitext(name)[1].lower()}"
+        return f"/media/{'audio' if which == 'audio' else 'videos'}/{urllib.parse.quote(name)}"
 
     def song_summary(self, s, vocab_cache=None):
         out = dict(s)
@@ -316,8 +328,8 @@ class LibraryApi:
             raise UserError("This song isn't in the library anymore.")
         if s.get("status") in ("working", "queued") or id in self.kara:
             raise UserError("Wait until it's done, then start over.")
-        if (s.get("kind") or "song") != "song" or not s.get("url"):
-            raise UserError("Only songs added from a link can start over.")
+        if (s.get("kind") or "song") != "song" or not (s.get("url") or s.get("source_path")):
+            raise UserError("Only songs added from a link or a file can start over.")
         ops.run("library.reset_song", id=id, files=[str(f) for f in self._song_files(id, s)])
         return True
 
@@ -328,8 +340,9 @@ class LibraryApi:
         if not s or s.get("status") == "queued":  # deleted since, or already queued again (the start-up queues it)
             return True
         self.store.clear_song_text(id)
-        self.store.save_song(id, status="queued", step="Waiting to download...", error="", audio=None, video=None, lyrics_source=None,
-                             sync=0, kara_key=0, view=None, position=0, auto_kara=0)
+        self.store.save_song(id, status="queued", step="Waiting to download..." if s.get("url") else "Waiting to be added...",
+                             error="", audio=None, video=None, lyrics_source=None, sync=0, kara_key=0, view=None, position=0,
+                             auto_kara=0)
         self.stopped.discard(id)
         self.events.emit("songs")
         self.events.emit("song", id=id, status="queued")
@@ -347,8 +360,7 @@ class LibraryApi:
                 l["segs"] = l["segs"] or languages.plain(l["text"])
             self.store.save_lines(id, lines)
         out = {"song": self.song_summary(s), "lines": lines, "words": [],
-               "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
-               "video": f"/media/videos/{urllib.parse.quote(s['video'])}" if s.get("video") else "",
+               "audio": self.media_url(s, "audio"), "video": self.media_url(s, "video"),
                "has_transcript": self.store.transcript(id) is not None, "translation": ""}
         shown = self._shown(s)
         labels = []

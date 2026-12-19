@@ -10,6 +10,7 @@ from .backup.api import BackupApi
 from .decks.api import DecksApi
 from .dev.api import DevApi
 from .dictionaries.api import DictionariesApi
+from .files.api import FilesApi
 from .karaoke.api import KaraokeApi
 from .karaoke.ios import IosMediaApi
 from .library.api import LibraryApi
@@ -33,10 +34,10 @@ from .video.api import VideoApi
 MIXINS = (
     SettingsApi, LibraryApi, BackupApi, StorageApi, SupportApi, DecksApi, AnkiApi, ReviewApi, StudyApi, KaraokeApi,
     SingApi, StudioApi, LyricsApi, VideoApi, TranslationApi, ModelsApi, DictionariesApi, ProcessingApi, AlignApi, MissedSingingApi,
-    DevApi, PhoneApi, IosMediaApi, PartyApi,
+    DevApi, PhoneApi, IosMediaApi, PartyApi, FilesApi,
 )
 
 # the manifests, for the route table (infra/routes.py)
 MANIFESTS = [__import__(f"features.{n}", fromlist=["FEATURE"]).FEATURE for n in (
-    "anki", "backup", "decks", "dev", "dictionaries", "karaoke", "library", "lyrics", "models", "party", "phone",
+    "anki", "backup", "decks", "dev", "dictionaries", "files", "karaoke", "library", "lyrics", "models", "party", "phone",
     "processing", "review", "settings", "sing", "storage", "studio", "study", "support", "translation", "video")]

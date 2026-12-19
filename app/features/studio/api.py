@@ -46,7 +46,8 @@ class StudioApi:
         proj.setdefault("master", {"vol": 1.0, "limiter": True})
         key = int(proj.get("key") or 0)
         music = self._studio_music(id, s, key)
-        rel = f"/media/karaoke/{music.name}" if music.parent == KARAOKE_DIR else f"/media/audio/{urllib.parse.quote(music.name)}"
+        rel = f"/media/karaoke/{music.name}" if music.parent == KARAOKE_DIR else \
+            self.media_url(s, "audio") if music.is_absolute() and str(music) == s.get("audio") else f"/media/audio/{urllib.parse.quote(music.name)}"
         singer = self._studio_singer(id, s, key)
         return {"project": proj, "takes": takes, "music_url": rel, "duration": s.get("duration"),
                 "singer_url": f"/media/karaoke/{singer.name}" if singer else None}

@@ -1,5 +1,8 @@
 """Kashimochi: learn Korean, Japanese and Chinese from the songs you love.
-Opens the window (WebView2 on Windows, WebKit on a Mac) on the local engine in server.py."""
+Opens the window (WebView2 on Windows, WebKit on a Mac) on the local engine in server.py.
+
+Window.listen_drops: Provenance: tobi-engine 0.72.0, tobi_engine/launcher.py lines 257–283, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F04 "publish")
+(adapted: the dropped files are added through api.handoff_files)."""
 import os
 import sys
 import threading
@@ -12,6 +15,7 @@ os.chdir(HERE)
 
 import webview  # noqa: E402
 
+import handoff  # noqa: E402
 import server  # noqa: E402
 from paths import DATA, MODELS, ROOT, TOOLS, USER_TOOLS  # noqa: E402
 from migrations import LibraryTooNew, MigrationFailed  # noqa: E402
@@ -120,6 +124,39 @@ class Window:
         kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
         r = self.main.create_file_dialog(kind)
         return r[0] if r else ""
+
+    def pick_songs(self):
+        """Songs from your own files (F01): several sound or video files at once."""
+        kind = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+        r = self.main.create_file_dialog(kind, allow_multiple=True, file_types=(
+            "Music and videos (*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.oga;*.opus;*.wav;*.mp4;*.m4v;*.mkv;*.webm;*.mov)", "All files (*.*)"))
+        return list(r) if r else []
+
+    def listen_drops(self, api):
+        """Files dropped on the window (F04): pywebview (5.0+) gives their full paths (pywebviewFullPath) to a "drop"
+        listener on the page; they're added (api.handoff_files, event "files"). False when this pywebview can't (the
+        page then says to use Add songs). From tobi-engine 0.72.0, tobi_engine/launcher.py lines 257–283 (see handoff.py)."""
+        try:
+            from webview.dom import DOMEventHandler
+        except ImportError:
+            return False
+        import time
+        last = [None, 0.0]
+
+        def on_drop(e):
+            files = ((e or {}).get("dataTransfer") or {}).get("files") or []
+            paths = [f["pywebviewFullPath"] for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
+            now = time.monotonic()
+            if not paths or (paths == last[0] and now - last[1] < 1.5):  # the same drop seen by two listeners
+                return
+            last[:] = [paths, now]
+            threading.Thread(target=api.handoff_files, args=(paths,), daemon=True).start()
+        try:
+            self.main.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
+            return True
+        except Exception:
+            traceback.print_exc()
+            return False
 
 
 def user_tools():
@@ -230,6 +267,10 @@ def main():
         if isinstance(h, logging.StreamHandler):
             h.setStream(log)
     print(f"{platform.platform()} · Python {platform.python_version()} · pywebview {getattr(webview, '__version__', '?')}", file=log)
+    files = [a for a in sys.argv[1:] if os.path.isfile(a) or os.path.isdir(a)]  # "Open with", a second start (F04)
+    if files and handoff.pass_to_running(DATA, files):
+        print(f"{len(files)} files handed to the running copy", file=log)
+        os._exit(0)
     if not single_instance(log):
         os._exit(0)
     try:
@@ -237,7 +278,7 @@ def main():
     except OSError:
         pass
     try:
-        run(log)
+        run(log, files)
     except (LibraryTooNew, MigrationFailed) as e:  # a library from a newer version, or one that couldn't be updated
         print(f"library: {e}", file=log)
         log.flush()
@@ -266,7 +307,7 @@ def couldnt_open(why, plain=False):
         print(msg)
 
 
-def run(log):
+def run(log, files=()):
     try:
         last = STATE.read_text().strip()
     except OSError:
@@ -279,7 +320,9 @@ def run(log):
     set_state("starting")
     win = Window()
     srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit,
-                                                 "pick_file": win.pick_file})
+                                                 "pick_file": win.pick_file, "pick_songs": win.pick_songs})
+    handoff.announce(DATA, srv.server_address[1], token)  # a second start hands its files to this one (F04)
+    handoff.listen_mac_open(lambda paths: api.handoff_files(paths))
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
     win.main = webview.create_window("かしもち", url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
@@ -288,6 +331,10 @@ def run(log):
     def on(ev):
         print("window", ev, file=log)
         if ev == "loaded":
+            if not loaded.is_set():
+                win.listen_drops(api)
+                if files:  # started by "Open with": the files are added once the window shows them
+                    threading.Timer(1.5, api.handoff_files, args=(list(files),)).start()
             loaded.set()
             set_state("loaded")
     for ev in ("shown", "loaded", "minimized", "restored"):  # where opening stops, when the window doesn't appear
@@ -307,6 +354,7 @@ def run(log):
         print("window closed", file=log)
         set_state("closed")
     finally:
+        handoff.forget(DATA)
         api.shutdown()  # a transcription in progress stops with the window
 
 

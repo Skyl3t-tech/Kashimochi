@@ -76,6 +76,7 @@ class Api(*features.MIXINS):
             self.settings.update({"sync_reset": True})
         self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
+        self._files_init()  # songs from your own files (features/files, F01–F03)
         # the job runner (infra/jobs.py, F09): downloads one after another ("net"), transcriptions and timing ("heavy";
         # how many run together is the "parallel" setting, 1 by default), one voice separation at a time ("sep")
         self.jobs = Jobs(LibraryRows(self.store), self.events, P, self.settings, on_change=self._announce_queue)
@@ -92,6 +93,7 @@ class Api(*features.MIXINS):
                 self.store.save_song(s["id"], status="queued", step="Waiting to download...")
                 self.jobs.submit(s["id"], "song")
         self.jobs.start()
+        self.watch_start()  # watched folders, and songs left where they are whose file went away (F03)
         # karaoke versions that were being made (or waiting for their song) when the app closed
         def resume_karaoke():
             time.sleep(4)

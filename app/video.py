@@ -129,10 +129,10 @@ def probe(path_or_url):
     if m:
         info["duration"] = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
     n_sub = n_aud = 0
-    for m in re.finditer(r"Stream #\d+:(\d+)(?:\[\w+\])?(?:\((\w+)\))?: (Video|Audio|Subtitle): (\w+)", err):
-        idx, lang, kind, codec = m.groups()
-        if kind == "Video":
-            info["video"].append({"codec": codec})
+    for m in re.finditer(r"Stream #\d+:(\d+)(?:\[\w+\])?(?:\((\w+)\))?: (Video|Audio|Subtitle): (\w+)([^\n]*)", err):
+        idx, lang, kind, codec, rest = m.groups()
+        if kind == "Video":  # cover: a picture in the tags (a song's cover art), not a video
+            info["video"].append({"codec": codec, "cover": "attached pic" in rest})
         elif kind == "Audio":
             info["audio"].append({"n": n_aud, "lang": norm_lang(lang), "codec": codec})
             n_aud += 1

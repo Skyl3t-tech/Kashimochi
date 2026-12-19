@@ -10,7 +10,7 @@ import kmtest
 
 WEB = kmtest.ROOT / "app" / "web"
 # pages a phone never opens: the Studio is computer-only (app.js isPhone), the developer page is off for everyone
-NOT_ON_PHONES = re.compile(r"pages/(studio[\w-]*|dev)\.js$")
+NOT_ON_PHONES = re.compile(r"pages/(studio[\w-]*|dev)\.js$|parts/own-files\.js$")  # own-files: not drawn on phones (REMOTE)
 # what 1.10.2's PHONE_REFUSED kept from phones (so the pages on a phone never got these to work)
 REFUSED_BEFORE = ("phone_", "dev_", "quit_now", "window_", "show_in_folder", "open_url", "open_logs", "pick_", "install_update",
                   "download_update", "mic_")
@@ -74,6 +74,9 @@ class RoutesAgainstPages(unittest.TestCase):
         """F39: no listed call takes a file path; the ones that look like it are listed in docs/security.md."""
         bad = re.compile(r"path|file|folder|dir$|dest|^src")
         allowed = {("show_in_folder", "path")}  # window only, and only files the app made
+        # songs from your own files (F01–F04, docs/security.md row 34): window only, files are only read, never deleted
+        allowed |= {("add_files", "paths"), ("add_folder", "path"), ("folder_info", "path"), ("pick_songs", "folder"),
+                    ("drop_add", "paths"), ("watch_add", "path"), ("watch_remove", "path"), ("handoff_files", "paths")}
         found = []
         for name in self.routes.table:
             for p in list(inspect.signature(getattr(self.server.Api, name)).parameters)[1:]:

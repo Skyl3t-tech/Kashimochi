@@ -207,9 +207,10 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
 }
 function addSongSheet() {
   const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div><p class="muted" style="margin-top:var(--sp-2)">${ADD_DESC}</p>
-    ${addFormHtml()}
+    ${addFormHtml()}${ownFilesRow()}
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Add</button></div>`);
   bindAddForm(s.el, $('#go', s.el), { leave: () => s.close(), added: () => { s.close(); loadSongs().then(drawSongGrid); } });
+  bindOwnFiles(s.el, () => s.close());
   $('.af-url', s.el).focus();
 }
 async function openAsVideo(url) {

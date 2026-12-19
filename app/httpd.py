@@ -169,6 +169,10 @@ class Handler(BaseHTTPRequestHandler):
             kind, _, name = path[7:].partition("/")
             if not self._media_ok(kind):
                 return self._send(403, "forbidden", "text/plain")
+            if kind == "own":  # a song's own file left where it is (features/files, F01): only that song's file
+                sid, _, which = name.partition("/")
+                path = self.api.own_media(sid, which.split(".")[0])
+                return self._file(path) if path else self._send(404, "not found", "text/plain")
             if kind == "local":
                 path = self.api.local_files.get(name.split(".")[0])
                 return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")

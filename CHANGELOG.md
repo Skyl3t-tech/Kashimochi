@@ -6,6 +6,12 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+**New**
+- Songs from your own files: in Add a song, pick music or video files, or a whole folder. Names, album and cover come from the files' tags (or are cleaned up from the file names), lyrics from a same-name .lrc or .txt, the tags, or a video's subtitles; otherwise they're written down as usual. Files are copied into the library, or left where they are (Settings › Your own files); a moved or renamed file is found again.
+- A whole folder shows how many songs it holds, their size and the free space before anything is added, then its progress, with a Stop that keeps or removes what was added. Your own files are never deleted.
+- Watched folders: music and videos saved into them are added by themselves.
+- Drop files or folders on the window to add them, or use "Open with" on a file: an app that's already open takes it.
+
 **Fixed**
 - Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.
 - Safety: the app's songs, covers and takes could be read by another program or web page on the computer without the window's key. Everything the window loads now needs it, and the app answers only to its own address.

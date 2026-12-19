@@ -112,6 +112,7 @@ async function pageSettings() {
         <div class="c">${d.extra ? `<button class="btn small" data-dict-rm="${c}">Remove</button>` : `<button class="btn small tonal" data-dict-dl="${c}">${icon('download', 16)} Wiktionary</button>`}
           <button class="btn small" data-dict-imp="${c}" title="Import a Yomitan dictionary (.zip)">${icon('upload', 16)} Yomitan .zip</button></div></div>`).join('')}
     </div>
+    ${REMOTE ? '' : `<div class="section-title" data-sec="files">${tr('Your own files')}</div><div class="card" id="files-set"></div>`}
     <div class="section-title" data-sec="storage">Storage</div>
     <div class="card" id="storage-set"><div class="muted">Measuring…</div></div>
     ${REMOTE ? '' : `<div class="section-title" data-sec="phone">${tr('Your phone')}</div><div class="card" id="phone-set"></div>`}
@@ -237,6 +238,7 @@ async function pageSettings() {
   $('#set-back').onclick = () => { const l = (S.lastPage || {})[S.sec]; go(l ? l.page : (S.sec === 'karaoke' ? 'karaoke' : 'home'), l ? l.params : {}); };
   drawMicSettings();
   drawStorage();
+  drawOwnFiles();
   drawPhone();
   $('#bk-make').onclick = async () => { $('#bk-make').disabled = true; $('#bk-step').textContent = tr('Making the backup…'); try { await api('export_backup', { media: $('#bk-media').checked }); } catch (e) { toast(e.message, 'bad'); $('#bk-make').disabled = false; } };
   $('#bk-restore').onclick = () => $('#bk-file').click();

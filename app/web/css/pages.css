@@ -487,3 +487,15 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .q-prog.indet i { animation: q-indet 1.4s ease-in-out infinite; }
 @keyframes q-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .q-pt { font-size: 11.5px; margin-top: 2px; }
+
+/* Songs from your own files (parts/own-files.js) */
+.own-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }
+.own-import { position: fixed; right: var(--sp-5); bottom: var(--sp-5); width: 340px; z-index: 40; box-shadow: var(--shadow); }
+.own-import .t { font-weight: var(--fw-bold); }
+.own-import .d { font-size: var(--fs-s); color: var(--text-2); margin: var(--sp-1) 0 var(--sp-2); }
+.own-import .d.bad { color: var(--bad); }
+.own-import .bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin-bottom: var(--sp-2); }
+.own-import .bar i { display: block; height: 100%; background: var(--accent); }
+.own-watch { gap: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-s); }
+.drop-card { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--scrim); pointer-events: none; }
+.drop-card .card { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-6) calc(var(--sp-6) * 2); }
