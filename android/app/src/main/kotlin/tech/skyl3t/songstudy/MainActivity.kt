@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -29,6 +30,17 @@ class MainActivity : Activity() {
     private var loaded = false
     @Volatile private var shared: String? = null
     private var origin = ""
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+    private val PICK = 7
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PICK) {
+            fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            fileCb = null
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,7 +58,22 @@ class MainActivity : Activity() {
                 return true
             }
         }
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = object : WebChromeClient() {
+            // <input type=file> (restore a backup, import a deck or a Yomitan dictionary): the system's picker; the page
+            // sends the picked file's bytes to /upload, so Python never sees a path (spec §5)
+            override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>,
+                                           params: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null)
+                fileCb = cb
+                return try {
+                    startActivityForResult(params.createIntent(), PICK)
+                    true
+                } catch (e: Exception) {
+                    fileCb = null
+                    false
+                }
+            }
+        }
         web.addJavascriptInterface(Shell(), "AndroidShell")
         val frame = FrameLayout(this)
         frame.addView(web)

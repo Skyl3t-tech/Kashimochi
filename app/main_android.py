@@ -83,6 +83,11 @@ def start(token, folders, bridge=None):
                                          ("data", "media", "models", "cache", "exports", "native", "app")})
     data = Path(f["data"])
     data.mkdir(parents=True, exist_ok=True)
+    tmp = data / "tmp"  # Android has no /tmp: Python's temporary files go here (same volume as the library)
+    tmp.mkdir(exist_ok=True)
+    os.environ["TMPDIR"] = str(tmp)
+    import tempfile
+    tempfile.tempdir = None
     log = _log(data)
     import platform
     from appname import NAME
@@ -153,7 +158,8 @@ def _defaults(api, P):
     s = api.settings
     if not s.get("android_setup"):
         t = budget.tier(P.facts.device().ram_total)
-        s.update({"model": t["whisper"], "android_setup": True})
+        exports = P.paths.exports()
+        s.update({"model": t["whisper"], "android_setup": True, **({"export_folder": str(exports)} if exports else {})})
         print(f"phone memory tier {t['name']}: speech model {t['whisper']}, separation {t['separation']}")
 
 
