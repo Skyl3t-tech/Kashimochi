@@ -224,7 +224,8 @@ function setupVideo(d) {
   $('#v-auto').onclick = async () => { S.vid.autoPause = !S.vid.autoPause; $('#v-auto').classList.toggle('on', S.vid.autoPause); S.vid.stopAt = null; S.vid.pausedAt = -1; S.boot.settings = await api('settings_update', { values: { auto_pause: S.vid.autoPause } }); };
   $('#v-hide').onclick = () => { S.vid.hide = !S.vid.hide; S.vid.revealed = new Set(); $('#v-hide').classList.toggle('on', S.vid.hide); highlightVideoLine(true); };
   $('#v-tr').onclick = async () => {
-    if (!data.translation) return;  // (none yet: the button stays off) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: !lk('show_translation') }) }); $('#v-tr').classList.toggle('on', !!lk('show_translation')); drawVideoPane(); highlightVideoLine(true); };
+    if (!d.translation) return;  // (none yet: the button stays off)
+    S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: !lk('show_translation') }) }); $('#v-tr').classList.toggle('on', !!lk('show_translation')); drawVideoPane(); highlightVideoLine(true); };
   const lang = d.song.lang;
   if ($('#v-ruby')) $('#v-ruby').onclick = async () => { await setRdg(lang, 'ruby', !rdg(lang, 'ruby')); $('#v-ruby').classList.toggle('on', rdg(lang, 'ruby')); applySubLook(); drawVideoPane(); S.vid.ka = undefined; S.vid.shown = undefined; highlightVideoLine(true); };
   bindSync();
