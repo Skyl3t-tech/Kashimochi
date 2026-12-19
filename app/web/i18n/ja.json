@@ -2008,5 +2008,20 @@
  "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "翻訳エンジンを取得するためにGitHubに接続できませんでした（{x}）。インターネット接続を確認してください。",
  "Hear it": "聞く",
  "Hear the word": "単語を聞く",
- "There’s no voice for this language on this device.": "この端末にはこの言語の音声がありません。"
+ "There’s no voice for this language on this device.": "この端末にはこの言語の音声がありません。",
+ "Pitch accent and kanji details": "ピッチアクセントと漢字の詳細",
+ "Pitch accent": "ピッチアクセント",
+ "{n} strokes": "{n}画",
+ "Parts": "部品",
+ "Flat (heiban)": "平板型",
+ "Drops after the first (atamadaka)": "頭高型",
+ "Drops in the middle (nakadaka)": "中高型",
+ "Drops after the word (odaka)": "尾高型",
+ "Pitch accent and kanji details: ready (Kanjium, with KANJIDIC and KRADFILE; CC BY-SA 4.0).": "ピッチアクセントと漢字の詳細：準備完了（Kanjium、KANJIDIC・KRADFILE 使用、CC BY-SA 4.0）。",
+ "Pitch accent and kanji details: not downloaded yet (about 5 MB).": "ピッチアクセントと漢字の詳細：未ダウンロード（約5 MB）。",
+ "Remove pitch accent": "ピッチアクセントを削除",
+ "Pitch accent and kanji": "アクセントと漢字",
+ "Downloading pitch accent and kanji details…": "ピッチアクセントと漢字の詳細をダウンロード中…",
+ "Downloading pitch accent and kanji details… {n}%": "ピッチアクセントと漢字の詳細をダウンロード中… {n}%",
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "ピッチアクセントと漢字の詳細の準備ができました：{n}語、漢字{m}字。"
 }

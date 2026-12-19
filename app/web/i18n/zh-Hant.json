@@ -2008,5 +2008,20 @@
  "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "無法連線 GitHub 取得翻譯引擎（{x}）。請檢查網路連線。",
  "Hear it": "聽",
  "Hear the word": "聽這個詞",
- "There’s no voice for this language on this device.": "此裝置上沒有這種語言的語音。"
+ "There’s no voice for this language on this device.": "此裝置上沒有這種語言的語音。",
+ "Pitch accent and kanji details": "音高重音和漢字詳情",
+ "Pitch accent": "音高重音",
+ "{n} strokes": "{n}畫",
+ "Parts": "部件",
+ "Flat (heiban)": "平板型",
+ "Drops after the first (atamadaka)": "頭高型",
+ "Drops in the middle (nakadaka)": "中高型",
+ "Drops after the word (odaka)": "尾高型",
+ "Pitch accent and kanji details: ready (Kanjium, with KANJIDIC and KRADFILE; CC BY-SA 4.0).": "音高重音和漢字詳情：已就緒（Kanjium，含 KANJIDIC 和 KRADFILE；CC BY-SA 4.0）。",
+ "Pitch accent and kanji details: not downloaded yet (about 5 MB).": "音高重音和漢字詳情：尚未下載（約 5 MB）。",
+ "Remove pitch accent": "移除音高重音",
+ "Pitch accent and kanji": "重音和漢字",
+ "Downloading pitch accent and kanji details…": "正在下載音高重音和漢字詳情…",
+ "Downloading pitch accent and kanji details… {n}%": "正在下載音高重音和漢字詳情… {n}%",
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "音高重音和漢字詳情已就緒：{n} 個詞，{m} 個漢字。"
 }

@@ -2008,5 +2008,20 @@
  "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "Impossible de joindre GitHub pour obtenir le moteur du traducteur ({x}). Vérifie ta connexion internet.",
  "Hear it": "Écouter",
  "Hear the word": "Écouter le mot",
- "There’s no voice for this language on this device.": "Il n’y a pas de voix pour cette langue sur cet appareil."
+ "There’s no voice for this language on this device.": "Il n’y a pas de voix pour cette langue sur cet appareil.",
+ "Pitch accent and kanji details": "Accent de hauteur et détails des kanji",
+ "Pitch accent": "Accent de hauteur",
+ "{n} strokes": "{n} traits",
+ "Parts": "Éléments",
+ "Flat (heiban)": "Plat (heiban)",
+ "Drops after the first (atamadaka)": "Descend après la première (atamadaka)",
+ "Drops in the middle (nakadaka)": "Descend au milieu (nakadaka)",
+ "Drops after the word (odaka)": "Descend après le mot (odaka)",
+ "Pitch accent and kanji details: ready (Kanjium, with KANJIDIC and KRADFILE; CC BY-SA 4.0).": "Accent de hauteur et détails des kanji : prêts (Kanjium, avec KANJIDIC et KRADFILE ; CC BY-SA 4.0).",
+ "Pitch accent and kanji details: not downloaded yet (about 5 MB).": "Accent de hauteur et détails des kanji : pas encore téléchargés (environ 5 Mo).",
+ "Remove pitch accent": "Retirer l’accent de hauteur",
+ "Pitch accent and kanji": "Accent et kanji",
+ "Downloading pitch accent and kanji details…": "Téléchargement de l’accent de hauteur et des détails des kanji…",
+ "Downloading pitch accent and kanji details… {n}%": "Téléchargement de l’accent de hauteur et des détails des kanji… {n} %",
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "Accent de hauteur et détails des kanji prêts : {n} mots, {m} kanji."
 }

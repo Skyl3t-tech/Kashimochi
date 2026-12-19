@@ -2008,5 +2008,20 @@
  "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "번역 엔진을 받으려고 GitHub에 연결하지 못했어요({x}). 인터넷 연결을 확인해 주세요.",
  "Hear it": "듣기",
  "Hear the word": "단어 듣기",
- "There’s no voice for this language on this device.": "이 기기에는 이 언어의 음성이 없어요."
+ "There’s no voice for this language on this device.": "이 기기에는 이 언어의 음성이 없어요.",
+ "Pitch accent and kanji details": "피치 악센트와 한자 정보",
+ "Pitch accent": "피치 악센트",
+ "{n} strokes": "{n}획",
+ "Parts": "구성 요소",
+ "Flat (heiban)": "평판형 (heiban)",
+ "Drops after the first (atamadaka)": "첫 박 뒤에 내려감 (atamadaka)",
+ "Drops in the middle (nakadaka)": "중간에 내려감 (nakadaka)",
+ "Drops after the word (odaka)": "단어 뒤에 내려감 (odaka)",
+ "Pitch accent and kanji details: ready (Kanjium, with KANJIDIC and KRADFILE; CC BY-SA 4.0).": "피치 악센트와 한자 정보: 준비됨 (Kanjium, KANJIDIC·KRADFILE 포함, CC BY-SA 4.0).",
+ "Pitch accent and kanji details: not downloaded yet (about 5 MB).": "피치 악센트와 한자 정보: 아직 받지 않음 (약 5MB).",
+ "Remove pitch accent": "피치 악센트 삭제",
+ "Pitch accent and kanji": "악센트와 한자",
+ "Downloading pitch accent and kanji details…": "피치 악센트와 한자 정보를 받는 중…",
+ "Downloading pitch accent and kanji details… {n}%": "피치 악센트와 한자 정보를 받는 중… {n}%",
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "피치 악센트와 한자 정보 준비 완료: 단어 {n}개, 한자 {m}자."
 }

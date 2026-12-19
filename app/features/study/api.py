@@ -364,8 +364,15 @@ class StudyApi:
                                  (s["id"], f'%"k": {json.dumps(lemma, ensure_ascii=False)}%'))
             if hit:
                 songs.append({**s, "line": hit["text"], "idx": hit["idx"]})
-        return {"lemma": lemma, "entries": entries, "status": st, "notes": notes, "songs": songs[:8],
-                "reading": L.word_reading(lemma, entries[0] if entries else None, reading), "zipf": L.zipf(lemma)}
+        out = {"lemma": lemma, "entries": entries, "status": st, "notes": notes, "songs": songs[:8],
+               "reading": L.word_reading(lemma, entries[0] if entries else None, reading), "zipf": L.zipf(lemma)}
+        if lang == "ja":  # pitch accent and kanji details (Kanjium, report C item 2), once downloaded
+            from lang import kanjium
+            K = kanjium.get()
+            out["kanjium"] = K.ready()
+            out["pitch"] = K.pitch(lemma, out["reading"]) or K.pitch(lemma) if K.ready() else []
+            out["kanji"] = K.kanji(lemma)
+        return out
 
     def set_word_status(self, lang, lemmas, status):
         self.store.set_vocab(lang, lemmas, status)

@@ -109,9 +109,10 @@ async function pageSettings() {
       ${Object.entries(S.boot.dicts).map(([c, d]) => `<div class="setting"><div style="min-width:0"><div class="t"><span lang="${c}">${LANG_LABEL[c]}</span> <span class="faint" style="font-weight:500">${LANG_NAME[c]}</span></div>
         <div class="d">Built in: ${d.installed ? `${esc(d.source)} · ${(d.entries || 0).toLocaleString()} entries` : 'missing'}</div>
         <div class="d">${d.extra ? `Looked up first: ${esc(d.extra.source)} · ${(d.extra.entries || 0).toLocaleString()} entries` : 'Add the Wiktionary dictionary for fuller meanings' + (c === 'ko' ? ' (recommended for Korean)' : '') + '.'}</div>
-        <div class="d" id="dict-step-${c}"></div></div>
+        <div class="d" id="dict-step-${c}"></div>${c === 'ja' ? `<div class="d">${S.boot.kanjium?.ready ? tr('Pitch accent and kanji details: ready (Kanjium, with KANJIDIC and KRADFILE; CC BY-SA 4.0).') : tr('Pitch accent and kanji details: not downloaded yet (about 5 MB).')}</div><div class="d" id="dict-step-ja-kanji"></div>` : ''}</div>
         <div class="c">${d.extra ? `<button class="btn small" data-dict-rm="${c}">Remove</button>` : `<button class="btn small tonal" data-dict-dl="${c}">${icon('download', 16)} Wiktionary</button>`}
-          <button class="btn small" data-dict-imp="${c}" title="Import a Yomitan dictionary (.zip)">${icon('upload', 16)} Yomitan .zip</button></div></div>`).join('')}
+          <button class="btn small" data-dict-imp="${c}" title="Import a Yomitan dictionary (.zip)">${icon('upload', 16)} Yomitan .zip</button>
+          ${c !== 'ja' ? '' : S.boot.kanjium?.ready ? `<button class="btn small" id="kj-rm">${tr('Remove pitch accent')}</button>` : `<button class="btn small tonal" id="kj-dl">${icon('download', 16)} ${tr('Pitch accent and kanji')}</button>`}</div></div>`).join('')}
       ${REMOTE ? '' : `<div class="setting"><div><div class="t">${tr('Check the dictionaries')}</div><div class="d">${tr('Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.')}</div><div class="d" id="dict-check-res"></div></div>
         <div class="c"><button class="btn small" id="dict-check">${tr('Check')}</button><button class="btn small" id="dict-notices" hidden>${icon('folder', 16)} NOTICES.md</button></div></div>`}
     </div>
@@ -142,7 +143,7 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries かしもち is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
       <div class="setting"><div><div class="t">Keyboard shortcuts</div><div class="d">${tr('Press ? on any page to see its keys.')}</div></div><div class="c"><button class="btn small" id="keys">Show</button></div></div>
       <div class="setting"><div><div class="t">Welcome tour</div><div class="d">The first-run setup: languages, speech model, translations.</div></div><div class="c"><button class="btn small" id="tour">Run it again</button></div></div>
-      <div class="faint" style="font-size:var(--fs-s);margin-top:var(--sp-3)">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA).</div>
+      <div class="faint" style="font-size:var(--fs-s);margin-top:var(--sp-3)">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA). Pitch accent and kanji details: Kanjium by Uros O., with KANJIDIC and KRADFILE (EDRDG), CC BY-SA 4.0.</div>
       <div class="faint" style="font-size:var(--fs-s);margin-top:var(--sp-3)">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
   </div>`;
   const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
@@ -232,6 +233,8 @@ async function pageSettings() {
   $$('[data-dict-dl]').forEach(b => b.onclick = async () => { await call('dict_download', { lang: b.dataset.dictDl }); b.disabled = true; $('#dict-step-' + b.dataset.dictDl).textContent = 'Starting…'; });
   $$('[data-dict-rm]').forEach(b => b.onclick = async () => { await call('dict_remove', { lang: b.dataset.dictRm }); await reloadBoot(); pageSettings(); });
   if ($('#dict-check')) $('#dict-check').onclick = () => dictCheck();
+  if ($('#kj-dl')) $('#kj-dl').onclick = async () => { await call('kanji_download'); $('#kj-dl').disabled = true; $('#dict-step-ja-kanji').textContent = tr('Starting…'); };
+  if ($('#kj-rm')) $('#kj-rm').onclick = async () => { await call('kanji_remove'); await reloadBoot(); pageSettings(); };
   $$('[data-dict-imp]').forEach(b => b.onclick = () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip';
     inp.onchange = async () => { const f = inp.files[0]; if (!f) return; $('#dict-step-' + b.dataset.dictImp).textContent = 'Building the dictionary…';

@@ -87,3 +87,35 @@ class DictionariesApi:
         if not notices.exists() and (MEANINGS_DIR / manifest.NOTICES).exists():
             notices = MEANINGS_DIR / manifest.NOTICES
         return {"files": files, "notices": str(notices) if notices.exists() else ""}
+
+    # ------------------------------------------------------------------ pitch accent and kanji details (report C item 2)
+    def kanji_download(self):
+        """Downloads Kanjium's pitch accent and kanji files (checked), builds data/dicts/ja-kanjium.db and lists it in
+        the folder's manifest and NOTICES.md. Progress and the end come as "dict" events with lang "ja-kanji"."""
+        from lang import kanjium
+        if getattr(self, "_dict_busy", False):
+            raise UserError("A dictionary is already being set up.")
+        self._dict_busy = True
+
+        def work():
+            rep = lambda **x: self.events.emit("dict", lang="ja-kanji", **x)  # noqa: E731
+            try:
+                rep(progress=0, step="Downloading pitch accent and kanji details…")
+                counts = kanjium.install(EXTRA_DICTS, Path(tempfile.gettempdir()) / "km-kanjium",
+                                         lambda f: rep(progress=f, step=f"Downloading pitch accent and kanji details… {int(f * 100)}%"))
+                kanjium.get(EXTRA_DICTS).close()
+                manifest.record(EXTRA_DICTS, kanjium.DB_NAME, **kanjium.manifest_entry())
+                rep(done=True, step=f"Pitch accent and kanji details ready: {counts['words']:,} words, {counts['kanji']:,} kanji.")
+            except Exception as e:
+                rep(error=True, step=f"Couldn't set up pitch accent and kanji details: {e}")
+            finally:
+                self._dict_busy = False
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def kanji_remove(self):
+        from lang import kanjium
+        kanjium.get(EXTRA_DICTS).close()
+        fs.delete(EXTRA_DICTS / kanjium.DB_NAME)
+        manifest.forget(EXTRA_DICTS, kanjium.DB_NAME)
+        return True

@@ -2008,5 +2008,20 @@
  "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "No se pudo conectar con GitHub para obtener el motor del traductor ({x}). Comprueba tu conexión a internet.",
  "Hear it": "Escuchar",
  "Hear the word": "Escuchar la palabra",
- "There’s no voice for this language on this device.": "No hay ninguna voz para este idioma en este dispositivo."
+ "There’s no voice for this language on this device.": "No hay ninguna voz para este idioma en este dispositivo.",
+ "Pitch accent and kanji details": "Acento tonal y detalles de los kanji",
+ "Pitch accent": "Acento tonal",
+ "{n} strokes": "{n} trazos",
+ "Parts": "Partes",
+ "Flat (heiban)": "Plano (heiban)",
+ "Drops after the first (atamadaka)": "Baja tras la primera (atamadaka)",
+ "Drops in the middle (nakadaka)": "Baja en medio (nakadaka)",
+ "Drops after the word (odaka)": "Baja tras la palabra (odaka)",
+ "Pitch accent and kanji details: ready (Kanjium, with KANJIDIC and KRADFILE; CC BY-SA 4.0).": "Acento tonal y detalles de los kanji: listos (Kanjium, con KANJIDIC y KRADFILE; CC BY-SA 4.0).",
+ "Pitch accent and kanji details: not downloaded yet (about 5 MB).": "Acento tonal y detalles de los kanji: aún no descargados (unos 5 MB).",
+ "Remove pitch accent": "Quitar el acento tonal",
+ "Pitch accent and kanji": "Acento y kanji",
+ "Downloading pitch accent and kanji details…": "Descargando el acento tonal y los detalles de los kanji…",
+ "Downloading pitch accent and kanji details… {n}%": "Descargando el acento tonal y los detalles de los kanji… {n} %",
+ "Pitch accent and kanji details ready: {n} words, {m} kanji.": "Acento tonal y detalles de los kanji listos: {n} palabras, {m} kanji."
 }

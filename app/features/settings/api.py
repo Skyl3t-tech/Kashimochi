@@ -31,6 +31,8 @@ class SettingsApi:
                 "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "app": {"name": appname.NAME, "native": appname.NAME_NATIVE, "homepage": appname.HOMEPAGE}, "platform": sys.platform, "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
                 "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
                           for c in languages.LANGUAGES},
+                "kanjium": {"ready": __import__("lang.kanjium", fromlist=["get"]).get().ready(),
+                            "size": __import__("lang.kanjium", fromlist=["TOTAL"]).TOTAL},
                 "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},
                 "gpu": self.gpu_status(), "models": [{"id": k, "size": v} for k, v in
                                                      __import__("transcribe").SIZES.items()],
