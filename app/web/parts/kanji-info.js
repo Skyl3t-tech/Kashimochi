@@ -4,12 +4,20 @@
 // following particle high.
 const PITCH_KIND = { heiban: 'Flat (heiban)', atamadaka: 'Drops after the first (atamadaka)', nakadaka: 'Drops in the middle (nakadaka)', odaka: 'Drops after the word (odaka)' };
 function pitchHtml(a) {
-  const ms = a.morae;
-  const cells = ms.map((m, i) => {
-    const next = i + 1 < ms.length ? ms[i + 1].high : a.particle_high;
-    return `<span class="pa-m ${m.high ? 'h' : 'l'} ${m.high && !next ? 'dn' : ''} ${!m.high && next ? 'up' : ''}">${esc(m.m)}</span>`;
-  }).join('');
-  return `<span class="pa" lang="ja" title="${esc(tr(PITCH_KIND[a.kind] || ''))}">${cells}<span class="pa-m pa-p ${a.particle_high ? 'h' : 'l'}">${'\u25b8'}</span></span><span class="pa-n mono">[${a.drop}]</span>`;
+  // drawn like a dictionary's pitch graph (V, 19 Dec): a dot per mora, high or low, joined by flat and slanted lines,
+  // and a hollow dot for the particle after the word
+  const ms = a.morae, FS = 18, HI = 5, LO = 19;
+  const widths = ms.map(m => Math.max(1, [...m.m].length) * FS + 6);
+  const xs = [];
+  let x = 0;
+  widths.forEach(w => { xs.push(x + w / 2); x += w; });
+  const pw = FS + 6; xs.push(x + pw / 2); x += pw;  // (the particle)
+  const highs = [...ms.map(m => m.high), a.particle_high];
+  const pts = highs.map((h, i) => `${xs[i].toFixed(1)},${h ? HI : LO}`).join(' ');
+  const dots = highs.map((h, i) => `<circle cx="${xs[i].toFixed(1)}" cy="${h ? HI : LO}" r="3.2" ${i === ms.length ? 'class="pa-pdot"' : ''}/>`).join('');
+  const svg = `<svg class="pa-svg" width="${x}" height="24" viewBox="0 0 ${x} 24" aria-hidden="true"><polyline points="${pts}"/>${dots}</svg>`;
+  const kana = ms.map((m, i) => `<span class="pa-k" style="width:${widths[i]}px">${esc(m.m)}</span>`).join('') + `<span class="pa-k pa-p" style="width:${pw}px"></span>`;
+  return `<span class="pa" lang="ja" title="${esc(tr(PITCH_KIND[a.kind] || ''))}">${svg}<span class="pa-kana">${kana}</span></span><span class="pa-n mono">[${a.drop}]</span>`;
 }
 function jaExtras(r) {
   if (!r.kanjium) return `<div class="ja-more faint"><button class="btn small" id="w-kanjium">${icon('download', 16)} ${tr('Pitch accent and kanji details')}</button></div>`;
