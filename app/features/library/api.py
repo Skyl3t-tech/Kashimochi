@@ -59,7 +59,15 @@ class LibraryApi:
 
     def songs(self):
         cache = {}
-        return [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
+        out = [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
+        try:  # the Processing list in the order songs joined the line (a song tried again or added goes last)
+            order = {sid: i for i, sid in enumerate(self.jobs.order())}
+            for x in out:
+                if x["id"] in order:
+                    x["queue_at"] = order[x["id"]]
+        except AttributeError:
+            pass
+        return out
 
     def add_song(self, url, lang="auto", tags=None, karaoke=False, title="", artist=""):
         """title and artist: the song's own names when they're known better than the video's (from a Spotify list)."""

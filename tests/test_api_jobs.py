@@ -95,6 +95,9 @@ class ApiQueueTest(unittest.TestCase):
         self.assertTrue(until(lambda: self.api.store.song(b)["step"] == "Waiting to be transcribed (1 song ahead)"))
         self.assertEqual(self.api.store.song(c)["step"], "Waiting to be transcribed (2 songs ahead)")
         self.assertEqual((self.status(b), self.status(c)), ("queued", "queued"))
+        at = {x["id"]: x.get("queue_at") for x in self.api.songs()}  # the Processing list: in the order they joined
+        self.assertLess(at[a], at[b])
+        self.assertLess(at[b], at[c])
         ev = []
 
         def working():

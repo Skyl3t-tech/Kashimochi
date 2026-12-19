@@ -122,7 +122,8 @@ async function pageLibrary() {
 // the step and its progress, in an expandable banner (open until it's closed)
 function drawProcessing() {
   const box = $('.proc-slot'); if (!box) return;
-  const work = S.songs.filter(s => ['working', 'queued'].includes(s.status));
+  const work = S.songs.filter(s => ['working', 'queued'].includes(s.status))
+    .map((s, i) => [s, s.queue_at ?? 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);  // in the work's order
   morph(box, work.length ? xbanner('processing', `<span class="row" style="gap:var(--sp-2)">${icon('sync', 18)}${tr('Processing')}<span class="faint" style="font-weight:400">${work.length}</span></span>`,
     `${work.map(s => `<div class="proc-row" data-id="${esc(s.id)}">
       <div class="proc-cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon(s.kind === 'video' ? 'film' : 'music', 18)}</div>

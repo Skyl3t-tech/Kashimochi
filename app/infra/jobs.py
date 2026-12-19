@@ -175,6 +175,7 @@ class Jobs(JobSignals):
         self.used = {r: 0 for r in RESOURCES}
         self.runs, self.floor = {}, {}  # song -> run counter; song -> lowest run number still current
         self.seq, self.closing, self.started = 0, False, False
+        self.line = {}  # song -> when it joined the line (order()): it keeps its place from one step to the next
         self.busy_delay = BUSY_DELAY
         self.announcing = threading.RLock()  # on_change calls, one at a time (never taken with cond held)
         self.memory = {}  # step -> "whisper" / "separation" / None
@@ -360,6 +361,17 @@ class Jobs(JobSignals):
         with self.cond:
             return ([(j.song, j.step, j.resource) for j in self.queue],
                     [(j.song, j.step, j.resource) for j in sorted(self.running.values(), key=lambda j: j.seq)])
+
+    def order(self):
+        """The songs with work waiting or running, in the order they joined the line (a song tried again or added now
+        goes last; a song keeps its place while it goes from one step to the next). For the Processing list."""
+        with self.cond:
+            first = {}
+            for j in list(self.running.values()) + list(self.queue):
+                if j.state in ("queued", "running"):
+                    first[j.song] = min(first.get(j.song, j.seq), j.seq)
+            self.line = {song: self.line.get(song, seq) for song, seq in first.items()}
+            return sorted(self.line, key=self.line.get)
 
     def shutdown(self, wait=3.0):
         """The app is closing: nothing new starts; running steps are ended and go back to "queued", so they carry on
