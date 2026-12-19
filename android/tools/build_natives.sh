@@ -28,7 +28,7 @@ tar xzf lame.tgz
 cd "lame-$LAME"
 CC=$CC AR=$TC/bin/llvm-ar RANLIB=$TC/bin/llvm-ranlib CFLAGS="-O2 -fPIC" ./configure --host=aarch64-linux-android \
   --prefix="$PREFIX" --disable-shared --enable-static --disable-frontend --disable-gtktest >/dev/null
-make -j"$(nproc)" >/dev/null
+make -j"$(nproc)" >/dev/null 2>&1 || { make 2>&1 | tail -n 40; exit 1; }
 make install >/dev/null
 
 # ---- FFmpeg (static programs; only what the app uses: no network, no devices, no players)
@@ -43,7 +43,7 @@ cd "ffmpeg-$FFMPEG"
   --disable-debug --disable-avdevice --disable-indevs --disable-outdevs --enable-static --disable-shared \
   --extra-cflags="-I$PREFIX/include -O2" --extra-ldflags="-L$PREFIX/lib $LDF" --extra-libs="-lm" >/dev/null \
   || { tail -n 60 ffbuild/config.log; exit 1; }
-make -j"$(nproc)" >/dev/null
+make -j"$(nproc)" >/dev/null 2>&1 || make 2>&1 | grep -E "error|Error" | head -n 40
 cp ffmpeg "$OUT/libffmpeg.so"
 cp ffprobe "$OUT/libffprobe.so"
 

@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
+concurrency:  # one at a time; a newer push waits (other work pushes to rebuild often: never cut a build off)
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -45,9 +45,10 @@ jobs:
           echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
           echo "qjs=$(gh api repos/quickjs-ng/quickjs/releases/latest --jq .tag_name || echo v0.10.1)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache the programs (ffmpeg, ffprobe, qjs)
+      # restore and save apart, so what was built is kept even when a later step fails
+      - name: Cached programs (ffmpeg, ffprobe, qjs)
         id: natives
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/km-natives
           key: natives-v1-${{ hashFiles('android/tools/build_natives.sh') }}-${{ steps.n.outputs.qjs }}
@@ -57,9 +58,16 @@ jobs:
         timeout-minutes: 40
         run: QJS_TAG="${{ steps.n.outputs.qjs }}" bash android/tools/build_natives.sh ~/km-natives
 
-      - name: Cache the Whisper manifest
+      - name: Keep the programs
+        if: steps.natives.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/km-natives
+          key: ${{ steps.natives.outputs.cache-primary-key }}
+
+      - name: Cached Whisper manifest
         id: wm
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/km-wm
           key: whisper-manifest-v1
@@ -72,6 +80,13 @@ jobs:
           ID=$(gh api repos/k2-fsa/sherpa-onnx/releases/tags/asr-models --jq .id)
           gh api --paginate "repos/k2-fsa/sherpa-onnx/releases/$ID/assets?per_page=100" --jq '.[]' | jq -s . > /tmp/asr.json
           python android/tools/prepare.py models /tmp/asr.json ~/km-wm/whisper_models.json
+
+      - name: Keep the Whisper manifest
+        if: steps.wm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/km-wm
+          key: whisper-manifest-v1
 
       - name: The app's Python, label and version
         run: |

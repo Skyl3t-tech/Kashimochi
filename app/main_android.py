@@ -40,6 +40,9 @@ ON_A_COMPUTER = {
         ("party_start", "phone_set", "phone_pair"),
     "Adding your own music files is on a computer for now. Add songs from a link here.":
         ("add_files", "add_folder", "folder_info", "pick_songs", "drop_add", "watch_add", "handoff_files"),
+    "On a phone the speech model downloads by itself the first time a song needs it (Settings › Transcription picks "
+    "which one).":
+        ("download_model",),
     "Updates on a phone: download the new version from the release page; Android asks to install it.":
         ("install_gpu", "download_update", "install_update", "update_ytdlp"),
 }
