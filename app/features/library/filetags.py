@@ -5,6 +5,7 @@ A file that is in use (playing) is left as it is: it's written again the next ti
 
 Written for 2.0; no engine code.
 """
+import os
 import threading
 
 from infra import fs, log
@@ -39,7 +40,11 @@ def write(P, s):
             if r.code != 0 or not tmp.is_file() or tmp.stat().st_size < f.stat().st_size * 0.9:
                 log.say("filetags", f"{s.get('id')}: not written ({str(r.err)[-200:]})")
                 return False
+            st = f.stat()
             fs.move(tmp, f)
+            # the file keeps its old time: what was made from it (karaoke version, beats) is compared with it and
+            # would look out of date (V, 19 Dec: every karaoke version looked unmade after the first write)
+            os.utime(f, (st.st_atime, st.st_mtime))
             return True
         except Exception as e:  # (the file is playing: next time)
             log.say("filetags", f"{s.get('id')}: not written now ({e})")

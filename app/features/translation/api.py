@@ -141,10 +141,16 @@ class TranslationApi(BuiltinMTApi):
             self._mt_submit(id, langs)
             return {**self.song(id), "mt_queued": True}
         done = []
-        for lang in langs:
-            choice = self._choice_for(prov, lang)
-            self._fill(s, choice)
-            done.append(choice)
+        try:  # its progress shown like any other work (V, 19 Dec): the "mt" events the built-in translator sends too
+            for i, lang in enumerate(langs):
+                self.events.emit("mt", id=id, progress=i / len(langs), step=f"Translating into {bases.BASES[lang]}…")
+                choice = self._choice_for(prov, lang)
+                self._fill(s, choice)
+                done.append(choice)
+        except Exception:
+            self.events.emit("mt", id=id, done=True)  # (the error itself is the call's answer: shown once)
+            raise
+        self.events.emit("mt", id=id, done=True, progress=1.0, step="Translated.")
         shown = (done + [c for c in self._shown(s) if c not in done])[:2]
         self.store.save_song(id, tr_shown=json.dumps(shown), tr_choice=shown[0])
         return self.song(id)

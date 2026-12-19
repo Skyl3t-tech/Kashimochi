@@ -23,7 +23,7 @@ async function drawMt() {
     await call('mt_remove'); toast(tr('The built-in translator is removed.')); drawMt();
   };
 }
-S.listeners.mt = [m => {
+(S.listeners.mt ||= []).push(m => {  // (library.js adds its own: Processing)
   const left = m.eta != null && m.eta >= 0 ? ' · ' + etaWords(m.eta) : '';
   const el = $('#mt-step');
   if (el && !m.id) { el.textContent = tr(m.step || '') + left; if (m.done || m.error) drawMt(); }
@@ -35,4 +35,4 @@ S.listeners.mt = [m => {
     b.disabled = true;
     b.textContent = `${tr(m.step || 'Translating…')} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}${left}`;
   }
-}];
+});

@@ -21,7 +21,10 @@ class FileTags(unittest.TestCase):
         self.addCleanup(lambda: f.unlink(missing_ok=True))
         s = {"id": "tagsong", "audio": f.name, "title": "Lemon", "title_native": "レモン", "artist": "Kenshi Yonezu",
              "artist_native": "米津玄師", "album": "Lemon"}
+        import os
+        os.utime(f, (1_000_000_000, 1_000_000_000))
         self.assertTrue(filetags.write(P, s))
+        self.assertEqual(int(f.stat().st_mtime), 1_000_000_000)  # its time kept (karaoke versions compare with it)
         tags = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(f)],
                                          capture_output=True, text=True, check=True).stdout)["format"]["tags"]
         self.assertEqual((tags.get("title"), tags.get("artist"), tags.get("album")), ("レモン", "米津玄師", "Lemon"))

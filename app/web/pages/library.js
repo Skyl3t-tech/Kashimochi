@@ -30,12 +30,28 @@ function songTile(s) {
 // work on a song that is already usable (Re-analyze › Lyric timing, precise timing, the built-in translator): shown
 // in Processing too, with its own bar from the runner's "job" events
 const BG_STEP = { relisten: 'Timing the lyrics again…', timing: 'Timing the lyrics…', retime: 'Timing the lyrics…', translate: 'Translating…' };
-function bgJob(s) { return !['working', 'queued'].includes(s.status) && s.job && BG_STEP[s.job] ? s.job : ''; }
-function bgStep(s) { const j = S.jobLive?.[s.id]; return tr(BG_STEP[s.job]) + (j?.state === 'queued' ? ' · ' + tr('Waiting…') : ''); }
+function bgJob(s) {
+  if (['working', 'queued'].includes(s.status)) return '';
+  if (S.mtLive?.[s.id]) return 'mt';  // a translation (any service): from its "mt" events
+  return s.job && BG_STEP[s.job] ? s.job : '';
+}
+function bgStep(s) {
+  if (bgJob(s) === 'mt') return tr(S.mtLive[s.id].step || 'Translating…');
+  const j = S.jobLive?.[s.id]; return tr(BG_STEP[s.job]) + (j?.state === 'queued' ? ' · ' + tr('Waiting…') : ''); }
 function bgBar(s) {
-  const j = S.jobLive?.[s.id];
+  const j = bgJob(s) === 'mt' ? { state: 'running', progress: S.mtLive[s.id].progress } : S.jobLive?.[s.id];
   return j && j.state === 'running' && j.progress > 0 ? `<div class="progress"><div style="width:${j.progress * 100}%"></div></div>` : '<div class="progress indet"><div></div></div>';
 }
+(S.listeners.mt ||= []).push(m => {  // translations in Processing, whichever service makes them
+  if (!m.id) return;
+  const was = !!S.mtLive?.[m.id];
+  if (m.done || m.error) delete (S.mtLive ||= {})[m.id]; else (S.mtLive ||= {})[m.id] = m;
+  const row = $(`.proc-row[data-id="${CSS.escape(m.id)}"]`);
+  if (was && row && !m.done && !m.error) {
+    $('.step', row).textContent = tr(m.step || 'Translating…');
+    const bar = $('.progress', row); if (bar && m.progress > 0) { bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
+  } else if (S.songs) drawProcessing();
+});
 S.listeners.job = [m => {
   (S.jobLive ||= {})[m.song] = m;
   const shown = (S.songs || []).find(x => x.id === m.song);
