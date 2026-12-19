@@ -2005,5 +2005,8 @@
  "Wait until the download is done.": "Attends la fin du téléchargement.",
  "Couldn't download the built-in translator ({x}). It picks up where it stopped next time.": "Impossible de télécharger le traducteur intégré ({x}). Il reprendra là où il s’est arrêté la prochaine fois.",
  "The download isn't the published file ({x}). Try again later.": "Le téléchargement n’est pas le fichier publié ({x}). Réessaie plus tard.",
- "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "Impossible de joindre GitHub pour obtenir le moteur du traducteur ({x}). Vérifie ta connexion internet."
+ "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "Impossible de joindre GitHub pour obtenir le moteur du traducteur ({x}). Vérifie ta connexion internet.",
+ "Hear it": "Écouter",
+ "Hear the word": "Écouter le mot",
+ "There’s no voice for this language on this device.": "Il n’y a pas de voix pour cette langue sur cet appareil."
 }

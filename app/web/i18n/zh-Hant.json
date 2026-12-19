@@ -2005,5 +2005,8 @@
  "Wait until the download is done.": "請等待下載完成。",
  "Couldn't download the built-in translator ({x}). It picks up where it stopped next time.": "無法下載內建翻譯器（{x}）。下次會從中斷處繼續。",
  "The download isn't the published file ({x}). Try again later.": "下載的檔案與發佈的檔案不一致（{x}）。請稍後再試。",
- "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "無法連線 GitHub 取得翻譯引擎（{x}）。請檢查網路連線。"
+ "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "無法連線 GitHub 取得翻譯引擎（{x}）。請檢查網路連線。",
+ "Hear it": "聽",
+ "Hear the word": "聽這個詞",
+ "There’s no voice for this language on this device.": "此裝置上沒有這種語言的語音。"
 }

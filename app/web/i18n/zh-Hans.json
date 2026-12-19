@@ -2005,5 +2005,8 @@
  "Wait until the download is done.": "请等待下载完成。",
  "Couldn't download the built-in translator ({x}). It picks up where it stopped next time.": "无法下载内置翻译器（{x}）。下次会从中断处继续。",
  "The download isn't the published file ({x}). Try again later.": "下载的文件与发布的文件不一致（{x}）。请稍后再试。",
- "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "无法连接 GitHub 获取翻译引擎（{x}）。请检查网络连接。"
+ "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "无法连接 GitHub 获取翻译引擎（{x}）。请检查网络连接。",
+ "Hear it": "听",
+ "Hear the word": "听这个词",
+ "There’s no voice for this language on this device.": "此设备上没有这种语言的语音。"
 }

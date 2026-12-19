@@ -238,6 +238,24 @@ class Hooks:
         pass
 
 
+class Speech:
+    """A word or line spoken by the device's own voices, offline (report C item 1). The window tries its own voices
+    first (the browser's speechSynthesis); this is the platform's way, for when it has none. Desktop: Windows'
+    voices (OneCore, then SAPI), macOS `say`, Linux spd-say/espeak-ng (plat/desktop_speech.py). Android: its own
+    TextToSpeech through the shell's bridge (to be filled in by plat/android.py)."""
+    def voices(self) -> list:
+        """[{"name", "lang"}] of the voices there are ("lang" like "ja-JP"); [] when not known."""
+        return []
+
+    def speak(self, text, lang, rate=1.0) -> None:
+        """Says text in lang ("ja", "ko", "zh", "en"…), stopping anything still being said. NotAvailable when there is
+        no voice for lang (str() tells the person where to add one)."""
+        _missing("Spoken words")
+
+    def stop(self) -> None:
+        pass
+
+
 @dataclass
 class Platform:
     name: str
@@ -248,3 +266,4 @@ class Platform:
     mic: Mic
     facts: Facts
     hooks: Hooks
+    speech: Speech = field(default_factory=Speech)

@@ -59,6 +59,8 @@ function exampleHtml(note, blank) {
   if (!surf || !ex.includes(esc(surf))) return ex;
   return ex.replace(esc(surf), blank ? '<span class="blank">　　</span>' : `<span class="hl">${esc(surf)}</span>`);
 }
+// the word said by the device's own voice (parts/speak.js), on the back of word cards
+const hearWord = note => `<button class="btn small tonal" data-say="${esc(note.form || note.lemma)}" data-say-lang="${esc(note.lang)}" style="margin:var(--sp-2) 0">${icon('speaker', 16)} Hear the word</button>`;
 function drawCard() {
   const { card, note } = S.review.cur, shown = S.review.shown, lang = note.lang;
   const kind = card.kind;
@@ -84,11 +86,11 @@ function drawCard() {
     ${kind === 'sentence' && note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:220px">` : ''}
     ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:var(--sp-3)">${icon('speaker', 16)} Play the line</button>` : ''}` :
     nf ? `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.form)}</div>${kind === 'production' ? '' : typeChips(note.pos, note.form_how) + contrLine(note.form_parts, lang)}`}${kind === 'production' ? contrLine(note.form_parts, lang) : ''}${dictLine(note) || `<div class="reading">${esc(note.reading || '')}</div>`}
-    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:var(--sp-4)">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
+    ${hearWord(note)}<div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:var(--sp-4)">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
     ${kind !== 'cloze' && note.example ? `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, false)}</div><div class="example-ro">${esc(note.example_reading || '')}</div>` : ''}
     ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:var(--sp-3)">${icon('speaker', 16)} Play the line</button>` : ''}` :
     `<hr>${kind === 'recognition' ? '' : `<div class="big-word" lang="${lang}" style="font-size:44px">${esc(note.lemma)}</div>`}<div class="reading">${esc(note.reading || '')}</div>
-    <div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:var(--sp-4)">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
+    ${hearWord(note)}<div class="meaning notr">${esc(note.meaning)}</div>${note.image_url ? `<img class="card-img" src="${media(note.image_url)}" style="max-height:200px;margin-top:var(--sp-4)">` : ''}${note.translation && kind !== 'cloze' ? `<div class="tr notr">${esc(note.translation)}</div>` : ''}
     ${kind !== 'cloze' && note.example ? `<div class="example ${ruby}" lang="${lang}">${exampleHtml(note, false)}</div><div class="example-ro">${esc(note.example_reading || '')}</div>` : ''}
     ${note.audio_url ? `<button class="btn small tonal" id="rv-clip" style="margin-top:var(--sp-3)">${icon('speaker', 16)} Play the line</button>` : ''}`;
   $('#rv-card').innerHTML = `<div class="flash">

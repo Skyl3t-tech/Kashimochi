@@ -402,5 +402,6 @@ def make(name="desktop"):
     paths = DesktopPaths()
     tools = DesktopTools(paths)
     from .desktop_ml import DesktopML
+    from . import desktop_speech
     return Platform(name=name, paths=paths, tools=tools, procs=DesktopProcs(tools), ml=DesktopML(paths), mic=DesktopMic(),
-                    facts=DesktopFacts(paths), hooks=Hooks())
+                    facts=DesktopFacts(paths), hooks=Hooks(), speech=desktop_speech.DesktopSpeech())

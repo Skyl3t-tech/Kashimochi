@@ -2005,5 +2005,8 @@
  "Wait until the download is done.": "다운로드가 끝날 때까지 기다려 주세요.",
  "Couldn't download the built-in translator ({x}). It picks up where it stopped next time.": "내장 번역기를 다운로드하지 못했어요({x}). 다음에 멈춘 곳부터 이어서 받아요.",
  "The download isn't the published file ({x}). Try again later.": "다운로드한 파일이 공개된 파일과 달라요({x}). 나중에 다시 시도해 주세요.",
- "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "번역 엔진을 받으려고 GitHub에 연결하지 못했어요({x}). 인터넷 연결을 확인해 주세요."
+ "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "번역 엔진을 받으려고 GitHub에 연결하지 못했어요({x}). 인터넷 연결을 확인해 주세요.",
+ "Hear it": "듣기",
+ "Hear the word": "단어 듣기",
+ "There’s no voice for this language on this device.": "이 기기에는 이 언어의 음성이 없어요."
 }

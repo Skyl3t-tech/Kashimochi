@@ -313,3 +313,7 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 :root[data-theme="dark"] .add-card { background: color-mix(in srgb, var(--accent) 52%, #0b0d14); --on-accent: var(--text); }  /* a dark card: light text, not the near-black used on filled buttons */
 :root[data-theme="dark"] .add-card .btn { color: color-mix(in srgb, var(--accent) 70%, #000); }
 :root[data-theme="dark"] .add-card .chip.on { color: color-mix(in srgb, var(--accent) 70%, #000); }
+/* hear a word or line (parts/speak.js) */
+.dict-head .say-btn { align-self: center; width: 36px; height: 36px; }
+.say-line { display: flex; align-items: center; gap: 6px; }
+.say-line .say-btn { width: 30px; height: 30px; flex: none; }

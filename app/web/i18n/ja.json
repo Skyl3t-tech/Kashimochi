@@ -2005,5 +2005,8 @@
  "Wait until the download is done.": "ダウンロードが終わるまでお待ちください。",
  "Couldn't download the built-in translator ({x}). It picks up where it stopped next time.": "内蔵翻訳をダウンロードできませんでした（{x}）。次回は止まったところから再開します。",
  "The download isn't the published file ({x}). Try again later.": "ダウンロードしたファイルが公開されているものと一致しません（{x}）。あとでもう一度お試しください。",
- "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "翻訳エンジンを取得するためにGitHubに接続できませんでした（{x}）。インターネット接続を確認してください。"
+ "Couldn't reach GitHub to get the translator's engine ({x}). Check your internet connection.": "翻訳エンジンを取得するためにGitHubに接続できませんでした（{x}）。インターネット接続を確認してください。",
+ "Hear it": "聞く",
+ "Hear the word": "単語を聞く",
+ "There’s no voice for this language on this device.": "この端末にはこの言語の音声がありません。"
 }
