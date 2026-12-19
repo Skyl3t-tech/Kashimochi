@@ -59,6 +59,22 @@ def supported(path):
     return p.suffix.lower() in AUDIO_EXT | VIDEO_EXT and not p.name.startswith(".")
 
 
+def looks_like_text(path):
+    """An empty file, or one that is plain text (a .txt renamed .mp3): refused when it's added, before any work.
+    Sound and video files always have binary bytes in their first 4 KB; the rest is caught when the file is read."""
+    with open(path, "rb") as f:
+        head = f.read(4096)
+    if not head:
+        return True
+    if b"\0" in head:
+        return False
+    try:
+        head.decode("utf-8")
+    except UnicodeDecodeError as e:
+        return e.start >= len(head) - 4  # (only cut off mid-letter at the end: still text)
+    return True
+
+
 def is_video(path):
     return Path(path).suffix.lower() in VIDEO_EXT
 

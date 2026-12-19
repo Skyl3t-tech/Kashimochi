@@ -72,6 +72,8 @@ class FilesApi:
             raise file_error("FILE-FORMAT", f"{p.name} isn't a sound or video file the app can use.")
         if read.library_of(p):
             raise file_error("IN-LIBRARY", f"{p.name} is one of the app's own files, not a song to add.")
+        if read.looks_like_text(p):
+            raise file_error("FILE-FORMAT", f"{p.name} isn't a sound or video file that can be read.")
         sid = "file-" + read.file_hash(p)
         s = self.store.song(sid)
         if s:

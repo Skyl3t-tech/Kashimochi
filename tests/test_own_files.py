@@ -95,6 +95,10 @@ class Beside(unittest.TestCase):
         with self.assertRaises(FileError) as e:
             api.add_file(self.d / "notes.pdf")
         self.assertEqual(e.exception.code, "FILE-FORMAT")
+        (self.d / "renamed.mp3").write_text("not a song, just text", encoding="utf-8")  # a .txt renamed .mp3
+        with self.assertRaises(FileError) as e:
+            api.add_file(self.d / "renamed.mp3")
+        self.assertEqual(e.exception.code, "FILE-FORMAT")
 
     def test_window_only(self):
         code, out, _ = kmtest.phone_call("add_files", {"paths": [str(self.d / "a.mp3")]})
