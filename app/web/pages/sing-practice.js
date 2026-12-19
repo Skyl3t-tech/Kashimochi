@@ -93,12 +93,12 @@ function pracPop() {
     <div class="faint" style="margin-top:4px" id="pp-mdesc"></div>
     <div class="row" style="gap:10px;margin-top:8px" id="pp-repsrow" ${mode === 'drill' ? '' : 'hidden'}><span style="flex:1">${tr('Times per line')}</span><div class="seg" id="pp-reps">${[2, 3, 5].map(n => `<button data-n="${n}" class="${(S.boot.settings.prac_reps ?? 3) === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     </div><div class="pc"><label class="row rp-row" style="padding:8px 2px"><span style="flex:1">${tr('Guide vocal while practising')}</span><label class="switch"><input type="checkbox" id="pp-guide" ${pr.guide ?? true ? 'checked' : ''}><span></span></label></label>
-    <label class="row rp-row" style="padding:2px 2px 0"><span style="flex:1">${tr('Fade the singer out')}</span><label class="switch"><input type="checkbox" id="pp-fade" ${S.boot.settings.prac_fade ? 'checked' : ''}><span></span></label></label>
+    <label class="row rp-row" style="padding:2px 2px 0" title="${tr('Quieter each time round, until you sing alone.')}"><span style="flex:1">${tr('Fade the singer out')}</span><label class="switch"><input type="checkbox" id="pp-fade" ${S.boot.settings.prac_fade ? 'checked' : ''}><span></span></label></label>
     <div class="faint" style="margin:0 2px 6px">${tr('Quieter each time round, until you sing alone.')}</div>
-    <label class="row rp-row" style="padding:2px 2px 0"><span style="flex:1">${tr('Start slow, speed up')}</span><label class="switch"><input type="checkbox" id="pp-ramp" ${S.boot.settings.prac_ramp ? 'checked' : ''}><span></span></label></label>
+    <label class="row rp-row" style="padding:2px 2px 0" title="${tr('From 70% speed, 10% faster each time round, up to normal speed.')}"><span style="flex:1">${tr('Start slow, speed up')}</span><label class="switch"><input type="checkbox" id="pp-ramp" ${S.boot.settings.prac_ramp ? 'checked' : ''}><span></span></label></label>
     <div class="faint" style="margin:0 2px 6px">${tr('From 70% speed, 10% faster each time round, up to normal speed.')}</div>
     </div><div class="pc"><div class="t">${tr('The words')}</div>
-    <div class="seg prac-mem">${MEM_LEVELS.map(([n, v]) => `<button data-v="${v}" class="${mem === v ? 'on' : ''}">${tr(n)}</button>`).join('')}</div>
+    <div class="seg prac-mem" title="${tr('Hide words to learn them by heart; each one shows as it is sung.')}">${MEM_LEVELS.map(([n, v]) => `<button data-v="${v}" class="${mem === v ? 'on' : ''}">${tr(n)}</button>`).join('')}</div>
     <div class="faint" style="margin-top:4px">${tr('Hide words to learn them by heart; each one shows as it is sung.')}</div>
     <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="pp-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="pp-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
     ${pr.on ? `<button class="btn danger rp-big" id="pp-stop" style="margin-top:14px">${icon('stop', 18)} ${tr('Stop practising')}</button>` : ''}</div>`;
@@ -109,6 +109,7 @@ function pracPop() {
   const desc = m => {
     $('#pp-mdesc', pop).textContent = m === 'echo' ? tr('Each line plays with the singer, then again for you to sing.') : m === 'drill' ? tr('Each line plays a few times, then the next one.') : tr('The part plays again and again; with the pitch lane on, each pass gets a score.');
     $('#pp-repsrow', pop).hidden = m !== 'drill';
+    $('.prac-mode', pop).title = $('#pp-mdesc', pop).textContent;  // (the box under the player shows it as a tooltip: compact)
   };
   desc(mode);
   let curMode = mode;
