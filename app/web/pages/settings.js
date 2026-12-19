@@ -7,7 +7,7 @@ async function pageSettings() {
   $('#main').innerHTML = `<div class="page"><div class="hero" style="justify-content:flex-start;gap:var(--sp-4)"><button class="icon-btn" id="set-back" title="Back">${icon('back')}</button><div><h1>Settings</h1></div></div>
     <div class="section-title" data-sec="look">Look</div>
     <div class="card">
-      <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px">${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+      <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px"><option value="" ${!st.ui_lang ? 'selected' : ''}>${esc(tr('Same as this computer'))}</option>${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Kurogoma (dark)' }[t]}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Flavour</div><div class="d">The app's colours, each like a kind of mochi</div></div><div class="c"><div class="pal-row" id="palette">${PALETTES.map(([k, l, c, , m]) => `<button class="pal ${(st.palette || 'sakura') === k && !st.accent_custom ? 'on' : ''}" data-v="${k}" title="${l}"><i style="background:linear-gradient(180deg, ${m} 0 62%, ${c} 62%)"></i>${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Your own colour</div><div class="d">Instead of the flavour's colour, for buttons and highlights</div></div><div class="c" style="gap:var(--sp-3)"><input type="color" id="acc-custom" value="${st.accent_custom || '#e2587a'}" style="width:46px;height:34px;border:0;background:none;cursor:pointer">${st.accent_custom ? `<button class="btn small" id="acc-reset">Use the flavour's colour</button>` : ''}</div></div>
@@ -144,7 +144,7 @@ async function pageSettings() {
   </div>`;
   const save = async v => { S.boot.settings = await api('settings_update', { values: v }); applyTheme(); };
   drawMeanings();
-  $('#base-lang').onchange = async e => { await save({ base_lang: e.target.value === S.boot.settings.ui_lang ? '' : e.target.value }); baseChanged(); };
+  $('#base-lang').onchange = async e => { await save({ base_lang: e.target.value === (S.boot.settings.ui_lang || I18N.lang) ? '' : e.target.value }); baseChanged(); };
   $$('#learn-langs .chip').forEach(b => b.onclick = async () => {
     const on = learnLangs().includes(b.dataset.l), next = on ? learnLangs().filter(c => c !== b.dataset.l) : [...learnLangs(), b.dataset.l];
     if (!next.length) return toast(tr('Keep at least one language.'));
@@ -249,7 +249,7 @@ async function pageSettings() {
     toast('Checking the backup…');
     try {
       const r = await api('restore_backup', { token: await upload(f) });
-      const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString())} ${tr('It replaces your library when かしもち starts again. The library you have now is kept aside.')}</p>
+      const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString(uiLocale()))} ${tr('It replaces your library when かしもち starts again. The library you have now is kept aside.')}</p>
         <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">Close かしもち now</button></div>`);
       $('#rs-cancel', sh.el).onclick = async () => { await api('cancel_restore'); sh.close(); toast('Restore cancelled.'); };
       $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast('Close かしもち and open it again to finish.'); };

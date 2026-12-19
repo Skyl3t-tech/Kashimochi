@@ -1933,5 +1933,6 @@
  "Finds songs that are in the library twice, by their sound or their names. You decide each time; nothing is deleted.": "依聲音或名稱找出曲庫裡重複的歌曲。每次由你決定；不會刪除任何內容。",
  "Look for them": "查找",
  "No song is there twice.": "沒有重複的歌曲。",
- "Looking for the same song twice": "正在查找重複的歌曲"
+ "Looking for the same song twice": "正在查找重複的歌曲",
+ "Same as this computer": "與這台電腦相同"
 }

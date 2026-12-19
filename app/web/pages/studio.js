@@ -124,7 +124,7 @@ async function pageStudio({ id }) {
       { icon: 'download', label: tr('Import an audio file…'), run: () => importAudio(null) },
       { icon: 'piano', label: tr('Instrument track: the melody on piano'), run: () => instNew(true) },
       { icon: 'piano', label: tr('Empty instrument track (draw notes or play a MIDI keyboard)'), run: () => instNew(false) },
-      ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString()} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
+      ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString(uiLocale())} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
   };
   $('#st-fs').onclick = () => studioFull();
   $('#st-takes').onclick = studioTakesSheet;

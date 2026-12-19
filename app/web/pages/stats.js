@@ -6,7 +6,7 @@ async function pageStats() {
   const max = Math.max(1, ...st.days.map(d => d.reviews));
   const fmax = Math.max(1, ...st.forecast.map(d => d.due));
   const hmax = Math.max(1, ...st.heat.map(d => d.n));
-  const dayName = iso => new Date(iso + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' });
+  const dayName = iso => new Date(iso + 'T12:00').toLocaleDateString(uiLocale(), { weekday: 'short' });
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Progress</h1><div class="sub">Every word you learn from a song counts.</div></div></div>
     <div class="grid cols-3">

@@ -330,7 +330,7 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Good nigh
 const allLangs = () => S.boot.languages.map(l => l.code);
 const learnLangs = () => { const l = (S.boot.settings.learn_langs || []).filter(c => allLangs().includes(c)); return l.length ? l : allLangs(); };
 const learnsSome = () => learnLangs().length < allLangs().length;
-const baseLang = () => { const b = S.boot.settings.base_lang || S.boot.settings.ui_lang || 'en'; return UI_LANGS.some(([c]) => c === b) ? b : 'en'; };
+const baseLang = () => { const b = S.boot.settings.base_lang || S.boot.settings.ui_lang || I18N.lang || 'en'; return UI_LANGS.some(([c]) => c === b) ? b : 'en'; };
 // a new song's language: the one being learnt when there's only one, otherwise found by listening
 const newSongLang = () => learnLangs().length === 1 ? learnLangs()[0] : 'auto';
 function langChips(selected, withAuto = true, cls = '') {

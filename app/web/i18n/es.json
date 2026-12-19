@@ -1933,5 +1933,6 @@
  "Finds songs that are in the library twice, by their sound or their names. You decide each time; nothing is deleted.": "Encuentra canciones que están dos veces en la biblioteca, por su sonido o sus nombres. Tú decides cada vez; no se borra nada.",
  "Look for them": "Buscarlas",
  "No song is there twice.": "Ninguna canción está dos veces.",
- "Looking for the same song twice": "Buscando canciones repetidas"
+ "Looking for the same song twice": "Buscando canciones repetidas",
+ "Same as this computer": "Igual que este ordenador"
 }

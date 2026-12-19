@@ -48,7 +48,7 @@ async function drawPhone() {
   const box = $('#phone-set'); if (!box || REMOTE) return;
   let st;
   try { st = await api('phone_status'); } catch (e) { box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
-  const when = t => t ? new Date(t * 1000).toLocaleDateString() : '';
+  const when = t => t ? new Date(t * 1000).toLocaleDateString(uiLocale()) : '';
   // the address in the QR code: the likeliest home-network one first (features/phone/net.py); another can be picked
   // when the phone can't connect (a VPN or a virtual adapter, task #64)
   const pick = S.phoneAddr < st.urls.length ? S.phoneAddr : 0;

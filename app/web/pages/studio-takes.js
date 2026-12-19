@@ -23,7 +23,7 @@ function studioTakesSheet() {
         <input type="checkbox" ${sel.has(t.name) ? 'checked' : ''}>
         <button class="icon-btn" data-play title="${tr('Play this take')}">${icon(playing === t.name ? 'stop' : 'play', 16)}</button>
         <span class="st-take-ic">${icon(t.kind === 'import' ? 'music' : 'record', 15)}</span>
-        <span class="grow"><b class="st-take-name" title="${tr('Double-click to rename')}">${esc(t.label || new Date(t.created * 1000).toLocaleString())}</b><span class="faint"> · ${fmtTime(t.duration || 0)} · ${tr('at')} ${fmtTime(t.start || 0)}</span>
+        <span class="grow"><b class="st-take-name" title="${tr('Double-click to rename')}">${esc(t.label || new Date(t.created * 1000).toLocaleString(uiLocale()))}</b><span class="faint"> · ${fmtTime(t.duration || 0)} · ${tr('at')} ${fmtTime(t.start || 0)}</span>
           ${u ? `<span class="chip on st-take-use">${tr('In the Studio')}${u > 1 ? ' ×' + u : ''}</span>` : ''}</span>
         <button class="icon-btn" data-ren title="${tr('Rename')}">${icon('edit', 16)}</button>
         <button class="icon-btn ${t.locked ? 'on' : ''}" data-lock title="${t.locked ? tr('Locked: click to unlock') : tr('Lock: keep it from being deleted')}">${icon(t.locked ? 'lock' : 'unlock', 16)}</button></div>`;
@@ -39,7 +39,7 @@ function studioTakesSheet() {
         try { Object.assign(t, await api('take_lock', { name, on: !t.locked })); if (!t.locked) delete t.locked; draw(); } catch (e) { toast(e.message, 'bad'); }
       };
       const rename = () => {
-        const b = $('.st-take-name', row), inp = Object.assign(document.createElement('input'), { className: 'st-take-ren', value: t.label || '', placeholder: new Date(t.created * 1000).toLocaleString(), maxLength: 80 });
+        const b = $('.st-take-name', row), inp = Object.assign(document.createElement('input'), { className: 'st-take-ren', value: t.label || '', placeholder: new Date(t.created * 1000).toLocaleString(uiLocale()), maxLength: 80 });
         b.replaceWith(inp); inp.focus(); inp.select();
         let done = false;
         const save = async keep => {
@@ -120,7 +120,7 @@ function versionsSheet() {
       const cur = x.name === v().current;
       return `<div class="st-take-item ${cur ? 'sel' : ''}" data-n="${esc(x.name)}">
         <span class="st-take-ic">${icon(cur ? 'check' : 'copy', 15)}</span>
-        <span class="grow"><b>${esc(x.name)}</b><span class="faint"> · ${new Date(x.saved * 1000).toLocaleString()}</span>${cur ? `<span class="chip on st-take-use">${tr('You\'re on this one')}</span>` : ''}</span>
+        <span class="grow"><b>${esc(x.name)}</b><span class="faint"> · ${new Date(x.saved * 1000).toLocaleString(uiLocale())}</span>${cur ? `<span class="chip on st-take-use">${tr('You\'re on this one')}</span>` : ''}</span>
         ${cur ? '' : `<button class="btn tonal small" data-open>${tr('Open')}</button>`}
         <button class="icon-btn" data-ren title="${tr('Rename')}">${icon('edit', 16)}</button>
         ${cur ? '' : `<button class="icon-btn" data-del title="${tr('Delete')}">${icon('trash', 16)}</button>`}</div>`;

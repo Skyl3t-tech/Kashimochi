@@ -109,7 +109,7 @@ function renderTakes(box, list, id) {
     ${order.length ? order.map(sid => { const s = S.songs.find(x => x.id === sid) || { title: groups[sid][0].title, artist: groups[sid][0].artist };
       return `<div class="section-title notr">${nmH(s)} <span class="faint">${nmH(s, 'artist')}</span></div>
       <div class="takes">${groups[sid].map(t => `<div class="take" data-n="${esc(t.name)}">
-        <div class="row" style="gap:10px">${t.kind === 'mix' ? `<span class="tag accent">${tr('Studio mix')}</span>` : ''}<b>${esc(new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
+        <div class="row" style="gap:10px">${t.kind === 'mix' ? `<span class="tag accent">${tr('Studio mix')}</span>` : ''}<b>${esc(new Date(t.created * 1000).toLocaleString(uiLocale()))}</b><span class="faint mono">${fmtTime(t.duration)}</span>
           ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}
           <span class="spacer"></span><button class="btn small tonal" data-save>${icon('download', 15)} ${tr('Save a copy')}</button><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button><button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button></div>
         <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>`; }).join('')
@@ -161,7 +161,7 @@ function studioTile(s, p) {
       <span class="k-play">${icon('sliders', 34)}</span></div>
     <div class="meta"><div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="title notr">${nmH(s)}</div>
       <div class="artist notr">${nmH(s, 'artist')}</div></div><button class="icon-btn tile-more" data-more title="More">${icon('more', 20)}</button></div>
-      <div class="foot">${p ? `<span class="tag accent">${plural(p.layers, 'layer')}</span><span class="spacer"></span><span class="faint">${new Date(p.updated * 1000).toLocaleDateString()}</span>` : `<span class="faint">${tr('Open in the Studio')}</span>`}</div></div></div>`;
+      <div class="foot">${p ? `<span class="tag accent">${plural(p.layers, 'layer')}</span><span class="spacer"></span><span class="faint">${new Date(p.updated * 1000).toLocaleDateString(uiLocale())}</span>` : `<span class="faint">${tr('Open in the Studio')}</span>`}</div></div></div>`;
 }
 
 // a project's (or a song's) menu: the ⋯ button and a right click
@@ -206,7 +206,7 @@ async function pagePractice() {
     const tile = s => { const h = hist[s.id]; return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
       <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}<span class="k-play">${icon('practice', 34)}</span></div>
       <div class="meta"><div class="title notr">${nmH(s)}</div><div class="artist notr">${nmH(s, 'artist')}</div>
-        <div class="foot">${h ? `<span class="tag accent">${esc(h.part || '')}</span>${h.best != null ? `<span class="faint">${tr('best')} ${h.best}%</span>` : ''}<span class="spacer"></span><span class="faint">${new Date(h.at).toLocaleDateString()}</span>` : `<span class="faint">${tr('Not practised yet')}</span>`}</div></div></div>`; };
+        <div class="foot">${h ? `<span class="tag accent">${esc(h.part || '')}</span>${h.best != null ? `<span class="faint">${tr('best')} ${h.best}%</span>` : ''}<span class="spacer"></span><span class="faint">${new Date(h.at).toLocaleDateString(uiLocale())}</span>` : `<span class="faint">${tr('Not practised yet')}</span>`}</div></div></div>`; };
     $('#pr-body').innerHTML = (recent.length ? `<div class="section-title">${tr('Keep practising')}</div><div class="songs">${recent.map(tile).join('')}</div>` : '')
       + `<div class="section-title" style="margin-top:${recent.length ? 26 : 0}px">${recent.length ? tr('Other songs') : tr('Pick a song')}</div>`
       + (rest.length ? `<div class="songs">${rest.map(tile).join('')}</div>` : recent.length ? '' : `<div class="card empty"><div class="big">🎤</div>${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`);
