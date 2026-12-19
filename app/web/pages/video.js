@@ -14,7 +14,7 @@ function pageVideo(data) {
           <button class="chip" id="lang-btn" lang="${s.lang}">${LANG_NAME[s.lang] ? LANG_LABEL[s.lang] : 'Pick the language'}</button>
           ${s.lyrics_source ? `<span class="tag">${esc(s.lyrics_source)}</span>` : ''}
           ${data.lines.length ? trChip(data) : ''}
-          ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}</div>
+          ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}</div>${langAsk(s)}
         <h1 id="song-title" class="notr" style="font-size:28px">${nmH(s)}</h1>
         <div class="artist notr">${isSong ? nmH(s, 'artist') : esc( (s.source_title && s.source_title !== s.title ? s.source_title : ''))}</div>
       </div>
@@ -57,7 +57,7 @@ function pageVideo(data) {
   </div>`;
   $('#back').onclick = () => go(S.prevPage && S.prevPage !== 'song' ? S.prevPage : 'library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
-  $('#lyrics-btn').onclick = () => lyricsSheet();
+  $('#lyrics-btn').onclick = () => lyricsSheet(); bindLangAsk(s);  // (the language question shows in Video too)
   $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   bindTrChip(data);
   bindViewSwitch(id); bindKara();
