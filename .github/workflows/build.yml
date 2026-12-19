@@ -32,8 +32,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Names (app/appname.py)
@@ -135,7 +135,7 @@ jobs:
     env:
       RUN: ${{ inputs.only == '' || inputs.only == null || contains(inputs.only, matrix.flavour) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Names (app/appname.py)
         id: n
         if: env.RUN == 'true'

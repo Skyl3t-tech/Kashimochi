@@ -2117,5 +2117,8 @@
  "This song is no longer in the library.": "这首歌已不在曲库中。",
  "The backup has no library in it.": "备份里没有曲库。",
  "Pick a language to translate into (other than the song's own).": "选择要翻译成的语言（不是歌曲本身的语言）。",
- "Set up a translation service first (Settings › Translations).": "请先设置翻译服务（设置 › 翻译）。"
+ "Set up a translation service first (Settings › Translations).": "请先设置翻译服务（设置 › 翻译）。",
+ "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "打开文件夹需在电脑上进行。在手机上，设置 › 关于 › 复制报告 可以获取日志。",
+ "Base — for phones with less memory": "Base — 适合内存较小的手机",
+ "Tiny — quickest, least accurate": "Tiny — 最快，最不准确"
 }

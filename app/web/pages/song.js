@@ -590,5 +590,5 @@ function retranscribeSheet(id) {
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Start</button></div>`);
   $('#ok', sh.el).onclick = async () => { await call('retranscribe', { id, model: $('#m', sh.el).value }); sh.close(); pageSong({ id }); };
 }
-function modelLabel(m) { return ({ turbo: 'Turbo — accurate and fast (recommended)', small: 'Small — quickest, less accurate', medium: 'Medium', 'large-v3': 'Large — most accurate, slowest' }[m.id] || m.id) + ` · ${m.size}`; }
+function modelLabel(m) { return ({ turbo: 'Turbo — accurate and fast (recommended)', small: 'Small — quickest, less accurate', medium: 'Medium', 'large-v3': 'Large — most accurate, slowest', base: 'Base — for phones with less memory', tiny: 'Tiny — quickest, least accurate' }[m.id] || m.id) + (m.size ? ` · ${m.size}` : ''); }
 

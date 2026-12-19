@@ -205,7 +205,9 @@ class Api(*features.MIXINS):
         return True
 
     def open_url(self, url):
-        if re.match(r"^https?://", url or ""):
+        if re.match(r"^https?://", url or "") and self.hooks.get("open_url"):  # (Android: the shell opens the browser)
+            self.hooks["open_url"](url)
+        elif re.match(r"^https?://", url or ""):
             import webbrowser
             webbrowser.open(url)
         return True

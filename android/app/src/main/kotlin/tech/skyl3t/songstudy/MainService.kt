@@ -91,6 +91,13 @@ class MainService : Service() {
         fun jobProgress(title: String, fraction: Double, etaS: Int) = s.onJob(title, fraction, etaS)
         fun jobsIdle() = s.onIdle()
         fun quitApp() = s.quitApp()
+        /** A web page in the browser (the window's "open the song page", GitHub, the release page): http(s) only. */
+        fun openLink(u: String) {
+            if (!(u.startsWith("https://") || u.startsWith("http://"))) return
+            runCatching {
+                s.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
     }
 
     /** "Close the app now" (a restore or songs from a computer wait for the next start): the service stops and the

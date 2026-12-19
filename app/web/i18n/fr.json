@@ -2117,5 +2117,8 @@
  "This song is no longer in the library.": "Cette chanson n’est plus dans la bibliothèque.",
  "The backup has no library in it.": "La sauvegarde ne contient pas de bibliothèque.",
  "Pick a language to translate into (other than the song's own).": "Choisis une langue de traduction (autre que celle de la chanson).",
- "Set up a translation service first (Settings › Translations).": "Configure d’abord un service de traduction (Réglages › Traductions)."
+ "Set up a translation service first (Settings › Translations).": "Configure d’abord un service de traduction (Réglages › Traductions).",
+ "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "Ouvrir un dossier marche sur un ordinateur. Sur le téléphone, Réglages › À propos › Copier un rapport donne le journal.",
+ "Base — for phones with less memory": "Base — pour les téléphones avec moins de mémoire",
+ "Tiny — quickest, least accurate": "Tiny — le plus rapide, le moins précis"
 }

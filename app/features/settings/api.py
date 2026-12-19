@@ -25,6 +25,25 @@ def for_caller(data):
     return {k: ("" if isinstance(v, str) else type(v)()) if k in SECRET else v for k, v in data.items()}
 
 
+def speech_models():
+    """The speech models Settings offers: the computer's list, or on a phone the ones its build lists (sherpa-onnx
+    int8 exports, with their download sizes from the build's manifest)."""
+    from plat import P
+    ids = P.ml.whisper_models()
+    if not ids:
+        return [{"id": k, "size": v} for k, v in __import__("transcribe").SIZES.items()]
+    try:
+        from plat.android_ml import SHERPA_NAMES, manifest
+        man = manifest()
+    except Exception:
+        SHERPA_NAMES, man = {}, {}
+
+    def size(k):
+        b = (man.get(SHERPA_NAMES.get(k, k)) or {}).get("size") or 0
+        return f"{b / 1e9:.1f} GB" if b >= 1e9 else f"{b / 1e6:.0f} MB" if b else ""
+    return [{"id": k, "size": size(k)} for k in ids]
+
+
 class SettingsApi:
     def boot(self):
         return {"settings": for_caller(self.settings.shown()), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
@@ -34,8 +53,7 @@ class SettingsApi:
                 "kanjium": {"ready": __import__("lang.kanjium", fromlist=["get"]).get().ready(),
                             "size": __import__("lang.kanjium", fromlist=["TOTAL"]).TOTAL},
                 "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},
-                "gpu": self.gpu_status(), "models": [{"id": k, "size": v} for k, v in
-                                                     __import__("transcribe").SIZES.items()],
+                "gpu": self.gpu_status(), "models": speech_models(),
                 "summary": self.summary()}
 
     def settings_update(self, values):

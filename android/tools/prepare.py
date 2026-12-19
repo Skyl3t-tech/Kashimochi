@@ -37,6 +37,8 @@ def source(version_name=None, models=None):
     def ignore(folder, names):
         return [n for n in names if n in SKIP_DIRS or n in SKIP_FILES or n.endswith(".pyc")]
     shutil.copytree(src, PY, ignore=ignore)
+    for name in ("THIRD_PARTY_NOTICES.md", "LICENSE"):  # Settings › Credits and licences reads them (features/support)
+        shutil.copyfile(ROOT / name, PY / name)
     if version_name:
         v = PY / "version.py"
         text = v.read_text(encoding="utf-8")

@@ -2117,5 +2117,8 @@
  "This song is no longer in the library.": "この曲はもうライブラリにありません。",
  "The backup has no library in it.": "バックアップにライブラリが入っていません。",
  "Pick a language to translate into (other than the song's own).": "翻訳先の言語を選んでください（曲の言語以外）。",
- "Set up a translation service first (Settings › Translations).": "先に翻訳サービスを設定してください（設定 › 翻訳）。"
+ "Set up a translation service first (Settings › Translations).": "先に翻訳サービスを設定してください（設定 › 翻訳）。",
+ "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "フォルダーを開くのはパソコンでできます。スマホでは「設定 › このアプリについて › レポートをコピー」でログを取れます。",
+ "Base — for phones with less memory": "Base — メモリの少ないスマホ向け",
+ "Tiny — quickest, least accurate": "Tiny — 最速、精度は最も低い"
 }

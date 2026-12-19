@@ -2117,5 +2117,8 @@
  "This song is no longer in the library.": "이 노래는 더 이상 라이브러리에 없어요.",
  "The backup has no library in it.": "백업에 라이브러리가 없어요.",
  "Pick a language to translate into (other than the song's own).": "번역할 언어를 고르세요(노래의 언어 말고).",
- "Set up a translation service first (Settings › Translations).": "먼저 번역 서비스를 설정하세요(설정 › 번역)."
+ "Set up a translation service first (Settings › Translations).": "먼저 번역 서비스를 설정하세요(설정 › 번역).",
+ "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "폴더 열기는 컴퓨터에서 돼요. 휴대폰에서는 설정 › 정보 › 보고서 복사로 로그를 얻을 수 있어요.",
+ "Base — for phones with less memory": "Base — 메모리가 적은 휴대폰용",
+ "Tiny — quickest, least accurate": "Tiny — 가장 빠르고 가장 덜 정확함"
 }

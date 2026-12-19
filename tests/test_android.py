@@ -286,7 +286,8 @@ def call(n, **a):
 b = call('boot')
 out = {{'boot': b['ok'], 'android': b['result']['android'], 'party': call('party_start'),
        'page': urllib.request.urlopen(f'http://127.0.0.1:{{port}}/?t=tok123', timeout=30).status,
-       'link': main_android.shared_link('Listen: https://youtu.be/abc?si=1 shared')}}
+       'link': main_android.shared_link('Listen: https://youtu.be/abc?si=1 shared'),
+       'models': [m['id'] for m in b['result']['models']], 'logs': call('open_logs')}}
 sys.__stdout__.write(json.dumps(out) + chr(10))
 """
         env = {k: v for k, v in os.environ.items() if not k.startswith("LYRICARDS_")}
@@ -301,6 +302,9 @@ sys.__stdout__.write(json.dumps(out) + chr(10))
         self.assertIn("computer", out["party"]["error"])
         self.assertEqual(out["page"], 200)
         self.assertEqual(out["link"], "https://youtu.be/abc?si=1")
+        self.assertEqual(out["models"], ["turbo", "small", "base", "tiny"], "only the phone's speech models are offered")
+        self.assertFalse(out["logs"]["ok"])
+        self.assertIn("Copy a report", out["logs"]["error"])
         log = (Path(d) / "data" / "log.txt").read_text(encoding="utf-8")
         self.assertIn("(Android) started", log)
         self.assertNotIn("Traceback", log)

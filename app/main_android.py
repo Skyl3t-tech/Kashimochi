@@ -45,6 +45,8 @@ ON_A_COMPUTER = {
         ("download_model",),
     "Updates on a phone: download the new version from the release page; Android asks to install it.":
         ("install_gpu", "download_update", "install_update", "update_ytdlp"),
+    "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.":
+        ("show_in_folder", "open_logs", "song_show_file"),
 }
 PHONE_PREFIX = "On a computer for now"
 
@@ -103,7 +105,7 @@ def start(token, folders, bridge=None):
     except Exception:
         traceback.print_exc()
     import server
-    srv, api, tok = server.start(port=0, token=token, hooks={"quit": quit_app})
+    srv, api, tok = server.start(port=0, token=token, hooks={"quit": quit_app, "open_url": open_link})
     _STATE.update(server=srv, api=api)
     print("on a computer for now:", ", ".join(computer_only(api)), file=log)
     _defaults(api, P)
@@ -170,6 +172,14 @@ def quit_app():
     b = android._BRIDGE.get("it")
     if b is not None and hasattr(b, "quitApp"):
         b.quitApp()
+
+
+def open_link(url):
+    """A web page in the phone's browser (Python's webbrowser has no Android backend)."""
+    from plat import android
+    b = android._BRIDGE.get("it")
+    if b is not None and hasattr(b, "openLink"):
+        b.openLink(str(url))
 
 
 def stop_pressed():

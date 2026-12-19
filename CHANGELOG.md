@@ -28,6 +28,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Fixed**
 - Android (beta): the speech model picked in Settings › Transcription is no longer reset at every start.
 - Restoring a backup on the phone puts the songs' sound in the phone's media folder.
+- Android (beta): Settings › Credits and licenses lists what the phone app is built on; links (the song page, GitHub, the release page) open in the phone's browser; Settings › Transcription offers only the speech models a phone has, with their sizes; "Open the folder" buttons say what to do on a phone instead of failing.
 - Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.
 - Safety: the app's songs, covers and takes could be read by another program or web page on the computer without the window's key. Everything the window loads now needs it, and the app answers only to its own address.
 - Safety: phones no longer receive your DeepL and Microsoft keys or the list of paired phones, and can't change the computer's own settings (keys, export folder, service addresses, microphone, updates).

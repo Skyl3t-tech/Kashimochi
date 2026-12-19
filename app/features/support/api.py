@@ -39,7 +39,7 @@ class SupportApi:
 
     def notices(self):
         from paths import ROOT
-        for f in (ROOT / "THIRD_PARTY_NOTICES.md", APP.parent / "THIRD_PARTY_NOTICES.md"):
+        for f in (ROOT / "THIRD_PARTY_NOTICES.md", APP.parent / "THIRD_PARTY_NOTICES.md", APP / "THIRD_PARTY_NOTICES.md"):  # (Android: beside the app's code)
             if f.exists():
                 return {"text": f.read_text(encoding="utf-8")}
         return {"text": ""}

@@ -37,6 +37,25 @@ Kashimochi bundles or downloads the following. Each keeps its own licence; thank
 | tqdm | MPL-2.0 and MIT |
 | others pulled in by these (anyio, cffi, click, filelock, fsspec, h11, httpx2, httpcore2, idna, packaging, protobuf, pycparser, pyyaml, truststore, typing_extensions…) | permissive licences; see each package's metadata |
 
+## In the Android app (beta)
+
+The Android app runs the same Python code as the computer (the Python packages above that a phone can use: yt-dlp,
+jieba, pypinyin, fsrs, genanki, numpy, frozendict…) plus these:
+
+| Component | What it does here | Licence |
+|---|---|---|
+| [Chaquopy](https://chaquo.com/chaquopy/) 17.2 runtime, with [Python](https://www.python.org/) 3.14 | Runs the app's Python code on the phone | MIT (Chaquopy); PSF License (Python) |
+| [FFmpeg](https://ffmpeg.org/) 7.1.1, built for arm64 by this project (android/tools/build_natives.sh: `--enable-gpl --enable-version3 --enable-libmp3lame`) | Cuts and converts audio and video, as a separate program | GPL-3.0 (this build); its source is at [ffmpeg.org](https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz) and the exact build options are in build_natives.sh |
+| [LAME](https://lame.sourceforge.io/) 3.100, inside that FFmpeg | MP3 encoding | LGPL-2.0-or-later |
+| [QuickJS-NG](https://github.com/quickjs-ng/quickjs) | Lets yt-dlp read YouTube pages (in place of Deno) | MIT |
+| [yt-dlp-ejs](https://github.com/yt-dlp/ejs) 0.9.0 | yt-dlp's scripts for YouTube's challenges | Unlicense (public domain) |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.3 (its Android wheels, renamed inside by android/tools/patch_sherpa.py) | Writes down the lyrics with Whisper on the phone | Apache-2.0 |
+| [ONNX Runtime](https://onnxruntime.ai/) for Android 1.32.0 | Runs the vocals, timing and pitch models on the phone | MIT |
+| [Janome](https://github.com/mocobeta/janome) 0.5.3, with its built-in IPADIC dictionary | Japanese words and readings on the phone (in place of fugashi) | Apache-2.0 (code); IPADIC: its own permissive licence, kept in the package |
+| [chevron](https://github.com/noahmorrison/chevron), cached-property, typing-extensions, PyYAML (pure-Python part) | Needed by genanki and fsrs | MIT / BSD-3-Clause / PSF / MIT |
+| Kotlin standard library (JetBrains) | The app's Android shell | Apache-2.0 |
+| Whisper speech models (OpenAI) in the sherpa-onnx format (k2-fsa), downloaded the first time a song needs one and checked by SHA-256 | Writing down the lyrics | MIT |
+
 ## Data
 
 | Data | Used for | Licence |
