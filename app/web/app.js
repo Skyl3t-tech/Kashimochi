@@ -503,6 +503,7 @@ function connectEvents() {
   es.onerror = () => { es.close(); setTimeout(connectEvents, 2000); };
 }
 function onSongEvent(m) {
+  if (m.step) (S.stepAt ||= {})[m.id] = { step: m.step, at: Date.now() };  // (loadSongs: newer than a list asked before it)
   if (m.status === 'working' && m.started) S.live[m.id] = m; else if (m.status !== 'working') delete S.live[m.id];
   const row = $(`.proc-row[data-id="${CSS.escape(m.id)}"]`);
   if (row) {

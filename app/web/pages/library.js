@@ -1,6 +1,16 @@
 // Library: songs, videos, tags, playlists, the processing list. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ LIBRARY
-async function loadSongs() { S.songs = await api('songs'); S.songs.forEach(x => { if (x.live) S.live[x.id] = x.live; }); return S.songs; }
+async function loadSongs() {
+  const asked = Date.now();
+  S.songs = await api('songs');
+  S.songs.forEach(x => {
+    if (x.live) S.live[x.id] = x.live;
+    // a step that came as an event while this list was on its way is newer ("1 song ahead" over "2 songs ahead")
+    const e = S.stepAt?.[x.id];
+    if (e && e.at > asked && ['queued', 'working'].includes(x.status)) x.step = e.step;
+  });
+  return S.songs;
+}
 function songTile(s) {
   const busy = ['working', 'queued'].includes(s.status);
   const known = s.known != null ? Math.round(s.known * 100) : null;
