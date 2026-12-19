@@ -139,12 +139,12 @@ async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
         <button class="icon-btn" id="wn-next" title="Next word (→)" ${nav.pos < nav.items.length - 1 ? '' : 'disabled'}>${icon('back', 20).replace('<svg', '<svg style="transform:scaleX(-1)"')}</button></div>` : ''}
       ${lemmas.length > 1 ? `<div class="chips" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="chip ${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
       <div class="dict-head"><span class="w" lang="${lang}">${esc(f && f.form ? f.form : k)}</span>${f && f.form && f.form !== k ? '' : `<span class="r">${esc(r.reading || '')}</span>`}
-        ${sayButton(f && f.form ? f.form : k, lang)}<span class="spacer"></span>${statusTag(r.status)}</div>${lang === 'ja' ? jaExtras(r) : ''}
+        ${sayButton((lang === 'ja' && jaSpoken(line?.segs, k)) || (f && f.form ? f.form : k), lang)}<span class="spacer"></span>${statusTag(r.status)}</div>${lang === 'ja' ? jaExtras(r) : ''}
       ${f && (f.form !== k || f.pos || f.parts) ? `<div class="dict-sub">${f.form !== k ? `<span class="faint">Dictionary form</span> <b lang="${lang}">${esc(k)}</b> <span class="faint">${esc(r.reading || '')}</span>` : ''}${typeChips(f.pos, f.how)}</div>${contrLine(f.parts, lang)}` : ''}
       ${r.entries.length ? r.entries.map(e => `<div class="entry notr">${e.head !== k || e.reading ? `<div class="faint" lang="${lang}">${esc(e.head)}${e.reading && lang !== 'ko' ? ' · ' + esc(e.reading) : e.reading ? ' · ' + esc(e.reading) : ''}${e.pos ? ' · ' + esc(e.pos) : ''}</div>` : ''}
         <ol>${e.glosses.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('')}</ol>${e.src === 'mt' ? `<div class="faint tr-note">${tr('Translated from the English meanings')}</div>` : e.src === 'en' && baseLang() !== 'en' ? `<div class="faint tr-note">${tr('In English: no dictionary or translation service for {x} yet').replace('{x}', UI_LANGS.find(([c]) => c === baseLang())[1])}</div>` : ''}</div>`).join('') :
         `<div class="entry muted">Not in the dictionary. You can still add it and write the meaning yourself.</div>`}
-      ${line ? `<div class="hint say-line" style="margin-top:6px"><span lang="${lang}">${esc(line.text)}</span>${sayButton(line.text, lang, 16)}</div>` : ''}
+      ${line ? `<div class="hint say-line" style="margin-top:6px"><span lang="${lang}">${esc(line.text)}</span>${sayButton((lang === 'ja' && jaSpoken(line.segs)) || line.text, lang, 16)}</div>` : ''}
       ${r.songs.length > 1 ? `<div class="section-title" style="margin-left:0">Also in</div><div class="faint">${r.songs.filter(x => x.id !== S.song?.song.id).slice(0, 4).map(x => esc(x.title)).join(' · ')}</div>` : ''}
       <div class="actions" style="flex-wrap:wrap">
         ${r.status !== 'known' ? `<button class="btn" id="w-known">${icon('check', 18)} I know it</button>` : `<button class="btn" id="w-unknown">Not known</button>`}

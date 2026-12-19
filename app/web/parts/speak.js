@@ -25,6 +25,15 @@ async function say(text, lang) {
   if (typeof REMOTE !== 'undefined' && REMOTE) return toast(tr('There’s no voice for this language on this device.'));
   try { await call('speak', { text, lang }); } catch (e) { /* Mochi says where to add a voice */ }
 }
+// Japanese: what is said is the kana the song shows (its furigana, yours included), so 他 read ほか isn't said た.
+// segs: the line's words [{t, rb: [[base, reading]], w: [{k: lemma}]}]; lemma: one word of it, else the whole line.
+function jaSpoken(segs, lemma) {
+  const kana = g => (g.rb && g.rb.some(([, r]) => r)) ? g.rb.map(([b, r]) => r || b).join('') : g.t || '';
+  if (!segs || !segs.length) return '';
+  if (lemma == null) return segs.map(kana).join('');
+  const g = segs.find(x => (x.w || []).some(w => w.k === lemma));
+  return g ? kana(g) : '';
+}
 // a small speaker button: <button … data-say="text" data-say-lang="ja">
 function sayButton(text, lang, size = 18) {
   return `<button class="icon-btn say-btn" data-say="${esc(text)}" data-say-lang="${esc(lang)}" title="${esc(tr('Hear it'))}" aria-label="${esc(tr('Hear it'))}">${icon('speaker', size)}</button>`;
