@@ -18,6 +18,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Editing lyrics keeps the timing of the lines you didn't change or only reworded, understands [mm:ss] tags, and can give lyrics to a song that had none.
 - Edit furigana: on a Japanese song, press a word and write its reading. Your readings are kept when the song is analysed again.
 - Show the file: the song's menu opens the folder that holds its sound file.
+- Version 2 installs beside version 1 instead of over it, in its own folder, and keeps your songs and decks in your own user folder: updating or uninstalling the app never touches them. Version 1 and its library stay as they are; the new version offers to copy the library when it opens.
+- Update checks read a small file published with each release that lists every download and its checksum.
 
 **Fixed**
 - Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.
@@ -48,6 +50,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Job events (`job`: id, song, step, state, progress, eta_s, tier, run; at most 4 a second per job) beside the 1.10 `song` events; ETAs from each step's usual length (`job_rates` setting); a memory budget per RAM tier for phones (`infra/budget.py`, off on computers).
 - Library formats (`app/migrations/`, PRAGMA user_version; 0002 jobs table, 0003 file names relative to the data folder) with a checked copy first; 2.0's data folders (`plat/desktop.py` `home_folder`); `app/libmove.py` copies and checks a 1.10 library (window calls `oldlib_find`/`oldlib_move`, a command line for tests); `fs.writing` for results; `net.check_url`, `fetch_bytes`, `github_asset`, `hf_files` (R3).
 - Speech and ONNX models open through the platform layer (`plat/desktop_ml.py`: faster-whisper `Transcriber` in transcribe.py, onnxruntime `OnnxSession` in aligner.py, ocr.py and separate.py) with 1.10's settings unchanged.
+- R6: `app/appname.py` is the one place for the name and icon (`build/names.py` feeds NSIS, the Mac bundle and the workflows; `build/checks/name.py` keeps build files free of literal names). Windows installer: own folder and uninstall entry (`INSTALL_SLUG`), library in `%LOCALAPPDATA%\<DATA_ID>`, run by 1.x's updater with `/D=<1.x folder>` it installs beside it; `/MODEL=`. Update feed `update.json` (`app/updatefeed.py`, format 1; `build/release_feed.py`). `build.yml`: test builds as artifacts only; `release.yml`: gated, v2.* tags, draft release. VERSION 2.0.0-dev.
 
 ## 1.10.2
 

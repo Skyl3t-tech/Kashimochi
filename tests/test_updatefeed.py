@@ -132,6 +132,17 @@ class ReleaseFeed(unittest.TestCase):
             self.assertEqual(len(data), f["size"])
         self.assertTrue(on_disk["notes"].startswith(f"{appname.NAME} 2.0.0"))
 
+    def test_release_text_leaves_out_internal_lines(self):
+        import release_feed
+        log = self.dir / "CHANGELOG.md"
+        log.write_text("# Changelog\n\n## 2.0.1\n\n**New**\n- A thing\n\n**Internal**\n- refactor\n\n## 2.0.0\n- old\n",
+                       encoding="utf-8")
+        text = release_feed.notes_for("2.0.1", log)
+        self.assertTrue(text.startswith(f"{appname.NAME} 2.0.1"))
+        self.assertIn("- A thing", text)
+        self.assertNotIn("refactor", text)
+        self.assertNotIn("old", text)
+
     def test_a_missing_build_stops_the_release(self):
         import release_feed
         (self.dir / appname.asset_names("2.0.0")["windows"]).write_bytes(b"x")

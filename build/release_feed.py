@@ -32,13 +32,14 @@ def sha256(path):
 
 
 def notes_for(version, changelog=ROOT / "CHANGELOG.md"):
-    """The text under "## <version>" in the changelog, opened with the app's name (the update window shows it)."""
+    """The text under "## <version>" in the changelog without its Internal part, opened with the app's name (the update
+    window shows it)."""
     try:
         text = Path(changelog).read_text(encoding="utf-8")
     except OSError:
         text = ""
     m = re.search(rf"^## v?{re.escape(version)}\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    body = m.group(1).strip() if m else ""
+    body = m.group(1).split("**Internal**")[0].strip() if m else ""  # Internal lines stay out of the release text
     return f"{appname.NAME} {version}\n\n{body}".strip()
 
 
