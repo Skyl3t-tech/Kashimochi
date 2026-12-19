@@ -101,7 +101,7 @@ class BuiltinMTApi:
         ctx.check()
         s = self.store.song(sid)
         if s and done:
-            shown = (done + [c for c in self._shown(s) if c not in done])[:2]
+            shown = self._shown_after(s, done)
             self.store.save_song(sid, tr_shown=json.dumps(shown), tr_choice=shown[0])
         self.events.emit("mt", id=sid, done=True, progress=1.0, step="Translated.")
         self.events.emit("song", id=sid, status="translated")

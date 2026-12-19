@@ -75,6 +75,14 @@ class TranslationApi(BuiltinMTApi):
         c = s.get("tr_choice") or self._default_choice(s)
         return [] if c == "off" or self._into_own(s, c) else [c]
 
+    def _shown_after(self, s, done):
+        """The translations shown once these new ones are made: the new ones first, then the ones shown before
+        that are into OTHER languages. A new translation into a language replaces the old one into it, so the
+        same language never shows twice (V, 19 Dec: the built-in one showed beside the earlier one)."""
+        langs = {bases.target_code(c) for c in done}
+        old = [c for c in self._shown(s) if c not in done and not (bases.target_code(c) and bases.target_code(c) in langs)]
+        return (list(done) + old)[:2]
+
     def _tr_providers(self):
         """The translation services set up here (the others aren't offered); the default one first. The built-in
         translator is always offered where it runs: it downloads itself the first time."""
@@ -151,7 +159,7 @@ class TranslationApi(BuiltinMTApi):
             self.events.emit("mt", id=id, done=True)  # (the error itself is the call's answer: shown once)
             raise
         self.events.emit("mt", id=id, done=True, progress=1.0, step="Translated.")
-        shown = (done + [c for c in self._shown(s) if c not in done])[:2]
+        shown = self._shown_after(s, done)
         self.store.save_song(id, tr_shown=json.dumps(shown), tr_choice=shown[0])
         return self.song(id)
 
