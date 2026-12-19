@@ -1,10 +1,13 @@
 # Pure-Python packages for the Android app (Chaquopy's pip; versions pinned). The native and source-only ones are in
-# build.gradle.kts. The computer's list is ../../requirements.txt.
+# build.gradle.kts. Installed without dependencies (build.gradle.kts): each one's needs are listed here too.
+# The computer's list is ../../requirements.txt.
 yt-dlp==2026.12.12
 yt-dlp-ejs==0.9.0
 fsrs==6.3.3
+typing-extensions==4.12.2
 pypinyin==0.55.0
 janome==0.5.3
 cached-property==2.0.1
 frozendict==2.5.1
 chevron==0.14.0
+genanki==0.13.1

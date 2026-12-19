@@ -77,6 +77,8 @@ chaquopy {
     defaultConfig {
         version = "3.14"
         pip {
+            // every package is listed, with what it needs (genanki without PyYAML's compiled part): no surprises
+            options("--no-deps")
             // numpy: PyPI's Android wheel (a release candidate; move to the final when out)
             install("numpy==2.6.0rc1")
             // sherpa-onnx 2.0.3 (2.0.4's Android wheels hold a macOS library), patched by tools/patch_sherpa.py so its
@@ -86,7 +88,6 @@ chaquopy {
             // pure-Python packages (pinned in requirements.txt), and the ones PyPI has only as source, made into
             // wheels by the workflow (jieba; PyYAML's pure part for genanki)
             install("-r", file("requirements.txt").absolutePath)
-            install("--no-deps", "genanki==0.13.1")
             install(file("wheels/local").absolutePath + "/jieba-0.42.1-py3-none-any.whl")
             install(file("wheels/local").absolutePath + "/pyyaml_pure-6.0.2-py3-none-any.whl")
         }

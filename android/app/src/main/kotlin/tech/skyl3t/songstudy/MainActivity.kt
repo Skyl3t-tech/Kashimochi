@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
-import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -68,6 +67,10 @@ class MainActivity : Activity() {
         web.loadData("<p style='font:18px sans-serif;padding:24px'>" + getString(R.string.starting) + "</p>",
             "text/html", "utf-8")
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
+        }
         takeShare(intent)
         MainService.start(this)
         poll()
@@ -106,9 +109,9 @@ class MainActivity : Activity() {
     }
 
     /** Back: the page closes its top sheet or goes back a page (window.__back returns true); else the app goes to the
-     *  background and keeps working. */
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
+     *  background and keeps working. Android 13+ (and every app targeting 16) uses the back callback; older ones
+     *  onBackPressed. */
+    private fun back() {
         if (!loaded) {
             moveTaskToBack(true)
             return
@@ -117,6 +120,9 @@ class MainActivity : Activity() {
             if (!r.contains("yes")) moveTaskToBack(true)
         }
     }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() = back()
 
     private fun openLink(u: String) {
         if (!(u.startsWith("https://") || u.startsWith("http://"))) return
