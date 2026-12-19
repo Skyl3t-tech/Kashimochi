@@ -13,9 +13,14 @@ function showSection(sec) {
 $$('#sec-sw button').forEach(b => b.onclick = () => {
   const sec = b.dataset.sec;
   if (sec === S.sec && S.page !== 'settings') return;
+  // (V, 19 Dec) a song playing (on its page or in the mini player) goes on in the other mode: its Karaoke page or its
+  // Study page, where it is, instead of the page last open there (an older song, paused)
+  api('settings_update', { values: { section: sec } }).then(x => S.boot.settings = x).catch(() => { });
+  const d = playingPage() ? S.song : S.mini?.d, on = d && !isClip(d) && !player().paused ? d.song : null;
+  if (on && sec === 'karaoke' && on.kind !== 'video' && on.audio) return go('sing', { id: on.id });
+  if (on && sec === 'study') return go('song', { id: on.id });
   const last = (S.lastPage || {})[sec];
   go(last ? last.page : (sec === 'karaoke' ? 'karaoke' : 'home'), last ? last.params : {});
-  api('settings_update', { values: { section: sec } }).then(x => S.boot.settings = x).catch(() => { });
 });
 
 // ---------------------------------------------------------------- the songs to sing
