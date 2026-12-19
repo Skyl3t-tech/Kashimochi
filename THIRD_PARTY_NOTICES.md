@@ -30,6 +30,7 @@ Kashimochi bundles or downloads the following. Each keeps its own licence; thank
 | pywebview, pythonnet, proxy_tools, bottle | BSD-3-Clause / MIT |
 | numpy | BSD-3-Clause and others (see the package) |
 | zstandard | BSD-3-Clause |
+| python-stretch, with Signalsmith Stretch (Geraint Luff / Signalsmith Audio): key changes | MIT |
 | sounddevice (microphone), with PortAudio | MIT; PortAudio: MIT-style (PortAudio licence) |
 | frozendict | LGPL-3.0-only |
 | qrcode-generator (Kazuhiko Arase), app/web/vendor/qrcode.js: the QR code a phone scans to join | MIT |

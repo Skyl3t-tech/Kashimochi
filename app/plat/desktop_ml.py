@@ -47,6 +47,9 @@ class WhisperTranscriber(Transcriber):
                 on_segment(s, self.duration)
         return out
 
+    def detect_language(self, audio):
+        return self.model.detect_language(audio)
+
     def close(self):
         self.model = None
 

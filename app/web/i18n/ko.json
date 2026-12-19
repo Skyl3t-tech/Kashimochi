@@ -1901,5 +1901,9 @@
  "Music and videos saved into these folders are added by themselves.": "이 폴더에 저장된 음악과 동영상은 자동으로 추가돼요.",
  "Stop watching": "그만 지켜보기",
  "Add a folder…": "폴더 추가…",
- "Your own files": "내 파일"
+ "Your own files": "내 파일",
+ "Not sure which language this song is in.": "이 노래가 어떤 언어인지 확실하지 않아요.",
+ "Is it {lang}?": "{lang}인가요?",
+ "Yes": "네",
+ "Another language…": "다른 언어…"
 }

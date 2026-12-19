@@ -172,7 +172,7 @@ async function pageSong({ id, preload }) {
           ${s.lyrics_source ? `<span class="tag">${esc(s.lyrics_source)}</span>` : ''}
           ${data.lines.length ? trChip(data) : ''}
           ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}
-        </div>
+        </div>${langAsk(s)}
         <h1 id="song-title" class="notr">${nmH(s)}</h1>
         <div class="artist notr" id="song-artist">${nmH(s, 'artist')}</div>
       </div>
@@ -208,7 +208,7 @@ async function pageSong({ id, preload }) {
   </div>`;
   $('#back').onclick = () => history.length && S.prevPage ? go(S.prevPage) : go('library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
-  $('#lyrics-btn').onclick = () => lyricsSheet();
+  $('#lyrics-btn').onclick = () => lyricsSheet(); bindLangAsk(s);
   bindVdl(); bindKara();
   $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };

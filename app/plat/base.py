@@ -155,6 +155,11 @@ class Transcriber:
     def transcribe(self, audio, lang, *, on_segment=None, ctx=None) -> Transcript:
         raise NotImplementedError
 
+    def detect_language(self, audio):
+        """The language heard in a piece of audio (16 kHz mono samples): (code, probability, [(code, probability)...]).
+        A back end without it raises NotImplementedError (the transcription then detects as before)."""
+        raise NotImplementedError
+
     def close(self) -> None:
         pass
 

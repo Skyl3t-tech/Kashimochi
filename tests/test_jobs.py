@@ -251,7 +251,7 @@ class StaleTest(unittest.TestCase):
         self.assertTrue(until(lambda: not r.jobs.running))
         self.assertEqual([e for e in r.log if e[0] == "result"], [("result", "s", r.rows.get(new)["run"])])
         self.assertEqual(r.state(old), "stopped")  # its final write ("done") was dropped
-        self.assertFalse(tmp.exists())  # and its temporary file deleted
+        self.assertTrue(until(lambda: not tmp.exists()))  # and its temporary file deleted (just after its state)
 
     def test_progress_of_a_stale_job_is_not_shown(self):
         r = Runner()

@@ -11,6 +11,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - A whole folder shows how many songs it holds, their size and the free space before anything is added, then its progress, with a Stop that keeps or removes what was added. Your own files are never deleted.
 - Watched folders: music and videos saved into them are added by themselves.
 - Drop files or folders on the window to add them, or use "Open with" on a file: an app that's already open takes it.
+- Key changes use Signalsmith Stretch, so the voice sounds clearer in other keys, and run in their own process. A key picked for a song that doesn't have its karaoke version yet is kept and made first once it has one.
+- The song's language is worked out from four parts of the song, not only its start. When they disagree, the song page asks which language it is, and lyrics written down from the singing are written down again in the one you pick.
 
 **Fixed**
 - Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.

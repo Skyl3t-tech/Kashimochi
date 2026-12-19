@@ -432,7 +432,7 @@ class LibraryApi:
     def set_language(self, id, lang):
         if lang not in languages.LANGUAGES and lang not in languages.OTHER and lang != "auto":
             raise UserError("Pick a language from the list.")
-        self.store.save_song(id, lang=lang)
+        self.store.save_song(id, lang=lang, lang_unsure=0)  # the person said (F13)
         self.analyze(id)
         return self.song(id)
 

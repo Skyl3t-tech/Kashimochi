@@ -1901,5 +1901,9 @@
  "Music and videos saved into these folders are added by themselves.": "La música y los vídeos que se guarden en estas carpetas se añaden solos.",
  "Stop watching": "Dejar de vigilar",
  "Add a folder…": "Añadir una carpeta…",
- "Your own files": "Tus propios archivos"
+ "Your own files": "Tus propios archivos",
+ "Not sure which language this song is in.": "No está claro en qué idioma está esta canción.",
+ "Is it {lang}?": "¿Es {lang}?",
+ "Yes": "Sí",
+ "Another language…": "Otro idioma…"
 }

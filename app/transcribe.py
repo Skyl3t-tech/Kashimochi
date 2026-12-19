@@ -103,12 +103,39 @@ def load_audio(path):
     return np.frombuffer(p.stdout, np.float32).copy()
 
 
+def detect_lang(model, samples, sr=16000, windows=4):
+    """The song's language from several parts of it (not only its start: an intro, a scream or a spoken part can mislead
+    one look). -> (language, sure, votes): sure when most parts agree, votes {language: mean probability}.
+
+    Provenance: tobi-engine 0.72.0, tobi_engine/transcribe.py lines 107–127, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F13 "publish")
+    (adapted: model is the platform layer's Transcriber)."""
+    n, win = len(samples), 30 * sr
+    if n <= win * 1.5:
+        starts = [0]
+    else:
+        starts = [int((n - win) * f) for f in (0.15, 0.4, 0.65, 0.9)][:windows]
+    votes, tops = {}, []
+    for a in starts:
+        try:
+            lang, prob, probs = model.detect_language(samples[a:a + win])
+        except Exception as e:  # (a model without it: the transcription detects as before)
+            print("language detection:", e, flush=True)
+            return None, False, {}
+        tops.append(lang)
+        for code, p in probs[:5]:
+            votes[code] = votes.get(code, 0.0) + p
+    best = max(votes, key=votes.get)
+    sure = tops.count(best) >= max(1, round(len(tops) * 0.75)) and votes[best] / len(starts) >= 0.5
+    return best, sure, {k: round(v / len(starts), 3) for k, v in sorted(votes.items(), key=lambda x: -x[1])[:4]}
+
+
 def clock(s):
     return f"{int(s // 60)}:{int(s % 60):02d}"
 
 
 def main():
     audio, lang, model_name, device, out = sys.argv[1:6]
+    asked = lang  # the language the app asked for ("auto" too): what a resumed run is matched on
     watch_parent(int(sys.argv[6]) if len(sys.argv) > 6 else 0)
     partial = Path(sys.argv[7]) if len(sys.argv) > 7 else None
     # a song interrupted earlier (app closed) carries on from where it stopped
@@ -118,6 +145,7 @@ def main():
             saved = json.loads(partial.read_text(encoding="utf-8"))
             if saved.get("model") == model_name and saved.get("lang") == lang and saved.get("words"):
                 words, offset = saved["words"], float(saved.get("upto") or saved["words"][-1]["e"])
+                lang = saved.get("detected") or lang  # (the language found before the cut, kept)
         except (ValueError, KeyError, OSError):
             words, offset = [], 0.0
     gpu_ready = add_gpu_dlls()
@@ -133,12 +161,19 @@ def main():
     say(0.32, (f"Picking up where it left off ({clock(offset)})" if offset else "Listening to the song") + how)
     samples = load_audio(audio)
     t_listen, t0 = time.time(), time.time()
+    sure, votes = True, {}
+    if lang == "auto" and not offset:  # the language from four parts of the song (F13)
+        say(0.32, "Finding out the song's language...")
+        found, sure, votes = detect_lang(transcriber, samples)
+        if found:
+            lang = found
+            print(f"language: {found} ({'sure' if sure else 'not sure'}: {votes})", flush=True)
 
     def on_segment(seg, total):
         words.extend(seg.to_words())
         if partial:
             tmp = partial.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"model": model_name, "lang": lang, "upto": round(seg.end, 2), "words": words},
+            tmp.write_text(json.dumps({"model": model_name, "lang": asked, "detected": lang, "upto": round(seg.end, 2), "words": words},
                                       ensure_ascii=False), encoding="utf-8")
             fs.move(tmp, partial)
         f = min(seg.end / total, 1.0)
@@ -147,8 +182,8 @@ def main():
         eta = spent * (1 - done_now) / done_now if done_now > 0.03 else -1
         say(0.32 + 0.68 * f, f"Listening to the song: {clock(seg.end)} of {clock(total)}", eta)
     heard = transcriber.transcribe(samples, lang, on_segment=on_segment, offset=offset, prompt=PROMPTS.get(lang))
-    fs.atomic_write(out, json.dumps({"words": words, "device": device, "language": heard.lang,
-                                     "seconds": round(time.time() - t0)}, ensure_ascii=False))  # whole or not there (F08)
+    fs.atomic_write(out, json.dumps({"words": words, "device": device, "language": heard.lang, "lang_sure": sure,
+                                     "lang_votes": votes, "seconds": round(time.time() - t0)}, ensure_ascii=False))  # whole or not there (F08)
     say(1.0, "Done")
 
 

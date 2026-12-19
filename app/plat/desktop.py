@@ -270,6 +270,8 @@ class DesktopProcs(Procs):
         # separate.py IN VOICE_FLAC MODEL DEVICE PARENT_PID [MUSIC VOICE_HQ]
         "separate": lambda a: ["separate.py", a["src"], a["voice"], a["model"], a.get("device") or "auto", str(os.getpid()),
                                *([a["music"], a["sing"]] if a.get("music") else [])],
+        # keyshift.py IN OUT SEMITONES PARENT_PID (F11)
+        "keyshift": lambda a: ["keyshift.py", a["src"], a["out"], str(int(a["semi"])), str(os.getpid())],
     }
 
     def start_worker(self, kind, args, ctx=None, *, on_line=None):

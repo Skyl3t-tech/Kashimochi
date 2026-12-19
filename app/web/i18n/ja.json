@@ -1901,5 +1901,9 @@
  "Music and videos saved into these folders are added by themselves.": "これらのフォルダーに保存された音楽や動画は自動で追加されます。",
  "Stop watching": "監視をやめる",
  "Add a folder…": "フォルダーを追加…",
- "Your own files": "自分のファイル"
+ "Your own files": "自分のファイル",
+ "Not sure which language this song is in.": "この曲の言語がはっきりしません。",
+ "Is it {lang}?": "{lang}ですか？",
+ "Yes": "はい",
+ "Another language…": "別の言語…"
 }

@@ -1901,5 +1901,9 @@
  "Music and videos saved into these folders are added by themselves.": "儲存到這些資料夾的音樂和影片會自動新增。",
  "Stop watching": "停止監看",
  "Add a folder…": "新增資料夾…",
- "Your own files": "你自己的檔案"
+ "Your own files": "你自己的檔案",
+ "Not sure which language this song is in.": "不確定這首歌是什麼語言。",
+ "Is it {lang}?": "是{lang}嗎？",
+ "Yes": "是",
+ "Another language…": "其他語言…"
 }

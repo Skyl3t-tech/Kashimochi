@@ -119,7 +119,7 @@ class KaraokeApi:
                     raise UserError("Stopped.")
                 self.store.save_song(id, view="karaoke", auto_kara=0)
                 self.events.emit("kara", id=id, done=True)
-                self._queue_keys(id, [1, -1, 2, -2])  # the keys most often used, ready before they're asked for
+                self._keys_after_karaoke(id)
                 threading.Thread(target=lambda: (self.pitch(id), self._analyze_quietly(id), self._retime_after_karaoke(id),
                                                  self.events.emit("timing", id=id)), daemon=True).start()  # melody, grid, finer timing
             except Exception as e:
@@ -132,6 +132,15 @@ class KaraokeApi:
         threading.Thread(target=work, daemon=True).start()
         return True
 
+    def _keys_after_karaoke(self, id):
+        """Once the karaoke version is made: a key picked before it existed (F12) first, then the ones around it, then
+        the keys most often used, ready before they're asked for."""
+        want = int((self.store.song(id) or {}).get("kara_key") or 0)
+        if want:
+            self.key_want[id] = want
+            self._queue_keys(id, [want, want + 1, want - 1], first=True)
+        self._queue_keys(id, [1, -1, 2, -2])
+
     @staticmethod
     def _key_tag(semi):
         return f".k{'+' if semi > 0 else '-'}{abs(semi)}"
@@ -142,19 +151,14 @@ class KaraokeApi:
         return base.exists() and all(f.exists() and f.stat().st_mtime >= base.stat().st_mtime for f in files)
 
     def _shift(self, src, out, semi):
-        """The same sound, semi semitones higher or lower, at the same speed."""
-        ratio = 2 ** (semi / 12)
-        ff = media.tool("ffmpeg")
-        tries = [f"rubberband=pitch={ratio:.6f}:formant=preserved",
-                 f"asetrate=44100*{ratio:.6f},aresample=44100,atempo={1 / ratio:.6f}"]
-        for af in tries:
-            code, _, err = media.run([ff, "-v", "error", "-nostdin", "-y", "-i", str(src), "-af", af,
-                                      "-ar", "44100", "-c:a", "aac", "-b:a", "192k", str(out)], timeout=900)
-            if code == 0 and out.exists():
-                return
-            print("key change:", af.split("=")[0], err[-200:])
-        fs.delete(out)
-        raise RuntimeError("ffmpeg couldn't change the key")
+        """The same sound, semi semitones higher or lower, at the same speed: keyshift.py in its own process (F10),
+        Signalsmith Stretch when it's installed, else 1.10's ffmpeg chain (F11)."""
+        try:
+            run_worker("keyshift", {"src": str(src), "out": str(out), "semi": int(semi)}, silence=600)
+        except WorkerFailed as e:
+            raise RuntimeError(str(e))
+        if not Path(out).exists():
+            raise RuntimeError("ffmpeg couldn't change the key")
 
     def _make_key(self, sid, semi):
         """Music and voice in the new key, both at once."""
@@ -229,11 +233,25 @@ class KaraokeApi:
                 fs.delete(m)
 
     def set_key(self, id, semi):
-        """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept."""
+        """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept. A key picked before the
+        song has its karaoke version (a song further down the queue) is kept and made first once it has one (F12).
+
+        The F12 part: Provenance: tobi-engine 0.72.0, tobi_engine/pipeline/karaoke.py lines 307–332, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F12 "publish")
+        (adapted: the key is kept in kara_key, which the song page already makes first when it isn't ready)."""
         semi = max(-6, min(6, int(semi)))
         s = self.store.song(id)
-        if not s or not self._karaoke_ready(id, s):
-            raise UserError("Make the karaoke version first.")
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        if not self._karaoke_ready(id, s):
+            if not s.get("audio") and s.get("status") not in ("working", "queued"):
+                raise UserError("This song has no sound yet.")
+            self.store.save_song(id, kara_key=semi)
+            if id not in self.kara and s.get("audio"):
+                self.make_karaoke(id)  # (says so when the voice model isn't there yet)
+            elif s.get("status") in ("working", "queued"):
+                self.store.save_song(id, auto_kara=1)  # made right after the song, in this key
+            self.events.emit("key", id=id, key=semi, later=True)
+            return {"ready": False, "key": semi, "later": True}
         near = [semi + 1, semi - 1] if semi else []
         if semi == 0 or self._key_ready(id, semi):
             self.key_want.pop(id, None)
@@ -242,6 +260,25 @@ class KaraokeApi:
             return {"ready": True, "key": semi}
         self.key_want[id] = semi
         self._queue_keys(id, [semi] + near, first=True)
+        return {"ready": False, "key": semi}
+
+    def prepare_key(self, id, semi):
+        """Play a key without keeping it (F12): the song made in key semi (-6..6) and the keys next to it, without
+        changing the song's own key. -> {"ready", "key"}; {"ready": False, "later": True} before the song has a
+        karaoke version.
+
+        Provenance: tobi-engine 0.72.0, tobi_engine/pipeline/play.py lines 207–222 (prepare_key), written by V; published under this repo's GPL-3.0 on 2026-12-19 (F12 "publish")"""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        semi = max(-6, min(6, int(semi or 0)))
+        if not self._karaoke_ready(id, s):
+            return {"ready": False, "later": True, "key": semi}
+        if semi == 0 or self._key_ready(id, semi):
+            if semi:
+                self._queue_keys(id, [semi + 1, semi - 1])
+            return {"ready": True, "key": semi}
+        self._queue_keys(id, [semi, semi + 1, semi - 1], first=True)
         return {"ready": False, "key": semi}
 
     def _export_folder(self):

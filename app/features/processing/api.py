@@ -404,6 +404,9 @@ class ProcessingApi:
         heard = result.get("language")
         if lang not in languages.LANGUAGES and lang not in languages.OTHER and (heard in languages.LANGUAGES or heard in languages.OTHER):
             self.store.save_song(sid, lang=heard)  # a language not studied yet is kept too (Spanish...)
+            if result.get("lang_sure") is False:  # the song's parts disagreed: the window asks (F13)
+                self.store.save_song(sid, lang_unsure=1)
+                self.events.emit("lang_unsure", id=sid, lang=heard, votes=result.get("lang_votes") or {})
         if s.get("lyrics_given") and self._given_lyrics(sid, words):  # lyrics that came with the file (features/files)
             self.analyze(sid)
             self.store.save_song(sid, status="ready", step="", error="")
