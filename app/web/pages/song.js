@@ -348,7 +348,7 @@ async function refreshWords() {
 function setupPlayer(d) {
   const p = player(), seek = $('#seek');
   // a song played partly before: its line lit up; on a computer the page goes to it, on a phone it stays on the player
-  loadSong(d, () => { highlightNow(true); if (!isPhone() && !S.noJump) $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); S.noJump = false; });
+  loadSong(d, () => { highlightNow(true); if (!isPhone()) $('#lyrics .line.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   const lines = $$('#lyrics .line');
   const pp = $('#pp');
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
@@ -463,8 +463,10 @@ function bindTrChip(data) {
     const set = async list => {
       const fresh = await call('set_shown', { id: data.song.id, choices: list });
       if (list.length && !lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
-      const top = $('#main').scrollTop; S.noJump = true;  // (V, 19 Dec: picking one made the page jump to the lyrics)
-      await pageSong({ id: fresh.song.id }); $('#main').scrollTop = top;
+      if (S.page !== 'song' || S.song?.song?.kind === 'video' || !$('#lyrics') || !$('#tr-btn')) return pageSong({ id: fresh.song.id });
+      // (V, 19 Dec) only the lyrics and these chips are drawn again, so the page doesn't move
+      Object.assign(S.song, { lines: fresh.lines, tr_shown: fresh.tr_shown, tr_available: fresh.tr_available }); drawLyrics(); highlightNow();
+      $('#tr-show')?.remove(); $('#tr-btn').outerHTML = trChip(S.song); bindTrChip(S.song);
     };
     menu(e.currentTarget, [
       ...data.tr_available.map(a => ({ label: (cur.includes(a.id) ? '✓ ' : '') + `${trLangName(data, a.id)} (${a.id === 'subs' ? a.label : a.label.split(' → ')[0]})`,
