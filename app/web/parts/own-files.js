@@ -93,10 +93,11 @@ S.listeners.import = [m => {
 }];
 // files dropped on the window, or handed over by "Open with": added by the app (event "files")
 S.listeners.files = [m => {
+  OWN_DROP.depth = 0; dropCard(false);  // the window took the drop itself (pywebview), so no drop event reached the page
   if (m.files?.length) addedToast(m.files);
   if (m.folders?.length) toast(tr('Looking for songs in the folder…'));
 }];
-const OWN_DROP = { depth: 0 };
+const OWN_DROP = { depth: 0, timer: 0 };
 const hasFiles = e => Array.from(e.dataTransfer?.types || []).includes('Files');
 function dropCard(on) {
   let el = $('#drop-card');
@@ -104,12 +105,20 @@ function dropCard(on) {
   if (el) return;
   el = document.createElement('div'); el.id = 'drop-card'; el.className = 'drop-card';
   el.innerHTML = `<div class="card">${icon('plus', 28)}<b>${esc(tr('Drop to add to your songs'))}</b></div>`;
+  el.onclick = () => { OWN_DROP.depth = 0; dropCard(false); };
   document.body.append(el);
 }
 if (!REMOTE) {
   addEventListener('dragenter', e => { if (hasFiles(e)) { OWN_DROP.depth++; dropCard(true); } });
   addEventListener('dragleave', e => { if (hasFiles(e) && --OWN_DROP.depth <= 0) { OWN_DROP.depth = 0; dropCard(false); } });
-  addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });  // (else the window opens the file)
+  addEventListener('dragover', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();  // (else the window opens the file)
+    // dragover comes every few ms while files hover; when it stops (dropped, or the drop was taken by the window
+    // itself without a drop/dragleave event, as WebView2 does), the card goes
+    clearTimeout(OWN_DROP.timer);
+    OWN_DROP.timer = setTimeout(() => { OWN_DROP.depth = 0; dropCard(false); }, 600);
+  });
   addEventListener('drop', e => {
     if (!hasFiles(e)) return;
     e.preventDefault(); OWN_DROP.depth = 0; dropCard(false);
