@@ -1,4 +1,10 @@
-"""Precise lyric timing: forced alignment of the lyrics on the clean voice (MMS model, downloaded once). The window's API methods (/api/<name>), mixed into server.Api."""
+"""Precise lyric timing: forced alignment of the lyrics on the clean voice (MMS model, downloaded once). The window's API methods (/api/<name>), mixed into server.Api.
+
+voice_activity(), _voice_gaps(), _voice_activity_later(): Provenance: tobi-engine 0.72.0, tobi_engine/pipeline/play.py lines 27–43 and 70–105, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F17 "publish")
+(adapted: this app's ffmpeg call and events; the song's timing is sent again with "timing").
+_heard_kept(), _keep_heard(): Provenance: tobi-engine 0.72.0, tobi_engine/pipeline/play.py lines 45 and 182–199, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F18 "publish")
+(adapted: "given" also covers lyrics pasted into a song, which this app marks "Pasted"; used by the library's song()).
+"""
 import json
 import subprocess
 import threading
@@ -7,17 +13,95 @@ import traceback
 
 import lang as languages
 import media
-from core.timing import KEEP
+from core.timing import KEEP, voice_gaps
 from appname import REPO
-from infra import log, net
+from infra import fs, log, net
 from paths import KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR
 
+HEARD_KEEP = 0.5  # share of a given line's characters heard by the transcription for its heard timing to be kept (F18)
 ALIGN_DIR = MODELS / "aligner"  # the lyric-timing model (MMS forced aligner), downloaded once
 ALIGN_TAG = "models"  # the app repo's release that holds it
 ALIGN_FILES = ("mms-fa-int8.onnx", "mms-fa-labels.json")
 
 
+def voice_activity(voice, out, sr=8000, hop=0.05):
+    """Each 50 ms of the separated voice: 1 if someone sings (louder than 30 dB under its loud parts), else 0 (F17)."""
+    import numpy as np
+    p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(voice), "-ac", "1", "-ar", str(sr),
+                        "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+    if p.returncode != 0:
+        raise RuntimeError("couldn't read the voice")
+    x = np.frombuffer(p.stdout, np.float32)
+    n = int(sr * hop)
+    k = len(x) // n
+    if not k:
+        frames = []
+    else:
+        rms = np.sqrt(np.mean(x[:k * n].reshape(k, n).astype(np.float64) ** 2, axis=1)) + 1e-9
+        db = 20 * np.log10(rms)
+        thr = max(float(np.percentile(db, 95)) - 30.0, -60.0)
+        frames = [int(v) for v in (db > thr)]
+    fs.atomic_write(out, json.dumps({"hop": hop, "frames": frames}))
+
+
 class AlignApi:
+    # ---------------------------------------------------------------- lyrics you gave (F18)
+    @staticmethod
+    def _heard_kept(s, lines):
+        """Lyrics you gave (pasted, or corrected in the lyrics sheet): what the transcription heard, matched to their
+        words character by character (karaoke_times), is kept wherever most of a line was heard; the precise timing
+        and the melody only do the rest. -> {line index: (kt, kx)} to put back with _keep_heard."""
+        src = s.get("lyrics_source") or ""
+        if not (src.startswith("Pasted") or "corrected by you" in src):
+            return {}
+        return {i: (l["kt"], l["kx"]) for i, l in enumerate(lines) if l.get("kt") and l.get("kx", 0) >= HEARD_KEEP}
+
+    @staticmethod
+    def _keep_heard(lines, keep):
+        for i, (kt, kx) in keep.items():
+            l = lines[i]
+            l["kt"], l["kx"], l["kt_heard"] = kt, kx, True
+            for k in ("kt_fa", "kt_mel"):
+                l.pop(k, None)
+
+    # ---------------------------------------------------------------- where nobody sings (F17)
+    def _voice_gaps(self, sid):
+        """Where nobody sings (core.timing.voice_gaps), from the loudness of the separated voice (rap and whispers
+        count: not the pitch), worked out once in the background and kept in <sid>.vad.json; none before it is
+        (opening a song never waits)."""
+        voice, f = KARAOKE_DIR / f"{sid}.voice.m4a", KARAOKE_DIR / f"{sid}.vad.json"
+        if not voice.exists():
+            return []
+        if not f.exists() or f.stat().st_mtime < voice.stat().st_mtime:
+            self._voice_activity_later(sid)
+            return []
+        cache = self.__dict__.setdefault("_gaps_cache", {})
+        m = f.stat().st_mtime
+        if cache.get(sid, (None,))[0] != m:
+            try:
+                v = json.loads(f.read_text(encoding="utf-8"))
+                cache[sid] = (m, voice_gaps(v["frames"], v["hop"]))
+            except (OSError, ValueError, KeyError):
+                cache[sid] = (m, [])
+        return cache[sid][1]
+
+    def _voice_activity_later(self, sid):
+        """<sid>.vad.json, in the background (once at a time per song); the song's timing is sent again after."""
+        busy = self.__dict__.setdefault("_vad_busy", set())
+        if sid in busy:
+            return
+        busy.add(sid)
+
+        def run():
+            try:
+                voice_activity(KARAOKE_DIR / f"{sid}.voice.m4a", KARAOKE_DIR / f"{sid}.vad.json")
+                self.events.emit("timing", id=sid)
+            except Exception as e:
+                log.say("timing", "voice activity:", sid, e)
+            finally:
+                busy.discard(sid)
+        threading.Thread(target=run, daemon=True, name="voice-activity").start()
+
     def retime_check(self, id):
         """Opening a song to sing: one made into karaoke before this existed gets its finer timing now."""
         s = self.store.song(id)

@@ -1,4 +1,5 @@
-"""The library: songs and videos, tags, playlists, opening, editing, deleting and resetting a song. The window's API methods (/api/<name>), mixed into server.Api."""
+"""The library: songs and videos, tags, playlists, opening, editing, deleting and resetting a song. The window's API methods (/api/<name>), mixed into server.Api.
+"""
 import difflib
 import json
 import re
@@ -17,7 +18,7 @@ import lang as languages
 import media
 import scoring
 import video as vid
-from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables
+from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables, snap_to_voice
 from infra import fs, log, ops
 from infra.errors import UserError
 from paths import AUDIO, COVERS, DATA, KARAOKE_DIR, VOCALS_DIR
@@ -395,8 +396,11 @@ class LibraryApi:
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
+            keep = self._heard_kept(s, out["lines"])  # lyrics you gave keep what the transcription heard (F18)
             self._apply_alignment(id, out["lines"])
             (melody_times_syllables if s.get("lang") == "en" else melody_times)(out["lines"], self._melody_notes(id))
+            self._keep_heard(out["lines"], keep)
+            snap_to_voice(out["lines"], self._voice_gaps(id))  # nothing starts where nobody sings (F17)
             apply_word_times(out["lines"], self.store.word_times(id))
             if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
                 self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
