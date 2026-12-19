@@ -62,6 +62,8 @@ The app's interface font and the icon's lettering (かしもち) are M PLUS Roun
 | onnxruntime-gpu, NVIDIA CUDA runtime and cuFFT (only if you set up the graphics card) | MIT / NVIDIA's own licence terms |
 | NVIDIA cuBLAS and cuDNN (only if you set up the graphics card) | NVIDIA's own licence terms |
 | Ollama and its models (optional, installed by you) | their own licences |
+| The built-in translator's model: [Hy-MT2-1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B) (Q4_K_M GGUF from [tencent/Hy-MT2-1.8B-GGUF](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)). Hy-MT2 © 2026 Tencent, Apache-2.0 | Apache-2.0 ([licence text](https://www.apache.org/licenses/LICENSE-2.0); the model's LICENSE.txt is in its repository) |
+| The built-in translator's engine: [llama.cpp](https://github.com/ggml-org/llama.cpp)'s llama-server (the ggml authors), the build for your computer from its GitHub releases | MIT |
 
 ## Services you can connect
 

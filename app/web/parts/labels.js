@@ -3,6 +3,8 @@
 const isMac = () => S.boot?.platform === 'darwin';
 // the three translation services, explained the same way in the tour and in Settings
 const TR_INFO = {
+  builtin: { name: 'Built-in (works offline)', what: 'A translation model that runs inside かしもち, on this computer.', cost: 'Free, no limit. No account or key.',
+    good: 'Nothing to set up. Private, and works offline once downloaded.', mind: 'Downloads about 1.1 GB the first time you translate. Plainer than the local AI or DeepL.' },
   llm: { name: 'Local AI (Ollama)', what: 'An AI that runs on your computer.', cost: 'Free, no limit. No account or key.',
     good: 'Private and works offline. Understands lyrics well.', mind: 'A one-time download of 2.5 to 9 GB. Slower than the online services, faster with a good graphics card.' },
   deepl: { name: 'DeepL', what: 'An online translation service.', cost: 'Free: 1,000,000 characters in total for a new account (API Developer plan). Older API Free accounts: 500,000 a month. More needs the paid API Growth plan.',

@@ -49,9 +49,9 @@ async function setupWizard() {
       $('#wdl', box).onclick = () => { api('download_model', { name: $('[name=wm]:checked', box).value }); $('#wdls', box).textContent = 'Starting…'; };
     }
     if (k === 'translate') {
-      const llm = await api('llm_status').catch(() => ({}));
+      const llm = await api('llm_status').catch(() => ({})), mt = await api('mt_status').catch(() => ({}));
       box.innerHTML = `<h2>Translations</h2><p class="muted">Pick how lines are translated. You can change it any time in Settings, and each song can switch.</p>
-        <div class="stack" style="margin-top:12px;gap:8px">${['llm', 'deepl', 'ms'].map(k => `<label class="setting tr-pick" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${TR_INFO[k].name}${k === 'llm' && llm.running ? ' <span class="tag good">Running on this computer</span>' : ''}</div><div class="d">${TR_INFO[k].what}</div>${trInfoHtml(k)}</div><div class="c"><input type="radio" name="wt" value="${k}" ${st.tr_default === k ? 'checked' : ''}></div></label>`).join('')}</div>
+        <div class="stack" style="margin-top:12px;gap:8px">${[...(mt.supported ? ['builtin'] : []), 'llm', 'deepl', 'ms'].map(k => `<label class="setting tr-pick" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${TR_INFO[k].name}${k === 'llm' && llm.running ? ' <span class="tag good">Running on this computer</span>' : ''}</div><div class="d">${TR_INFO[k].what}</div>${trInfoHtml(k)}</div><div class="c"><input type="radio" name="wt" value="${k}" ${st.tr_default === k ? 'checked' : ''}></div></label>`).join('')}</div>
         <div class="faint" style="margin-top:10px;font-size:13px"><div>${TR_NOTE}</div><div style="margin-top:4px">Songs whose videos have English subtitles use those, whatever you pick here.</div></div>${nav()}`;
       $$('[name=wt]', box).forEach(r => r.onchange = () => save({ tr_default: r.value }));
     }

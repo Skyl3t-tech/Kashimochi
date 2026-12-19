@@ -59,10 +59,11 @@ async function pageSettings() {
     <div class="section-title" data-sec="translations">Translations</div>
     <div class="card">
       <div class="muted" style="font-size:13.5px;margin-bottom:var(--sp-2)">${TR_NOTE}</div>
-      <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['builtin', 'Built-in (works offline)'], ['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">${tr('Translate into')}</div><div class="d">${tr('The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.')}</div></div><div class="c">${baseLang() === 'en' ? `<div class="seg" id="dl-target">${[['EN-US', 'English (US)'], ['EN-GB', 'English (UK)']].map(([k, l]) => `<button data-v="${k}" class="${(st.deepl_target === 'EN-GB' ? 'EN-GB' : 'EN-US') === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : `<span class="notr">${UI_LANGS.find(([c]) => c === baseLang())[1]}</span>`}</div></div>
       <div class="setting"><div><div class="t">Translate new songs and clips automatically</div><div class="d">Off: translate a song when you pick a service on its Translation button</div></div><div class="c">${sw('deepl_auto', st.deepl_auto)}</div></div>
     </div>
+    ${MT_CARD()}
     <div class="card">
       <h2>Local AI (Ollama)</h2><div class="muted" style="font-size:13.5px">${TR_INFO.llm.what}</div>${trInfoHtml('llm')}
       <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">${busy('Checking…')}</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
@@ -207,7 +208,7 @@ async function pageSettings() {
   $('#ms-key').onchange = e => save({ ms_key: e.target.value.trim() });
   $('#ms-region').onchange = e => save({ ms_region: e.target.value.trim() });
   $('#llm-model').onchange = async e => { await save({ llm_model: e.target.value.trim() || 'qwen3:8b' }); drawLlm(); };
-  drawLlm();
+  drawLlm(); drawMt();
   $('#song-names').onchange = e => save({ song_names: e.target.value });
   $$('#song-view button').forEach(b => b.onclick = () => { $$('#song-view button').forEach(x => x.classList.toggle('on', x === b)); save({ song_view: b.dataset.v }); });
   $$('#vq button').forEach(b => b.onclick = () => { $$('#vq button').forEach(x => x.classList.toggle('on', x === b)); save({ video_quality: +b.dataset.v }); });

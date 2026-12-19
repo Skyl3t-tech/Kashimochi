@@ -489,9 +489,10 @@ function translateSheet(data) {
   $('#tr-go', sh.el).onclick = async () => {
     const list = langs.map(l => l.code).filter(c => pick.has(c));
     sh.close();
-    toast(prov === 'llm' ? tr('The local AI is translating. This can take a minute…') : tr('Translating…'), '', null, 9000);
+    toast(prov === 'llm' ? tr('The local AI is translating. This can take a minute…') : prov === 'builtin' ? tr('Translating in the background. The lyrics update when it\'s done.') : tr('Translating…'), '', null, 9000);
     const fresh = await call('translate_song', { id: data.song.id, langs: list, provider: prov });
     if (!lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
+    if (fresh.mt_queued) return;
     pageSong({ id: fresh.song.id });
   };
 }
