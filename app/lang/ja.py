@@ -1,4 +1,8 @@
-"""Japanese: MeCab (fugashi + UniDic) for words and readings, JMdict for meanings."""
+"""Japanese: MeCab (fugashi + UniDic) for words and readings, JMdict for meanings.
+
+SONG_READINGS, reading_of(), Japanese.reading_options(): Provenance: tobi-engine 0.72.0, tobi_engine/lang/ja.py lines 41–53 and 129–168, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F16 "publish")
+(only those lines were read; the rest of this file is 1.10.2's, with its fixes: 正義 せいぎ, 一途 いちず, 君 after ねえ).
+"""
 import re
 
 from .base import Language
@@ -17,6 +21,19 @@ COMMON = {"私": ("ワタシ", "わたし"), "私達": ("ワタシタチ", "わ�
 NANI_BEFORE = ("を", "が", "も", "か", "に", "へ", "より", "一", "ひと")
 # after の, 側 is usually そば (君の側に) and 間 あいだ (二人の間)
 AFTER_NO = {"側": ("ソバ", "そば"), "間": ("アイダ", "あいだ")}
+
+
+# Readings songs often give these words, besides the dictionary's (gikun: 運命 sung さだめ, 宇宙 そら). They're only
+# offered: the lyric timing keeps one when the singer's voice fits it clearly better (aligner.choose_readings, F16).
+SONG_READINGS = {"運命": ("さだめ",), "宇宙": ("そら",), "地球": ("ほし",), "未来": ("あした",), "永遠": ("とわ",),
+                 "瞬間": ("とき",), "時間": ("とき",), "理由": ("わけ",), "現在": ("いま",), "本気": ("まじ",),
+                 "強敵": ("とも",), "故郷": ("ふるさと", "こきょう"), "本当": ("ほんと", "ほんとう"), "明日": ("あした", "あす")}
+
+
+def reading_of(seg):
+    """A word's whole reading in hiragana, from its furigana ("" without any)."""
+    rb = seg.get("rb") or []
+    return "".join(r or to_hiragana(t) for t, r in rb) if any(r for _, r in rb) else ""
 
 
 _TAGGER = []
@@ -208,3 +225,43 @@ class Japanese(Language):
             ws = list(self.tagger(lemma))
             reading = to_hiragana("".join(sung_kana(ws, i) or w.surface for i, w in enumerate(ws)))
         return reading if reading != lemma else ""
+
+    def reading_options(self, segs, n=8, most=5):
+        """For each word with kanji: the readings it could be sung with, the one it has first ({seg index: [hiragana]}),
+        from the dictionary's other analyses of the line (MeCab n-best) and SONG_READINGS. Words with one reading
+        are left out. A dictionary reading less than half as long as the first one isn't offered."""
+        text = "".join(sg.get("t", "") for sg in segs)
+        spans, pos = {}, 0
+        for k, sg in enumerate(segs):
+            w = sg.get("t", "")
+            if reading_of(sg):
+                spans[(pos, pos + len(w))] = k
+            pos += len(w)
+        opts = {k: [reading_of(segs[k])] for k in spans.values()}
+
+        def add(k, r):
+            if r and r not in opts[k]:
+                opts[k].append(r)
+        try:
+            analyses = self.tagger.nbestToNodeList(text, n) if spans else []
+        except (RuntimeError, ValueError):
+            analyses = []
+        for nodes in analyses:
+            p = 0
+            for nd in nodes:
+                at = text.find(nd.surface, p)
+                if at < 0:
+                    break
+                p = at + len(nd.surface)
+                k = spans.get((at, p))
+                kana = getattr(nd.feature, "kana", None)
+                if k is not None and kana and kana != "*" and nd.feature.pos2 != "固有名詞":  # not as a name
+                    r = to_hiragana(kana)
+                    # not a reading less than half as long as the word's own: one kanji's reading of another word
+                    # (話 わ from 電話, 私 し from 私立) can fit the voice by leaving sung sounds out (V's songs, DW-12)
+                    if 2 * len(r) >= len(opts[k][0]):
+                        add(k, r)
+        for k in opts:
+            for r in SONG_READINGS.get(segs[k].get("t", ""), ()):
+                add(k, r)
+        return {k: v[:most] for k, v in opts.items() if len(v) > 1}

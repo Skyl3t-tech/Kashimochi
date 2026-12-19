@@ -274,6 +274,8 @@ class DesktopProcs(Procs):
         "keyshift": lambda a: ["keyshift.py", a["src"], a["out"], str(int(a["semi"])), str(os.getpid())],
         # songmatch.py ITEMS_JSON OUT_JSONL PARENT_PID (F06: a big library's fingerprints)
         "prints": lambda a: ["songmatch.py", a["items"], a["out"], str(os.getpid())],
+        # align_run.py JOB_JSON OUT_JSON PARENT_PID (F15: lyric timing)
+        "align": lambda a: ["align_run.py", a["job"], a["out"], str(os.getpid())],
     }
 
     def start_worker(self, kind, args, ctx=None, *, on_line=None):
