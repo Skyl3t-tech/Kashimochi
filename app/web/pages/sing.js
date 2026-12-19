@@ -189,7 +189,7 @@ async function pageSing({ id, practice }) {
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
         <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
     </div>
-    <div id="vstage">
+    ${pracMode ? '<div class="prac-layout">' : ''}<div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
         ${d.video ? `<video id="vv" ${IOS ? '' : `src="${media(d.video)}"`} preload="auto" muted playsinline></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
         <div class="vsub kara away ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}"></div>
@@ -214,11 +214,10 @@ async function pageSing({ id, practice }) {
           <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: what's shown, style, sizes, position and sync">${icon('subtitles')}</button></span>
-        ${pracMode ? `<span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('practice')}</button></span>` : ''}
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
         <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
       </div>
-    </div>
+    </div>${pracMode ? '<aside id="prac-side" aria-label="Practice"></aside></div>' : ''}
   </div>`;
   $('#back').onclick = () => go('karaoke'); bindLangAsk(s);  // (a song whose language wasn't sure: asked here too)
   $('#to-study').onclick = () => go('song', { id });
@@ -251,7 +250,7 @@ async function pageSing({ id, practice }) {
   $('#s-q').onclick = () => sqToggle();
   if ($('#s-prac')) $('#s-prac').onclick = e => { e.stopPropagation(); pracPop(); };
   if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();
-  if (practice && !S.prac) setTimeout(() => { if (S.page === 'sing' && !$('.prac-pop')) pracPop(); }, 400);
+  if ($('#prac-side')) pracPop();  // Practice: its settings beside the player
   sqBadge(); if (S.sqOpen) sqPanel();
   $('#s-more').onclick = e => karaSongMenu(e.currentTarget, S.songs.find(x => x.id === id) || s, 'page');  // the same menu as its card
   $('#s-save').onclick = e => menu(e.currentTarget, [

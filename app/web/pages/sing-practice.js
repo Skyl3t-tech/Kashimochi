@@ -52,10 +52,12 @@ function pracLineNow() {
   return l ? { label: tr('This line'), from: l.start, to: (l.end ?? l.start + 3) + 0.4 } : null;
 }
 function pracPop() {
-  const old = $('.prac-pop'); if (old) { old.remove(); return; }
-  $$('.vlook-pop').forEach(x => x.remove());
+  // (V, 19 Dec) beside the player in Practice: always there, drawn again after each choice
+  const side = $('#prac-side');
+  if (!side) { const old = $('.prac-pop'); if (old) { old.remove(); return; } $$('.vlook-pop').forEach(x => x.remove()); }
   const pr = S.prac || {}, parts = pracParts(), mem = S.boot.settings.prac_mem ?? 0, mode = pr.mode || 'loop';
-  const pop = document.createElement('div'); pop.className = 'vlook-pop prac-pop';
+  const pop = side || document.createElement('div'); pop.className = side ? 'prac-side prac-pop' : 'vlook-pop prac-pop';
+  const done = () => side ? pracPop() : pop.remove();
   pop.innerHTML = `<div class="t">${tr('Practise a part')}</div>
     <div class="prac-parts">${parts.map((x, i) => `<button class="chip ${pr.on && Math.abs(pr.from - x.from) < 0.05 ? 'on' : ''}" data-i="${i}">${esc(x.label)} <span class="faint mono">${fmtTime(x.from)}</span></button>`).join('')}
       <button class="chip" data-line>${tr('This line')}</button></div>
@@ -78,7 +80,8 @@ function pracPop() {
     <div class="faint" style="margin-top:4px">${tr('Hide words to learn them by heart; each one shows as it is sung.')}</div>
     <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="pp-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="pp-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
     ${pr.on ? `<button class="btn danger rp-big" id="pp-stop" style="margin-top:14px">${icon('stop', 18)} ${tr('Stop practising')}</button>` : ''}`;
-  $('.prac-wrap').appendChild(pop); hydrate(pop);
+  if (!side) $('.prac-wrap').appendChild(pop);
+  hydrate(pop);
   $$('input[type=range]', pop).forEach(fillRange);
   pop.onclick = e => e.stopPropagation();
   const desc = m => {
@@ -88,7 +91,7 @@ function pracPop() {
   desc(mode);
   let curMode = mode;
   $$('.prac-mode button', pop).forEach(b => b.onclick = () => { curMode = b.dataset.m; $$('.prac-mode button', pop).forEach(x => x.classList.toggle('on', x === b)); desc(curMode); if (S.prac?.on) pracStart({ ...S.prac, mode: curMode }); });
-  const go = part => { pracStart({ ...part, mode: curMode, guide: $('#pp-guide', pop).checked }); pop.remove(); };
+  const go = part => { pracStart({ ...part, mode: curMode, guide: $('#pp-guide', pop).checked }); done(); };
   $$('.prac-parts [data-i]', pop).forEach(b => b.onclick = () => go(parts[+b.dataset.i]));
   $('.prac-parts [data-line]', pop).onclick = () => { const l = pracLineNow(); if (l) go(l); };
   pracLinePick(pop, go);
@@ -102,8 +105,8 @@ function pracPop() {
     S.boot.settings.prac_mem = +b.dataset.v; api('settings_update', { values: { prac_mem: +b.dataset.v } }).catch(() => { }); singLyrics(true);
   });
   $('#pp-s', pop).oninput = e => { fillRange(e.target); $('#pp-sv').textContent = e.target.value + '%'; const p = player(); p.preservesPitch = true; p.playbackRate = +e.target.value / 100; S.player_speed = p.playbackRate; };
-  if ($('#pp-stop', pop)) $('#pp-stop', pop).onclick = () => { pracStop(); pop.remove(); };
-  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+  if ($('#pp-stop', pop)) $('#pp-stop', pop).onclick = () => { pracStop(); done(); };
+  if (!side) setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
 function pracStart(part) {
   const p = player(), sync = S.song.song.sync || 0;
@@ -133,6 +136,7 @@ function pracStop(quiet) {
   $('#s-prac')?.classList.remove('on');
   const c = $('#s-pracind'); if (c) c.hidden = true;
   if (!quiet) toast(tr('Practice over.'));
+  if ($('#prac-side')) pracPop();  // its Stop button goes
 }
 // how many times round so far: passes of a loop, repeats of a line in a drill
 const pracRound = pr => pr.mode === 'drill' ? pr.rep : pr.pass;
