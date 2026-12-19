@@ -25,6 +25,7 @@ TIERS = (  # (lowest total RAM, name, default Whisper model, separation: True / 
     (0, "small", "base", False),
 )
 SEP_FREE = 3 * GB
+BASE_RSS = 200 * MB  # the proof's own process before a step, inside the measured peaks [assumption]
 TOO_BIG = ("This phone doesn't have enough free memory for {what} right now. Close other apps, pick a smaller speech "
            "model in Settings, or do it on the computer.")
 SEP_OFF = "Taking the voice out needs more memory than this phone has. Do it on the computer."
@@ -53,6 +54,9 @@ def admit(facts, what, model=None, sleep=time.sleep, collect=gc.collect):
     if what == "separation" and t["separation"] is False:
         return SEP_OFF
     need = peak(what, model) + MARGIN
+    # On a phone the step runs inside the app: what the app already holds beyond the proof's own start counts as paid.
+    own = getattr(facts, "ram_own", None)
+    need -= max(0, (own() if own else 0) - BASE_RSS)
     if what == "separation" and t["separation"] == "if_free":
         need = max(need, SEP_FREE)
     if facts.ram_available() >= need:

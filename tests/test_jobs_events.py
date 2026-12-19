@@ -16,6 +16,7 @@ from plat import fake  # noqa: E402
 from test_jobs import Settings, until  # noqa: E402
 
 GB = 1 << 30
+MB = 1 << 20
 
 
 def collect(q):
@@ -122,6 +123,13 @@ class BudgetTest(unittest.TestCase):
         self.assertIsNotNone(self.check(8 * GB, 3.1 * GB, "separation")[0])
         self.assertEqual(self.check(4 * GB, 4 * GB, "separation"), (budget.SEP_OFF, []))  # off below 6 GB
         self.assertIsNone(self.check(4 * GB, 1 * GB, "whisper", "base")[0])
+
+    def test_admit_counts_what_the_app_holds(self):
+        f = fake.FakeFacts(ram_total=12 * GB, ram_free=3 * GB)
+        f.ram_own = lambda: int(0.8 * GB)  # 0.6 GB beyond the proof's start: 3.3 - 0.6 = 2.7 GB needed
+        self.assertIsNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
+        f.ram_own = lambda: 100 * MB  # less than the proof's start: nothing taken off
+        self.assertIsNotNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
 
     def test_runner_uses_it_on_a_phone_only(self):
         for android, want in ((True, "failed"), (False, "done")):

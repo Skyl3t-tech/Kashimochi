@@ -204,6 +204,17 @@ class AndroidFacts(Facts):
     def ram_available(self):
         return _meminfo().get("MemAvailable", 0)
 
+    def ram_own(self):
+        """This process's resident memory (VmRSS), in bytes; 0 when unknown."""
+        try:
+            with open("/proc/self/status") as f:
+                for line in f:
+                    if line.startswith("VmRSS:"):
+                        return int(line.split()[1]) * 1024
+        except (OSError, ValueError, IndexError):
+            pass
+        return 0
+
 
 class AndroidHooks(Hooks):
     """Told to Kotlin (the notification and the wake lock) once it gave its bridge; nothing happens before."""
