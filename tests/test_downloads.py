@@ -33,6 +33,11 @@ class Files(BaseHTTPRequestHandler):
         rng = self.headers.get("Range")
         if rng and self.path.startswith("/good"):
             start = int(rng.split("=")[1].split("-")[0])
+            if start >= len(data):  # as GitHub answers a range past the end
+                self.send_response(416)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             self.send_response(206)
             self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
         else:
@@ -80,6 +85,21 @@ class Downloads(unittest.TestCase):
         from infra import net
         (self.dir / "d.bin.part").write_bytes(BODY[:300000])
         p = net.download(self.base + "/good", self.dir / "d.bin", sha256=GOOD)
+        self.assertEqual(p.read_bytes(), BODY)
+
+    def test_complete_part_is_checked_not_fetched(self):
+        """The app closed between the last byte and the rename: the .part is whole (review, 20 Dec: 416 for ever)."""
+        from infra import net
+        (self.dir / "f.bin.part").write_bytes(BODY)
+        p = net.download("https://example.invalid/f.bin", self.dir / "f.bin", sha256=GOOD, size=len(BODY))
+        self.assertEqual(p.read_bytes(), BODY)
+        self.assertFalse((self.dir / "f.bin.part").exists())
+
+    def test_part_past_the_end_starts_again(self):
+        """No size known and a .part as long as the file (or longer): the 416 answer starts the download again."""
+        from infra import net
+        (self.dir / "g.bin.part").write_bytes(BODY + b"extra")
+        p = net.download(self.base + "/good", self.dir / "g.bin", sha256=GOOD)
         self.assertEqual(p.read_bytes(), BODY)
 
     def test_only_http(self):

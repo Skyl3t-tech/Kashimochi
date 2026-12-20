@@ -102,12 +102,23 @@ def download(url, dest, sha256=None, size=None, retries=3, progress=None, timeou
     want = (sha256 or "").lower().removeprefix("sha256:") or None
     last_err = None
     for attempt in range(max(1, retries)):
+        have = part.stat().st_size if part.exists() else 0
+        if size and have == int(size):  # all there already (the app closed before the rename): straight to the checks
+            break
+        if size and have > int(size):
+            fs.delete(part)
         try:
             _fetch(url, part, size or None, progress, timeout, headers, max_size)
             break
         except BadDownload:
             fs.delete(part)
             raise
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code == 416:  # the range asked for isn't there (a .part that doesn't fit): start again from nothing
+                fs.delete(part)
+                continue
+            time.sleep(min(8, 1.5 * (attempt + 1)))
         except (OSError, urllib.error.URLError) as e:  # cut off: the next try resumes from what arrived
             last_err = e
             time.sleep(min(8, 1.5 * (attempt + 1)))

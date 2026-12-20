@@ -22,11 +22,16 @@ from features.library import filetags
 from infra import fs, log, ops
 from plat import P
 from infra.errors import UserError
-from paths import AUDIO, COVERS, DATA, KARAOKE_DIR, VOCALS_DIR
+from paths import AUDIO, CLIPS, COVERS, DATA, KARAOKE_DIR, TAKES_DIR, VOCALS_DIR
 
 from . import spotify
 from .links import link_key, looks_like_song
 
+
+def library_file(f):
+    """True for a file in one of the library's own folders. On Android the sounds, voices, karaoke versions, clips and
+    takes are in the app's media folder, outside DATA (review, 20 Dec: deleting a song freed nothing there)."""
+    return any(fs.is_inside(f, d) for d in (DATA, AUDIO, VOCALS_DIR, KARAOKE_DIR, CLIPS, TAKES_DIR, COVERS, vid.VIDEOS))
 
 class LibraryApi:
     def progress(self, sid, step, frac=None, eta=None):
@@ -277,7 +282,7 @@ class LibraryApi:
     def _delete_song_op(self, id, files):
         """Journalled (infra/ops.py): safe to run again after a stop midway. Files still open (Windows: the video the
         window was playing) are retried in the background, then at the next start."""
-        fs.delete_soon([f for f in files if fs.is_inside(f, DATA)])  # never a file of yours outside the library (F08)
+        fs.delete_soon([f for f in files if library_file(f)])  # never a file of yours outside the library (F08)
         self.store.delete_song(id)
         self.events.emit("songs")
 
@@ -337,7 +342,7 @@ class LibraryApi:
 
     def _reset_song_op(self, id, files):
         """Journalled: the files go, the text is cleared and the song is queued again, also after a stop midway."""
-        fs.delete_soon([f for f in files if fs.is_inside(f, DATA)])  # only the library's own files (F08)
+        fs.delete_soon([f for f in files if library_file(f)])  # only the library's own files (F08)
         s = self.store.song(id)
         if not s or s.get("status") == "queued":  # deleted since, or already queued again (the start-up queues it)
             return True

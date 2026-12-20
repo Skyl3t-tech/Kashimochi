@@ -55,8 +55,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except ConnectionError:  # the window closed the connection first (a page left, a reload): nothing to answer
+            self.close_connection = True
 
     # who is asking
     def _cookie(self, name):
