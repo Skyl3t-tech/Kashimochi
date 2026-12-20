@@ -5,6 +5,7 @@ Written for 2.0 (report C item 5); no engine code.
 """
 import json
 import subprocess
+import threading
 
 import beats as B
 import media
@@ -14,13 +15,19 @@ from paths import AUDIO, KARAOKE_DIR, NO_WINDOW
 from plat import P, NotAvailable
 
 
+_BUSY = threading.Lock()  # one song at a time: a second ask for the same song waits and reads the first one's answer
+
+
 class BeatsApi:
     def song_beats(self, id):
         """-> {"beats": [s], "downbeats": [s], "bpm"}: Beat This!'s beats for the song."""
         s = self.store.song(id)
         if not s or not s.get("audio") or not (AUDIO / s["audio"]).is_file():
             raise UserError("The song's sound isn't ready yet.")
-        src = AUDIO / s["audio"]
+        with _BUSY:
+            return self._song_beats(id, AUDIO / s["audio"])
+
+    def _song_beats(self, id, src):
         cache = KARAOKE_DIR / f"{id}.beats.json"
         if cache.exists() and cache.stat().st_mtime >= src.stat().st_mtime:
             try:

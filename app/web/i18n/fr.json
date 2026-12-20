@@ -61,7 +61,7 @@
  "Click a line to play it, a word to look it up, + to make a sentence card.": "Clique sur une ligne pour l’écouter, sur un mot pour le chercher, sur + pour créer une carte phrase.",
  "Close": "Fermer",
  "Couldn't find the beats of this song.": "Impossible de trouver les temps de cette chanson.",
- "Finding the song's beats…": "Recherche des temps de la chanson…",
+ "Finding the song's beats… The first time, the beat model downloads first (15 MB).": "Recherche des temps de la chanson… La première fois, le modèle de rythme se télécharge d'abord (15 Mo).",
  "A click on every beat while practising, louder on the first beat of a bar.": "Un clic sur chaque temps pendant l’entraînement, plus fort sur le premier temps de la mesure.",
  "One bar of metronome clicks after each pass, then the part again on the beat. Parts start and end on a bar line.": "Une mesure de clics de métronome après chaque passage, puis la partie reprend sur le temps. Les parties commencent et finissent sur une barre de mesure.",
  "Metronome": "Métronome",

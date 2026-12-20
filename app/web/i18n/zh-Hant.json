@@ -61,7 +61,7 @@
  "Click a line to play it, a word to look it up, + to make a sentence card.": "點選一行播放，點選詞語查詞，點選 + 製作句子卡。",
  "Close": "關閉",
  "Couldn't find the beats of this song.": "找不到這首歌的節拍。",
- "Finding the song's beats…": "正在查找歌曲的節拍…",
+ "Finding the song's beats… The first time, the beat model downloads first (15 MB).": "正在查找歌曲的節拍…首次會先下載節拍模型（15 MB）。",
  "A click on every beat while practising, louder on the first beat of a bar.": "練習時每拍一聲，小節第一拍更響。",
  "One bar of metronome clicks after each pass, then the part again on the beat. Parts start and end on a bar line.": "每遍之後響一小節節拍器，再踩著拍子重新開始。段落從小節線開始和結束。",
  "Metronome": "節拍器",

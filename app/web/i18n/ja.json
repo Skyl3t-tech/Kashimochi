@@ -61,7 +61,7 @@
  "Click a line to play it, a word to look it up, + to make a sentence card.": "行をクリックで再生、単語をクリックで検索、＋で文カードを作成。",
  "Close": "閉じる",
  "Couldn't find the beats of this song.": "この曲の拍が見つかりませんでした。",
- "Finding the song's beats…": "曲の拍を探しています…",
+ "Finding the song's beats… The first time, the beat model downloads first (15 MB).": "曲の拍を探しています…初回は先に拍モデル（15 MB）をダウンロードします。",
  "A click on every beat while practising, louder on the first beat of a bar.": "練習中、拍ごとにクリック。小節の1拍目は大きめ。",
  "One bar of metronome clicks after each pass, then the part again on the beat. Parts start and end on a bar line.": "毎回の後にメトロノームで1小節鳴らし、拍に合わせて再開します。パートは小節線で始まり、小節線で終わります。",
  "Metronome": "メトロノーム",

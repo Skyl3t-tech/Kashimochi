@@ -12,6 +12,7 @@ Reading the scores is Beat This!'s "minimal" way, written again here: the song i
 
 Written for 2.0 (report C item 5); no engine code.
 """
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ FPS = SR / HOP  # 50
 CHUNK, BORDER = 1500, 6
 MODEL_FILE = "beat_this_small.onnx"
 RELEASE_TAG = "models"
+_LOCK = threading.Lock()  # one download at a time: two asks at once wrote the same .part file (V, 20 Dec)
 
 
 # shipped with the app by the installers (V, 19 Dec: no download at first use): app/models/beats/, put there by the
@@ -39,9 +41,14 @@ def ensure(progress=None):
     release gives no SHA-256 for it."""
     if BUNDLED.is_file():
         return BUNDLED
-    p = model_path()
-    if p.is_file():
-        return p
+    with _LOCK:
+        p = model_path()
+        if p.is_file():
+            return p
+        return _download(p, progress)
+
+
+def _download(p, progress):
     from appname import REPO
     from infra import net
     from plat import NotAvailable

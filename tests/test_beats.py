@@ -78,6 +78,41 @@ class BeatsTest(unittest.TestCase):
             with mock.patch.object(B, "BUNDLED", f), mock.patch.object(net, "github_asset", side_effect=AssertionError("must not ask")):
                 self.assertEqual(B.ensure(), f)
 
+    def test_two_asks_at_once_download_once(self):
+        """Two asks at the same time wrote the same .part file and the second failed (V, 20 Dec): one download now."""
+        import tempfile
+        import threading
+        import time
+        from pathlib import Path
+        from infra import net
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "beats" / B.MODEL_FILE
+            calls = []
+
+            def fake_download(url, p, **kw):
+                calls.append(url)
+                time.sleep(0.2)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"x")
+                return p
+            out, errs = [], []
+
+            def ask():
+                try:
+                    out.append(B.ensure())
+                except Exception as e:  # noqa: BLE001
+                    errs.append(e)
+            with mock.patch.object(B, "BUNDLED", Path(d) / "no" / B.MODEL_FILE), \
+                    mock.patch.object(B, "model_path", return_value=dest), \
+                    mock.patch.object(net, "github_asset", return_value=("https://x/m", "ab", 1)), \
+                    mock.patch.object(net, "download", side_effect=fake_download):
+                ts = [threading.Thread(target=ask) for _ in range(3)]
+                [t.start() for t in ts]
+                [t.join() for t in ts]
+            self.assertEqual(errs, [])
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(out, [dest] * 3)
+
     def test_route_without_sound(self):
         st, out, _ = kmtest.window_call("song_beats", {"id": "no-such-song"})
         self.assertFalse(out["ok"])

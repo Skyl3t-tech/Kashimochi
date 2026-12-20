@@ -126,8 +126,8 @@ function pracPop() {
   $('#pp-ramp', pop).onchange = e => keep({ prac_ramp: e.target.checked });
   const beatsFor = async e => {  // the song's beats, found the first time (the model may download first)
     if (!e.target.checked || pbKnown()) return;
-    toast(tr('Finding the song\'s beats…'));
-    if (!(await pracBeats())) { toast(tr('Couldn\'t find the beats of this song.'), 'bad'); e.target.checked = false; keep({ [e.target.id === 'pp-gap' ? 'prac_gap' : 'prac_click']: false }); }
+    toast(tr('Finding the song\'s beats… The first time, the beat model downloads first (15 MB).'), '', null, 8000);
+    if (!(await pracBeats())) { toast(tr('Couldn\'t find the beats of this song.') + (PB.err ? ' ' + PB.err : ''), 'bad', null, 8000); e.target.checked = false; keep({ [e.target.id === 'pp-gap' ? 'prac_gap' : 'prac_click']: false }); }
     else if (S.prac?.on && e.target.id === 'pp-gap') pracStart({ ...S.prac });  // the part again, on bar lines
   };
   $('#pp-gap', pop).onchange = e => { keep({ prac_gap: e.target.checked }); beatsFor(e); };

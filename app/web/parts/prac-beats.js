@@ -5,23 +5,30 @@
 // one global scope).
 const PB = { cache: {}, ctx: null, next: 0, lastT: -1, timer: null };
 
-// {beats, downbeats, bpm} for the song shown, asked once per song; null when they can't be found
-async function pracBeats() {
-  const id = S.song?.song?.id; if (!id) return null;
-  if (id in PB.cache) return PB.cache[id];
-  PB.cache[id] = undefined;
-  let b = null;
-  try { b = await api('song_beats', { id }); } catch (e) { b = null; }
-  if (!b || !(b.beats || []).length) {  // the tempo found at analysis: a steady grid, 4 beats a bar
-    const s = S.song.song, bpm = +s.bpm || 0;
-    if (bpm > 0) {
-      const step = 60 / bpm, end = s.duration || player().duration || 300, beats = [];
-      for (let t = +s.beat0 || 0; t < end; t += step) beats.push(t);
-      b = { beats, downbeats: beats.filter((_, i) => i % 4 === 0), bpm };
-    } else b = null;
-  }
-  PB.cache[id] = b;
-  return b;
+// {beats, downbeats, bpm} for the song shown, asked once per song (callers at the same time share the one ask); null
+// when they can't be found. A failure isn't kept, so the next try asks again; PB.err holds its reason.
+function pracBeats() {
+  const id = S.song?.song?.id; if (!id) return Promise.resolve(null);
+  if (PB.cache[id]) return Promise.resolve(PB.cache[id]);
+  if (PB.asks?.[id]) return PB.asks[id];
+  const song = S.song.song;
+  const ask = (async () => {
+    let b = null; PB.err = '';
+    try { b = await api('song_beats', { id }); } catch (e) { b = null; PB.err = e?.message || ''; }
+    if (!b || !(b.beats || []).length) {  // the tempo found at analysis: a steady grid, 4 beats a bar
+      const bpm = +song.bpm || 0;
+      if (bpm > 0) {
+        const step = 60 / bpm, end = song.duration || player().duration || 300, beats = [];
+        for (let t = +song.beat0 || 0; t < end; t += step) beats.push(t);
+        b = { beats, downbeats: beats.filter((_, i) => i % 4 === 0), bpm };
+      } else b = null;
+    }
+    if (b) PB.cache[id] = b;
+    delete PB.asks[id];
+    return b;
+  })();
+  (PB.asks ||= {})[id] = ask;
+  return ask;
 }
 const pbKnown = () => PB.cache[S.song?.song?.id] || null;
 // the beat length and beats per bar around a time (from the beats themselves, so tempo changes count)
