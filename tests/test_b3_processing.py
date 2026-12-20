@@ -121,6 +121,7 @@ class Language(unittest.TestCase):
                 raise NotImplementedError
         self.assertEqual(transcribe.detect_lang(NoDetect(), short), (None, False, {}))
 
+    @unittest.skipUnless(kmtest.japanese_tokenizer(), "needs a Japanese tokenizer (fugashi or Janome)")
     def test_unsure_is_asked_then_cleared(self):
         _, api, _ = kmtest.app()
         api.store.save_song("langsong", title="L", kind="song", status="queued", audio="langsong.m4a", lang="auto")

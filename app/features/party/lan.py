@@ -22,8 +22,8 @@ class PartyLan:
         return k
 
     def _party(self, path):
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > 65536:  # a guest's call is a few words
+        length = self._length()
+        if length < 0 or length > 65536:  # a guest's call is a few words
             self._drain()
             return self._send(413, json.dumps({"ok": False, "error": "too big"}))
         try:

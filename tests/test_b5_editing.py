@@ -128,6 +128,7 @@ class LyricsEdit(unittest.TestCase):
         self.assertIsInstance(r, list)
         self.assertTrue(all(isinstance(x, str) and x for x in r))
 
+    @unittest.skipUnless(kmtest.japanese_tokenizer(), "needs a Japanese tokenizer (fugashi or Janome)")
     def test_furigana_kept_after_analysis(self):
         self.api.store.save_song("edsong", lang="ja")
         self.api.store.save_lines("edsong", [L("運命の人", 1, 3)])

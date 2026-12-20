@@ -2135,5 +2135,6 @@
  "Set up a translation service first (Settings › Translations).": "먼저 번역 서비스를 설정하세요(설정 › 번역).",
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "폴더 열기는 컴퓨터에서 돼요. 휴대폰에서는 설정 › 정보 › 보고서 복사로 로그를 얻을 수 있어요.",
  "Base — for phones with less memory": "Base — 메모리가 적은 휴대폰용",
- "Tiny — quickest, least accurate": "Tiny — 가장 빠르고 가장 덜 정확함"
+ "Tiny — quickest, least accurate": "Tiny — 가장 빠르고 가장 덜 정확함",
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "원래 폴더에 파일이 있는 {n}곡은 포함되지 않았습니다. 그 파일들도 보관하세요."
 }

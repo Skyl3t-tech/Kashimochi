@@ -49,6 +49,9 @@ def lan_addresses():
     return list(dict.fromkeys(ranked + [a for a in found if net.private(a)]))
 
 
+_JOIN = threading.Lock()
+
+
 class PhoneApi:
     _lan = None
     _pair = None
@@ -103,6 +106,10 @@ class PhoneApi:
 
     # ---- used by httpd.LanHandler ----
     def _phone_join(self, code, name):
+        with _JOIN:  # two phones sending the code at the same instant: only the first gets a key (review, 20 Dec)
+            return self._phone_join_one(code, name)
+
+    def _phone_join_one(self, code, name):
         p = self._pair
         if not p or p["until"] < time.time():
             return None

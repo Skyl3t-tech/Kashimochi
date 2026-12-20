@@ -1,11 +1,12 @@
 """Settings, and what the window needs to start (boot). The window's API methods (/api/<name>), mixed into server.Api."""
+import json
 import sys
 
 import lang as languages
 import scoring
 import srs
 from lyric_fonts import LYRIC_FONTS
-from paths import DICTS
+from paths import DATA, DICTS
 from infra.errors import UserError
 from infra.routes import caller
 from version import VERSION
@@ -44,12 +45,53 @@ def speech_models():
     return [{"id": k, "size": size(k)} for k in ids]
 
 
+
+DICT_INFO = DATA / "dict-info.json"  # what boot says about each dictionary, kept while its files don't change
+
+
+def dict_infos():
+    """Each language's dictionary: installed, source, licence and how many entries. Counting the entries of the big
+    dictionaries took most of boot's 0.9 s at every start (review, 20 Dec), so the answer is kept in DICT_INFO and
+    counted again only when a dictionary file changes (size or time)."""
+    from infra import fs
+
+    def sig(p):
+        try:
+            st = p.stat()
+            return [st.st_size, st.st_mtime_ns]
+        except (OSError, TypeError, AttributeError):
+            return None
+    try:
+        kept = json.loads(DICT_INFO.read_text(encoding="utf-8"))
+        kept = kept if isinstance(kept, dict) else {}
+    except (OSError, ValueError):
+        kept = {}
+    out, changed = {}, False
+    for c in languages.LANGUAGES:
+        if not (DICTS / f"{c}.db").exists():
+            out[c] = {"installed": False}
+            continue
+        L = languages.get(c, DICTS)
+        now = [sig(L.dict_path), sig(L.extra_path)]
+        k = kept.get(c) or {}
+        if k.get("sig") == now and isinstance(k.get("info"), dict):
+            out[c] = k["info"]
+            continue
+        out[c] = L.dict_info()
+        kept[c] = {"sig": now, "info": out[c]}
+        changed = True
+    if changed:
+        try:
+            fs.atomic_write(DICT_INFO, json.dumps(kept))
+        except OSError:
+            pass
+    return out
+
 class SettingsApi:
     def boot(self):
         return {"settings": for_caller(self.settings.shown()), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
                 "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "app": {"name": appname.NAME, "native": appname.NAME_NATIVE, "homepage": appname.HOMEPAGE}, "platform": sys.platform, "android": __import__("plat").NAME == "android", "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
-                "dicts": {c: languages.get(c, DICTS).dict_info() if (DICTS / f"{c}.db").exists() else {"installed": False}
-                          for c in languages.LANGUAGES},
+                "dicts": dict_infos(),
                 "kanjium": {"ready": __import__("lang.kanjium", fromlist=["get"]).get().ready(),
                             "size": __import__("lang.kanjium", fromlist=["TOTAL"]).TOTAL},
                 "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},

@@ -161,6 +161,10 @@ async function upload(file) {
   const r = await fetch('/upload', { method: 'POST', headers: { 'X-Token': TOKEN, 'X-Name': encodeURIComponent(file.name) }, body: file });
   return (await r.json()).token;
 }
+// in place of inline handlers (the window's Content-Security-Policy allows no inline scripts): data-goto="page" opens a
+// page, img[data-hide-broken] hides itself when it can't load
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-goto]'); if (b) go(b.dataset.goto); });
+document.addEventListener('error', e => { if (e.target?.matches?.('img[data-hide-broken]')) e.target.style.visibility = 'hidden'; }, true);
 function media(url) { return url ? url + (url.includes('?') ? '&' : '?') + 't=' + TOKEN : ''; }
 
 // ---------------------------------------------------------------- ui helpers

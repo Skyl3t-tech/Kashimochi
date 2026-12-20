@@ -78,3 +78,16 @@ def phone_call(name, args=None):
 def window_port():
     app()
     return _APP["port"]
+
+
+def japanese_tokenizer():
+    """True when a Japanese tokenizer can be loaded here (fugashi with its dictionary, else Janome); tests that analyse
+    Japanese are skipped without one, rather than erroring (review, 20 Dec)."""
+    for mods in (("fugashi", "unidic_lite"), ("janome.tokenizer",)):
+        try:
+            for m in mods:
+                __import__(m)
+            return True
+        except ImportError:
+            continue
+    return False

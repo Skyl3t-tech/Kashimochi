@@ -32,6 +32,10 @@ class BackupApi:
                 dst = sqlite3.connect(str(db))
                 src.backup(dst)  # a consistent copy, while the app keeps running
                 fmt = dst.execute("PRAGMA user_version").fetchone()[0]
+                # songs whose sound stays where it was (file_copy off) aren't in the library's folders, so not in the
+                # backup: the window says how many (review, 20 Dec)
+                left = sum(1 for (a,) in dst.execute("SELECT audio FROM songs WHERE COALESCE(audio, '') != ''")
+                           if not fs.is_inside(AUDIO / a, AUDIO)) if media else 0
                 dst.close()
                 src.close()
                 folders = backup_folders()
@@ -56,7 +60,7 @@ class BackupApi:
                                                             "media": bool(media), "format": fmt, "files": sums}))
                 verify_backup(part)  # read back: every file there with its SHA-256, the library sound
                 fs.finish(part, out)
-                self.events.emit("backup", done=True, path=str(out), verified=True)
+                self.events.emit("backup", done=True, path=str(out), verified=True, left=left)
             except Exception as e:
                 traceback.print_exc()
                 fs.delete(part)

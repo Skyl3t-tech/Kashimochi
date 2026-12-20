@@ -2135,5 +2135,6 @@
  "Set up a translation service first (Settings › Translations).": "請先設定翻譯服務（設定 › 翻譯）。",
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "開啟資料夾需在電腦上進行。在手機上，設定 › 關於 › 複製報告 可以取得紀錄。",
  "Base — for phones with less memory": "Base — 適合記憶體較小的手機",
- "Tiny — quickest, least accurate": "Tiny — 最快，最不準確"
+ "Tiny — quickest, least accurate": "Tiny — 最快，最不準確",
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "檔案留在原資料夾中的 {n} 首歌曲未包含在內：請一併保留這些檔案。"
 }

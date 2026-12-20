@@ -170,6 +170,9 @@ class Jobs(JobSignals):
         self.rows, self.events, self.P, self.settings = rows or MemoryRows(), events, platform, settings
         self.on_change = on_change  # called (outside the lock) after the queue changed: the Api tells songs their place
         self.cond = threading.Condition()
+        # one submit at a time from the duplicate check to the queue (two at once could both queue the same step: review,
+        # 20 Dec); reentrant, as a listener of _changed may submit again
+        self._submitting = threading.RLock()
         self.steps = {}  # step -> (fn, resource, on_fail, silence)
         self.queue, self.running = [], {}  # waiting Jobs in order; job id -> running Job
         self.used = {r: 0 for r in RESOURCES}
@@ -224,6 +227,10 @@ class Jobs(JobSignals):
         """Queues a step for a song; returns the job id (the running one's, when it will run once more)."""
         if step not in self.steps:
             raise KeyError(step)
+        with self._submitting:
+            return self._submit(song, step, args, attempt)
+
+    def _submit(self, song, step, args, attempt):
         fn, resource, _, _ = self.steps[step]
         with self.cond:
             self.runs[song] = self.runs.get(song, 0) + 1

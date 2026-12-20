@@ -109,6 +109,26 @@ class SlotTest(unittest.TestCase):
         self.assertTrue(until(lambda: all(r.state(j) == "done" for j in ids)))
         self.assertEqual((r.max_active["sep"], r.max_active["net"], r.max_active["light"]), (1, 1, 2))
 
+    def test_same_step_submitted_at_once_queues_once(self):
+        """Many submits of one song's step at the same instant: one job (review, 20 Dec)."""
+        r = Runner(parallel=1)
+        first = r.jobs.submit("busy", "heavy")
+        self.assertTrue(until(lambda: len(r.jobs.running) == 1))
+        got, start = [], threading.Event()
+
+        def go():
+            start.wait()
+            got.append(r.jobs.submit("q", "heavy"))
+        ts = [threading.Thread(target=go) for _ in range(8)]
+        [t.start() for t in ts]
+        start.set()
+        [t.join() for t in ts]
+        self.assertEqual(len(set(got)), 1)
+        self.assertEqual(sum(1 for j in r.jobs.queue if j.song == "q"), 1)
+        r.gate("busy").set()
+        r.gate("q").set()
+        self.assertTrue(until(lambda: r.state(first) == "done" and r.state(got[0]) == "done"))
+
     def test_android_one_heavy_in_total_sep_counts(self):
         r = Runner(parallel=3, android=True)
         ids = [r.jobs.submit("x", "sep"), r.jobs.submit("y", "heavy"), r.jobs.submit("z", "heavy")]

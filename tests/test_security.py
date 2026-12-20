@@ -151,6 +151,21 @@ class Uploads(unittest.TestCase):
             s.close()
         self.assertTrue(got.startswith(b"HTTP/1.1 413"), got[:60])
 
+    def test_negative_length_refused_before_reading(self):
+        """A Content-Length below 0 or not a number is refused at once, not read until the timeout (review, 20 Dec)."""
+        _, _, tok = kmtest.app()
+        for bad in ("-5", "12abc"):
+            s = socket.create_connection(("127.0.0.1", window_port()), timeout=8)
+            try:
+                s.sendall((f"POST /api/boot HTTP/1.1\r\nHost: 127.0.0.1:{window_port()}\r\nX-Token: {tok}\r\n"
+                           f"Content-Length: {bad}\r\n\r\n").encode())
+                got = s.recv(200)
+            except socket.timeout:
+                got = b""
+            finally:
+                s.close()
+            self.assertTrue(got.startswith(b"HTTP/1.1 400"), (bad, got[:60]))
+
     def test_upload_token_belongs_to_its_sender(self):
         _, _, tok = kmtest.app()
         code, out, _ = upload(window_port(), b"PK not a zip", "backup.zip", tok)

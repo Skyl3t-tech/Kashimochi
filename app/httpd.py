@@ -38,6 +38,13 @@ MAX_BODY = 64 << 20  # a call's JSON (a Studio project is the biggest); files go
 WINDOW_COOKIE = "km_t"
 
 
+# the window's pages run only the app's own scripts (no inline scripts, no eval): one text that missed esc() can't run
+# code (review, 20 Dec). Inline styles stay allowed (style="" is used throughout); pictures may come from the web
+# (music video thumbnails); sound, video and fonts from the app's server or made in the window (blob:).
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; "
+       "media-src 'self' blob: data:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; "
+       "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+
 class Handler(BaseHTTPRequestHandler):
     api = None  # server.Api
     token = ""
@@ -92,11 +99,17 @@ class Handler(BaseHTTPRequestHandler):
         o = self.headers.get("Origin")
         return not o or o == f"http://{self.headers.get('Host') or ''}"
 
+    def _length(self):
+        """The request's Content-Length, or -1 when it isn't a whole number of 0 or more (refused before any read:
+        review, 20 Dec)."""
+        v = (self.headers.get("Content-Length") or "0").strip()
+        return int(v) if v.isdigit() else -1
+
     def _drain(self):
         """Reads a refused request's body (on a kept-alive connection it would otherwise be read as the start of the
-        next request); a big one closes the connection instead."""
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > MAX_BODY:
+        next request); a big one, or one with a length that isn't a number, closes the connection instead."""
+        n = self._length()
+        if n < 0 or n > MAX_BODY:
             self.close_connection = True
         elif n:
             self.rfile.read(n)
@@ -109,9 +122,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if not (self._host_ok() and self._origin_ok() and self._authorized()):
             return self._refuse()
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
+        length = self._length()
+        if length < 0:
             return self._refuse(400, "bad length")
         who = self._who()
         if path == "/upload":
@@ -205,6 +217,8 @@ class Handler(BaseHTTPRequestHandler):
         ctype = {".svg": "image/svg+xml", ".flac": "audio/flac"}.get(p.suffix) or mimetypes.guess_type(str(p))[0] or "application/octet-stream"  # Windows may not know .svg
         if p.suffix in (".js", ".css", ".html"):
             ctype += "; charset=utf-8"
+        if p.suffix == ".html":
+            self._extra = {**(getattr(self, "_extra", None) or {}), "Content-Security-Policy": CSP}
         if p.suffix == ".webm":
             ctype = "video/webm" if "/sources/" in self.path or "/local/" in self.path else "audio/webm"
         if p.suffix.lower() in (".mp4", ".m4v"):
@@ -374,8 +388,8 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
         if path == "/party/join" or path.startswith("/party/api/"):
             return self._party(path)
         if path == "/pair":  # a phone that scanned the QR code: its code for a key of its own
-            length = int(self.headers.get("Content-Length") or 0)
-            if length > 4096:
+            length = self._length()
+            if length < 0 or length > 4096:
                 return self._refuse(413, "too big")
             try:
                 body = json.loads(self.rfile.read(length) if length else b"{}")

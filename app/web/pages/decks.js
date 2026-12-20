@@ -191,7 +191,7 @@ async function pageDeck({ id }) {
   S.deckNotes = notes; S.deckQ = S.deckQ || '';
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero">
-      <button class="icon-btn" onclick="go('decks')" style="align-self:center">${icon('back')}</button>
+      <button class="icon-btn" data-goto="decks" style="align-self:center">${icon('back')}</button>
       <div><h1 class="notr">${esc(d.name)}</h1><div class="sub"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang]}</span> ${plural(d.notes, 'word')} · ${d.new} new · ${d.due} due</div></div>
       <div class="end"><button class="btn" id="sync">${icon('sync', 18)} Sync with Anki</button><button class="btn" id="exp">${icon('download', 18)} Export .apkg</button>
       <button class="btn primary" id="rev" ${d.new + d.due ? '' : 'disabled'}>Review</button><button class="icon-btn" id="dmore">${icon('more')}</button></div></div>

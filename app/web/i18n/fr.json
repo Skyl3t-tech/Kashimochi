@@ -2135,5 +2135,6 @@
  "Set up a translation service first (Settings › Translations).": "Configure d’abord un service de traduction (Réglages › Traductions).",
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "Ouvrir un dossier marche sur un ordinateur. Sur le téléphone, Réglages › À propos › Copier un rapport donne le journal.",
  "Base — for phones with less memory": "Base — pour les téléphones avec moins de mémoire",
- "Tiny — quickest, least accurate": "Tiny — le plus rapide, le moins précis"
+ "Tiny — quickest, least accurate": "Tiny — le plus rapide, le moins précis",
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "{n} chansons dont le fichier reste dans son propre dossier n'y sont pas : garde aussi ces fichiers."
 }

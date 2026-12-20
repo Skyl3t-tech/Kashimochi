@@ -32,7 +32,9 @@ async function drawStorage() {
 }
 S.listeners.backup = [m => {
   const el = $('#bk-step');
-  if (m.done) { toast('The backup is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: m.path }) }); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
+  if (m.done) {
+    toast(tr('The backup is saved.') + (m.left ? ' ' + tr('{n} songs whose file stays in its own folder aren\'t in it: keep those files too.').replace('{n}', m.left) : ''), '',
+      { label: 'Show', run: () => api('show_in_folder', { path: m.path }) }, m.left ? 9000 : 4200); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
   else if (m.error) { toast(m.error, 'bad'); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
   else if (el) el.textContent = `${tr('Making the backup…')} ${Math.round((m.progress || 0) * 100)}%`;
 }];

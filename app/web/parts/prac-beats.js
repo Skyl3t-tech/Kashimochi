@@ -34,7 +34,7 @@ const pbKnown = () => PB.cache[S.song?.song?.id] || null;
 // the beat length and beats per bar around a time (from the beats themselves, so tempo changes count)
 function pbBar(t) {
   const b = pbKnown(); if (!b) return null;
-  const i = Math.max(1, b.beats.findIndex(x => x >= t));
+  const f = b.beats.findIndex(x => x >= t), i = Math.max(1, f < 0 ? b.beats.length - 1 : f);  // (after the last beat: the last bars)
   const near = b.beats.slice(Math.max(0, i - 4), i + 4), gaps = near.slice(1).map((x, k) => x - near[k]).sort((x, y) => x - y);
   const beat = gaps.length ? gaps[gaps.length >> 1] : 60 / (b.bpm || 120);
   const d = b.downbeats || [], j = d.findIndex(x => x > t);
@@ -68,7 +68,12 @@ function pracGap(p, startAt) {
   const c = pbCtx(), t0 = c.currentTime + 0.08;
   for (let k = 0; k < bar.n; k++) pbClick(t0 + k * beat, k === 0);
   clearTimeout(PB.timer);
+  // play/pause pressed during the count-in (the player shows paused, so the press plays): that press means pause,
+  // and the count-in is dropped (review, 20 Dec)
+  const pressed = () => { if (S.prac === pr && pr.on && pr.gap) { pr.gap = false; clearTimeout(PB.timer); p.pause(); } };
+  p.addEventListener('play', pressed, { once: true });
   PB.timer = setTimeout(() => {
+    p.removeEventListener('play', pressed);
     if (S.prac !== pr || !pr.gap) return;
     pr.gap = false; p.play().catch(() => { });
   }, (0.08 + bar.n * beat) * 1000 - 30);  // (play() takes a moment to start)
@@ -82,7 +87,7 @@ function pbTick() {
   if (PB.lastT < 0 || t < PB.lastT - 0.05 || t > PB.lastT + 1) PB.next = b.beats.findIndex(x => x >= t - 0.01);  // started or jumped
   PB.lastT = t;
   if (PB.next < 0) return;
-  const c = pbCtx(), down = new Set((b.downbeats || []).map(x => x.toFixed(2)));
+  const c = pbCtx(), down = b.downSet ||= new Set((b.downbeats || []).map(x => x.toFixed(2)));  // (made once per song)
   while (PB.next < b.beats.length && b.beats[PB.next] < t + ahead) {
     const x = b.beats[PB.next++];
     if (x >= t - 0.01) pbClick(c.currentTime + (x - t) / rate, down.has(x.toFixed(2)));

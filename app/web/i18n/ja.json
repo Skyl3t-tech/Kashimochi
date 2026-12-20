@@ -2135,5 +2135,6 @@
  "Set up a translation service first (Settings › Translations).": "先に翻訳サービスを設定してください（設定 › 翻訳）。",
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "フォルダーを開くのはパソコンでできます。スマホでは「設定 › このアプリについて › レポートをコピー」でログを取れます。",
  "Base — for phones with less memory": "Base — メモリの少ないスマホ向け",
- "Tiny — quickest, least accurate": "Tiny — 最速、精度は最も低い"
+ "Tiny — quickest, least accurate": "Tiny — 最速、精度は最も低い",
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "元のフォルダーにファイルを置いたままの {n} 曲は含まれていません。それらのファイルも保管してください。"
 }

@@ -9,7 +9,7 @@ function mvSheet(s) {
   api('mv_search', { id: s.id }).then(list => {
     const box = $('#mv-list', sh.el); if (!box) return;
     box.innerHTML = list.length ? list.map((v, i) => `<div class="mv-item" data-i="${i}">
-        <img src="${esc(v.thumb)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+        <img src="${esc(v.thumb)}" alt="" loading="lazy" data-hide-broken>
         <div class="mv-txt"><b class="notr">${esc(v.title)}</b><div class="faint notr">${esc(v.channel)}${v.duration ? ' · ' + fmtTime(v.duration) : ''}</div>
           <div class="row" style="gap:6px;margin-top:6px">${v.likely ? `<span class="tag good">${tr('Likely the music video')}</span>` : ''}${v.current ? `<span class="tag">${tr("The song's own link")}</span>` : ''}</div></div>
         <button class="btn small primary">${tr('Use this one')}</button></div>`).join('')

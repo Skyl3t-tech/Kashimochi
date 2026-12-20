@@ -6,7 +6,7 @@ async function pageClipper(params = {}) {
   const recent = await api('recent_sources').catch(() => []);
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page">
-    <div class="hero"><button class="icon-btn" onclick="go('library')" style="align-self:center">${icon('back')}</button>
+    <div class="hero"><button class="icon-btn" data-goto="library" style="align-self:center">${icon('back')}</button>
       <div><h1>Make video clips</h1><div class="sub">Pick a video, mark the parts you want, and each part becomes a clip to study.</div></div></div>
     <div id="clip-body"></div></div>`;
   S.clip.recent = recent;
