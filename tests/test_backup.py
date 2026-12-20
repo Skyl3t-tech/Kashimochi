@@ -150,6 +150,20 @@ class Restore(unittest.TestCase):
         self.assertEqual((paths.DATA / "library.db").stat().st_mtime_ns, before)
         self.assertFalse(list(paths.DATA.glob("before-restore-*")))
 
+    def test_a_restore_keeps_this_computers_own_settings(self):
+        """The backup's paired phones, folders and services don't come back with it (review, 20 Dec)."""
+        import server
+        d = Path(tempfile.mkdtemp())
+        (d / "old.json").write_text(json.dumps({"theme": "dark", "phone_devices": [], "export_folder": "D:/mine"}))
+        (d / "new.json").write_text(json.dumps({"theme": "light", "phone_devices": [{"name": "old phone"}],
+                                                "export_folder": "C:/theirs", "llm_url": "http://x"}))
+        server._keep_own_settings(d / "old.json", d / "new.json")
+        got = json.loads((d / "new.json").read_text())
+        self.assertEqual(got["theme"], "light")  # the backup's own choices come back
+        self.assertEqual(got["phone_devices"], [])
+        self.assertEqual(got["export_folder"], "D:/mine")
+        self.assertNotIn("llm_url", got)  # not set here before: the default, not the backup's
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -126,8 +126,8 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
         <label class="row" style="gap:var(--sp-2);margin-top:var(--sp-2);cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
         <div class="c"><button class="btn tonal" id="bk-make">${icon('download', 18)} Make a backup</button></div></div>
-      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time かしもち starts. The library you have now is kept aside, in a folder next to it.</div></div>
-        <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>
+${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time かしもち starts. The library you have now is kept aside, in a folder next to it.</div></div>
+        <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>`}
     </div>
     <div class="section-title" data-sec="about">About</div>
     <div class="card">
@@ -250,8 +250,8 @@ async function pageSettings() {
   drawOwnFiles();
   drawPhone();
   $('#bk-make').onclick = async () => { $('#bk-make').disabled = true; $('#bk-step').textContent = tr('Making the backup…'); try { await api('export_backup', { media: $('#bk-media').checked }); } catch (e) { toast(e.message, 'bad'); $('#bk-make').disabled = false; } };
-  $('#bk-restore').onclick = () => $('#bk-file').click();
-  $('#bk-file').onchange = async e => {
+  if (!REMOTE) $('#bk-restore').onclick = () => $('#bk-file').click();  // (restoring is the computer's own: not on a phone)
+  if (!REMOTE) $('#bk-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     toast('Checking the backup…');
     try {

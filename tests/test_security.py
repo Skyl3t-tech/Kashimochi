@@ -157,7 +157,7 @@ class Uploads(unittest.TestCase):
         self.assertEqual(code, 200)
         code, out, _ = phone_call("restore_backup", {"token": out["token"]})
         self.assertFalse(isinstance(out, dict) and out.get("ok"), out)
-        self.assertIn("arrive", json.dumps(out))  # the phone was told the file isn't there, not that the zip is bad
+        self.assertEqual(code, 403)  # a phone can't restore onto the computer at all (review, 20 Dec)
 
     def test_upload_lands_in_incoming(self):
         import paths

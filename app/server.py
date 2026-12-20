@@ -253,7 +253,30 @@ def apply_restore():
             dst.parent.mkdir(parents=True, exist_ok=True)
             fs.move(src, dst)
     fs.delete(RESTORE)
+    _keep_own_settings(aside / "settings.json", DATA / "settings.json")
     log.say("backup", "restored a backup; the previous library is in", aside)
+
+
+def _keep_own_settings(before, restored):
+    """After a restore, this computer's own settings (its paired phones, folders, services, microphone: the settings
+    feature's phone_no_write list) stay as they were, not the backup's (review, 20 Dec: a forgotten phone came back
+    paired with the backup)."""
+    if not restored.is_file():
+        return
+    from features.settings import FEATURE
+    try:
+        old = json.loads(before.read_text(encoding="utf-8")) if before.is_file() else {}
+        new = json.loads(restored.read_text(encoding="utf-8"))
+        if not isinstance(old, dict) or not isinstance(new, dict):
+            return
+    except (OSError, ValueError):
+        return
+    for k in FEATURE["phone_no_write"]:
+        if k in old:
+            new[k] = old[k]
+        else:
+            new.pop(k, None)
+    fs.atomic_write(restored, json.dumps(new, ensure_ascii=False, indent=1))
 
 
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
