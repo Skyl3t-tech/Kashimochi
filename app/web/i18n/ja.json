@@ -2180,5 +2180,7 @@
  "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "パソコンに接続できませんでした。どちらも同じ Wi-Fi に接続しているか（VPN はオフ、またはローカルネットワークを許可）確認し、新しいコードを読み取ってください。",
  "On an Android phone, it can link the app too.": "Android スマホでは、アプリのペアリングにも使えます。",
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "もっと簡単に: パソコンで「設定 › スマホ › スマホを追加」を開き、QRコードをこのスマホのカメラで読み取って「アプリをペアリング」を選んでください。",
- "Link this phone": "このスマホをペアリング"
+ "Link this phone": "このスマホをペアリング",
+ "The connection was cut. Trying again…": "接続が切れました。もう一度試しています…",
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "パソコンが今、ファイルの1つを読み込めません。曲が別のドライブにある場合は接続を確認し、「続ける」を押してください。止まったところから再開します。"
 }

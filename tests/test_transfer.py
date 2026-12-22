@@ -126,6 +126,11 @@ class ComputerSide(unittest.TestCase):
         self.assertEqual(code, 404)
         # a web page can't rename itself to reach the phones' server
         self.assertEqual(lan_get(self.port, f"/xfer/{xid}/0", self.key, {"Host": "evil.example"})[0], 403)
+        # a file of the list that can't be read right now: 503, the phone tries again
+        n = next(i for i, f in enumerate(self.api._xfer["files"]) if f["path"] == self.own)
+        self.own.rename(self.own.with_suffix(".away"))
+        self.assertEqual(lan_get(self.port, f"/xfer/{xid}/{n}", self.key)[0], 503)
+        self.own.with_suffix(".away").rename(self.own)
         # the window ran out: nothing more
         self.api._xfer["until"] = time.time() - 1
         self.assertEqual(lan_get(self.port, f"/xfer/{xid}/0", self.key)[0], 404)
@@ -236,8 +241,18 @@ class WholeTransfer(unittest.TestCase):
         ranges = []
         real = httpd.Handler._file
 
+        cut = []
+
         def spy(h, p):
             ranges.append((p.name, h.headers.get("Range")))
+            if p.name == "My Song.mp3" and not cut:  # its drive goes away in the middle (V, 22 Dec), then is back
+                cut.append(1)
+                h.send_response(200)
+                h.send_header("Content-Length", str(p.stat().st_size))
+                h.end_headers()
+                h.wfile.write(p.read_bytes()[:50_000])
+                h.close_connection = True
+                return None
             return real(h, p)
         httpd.LanHandler._file = spy
         try:
@@ -248,6 +263,7 @@ class WholeTransfer(unittest.TestCase):
         self.assertEqual(out["status"]["state"], "done", out["status"])
         self.assertEqual(out["status"]["songs"], self.api.store.one("SELECT COUNT(*) AS n FROM songs")["n"])
         self.assertIn(("xfsong1.m4a", "bytes=350000-"), ranges, "the half file was resumed, not sent again")
+        self.assertIn(("My Song.mp3", "bytes=50000-"), ranges, "a cut in the middle carries on by itself")
         # the songs' files in the phone's own folders (sound outside its data folder), each the same bytes
         self.assertEqual(sha(d / "media" / "audio" / "xfsong1.m4a"), a["sha256"])
         self.assertEqual(sha(d / "media" / "karaoke" / "xfsong1.m4a"), k["sha256"], "the damaged piece was fetched again")

@@ -2179,5 +2179,7 @@
  "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "No se pudo conectar con el ordenador. Comprueba que los dos están en la misma Wi-Fi (VPN apagadas o con la red local permitida) y escanea un código nuevo.",
  "On an Android phone, it can link the app too.": "En un teléfono Android también puede vincular la app.",
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "Más rápido: en el ordenador, abre Ajustes › Tu teléfono › Añadir un teléfono, escanea el código QR con la cámara de este teléfono y elige Vincular la app.",
- "Link this phone": "Vincular este teléfono"
+ "Link this phone": "Vincular este teléfono",
+ "The connection was cut. Trying again…": "Se cortó la conexión. Intentándolo de nuevo…",
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "El ordenador no puede leer uno de sus archivos ahora. Si tus canciones están en otra unidad, comprueba que está conectada y pulsa Continuar: sigue desde donde se paró."
 }

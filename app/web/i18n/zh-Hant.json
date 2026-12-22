@@ -2180,5 +2180,7 @@
  "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "無法連線到電腦。請確認兩者連著同一個 Wi-Fi（關閉 VPN，或允許區域網路），然後掃描新代碼。",
  "On an Android phone, it can link the app too.": "在 Android 手機上，也可以用它配對應用。",
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "更快的方法：在電腦上打開 設定 › 你的手機 › 新增手機，用這支手機的相機掃描 QR 碼，然後選擇「配對應用」。",
- "Link this phone": "配對這支手機"
+ "Link this phone": "配對這支手機",
+ "The connection was cut. Trying again…": "連線中斷，正在重試…",
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "電腦現在無法讀取其中一個檔案。如果歌曲在其他硬碟上，請確認已連接，然後按「繼續」：會從中斷處繼續。"
 }

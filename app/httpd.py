@@ -251,10 +251,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self._extra = None
         self.end_headers()
+        left = length
         try:
             with f:
                 f.seek(start)
-                left = length
                 while left > 0:
                     chunk = f.read(min(1 << 16, left))
                     if not chunk:
@@ -263,6 +263,10 @@ class Handler(BaseHTTPRequestHandler):
                     left -= len(chunk)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
+        except OSError as e:  # the file can't be read any more (its drive went away): the answer ends short
+            log.say("files", f"{p.name}: reading it stopped: {type(e).__name__}: {e}")
+        if left:
+            self.close_connection = True
 
     def _events(self, since=None):
         """Each event with its number (id:), so a window that reconnects asks for what it missed (F30)."""
@@ -381,7 +385,8 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
             xid, _, n = path[6:].partition("/")
             f = self.api._transfer_file(xid, n) if n.isdigit() else None
             if not f:
-                return self._send(404, "not found", "text/plain")
+                # 503: in the list, but it can't be read right now (its drive went away): the phone tries again
+                return self._send(503 if n.isdigit() and self.api._transfer_listed(xid, n) else 404, "not found", "text/plain")
             self._file(f)
             return self.api._transfer_sent(f.stat().st_size)
         return super().do_GET()

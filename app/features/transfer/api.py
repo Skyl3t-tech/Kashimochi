@@ -188,6 +188,10 @@ class TransferApi:
                 "size": sum(f["size"] for f in x["files"]),
                 "files": [{"n": n, "name": f["name"], "size": f["size"], "sha256": f["sha256"]} for n, f in enumerate(x["files"])]}
 
+    def _transfer_listed(self, xid, n):
+        x = self._transfer_live()
+        return bool(x and x["state"] == "ready" and secrets.compare_digest(str(xid), x["id"]) and int(n) < len(x["files"]))
+
     def _transfer_file(self, xid, n):
         """httpd.LanHandler: the file numbered n of the open window's manifest, or None (never a path from the caller)."""
         x = self._transfer_live()

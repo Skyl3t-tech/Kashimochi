@@ -2180,5 +2180,7 @@
  "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "컴퓨터에 연결할 수 없어요. 둘 다 같은 Wi-Fi에 있는지(VPN은 끄거나 로컬 네트워크 허용) 확인한 다음 새 코드를 스캔하세요.",
  "On an Android phone, it can link the app too.": "Android 휴대폰에서는 앱도 연결할 수 있어요.",
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "더 빠르게: 컴퓨터에서 설정 › 내 휴대폰 › 휴대폰 추가를 열고 이 휴대폰 카메라로 QR 코드를 스캔한 다음 앱 연결을 선택하세요.",
- "Link this phone": "이 휴대폰 연결"
+ "Link this phone": "이 휴대폰 연결",
+ "The connection was cut. Trying again…": "연결이 끊겼어요. 다시 시도하는 중…",
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "컴퓨터가 지금 파일 하나를 읽을 수 없어요. 노래가 다른 드라이브에 있다면 연결되어 있는지 확인한 다음 계속을 누르세요. 멈춘 곳부터 이어져요."
 }

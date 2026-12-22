@@ -25,6 +25,7 @@ from paths import AUDIO, DATA, RESTORE
 STAGE = "transfer-in"  # next to the songs' sound (the same drive): <sha256>.part while it comes, <sha256> when checked
 MAX_FILE = 64 << 30
 _HEX = re.compile(r"[0-9a-f]{64}")
+TRIES, PAUSE = 6, 3  # a cut (the Wi-Fi, a drive of the computer): tried again by itself this often, seconds apart
 CONNECT = 10  # seconds to reach the computer
 # a plain file name, as the computer's own files are named ("<id>.k+1.m4a": a song in another key): no folder, not
 # hidden, nothing Android's storage refuses
@@ -272,14 +273,31 @@ class PullApi:
         for sha, f in need.items():
             if _done(stage, sha, f["size"]):
                 continue
-            for attempt in (1, 2):
+            bad = cuts = 0
+            while True:
                 try:
                     self._pull_one(p, host, port, key, xid, f, stage, done, total)
                     break
                 except _BadFile:
                     fs.delete(stage / (sha + ".part"))
-                    if attempt == 2:
+                    bad += 1
+                    if bad == 2:
                         raise UserError(f"{f['name']} arrived damaged twice. Nothing was changed; try again later.")
+                except (_Cut, OSError, http.client.HTTPException) as e:
+                    cuts += 1
+                    log.say("transfer", f"{f['name']}: cut ({type(e).__name__}: {e}), try {cuts} of {TRIES}")
+                    if cuts == TRIES:
+                        if isinstance(e, _Cut):
+                            raise UserError("The computer can't read one of its files right now. If your songs are on "
+                                            "another drive, check that it's connected, then press Continue: it carries "
+                                            "on from where it stopped.")
+                        raise
+                    self._pull_say(p, step="The connection was cut. Trying again…")
+                    for _ in range(PAUSE * 5):
+                        if p["stop"]:
+                            raise Stopped
+                        time.sleep(0.2)
+                    self._pull_say(p, step="Getting the songs…")
             done += f["size"]
 
     def _pull_one(self, p, host, port, key, xid, f, stage, done, total):
@@ -301,6 +319,8 @@ class PullApi:
                 if r.status in (403, 404):
                     raise UserError("The computer stopped sending (its 30 minutes ran out, or it was closed). Open it "
                                     "again there, then press Continue here: it carries on from where it stopped.")
+                if r.status == 503:
+                    raise _Cut("it can't be read there now")
                 if r.status == 200 and start:  # the range wasn't honoured: from the start
                     start, h = 0, hashlib.sha256()
                     mode = "wb"
@@ -328,6 +348,8 @@ class PullApi:
             finally:
                 c.close()
             start = got
+            if start < size:
+                raise _Cut(f"{start} of {size} bytes came")  # what came is kept: the next try asks for the rest
         if start != size or h.hexdigest() != sha:
             raise _BadFile
         fs.move(part, stage / sha)
@@ -372,6 +394,10 @@ class PullApi:
 
 class _BadFile(Exception):
     pass
+
+
+class _Cut(Exception):
+    """The computer stopped in the middle of a file, or can't read it now."""
 
 
 def _sha_of(files, name):
