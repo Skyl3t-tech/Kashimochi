@@ -190,7 +190,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 /* ---------- song page ---------- */
 .song-head { display: flex; gap: 26px; align-items: flex-end; padding: 46px 8px 24px; }
 .song-head .art { width: 220px; aspect-ratio: 16/10; border-radius: var(--radius); background: var(--surface-3) center / cover;
-  flex: none; box-shadow: var(--shadow); }
+  flex: none; box-shadow: var(--shadow); display: grid; place-items: center; color: var(--text-3); }
 .song-head h1 { font-family: var(--font-display); font-size: 32px; margin: 0; letter-spacing: -.5px; line-height: 1.15; }
 .song-head .artist { color: var(--text-2); font-size: 17px; margin-top: 6px; }
 .song-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }

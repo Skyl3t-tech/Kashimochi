@@ -2228,5 +2228,12 @@
  "Another link": "其他連結",
  "Take me there": "帶我過去",
  "That’s it": "完成了",
- "Your songs are in the Library. This tutorial stays in Settings › App › About.": "您的歌曲在資料庫中。之後可在「設定 › 應用程式 › 關於」中再次開啟本教學。"
+ "Your songs are in the Library. This tutorial stays in Settings › App › About.": "您的歌曲在資料庫中。之後可在「設定 › 應用程式 › 關於」中再次開啟本教學。",
+ "All done": "全部完成",
+ "All done for today": "今天完成了",
+ "Add words from a song to get more cards.": "從歌曲中加入單字，就有更多卡片。",
+ "Go to the library": "前往資料庫",
+ "Lyrics file (.lrc)": "歌詞檔案（.lrc）",
+ "Lyrics file": "歌詞檔案",
+ "The file's lyrics": "檔案中的歌詞"
 }

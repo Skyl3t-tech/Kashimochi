@@ -2228,5 +2228,12 @@
  "Another link": "別のリンク",
  "Take me there": "そこへ移動",
  "That’s it": "以上です",
- "Your songs are in the Library. This tutorial stays in Settings › App › About.": "曲は「ライブラリ」にあります。このチュートリアルは「設定 › アプリ › このアプリについて」からいつでも開けます。"
+ "Your songs are in the Library. This tutorial stays in Settings › App › About.": "曲は「ライブラリ」にあります。このチュートリアルは「設定 › アプリ › このアプリについて」からいつでも開けます。",
+ "All done": "おしまい",
+ "All done for today": "今日はここまで",
+ "Add words from a song to get more cards.": "曲から単語を追加すると、カードが増えます。",
+ "Go to the library": "ライブラリへ",
+ "Lyrics file (.lrc)": "歌詞ファイル（.lrc）",
+ "Lyrics file": "歌詞ファイル",
+ "The file's lyrics": "ファイルの歌詞"
 }

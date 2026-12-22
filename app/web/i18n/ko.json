@@ -2228,5 +2228,12 @@
  "Another link": "다른 링크",
  "Take me there": "그곳으로 이동",
  "That’s it": "끝났습니다",
- "Your songs are in the Library. This tutorial stays in Settings › App › About.": "노래는 보관함에 있습니다. 이 튜토리얼은 설정 › 앱 › 정보에서 다시 볼 수 있습니다."
+ "Your songs are in the Library. This tutorial stays in Settings › App › About.": "노래는 보관함에 있습니다. 이 튜토리얼은 설정 › 앱 › 정보에서 다시 볼 수 있습니다.",
+ "All done": "모두 끝났어요",
+ "All done for today": "오늘은 여기까지",
+ "Add words from a song to get more cards.": "노래에서 단어를 추가하면 카드가 늘어나요.",
+ "Go to the library": "보관함으로 가기",
+ "Lyrics file (.lrc)": "가사 파일(.lrc)",
+ "Lyrics file": "가사 파일",
+ "The file's lyrics": "파일의 가사"
 }

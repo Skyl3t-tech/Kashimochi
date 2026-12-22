@@ -172,7 +172,7 @@ async function pageSong({ id, preload }) {
   $('#main').innerHTML = `<div class="page">
     <div class="song-head">
       <button class="icon-btn" id="back" style="align-self:flex-start;margin-top:-20px">${icon('back')}</button>
-      <div class="art" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
+      <div class="art" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}</div>
       <div style="min-width:0;flex:1">
         <div class="row" style="margin-bottom:10px">
           <button class="chip" id="lang-btn" lang="${s.lang}">${langKnown ? LANG_LABEL[s.lang] : 'Pick the language'}</button>

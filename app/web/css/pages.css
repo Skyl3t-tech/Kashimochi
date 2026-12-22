@@ -270,7 +270,9 @@ body.vfull-on { overflow: hidden; }
 .sing .vcontrols .guide-ctl input[type=range] { width: 84px; }
 .sing .vcontrols .guide-ctl, .sing .vcontrols .key-ctl { padding: 0 4px; }
 /* studio */
-.st-transport { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 10px; border-radius: 999px; margin-bottom: 14px; }
+/* wraps on a narrower window (deep work 22 Dec: at 1280 px the master and limiter ran off the bar, Count-in broke in two) */
+.st-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 10px 10px; border-radius: 32px; margin-bottom: 14px; }
+.st-transport .st-tog { white-space: nowrap; }
 .st-transport #st-time { min-width: 70px; font-size: var(--fs-m); }
 .st-body { display: flex; padding: 0; overflow: hidden; }
 .st-heads { flex: none; width: 320px; border-right: 1px solid var(--line, rgba(127,127,127,.18)); }

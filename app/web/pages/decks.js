@@ -31,7 +31,7 @@ async function pageDecks() {
       <div class="row" style="margin-top:var(--sp-4)"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
       <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
       `<div class="card empty"><div>${tr('Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.')}</div>
-      <div class="row" style="margin-top:var(--sp-4);justify-content:center;gap:8px"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}
+      <div class="row" style="margin-top:var(--sp-4);justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}
     <div id="fmt-banner"></div>
     <div class="section-title">Anki</div>
     <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>
