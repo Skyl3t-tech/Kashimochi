@@ -35,6 +35,9 @@ jobs:
           $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
           $alias = & 'C:\Program Files\Git\bin\bash.exe' android/tools/key_alias.sh ($k -replace '\\', '/')
           if (-not $alias) { throw 'no key in the file' }
+          $h = (Get-FileHash $k).Hash
+          & build\make_android_key.ps1 -Out $k  # a second run keeps the key and copies its text
+          if ((Get-FileHash $k).Hash -ne $h -or (Get-Clipboard) -ne [Convert]::ToBase64String([IO.File]::ReadAllBytes($k))) { throw 'the second run' }
           Compress-Archive README.md "$env:RUNNER_TEMP\try.zip"
           & jarsigner -keystore $k -storepass:env KM_KEYSTORE_PASSWORD "$env:RUNNER_TEMP\try.zip" $alias
           if ($LASTEXITCODE) { throw 'Java could not sign with the key' }
