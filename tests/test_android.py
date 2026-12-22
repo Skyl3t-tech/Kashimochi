@@ -65,6 +65,29 @@ class InProcTest(unittest.TestCase):
         self.assertFalse(h.alive())
         self.assertEqual(h.returncode, -9)
 
+    @unittest.skipUnless(sys.platform == "linux", "a thread's own priority: Linux and Android")
+    def test_steps_give_way_to_the_window(self):
+        import threading
+        mod = types.ModuleType("km_fake_nice")
+
+        def prio():
+            return os.getpriority(os.PRIO_PROCESS, threading.get_native_id())
+
+        def main(argv):
+            got = []
+            t = threading.Thread(target=lambda: got.append(prio()))  # a thread started by the step, as its model's are
+            t.start()
+            t.join()
+            print(prio(), got[0])
+        mod.main = main
+        sys.modules["km_fake_nice"] = mod
+        self.inproc.SCRIPTS["km_fake_nice.py"] = "km_fake_nice"
+        self.addCleanup(self.inproc.SCRIPTS.pop, "km_fake_nice.py")
+        before = prio()
+        h = self.inproc.script_handle("km_fake_nice.py", [])
+        self.assertEqual(list(h.lines()), ["5 5"])
+        self.assertEqual(prio(), before)  # the app's own threads stay as they were
+
     def test_script_runs_with_its_command_line_and_sys_exit(self):
         mod = types.ModuleType("km_fake_step")
 

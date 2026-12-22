@@ -157,7 +157,11 @@ class AndroidProcs(DesktopProcs):
         script, *rest = self.WORKERS[kind](args)
         me = str(os.getpid())
         rest = ["0" if a == me else a for a in rest]
-        h = inproc.script_handle(script, rest, on_line=on_line, threads=args.get("threads"))
+        # two cores stay free for the window and its sound (all of them were taken: a song played slowed down)
+        threads = args.get("threads")
+        if threads:
+            threads = max(1, min(int(threads), (os.cpu_count() or 4) - 2))
+        h = inproc.script_handle(script, rest, on_line=on_line, threads=threads)
         if ctx is not None:
             ctx.track(h)
         return h

@@ -170,6 +170,16 @@ SCRIPTS = {"transcribe.py": "transcribe", "separate.py": "separate", "keyshift.p
            "songmatch.py": "songmatch", "align_run.py": "align_run"}
 
 
+def step_back():
+    """This thread, and the threads its models start from it, give way to the app's window and its sound (V, 22 Dec: a
+    song played slowed down while another was transcribed). 5: below normal, but not Android's background group (10),
+    which would leave a step only a small share of the phone."""
+    try:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 5)
+    except (AttributeError, OSError):
+        pass
+
+
 def script_handle(script, argv, on_line=None, threads=None):
     """A step's script run as a thread: its main(argv) (argv without the script's name)."""
     mod_name = SCRIPTS.get(os.path.basename(str(script)))
@@ -177,6 +187,7 @@ def script_handle(script, argv, on_line=None, threads=None):
         raise ValueError(f"no in-process step for {script}")
 
     def target():
+        step_back()
         if threads:
             os.environ["LYRICARDS_THREADS"] = str(threads)  # one heavy step at a time on a phone
         mod = importlib.import_module(mod_name)

@@ -155,6 +155,16 @@ def _group():
     return {"start_new_session": True}
 
 
+def _step_back(pid):
+    """A heavy step gives way to what the person is doing (V, 22 Dec: a song played slowed down): on Mac and Linux its
+    priority goes down once it runs; Windows is told when it starts (spawn)."""
+    if os.name != "nt":
+        try:
+            os.setpriority(os.PRIO_PROCESS, pid, 5)
+        except OSError:
+            pass
+
+
 class ProcHandle(Handle):
     """A child process started by DesktopProcs. Also answers the Popen calls 1.10's code makes on what it keeps in
     Api.active (kill, poll), so a Stop ends the child's own children too (yt-dlp's ffmpeg, Whisper's workers)."""
@@ -251,12 +261,18 @@ class DesktopProcs(Procs):
             self._forget(h)
         return ToolResult(p.returncode, out, err)
 
-    def spawn(self, argv, *, on_line=None, cwd=None, env=None, merge=True):
+    def spawn(self, argv, *, on_line=None, cwd=None, env=None, merge=True, background=False):
         """A tool whose output is read while it runs: iterate handle.lines(), or give on_line and call handle.wait().
-        merge: its errors come in the same lines (else they stay in handle.popen.stderr)."""
+        merge: its errors come in the same lines (else they stay in handle.popen.stderr).
+        background: below the app's own priority, so playing a song stays smooth (its children start the same way)."""
+        group = _group()
+        if background and os.name == "nt":
+            group["creationflags"] |= subprocess.BELOW_NORMAL_PRIORITY_CLASS
         p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE,
                              stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
-                             env=self.tools.env() if env is None else env, cwd=cwd, **_group())
+                             env=self.tools.env() if env is None else env, cwd=cwd, **group)
+        if background:
+            _step_back(p.pid)
         h = ProcHandle(self, p, on_line)
         with self._lock:
             self._live.add(h)
@@ -293,7 +309,7 @@ class DesktopProcs(Procs):
         env = self.tools.env()
         if args.get("threads"):
             env["LYRICARDS_THREADS"] = str(args["threads"])
-        h = self.spawn([self.tools.python(), str(path), *[str(x) for x in rest]], on_line=on_line, env=env)
+        h = self.spawn([self.tools.python(), str(path), *[str(x) for x in rest]], on_line=on_line, env=env, background=True)
         if ctx is not None:
             ctx.track(h)
         return h

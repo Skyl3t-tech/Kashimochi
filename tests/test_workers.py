@@ -149,6 +149,18 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual(got["argv"][2:], ["a.m4a", "ko", "turbo", "auto", "o.json", str(os.getpid()), "p.json"])
         self.assertEqual(got["env"]["LYRICARDS_THREADS"], "3")
 
+    @unittest.skipIf(os.name == "nt", "Windows sets it when the step starts")
+    def test_steps_run_below_the_app(self):
+        """A heavy step gives way to the song being played (V, 22 Dec)."""
+        here = os.getpriority(os.PRIO_PROCESS, 0)
+        code = [sys.executable, "-c", "import time; time.sleep(5)"]
+        for background, want in ((True, max(here, 5)), (False, here)):
+            h = P.procs.spawn(code, background=background)
+            try:
+                self.assertEqual(os.getpriority(os.PRIO_PROCESS, h.pid), want)
+            finally:
+                h.stop()
+
     def test_separate(self):
         got = self.capture("separate", {"src": "a.m4a", "voice": "v.flac", "model": "m.onnx", "device": "cpu",
                                         "music": "k.m4a", "sing": "k.voice.m4a"})
