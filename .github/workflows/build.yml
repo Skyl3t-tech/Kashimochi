@@ -169,11 +169,13 @@ jobs:
         with:
           name: shipped-${{ github.sha }}
           path: app
+      # Only the main Apple Silicon build: llama.cpp publishes no Intel Mac build any more, and its Apple Silicon
+      # build needs macOS 13.3, newer than the legacy build's macOS 12 (CI, 22 Dec)
       - name: The translator's engine (llama.cpp), inside the app
-        if: env.RUN == 'true'
+        if: env.RUN == 'true' && matrix.flavour == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 build/fetch_shipped.py llama ${{ matrix.flavour == 'intel' && 'macos-x64' || 'macos-arm64' }} app
+        run: python3 build/fetch_shipped.py llama macos-arm64 app
       - name: Names (app/appname.py)
         id: n
         if: env.RUN == 'true'
