@@ -84,6 +84,9 @@ class MainActivity : Activity() {
                     android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or
                         android.view.WindowInsets.Type.ime())
                 v.setPadding(b.left, b.top, b.right, b.bottom)
+                // used up here: the WebView inside doesn't get them again as the page's safe-area insets (counted twice,
+                // they left an empty band at the top and cut the bottom bar's labels, V 22 Dec)
+                return@setOnApplyWindowInsetsListener android.view.WindowInsets.CONSUMED
             } else {
                 @Suppress("DEPRECATION")
                 v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,

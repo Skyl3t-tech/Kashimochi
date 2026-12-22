@@ -12,6 +12,7 @@ const ANDROID_PC = {
   llm: 'Local AI runs on a computer for now. DeepL or Microsoft keys work here.',
 };
 const ANDROID_UP = { song: 'library', sreview: 'library', deck: 'decks', sing: 'karaoke', kplaylist: 'kplaylists', ktakes: 'karaoke', clipper: 'library', stats: 'home', settings: 'home' };
+if (window.AndroidShell) document.documentElement.classList.add('android-shell');  // (phone.css: the bars are outside the window)
 const androidOn = () => !!(window.AndroidShell && S.boot?.android);
 function androidCard(text) {
   return `<div class="card android-pc" data-pc><div class="setting"><div><div class="t">${esc(tr('On a computer for now'))}</div><div class="d">${esc(tr(text))}</div></div></div></div>`;

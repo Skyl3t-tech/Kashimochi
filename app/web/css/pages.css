@@ -515,7 +515,7 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .ios-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 12px;
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: var(--radius-m); background: var(--surface); color: var(--text);
   box-shadow: var(--shadow); font-size: var(--fs-s); cursor: default; }
-.ios-note.free { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); }
+.ios-note.free { position: fixed; bottom: calc(16px + var(--safe-bottom)); }
 .ios-note .bar { margin-top: 6px; width: min(240px, 50vw); height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
 .ios-note .bar i { display: block; height: 100%; background: var(--accent); }
 .ios-note .ic { vertical-align: -4px; }

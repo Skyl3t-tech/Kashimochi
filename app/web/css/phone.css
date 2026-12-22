@@ -3,21 +3,27 @@
    - a bar at the top: the logo and Study / Karaoke;
    - the pages' buttons in a bar at the bottom (icons, short labels), Settings last;
    - pages full width, headers that wrap, one column, sheets that rise from the bottom, buttons big enough to tap. */
+/* The phone's own bars (the notch, the gesture bar). In the Android app the window already sits between them (its
+   frame is padded, MainActivity.kt), so they count as 0 there: counted twice, they left an empty band at the top and
+   cut the bottom bar's labels (V, 22 Dec). */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px); }
+html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --safe-right: 0px; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse), (pointer: coarse) and (max-width: 1100px) {
-  :root { --phone-top: calc(56px + env(safe-area-inset-top)); --phone-bottom: 64px; }  /* (the notch, opened from the home screen) */
+  :root { --phone-top: calc(56px + var(--safe-top)); --phone-bottom: 64px; }  /* (the notch, opened from the home screen) */
   #app { display: block; height: 100dvh; }
-  #main { height: 100dvh; padding: calc(var(--phone-top) + 4px) 14px calc(var(--phone-bottom) + 24px); }
+  #main { height: 100dvh; padding: calc(var(--phone-top) + 4px) 14px calc(var(--phone-bottom) + var(--safe-bottom) + 24px); }
 
   /* the top bar */
-  #rail .brand { position: fixed; top: 0; left: 0; right: 0; height: var(--phone-top); z-index: 30; padding: env(safe-area-inset-top) 14px 0;
+  #rail .brand { position: fixed; top: 0; left: 0; right: 0; height: var(--phone-top); z-index: 30; padding: var(--safe-top) 14px 0;
     gap: 8px; font-size: 17px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); }
   #rail .brand .logo { width: 34px; height: 34px; }
-  #rail .sec-sw { position: fixed; top: calc(9px + env(safe-area-inset-top)); right: 12px; z-index: 31; margin: 0; width: 200px; }
+  #rail .sec-sw { position: fixed; top: calc(9px + var(--safe-top)); right: 12px; z-index: 31; margin: 0; width: 200px; }
   #rail .sec-sw button { padding: 7px 8px; }
 
   /* the bottom bar */
-  #rail { position: fixed; left: 0; right: 0; bottom: 0; width: auto; height: var(--phone-bottom); z-index: 30; flex-direction: row;
-    align-items: stretch; gap: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--surface);
+  #rail { position: fixed; left: 0; right: 0; bottom: 0; width: auto; height: calc(var(--phone-bottom) + var(--safe-bottom)); z-index: 30; flex-direction: row;
+    align-items: stretch; gap: 0; padding: 4px 4px calc(4px + var(--safe-bottom)); background: var(--surface);
     border-top: 1px solid var(--line); box-shadow: 0 -4px 18px color-mix(in srgb, var(--text) 6%, transparent); }
   #rail .grow { display: none; }
   #rail .nav { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px;
@@ -39,7 +45,7 @@
 
   /* sheets rise from the bottom, full width */
   .scrim { place-items: end center; }
-  .sheet, .sheet.wide { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet, .sheet.wide { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; padding: 20px 16px calc(20px + var(--safe-bottom)); }
   .sheet .actions { flex-wrap: wrap; }
 
   #toasts { bottom: calc(var(--phone-bottom) + 14px); width: calc(100% - 24px); }
@@ -104,7 +110,7 @@
   #vstage .vsub { bottom: 12px; }
   #vstage .vsub-line { font-size: clamp(20px, 5.5vh, 34px); }
   #vstage .vcontrols { margin: 0; border-radius: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px;
-    padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+    padding: 6px 10px calc(6px + var(--safe-bottom)); }
   #vstage .vcontrols::-webkit-scrollbar { display: none; }
   #vstage .vcontrols #v-seek { min-width: 140px; }
 }
