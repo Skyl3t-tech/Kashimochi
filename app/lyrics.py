@@ -134,7 +134,8 @@ def lrclib_best(rows, titles, artists, duration=None, lang=None):
             continue
         if OTHER_VERSION.search(name) and not any(OTHER_VERSION.search(t) for t in titles):
             continue
-        if native_share(r["text"], lang) < 0.3 or len(plain_to_lines(r["text"])) < 4:
+        # a romanised copy has none of the song's script; a Japanese song sung half in English has some
+        if native_share(r["text"], lang) < 0.05 or len(plain_to_lines(r["text"])) < 4:
             continue
         same = any(_same_name(by, a) for a in artists)
         # 태양 and TAEYANG can't be compared: the length decides
