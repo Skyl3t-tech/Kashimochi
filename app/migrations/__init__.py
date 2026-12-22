@@ -19,9 +19,16 @@ KEEP = 3  # copies made before migrations, kept in data/backups/
 BACKUP_PREFIX = "library-before-format"
 
 
+# Every step, by name. Written out rather than read from this folder (V, 22 Dec): inside the Android app the folder
+# can't be listed (its files are packed, and kept as .pyc), so the phone's library never got past format 1.
+# tests/test_migrations.py checks this list against the files here.
+STEPS = ("0002_jobs", "0003_relative_names", "0004_own_files", "0005_lang_unsure", "0006_readings", "0007_same_song",
+         "0008_note_uid")
+
+
 def steps():
-    """[(number, module name)] in order, from the files in this folder."""
-    return sorted((int(f.name[:4]), f.stem) for f in HERE.glob("[0-9][0-9][0-9][0-9]_*.py"))
+    """[(number, module name)] in order."""
+    return sorted((int(name[:4]), name) for name in STEPS)
 
 
 FORMAT = max([1] + [n for n, _ in steps()])

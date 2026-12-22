@@ -193,5 +193,14 @@ class Step0003RelativeNames(unittest.TestCase):
         self.assertIsNone(self.m.split("x.m4a"))
 
 
+class StepList(unittest.TestCase):
+    """(V, 22 Dec) the Android app can't list its migrations folder: the written-out list must hold every file."""
+    def test_list_matches_the_files(self):
+        import migrations
+        files = sorted(f.stem for f in Path(migrations.__file__).parent.glob("[0-9][0-9][0-9][0-9]_*.py"))
+        self.assertEqual(sorted(migrations.STEPS), files)
+        self.assertEqual(migrations.FORMAT, int(files[-1][:4]))
+
+
 if __name__ == "__main__":
     unittest.main()
