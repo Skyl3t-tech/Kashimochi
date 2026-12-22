@@ -2157,5 +2157,12 @@
  "Record anyway": "그냥 녹음",
  "Record": "녹음",
  "The part plays again and again.": "파트를 반복해서 재생합니다.",
- "Stopped at {a} of {b} GB. It carries on from there:": "{a} / {b} GB에서 멈췄습니다. 거기서부터 이어서 받습니다:"
+ "Stopped at {a} of {b} GB. It carries on from there:": "{a} / {b} GB에서 멈췄습니다. 거기서부터 이어서 받습니다:",
+ "Backup restored": "백업을 복원했습니다",
+ "The library you had before is kept aside in the data folder.": "이전 라이브러리는 데이터 폴더에 따로 보관되어 있습니다.",
+ "The backup wasn't restored": "백업이 복원되지 않았습니다",
+ "Restart {app} now": "지금 {app} 다시 시작",
+ "{app} opened on your backup from {x}.": "{app}가 {x} 백업으로 열렸습니다.",
+ "{app} opened on your backup.": "{app}가 백업으로 열렸습니다.",
+ "{app} opened on the library you already had, unchanged.": "{app}가 기존 라이브러리 그대로 열렸습니다."
 }

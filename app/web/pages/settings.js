@@ -1,5 +1,14 @@
 // Settings. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ================================================================ SETTINGS
+// (V, 22 Dec) after the start that put a chosen backup in place: say it worked (or why not)
+function restoreNote(r) {
+  if (!r) return;
+  const when = r.created ? new Date(r.created * 1000).toLocaleString(uiLocale()) : '';
+  if (r.ok) sheet(`<h2>${tr('Backup restored')}</h2><p class="muted">${when ? tr('{app} opened on your backup from {x}.').replace('{app}', appName()).replace('{x}', esc(when)) : tr('{app} opened on your backup.').replace('{app}', appName())} ${tr('The library you had before is kept aside in the data folder.')}</p>
+      <div class="actions"><button class="btn primary" data-close>OK</button></div>`);
+  else sheet(`<h2>${tr('The backup wasn\'t restored')}</h2><p class="muted">${tr('{app} opened on the library you already had, unchanged.').replace('{app}', appName())} ${esc(r.error || '')}</p>
+      <div class="actions"><button class="btn primary" data-close>OK</button></div>`);
+}
 async function reloadBoot() { S.boot = await api('boot'); applyName(); applyTheme(); langLabels(); outSinkRefresh(); }
 async function pageSettings() {
   const st = S.boot.settings, gpu = S.boot.gpu;
@@ -257,9 +266,9 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
     try {
       const r = await api('restore_backup', { token: await upload(f) });
       const sh = sheet(`<h2>Ready to restore</h2><p class="muted">${tr('Backup from {x}.').replace('{x}', new Date(r.created * 1000).toLocaleString(uiLocale()))} ${tr('It replaces your library when かしもち starts again. The library you have now is kept aside.')}</p>
-        <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">Close かしもち now</button></div>`);
+        <div class="actions"><button class="btn" id="rs-cancel">Cancel the restore</button><button class="btn primary" id="rs-quit">${S.boot.android ? 'Close かしもち now' : tr('Restart {app} now').replace('{app}', appName())}</button></div>`);
       $('#rs-cancel', sh.el).onclick = async () => { await api('cancel_restore'); sh.close(); toast('Restore cancelled.'); };
-      $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast('Close かしもち and open it again to finish.'); };
+      $('#rs-quit', sh.el).onclick = async () => { const ok = await api('quit_now', { restart: true }); if (!ok) toast('Close かしもち and open it again to finish.'); };
     } catch (err) { toast(err.message, 'bad'); }
     e.target.value = '';
   };

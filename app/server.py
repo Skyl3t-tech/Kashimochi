@@ -238,7 +238,12 @@ def apply_restore():
     except UserError as e:
         log.say("backup", f"the backup waiting to be restored was not used: {e}")
         fs.delete(RESTORE)
+        _restore_result({"ok": False, "error": str(e)})
         return
+    try:
+        created = json.loads((RESTORE / "manifest.json").read_text(encoding="utf-8")).get("created")
+    except (OSError, ValueError):
+        created = None
     aside = DATA / f"before-restore-{time.strftime('%Y%m%d-%H%M%S')}"
     aside.mkdir(parents=True, exist_ok=True)
     for name in ("library.db", "library.db-wal", "library.db-shm", "settings.json"):
@@ -256,6 +261,18 @@ def apply_restore():
     fs.delete(RESTORE)
     _keep_own_settings(aside / "settings.json", DATA / "settings.json")
     log.say("backup", "restored a backup; the previous library is in", aside)
+    _restore_result({"ok": True, "created": created, "aside": aside.name})
+
+
+RESTORE_RESULT = "restore-result.json"
+
+
+def _restore_result(r):
+    """(V, 22 Dec) what the restore at this start did, told in the window once it opens (BackupApi.restore_result)."""
+    try:
+        fs.atomic_write(DATA / RESTORE_RESULT, json.dumps({**r, "when": time.time()}))
+    except OSError:
+        log.error("backup", "restore result")
 
 
 def _keep_own_settings(before, restored):

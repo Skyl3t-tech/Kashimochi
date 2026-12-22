@@ -2157,5 +2157,12 @@
  "Record anyway": "Enregistrer quand même",
  "Record": "Enregistrer",
  "The part plays again and again.": "La partie tourne en boucle.",
- "Stopped at {a} of {b} GB. It carries on from there:": "Arrêté à {a} sur {b} Go. Ça reprend à partir de là :"
+ "Stopped at {a} of {b} GB. It carries on from there:": "Arrêté à {a} sur {b} Go. Ça reprend à partir de là :",
+ "Backup restored": "Sauvegarde restaurée",
+ "The library you had before is kept aside in the data folder.": "La bibliothèque que tu avais avant est gardée de côté dans le dossier des données.",
+ "The backup wasn't restored": "La sauvegarde n'a pas été restaurée",
+ "Restart {app} now": "Redémarrer {app} maintenant",
+ "{app} opened on your backup from {x}.": "{app} s'est ouvert sur ta sauvegarde du {x}.",
+ "{app} opened on your backup.": "{app} s'est ouvert sur ta sauvegarde.",
+ "{app} opened on the library you already had, unchanged.": "{app} s'est ouvert sur la bibliothèque que tu avais déjà, sans changement."
 }

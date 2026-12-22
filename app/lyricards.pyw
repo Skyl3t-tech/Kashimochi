@@ -107,6 +107,11 @@ class Window:
                                                            "All files (*.*)"))
         return r[0] if r else ""
 
+    def restart(self):
+        """Closes the app and opens it again (V, 22 Dec: a chosen backup is put in place at the start)."""
+        self._restart = True
+        self.quit()
+
     def quit(self):
         """Closes the app (used to install an update)."""
         for w in list(webview.windows):
@@ -272,6 +277,7 @@ def main():
     if files and handoff.pass_to_running(DATA, files):
         print(f"{len(files)} files handed to the running copy", file=log)
         os._exit(0)
+    wait_for_previous(log)
     if not single_instance(log):
         os._exit(0)
     try:
@@ -320,7 +326,7 @@ def run(log, files=()):
         print(f"safe display (the last start ended as '{last}')", file=log)
     set_state("starting")
     win = Window()
-    srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit,
+    srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit, "restart": win.restart,
                                                  "pick_file": win.pick_file, "pick_songs": win.pick_songs})
     handoff.announce(DATA, srv.server_address[1], token)  # a second start hands its files to this one (F04)
     handoff.listen_mac_open(lambda paths: api.handoff_files(paths))
@@ -357,6 +363,54 @@ def run(log, files=()):
     finally:
         handoff.forget(DATA)
         api.shutdown()  # a transcription in progress stops with the window
+        if getattr(win, "_restart", False):
+            start_again(log)
+
+
+def start_again(log):
+    """A new copy of the app, told to wait until this one has ended (one copy at a time, single_instance)."""
+    import subprocess
+    env = {**os.environ, "KM_START_AFTER": str(os.getpid())}
+    exe = sys.executable
+    if sys.platform == "darwin" and ".app/Contents/" in exe:
+        cmd = ["open", "-n", exe.split(".app/Contents/")[0] + ".app"]
+    else:
+        if os.name == "nt" and exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+            exe = exe[:-10] + "pythonw.exe"  # (no console window)
+        cmd = [exe, *sys.argv[:1]]
+    flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen(cmd, env=env, cwd=os.getcwd(), creationflags=flags, close_fds=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print("starting again:", cmd, file=log)
+    except OSError as e:
+        print("couldn't start again:", e, file=log)
+
+
+def wait_for_previous(log):
+    """Started by start_again: wait (up to 20 s) for the copy that started this one to end."""
+    pid = os.environ.pop("KM_START_AFTER", "")
+    if not pid.isdigit():
+        return
+    import time
+    end = time.time() + 20
+    while time.time() < end:
+        try:
+            if os.name == "nt":
+                import ctypes
+                k = ctypes.WinDLL("kernel32")
+                k.OpenProcess.restype = ctypes.c_void_p
+                h = k.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE
+                if not h:
+                    return
+                k.WaitForSingleObject(ctypes.c_void_p(h), int((end - time.time()) * 1000))
+                k.CloseHandle(ctypes.c_void_p(h))
+                return
+            os.kill(int(pid), 0)
+        except OSError:
+            return
+        time.sleep(0.2)
+    print("the previous copy didn't end in time", file=log)
 
 
 def allow_microphone():

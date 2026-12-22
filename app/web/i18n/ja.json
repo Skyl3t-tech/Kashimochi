@@ -2157,5 +2157,12 @@
  "Record anyway": "このまま録音",
  "Record": "録音",
  "The part plays again and again.": "パートを繰り返し再生します。",
- "Stopped at {a} of {b} GB. It carries on from there:": "{a} / {b} GB で止まっています。続きから再開します："
+ "Stopped at {a} of {b} GB. It carries on from there:": "{a} / {b} GB で止まっています。続きから再開します：",
+ "Backup restored": "バックアップを復元しました",
+ "The library you had before is kept aside in the data folder.": "以前のライブラリはデータフォルダに保管してあります。",
+ "The backup wasn't restored": "バックアップは復元されませんでした",
+ "Restart {app} now": "{app}を今すぐ再起動",
+ "{app} opened on your backup from {x}.": "{app}は {x} のバックアップで開きました。",
+ "{app} opened on your backup.": "{app}はバックアップで開きました。",
+ "{app} opened on the library you already had, unchanged.": "{app}は今までのライブラリのまま開きました。"
 }

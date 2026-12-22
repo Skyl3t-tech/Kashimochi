@@ -149,6 +149,30 @@ class Restore(unittest.TestCase):
         self.assertFalse(paths.RESTORE.exists())
         self.assertEqual((paths.DATA / "library.db").stat().st_mtime_ns, before)
         self.assertFalse(list(paths.DATA.glob("before-restore-*")))
+        _, api, _ = kmtest.app()
+        r = api.restore_result()  # (V, 22 Dec) the window says so once
+        self.assertFalse(r["ok"])
+        self.assertIsNone(api.restore_result())
+
+    def test_a_restore_put_in_place_is_told_once(self):
+        import server
+        from unittest import mock
+        from features.backup import api as BA
+        _, api, _ = kmtest.app()
+        data = Path(tempfile.mkdtemp())
+        restore = data / "restore-pending"
+        restore.mkdir()
+        (restore / "library.db").write_bytes(empty_library())
+        (restore / "manifest.json").write_text(json.dumps({"created": 1766400000}))
+        (restore / BA.VERIFIED).write_text("")
+        with mock.patch.object(server, "DATA", data), mock.patch.object(server, "RESTORE", restore), \
+                mock.patch.object(BA, "DATA", data):
+            server.apply_restore()
+            self.assertTrue((data / "library.db").exists())
+            r = api.restore_result()
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(r["created"], 1766400000)
+            self.assertIsNone(api.restore_result())
 
     def test_a_restore_keeps_this_computers_own_settings(self):
         """The backup's paired phones, folders and services don't come back with it (review, 20 Dec)."""

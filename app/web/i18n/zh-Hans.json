@@ -2157,5 +2157,12 @@
  "Record anyway": "仍然录音",
  "Record": "录音",
  "The part plays again and again.": "这一段会反复播放。",
- "Stopped at {a} of {b} GB. It carries on from there:": "停在 {b} GB 中的 {a} GB。将从那里继续："
+ "Stopped at {a} of {b} GB. It carries on from there:": "停在 {b} GB 中的 {a} GB。将从那里继续：",
+ "Backup restored": "备份已恢复",
+ "The library you had before is kept aside in the data folder.": "之前的资料库另存在数据文件夹中。",
+ "The backup wasn't restored": "备份没有恢复",
+ "Restart {app} now": "立即重启 {app}",
+ "{app} opened on your backup from {x}.": "{app} 已用你 {x} 的备份打开。",
+ "{app} opened on your backup.": "{app} 已用你的备份打开。",
+ "{app} opened on the library you already had, unchanged.": "{app} 用你原来的资料库打开，没有变化。"
 }

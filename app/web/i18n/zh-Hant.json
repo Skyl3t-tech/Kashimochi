@@ -2157,5 +2157,12 @@
  "Record anyway": "仍然錄音",
  "Record": "錄音",
  "The part plays again and again.": "這一段會反覆播放。",
- "Stopped at {a} of {b} GB. It carries on from there:": "停在 {b} GB 中的 {a} GB。將從那裡繼續："
+ "Stopped at {a} of {b} GB. It carries on from there:": "停在 {b} GB 中的 {a} GB。將從那裡繼續：",
+ "Backup restored": "備份已還原",
+ "The library you had before is kept aside in the data folder.": "之前的資料庫另存在資料資料夾中。",
+ "The backup wasn't restored": "備份沒有還原",
+ "Restart {app} now": "立即重新啟動 {app}",
+ "{app} opened on your backup from {x}.": "{app} 已用你 {x} 的備份開啟。",
+ "{app} opened on your backup.": "{app} 已用你的備份開啟。",
+ "{app} opened on the library you already had, unchanged.": "{app} 用你原本的資料庫開啟，沒有變化。"
 }

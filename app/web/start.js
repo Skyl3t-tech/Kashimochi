@@ -18,6 +18,7 @@
   else if (!S.boot.settings.section_asked) askSection();
   else { if (S.boot.settings.update_check) checkUpdate(false); mochiStart(); }
   setTimeout(crashNote, 2500);
+  if (!REMOTE) api('restore_result').then(restoreNote).catch(() => { });  // (V, 22 Dec) after a start that restored a backup
   if (!REMOTE) setTimeout(missingSongs, 4000);  // songs whose sound file is gone: you choose what happens (F07)
   if (!REMOTE) setTimeout(samePending, 6000);  // the same song twice, not answered yet (F06)
 })();

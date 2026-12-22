@@ -147,6 +147,17 @@ class BackupApi:
         return {"created": man.get("created"), "media": man.get("media"), "version": man.get("version"),
                 "verified": "sha256" if sums is not None else "crc"}
 
+    def restore_result(self):
+        """(V, 22 Dec) once, after a start that restored a backup (or couldn't): {"ok", "created", "error"}, else None."""
+        import server
+        f = DATA / server.RESTORE_RESULT
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        fs.delete(f)
+        return r
+
     def cancel_restore(self):
         fs.delete(RESTORE)
         return True

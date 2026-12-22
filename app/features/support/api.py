@@ -9,8 +9,10 @@ from version import VERSION
 
 
 class SupportApi:
-    def quit_now(self):
-        q = self.hooks.get("quit")
+    def quit_now(self, restart=False):
+        """Closes the app; restart: opens it again (V, 22 Dec: after choosing a backup), where this computer can.
+        -> True when it will close."""
+        q = (restart and self.hooks.get("restart")) or self.hooks.get("quit")
         if q:
             threading.Timer(0.5, q).start()
             return True
