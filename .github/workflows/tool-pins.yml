@@ -1,0 +1,22 @@
+# Finds the newest yt-dlp, deno and ffmpeg builds the installers use, with their SHA-256, and prints build/tools.json
+# for them (review 22 Dec point 12: the installers take pinned versions, checked). Run by hand; it changes nothing:
+# the printed file is committed after a look.
+name: Tool pins
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Find and hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 build/tool_pins.py find > pins.json && cat pins.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tool-pins
+          path: pins.json

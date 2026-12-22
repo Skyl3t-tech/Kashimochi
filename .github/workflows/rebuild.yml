@@ -21,5 +21,5 @@ jobs:
         with:
           python-version: "3.12"
       # onnxruntime (as faster-whisper brings it into the build) for the ONNX contract test (tests/test_ml.py)
-      - run: pip install --quiet numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8 onnxruntime
+      - run: pip install --quiet numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8 onnxruntime genanki==0.13.1
       - run: python tests/run.py

@@ -25,6 +25,7 @@ def an_apkg():
     return p.read_bytes()
 
 
+@unittest.skipUnless(__import__("importlib").util.find_spec("genanki"), "needs genanki")
 class DeckImport(unittest.TestCase):
     def test_media_wait_for_the_commit(self):
         import paths
