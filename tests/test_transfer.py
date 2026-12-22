@@ -36,6 +36,7 @@ def library():
     (paths.AUDIO / "xfsong1.m4a").write_bytes(os.urandom(700_000))
     (paths.COVERS / "xfsong1.jpg").write_bytes(os.urandom(5000))
     (paths.KARAOKE_DIR / "xfsong1.m4a").write_bytes(os.urandom(300_000))
+    (paths.KARAOKE_DIR / "xfsong1.k+1.m4a").write_bytes(os.urandom(1000))  # a song in another key has a + in its name
     (paths.KARAOKE_DIR / "xfsong1.align.json").write_text('{"lines": []}', encoding="utf-8")
     (paths.AUDIO / "half.partial.m4a").write_bytes(b"cut")  # a result being written: never sent
     own = Path(tempfile.mkdtemp()) / "My Song.mp3"
@@ -155,8 +156,11 @@ class PhoneChecks(unittest.TestCase):
         ok = {"files": [{"n": 0, "name": "library.db", "size": 10, "sha256": h},
                         {"n": 1, "name": "audio/x.m4a", "size": 10, "sha256": "b" * 64}]}
         self.assertEqual(len(checked_files(ok)), 2)
+        for name in ("karaoke/Youtube-43sVd39aiAw.k+1.voice.m4a", "audio/own-1.mp3", "karaoke/a b (1).m4a", "covers/花.jpg"):
+            good = {"files": ok["files"] + [{"n": 2, "name": name, "size": 1, "sha256": "c" * 64}]}
+            self.assertEqual(len(checked_files(good)), 3, name)
         for name in ("../library.db", "audio/../x", "audio/sub/x.m4a", "settings.json", "bin/x", "audio/.hidden",
-                     "/etc/x", "audio\\x", "audio/", "audio/x:y"):
+                     "/etc/x", "audio\\x", "audio/", "audio/x:y", "audio/..", "audio/a\nb"):
             bad = {"files": ok["files"] + [{"n": 2, "name": name, "size": 1, "sha256": h}]}
             with self.assertRaises(UserError, msg=name):
                 checked_files(bad)
@@ -266,6 +270,31 @@ class WholeTransfer(unittest.TestCase):
         self.assertEqual(kept.get("pull_from", {}).get("host"), "127.0.0.1", "the phone's own settings are kept")
         self.assertTrue(kept.get("android_setup"), "first-start choices are made once (the speech model isn't reset)")
         self.assertTrue(list((d / "data").glob("before-restore-*")), "the phone's old library is kept aside")
+
+    def test_stop_answers_at_once_even_while_connecting(self):
+        """(V, 22 Dec: "couldn't stop") The computer accepts the connection and never answers."""
+        import socket
+        from features.transfer import pull
+        srv = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(srv.close)
+        api = pull.PullApi()
+        said = []
+        api.settings = kmtest.app()[1].settings
+        before = api.settings.get("pull_from")
+        self.addCleanup(lambda: api.settings.update({"pull_from": before}))
+        api.settings.update({"pull_from": {}})
+        api.events = type("E", (), {"emit": lambda self, kind, **k: said.append(k)})()
+        st = api.pull_start(f"127.0.0.1:{srv.getsockname()[1]}", "ABCD-EFGH")
+        self.assertEqual(st["state"], "working")
+        conn, _ = srv.accept()
+        t = time.time()
+        self.assertEqual(api.pull_stop()["state"], "stopped")
+        self.assertLess(time.time() - t, 1)
+        first = api._pull["thread"]
+        conn.close()  # the old run ends with a lost connection: it stays "stopped"
+        first.join(10)
+        self.assertEqual(api.pull_status()["state"], "stopped")
+        self.assertEqual([k["state"] for k in said], ["stopped"])
 
     def test_a_closed_window_stops_the_phone_with_a_plain_message(self):
         st = window_call("transfer_open")[1]["result"]

@@ -130,6 +130,7 @@ async function drawOwnFiles() {
   const box = $('#files-set'); if (!box) return;
   let ws = [];
   try { ws = await api('watch_folders'); } catch (e) { box.innerHTML = `<div class="muted">${esc(e.message)}</div>`; return; }
+  if (!box.isConnected) return;  // (on a phone a card has taken its place: parts/android.js)
   const copy = S.boot.settings.file_copy !== false;
   box.innerHTML = `<div class="setting"><div><div class="t">${tr('Copy files into the library')}</div><div class="d">${tr('On: songs keep playing if you move or delete your files. Off: they stay where they are and take no extra room; a moved file is found again.')}</div></div>
       <div class="c"><label class="switch"><input type="checkbox" id="own-copy" ${copy ? 'checked' : ''}><span></span></label></div></div>

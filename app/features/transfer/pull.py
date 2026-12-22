@@ -24,7 +24,10 @@ from paths import AUDIO, DATA, RESTORE
 STAGE = "transfer-in"  # next to the songs' sound (the same drive): <sha256>.part while it comes, <sha256> when checked
 MAX_FILE = 64 << 30
 _HEX = re.compile(r"[0-9a-f]{64}")
-_NAME = re.compile(r"[\w\-][\w.\-]{0,199}")
+CONNECT = 10  # seconds to reach the computer
+# a plain file name, as the computer's own files are named ("<id>.k+1.m4a": a song in another key): no folder, not
+# hidden, nothing Android's storage refuses
+_NAME = re.compile(r"""[^\\/:*?"<>|\x00-\x1f\x7f.][^\\/:*?"<>|\x00-\x1f\x7f]{0,199}""")
 
 
 def stage_dir():
@@ -108,9 +111,11 @@ class PullApi:
             if self._pull and self._pull.get("state") == "working":
                 return self.pull_status()
             self._pull = {"state": "working", "step": "Connecting to the computer…", "progress": 0.0, "done": 0,
-                          "total": 0, "error": "", "stop": False, "host": host}
+                          "total": 0, "error": "", "stop": False, "host": host,
+                          "before": (self._pull or {}).get("thread")}  # a stopped run may still be letting go
             p = self._pull
-        threading.Thread(target=self._pull_run, args=(p, host, port, code), daemon=True, name="pull").start()
+            p["thread"] = threading.Thread(target=self._pull_run, args=(p, host, port, code), daemon=True, name="pull")
+            p["thread"].start()
         return self.pull_status()
 
     def pull_status(self):
@@ -127,17 +132,28 @@ class PullApi:
     def pull_stop(self):
         p = self._pull
         if p and p.get("state") == "working":
-            p["stop"] = True
+            p["stop"] = True  # the work lets go at its next step; the window doesn't wait for it
+            self._pull_say(p, state="stopped", step="")
         return self.pull_status()
 
     # ------------------------------------------------------------------ the work
     def _pull_say(self, p, **kw):
+        if p["stop"] and kw.get("state") not in ("stopped", "done"):
+            return  # stopped: what the work still says on its way out isn't shown
         p.update(kw)
+        if p is not self._pull:
+            return  # a run before this one
         self.events.emit("pull", **{k: v for k, v in p.items() if k in ("state", "step", "progress", "done", "total",
                                                                            "error", "songs")})
 
     def _pull_run(self, p, host, port, code):
         try:
+            before = p.pop("before", None)
+            if before:
+                before.join(90)  # never two runs writing the same files
+            if p["stop"]:
+                raise Stopped
+            log.say("transfer", f"getting the songs from {host}:{port}")
             key = self._pull_key(host, port, code)
             man = self._pull_manifest(p, host, port, key)
             files = checked_files(man)
@@ -148,6 +164,7 @@ class PullApi:
         except Stopped:
             self._pull_say(p, state="stopped", step="")
         except UserError as e:
+            log.say("transfer", f"not done: {e}")
             self._pull_say(p, state="error", error=str(e))
         except (OSError, http.client.HTTPException) as e:
             log.say("transfer", f"connection: {type(e).__name__}: {e}")
@@ -160,7 +177,9 @@ class PullApi:
 
     @staticmethod
     def _http(host, port, method, path, body=None, headers=None, timeout=30):
-        c = http.client.HTTPConnection(host, port, timeout=timeout)
+        c = http.client.HTTPConnection(host, port, timeout=CONNECT)
+        c.connect()
+        c.sock.settimeout(timeout)
         h = {"Host": f"{host}:{port}", **(headers or {})}
         data = None
         if body is not None:

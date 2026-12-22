@@ -35,7 +35,13 @@ async function drawTransfer(box) {
 
 // ---- the Android app
 async function drawPull(box) {
-  let st; try { st = await api('pull_status'); } catch (e) { box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
+  // two draws can cross (the press of the button and the event that comes right after): only the newest one draws
+  // (V, 22 Dec: an answer from before the error put "Connecting…" back for good)
+  const turn = S.pullTurn = (S.pullTurn || 0) + 1;
+  let st, err; try { st = await api('pull_status'); } catch (e) { err = e; }
+  if (turn !== S.pullTurn) return;
+  clearTimeout(S.pullT);
+  if (err) { const e = err; box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
   box.setAttribute('data-pc', '');  // (not replaced by android.js's "on a computer" card)
   const note = `<div class="setting"><div><div class="d faint">${esc(tr(ANDROID_PC.phone))}</div></div></div>`;
   const head = `<div class="t">${tr('Get songs from my computer')}</div>`;
@@ -46,7 +52,14 @@ async function drawPull(box) {
       <div class="progress" id="pull-bar"><div style="width:${frac * 100}%"></div></div>
       <div class="d" id="pull-size">${st.total ? tr('{a} of {b}').replace('{a}', gbs(st.done)).replace('{b}', gbs(st.total)) : ''}</div></div>
       <div class="c"><button class="btn" id="pull-stop">${tr('Stop')}</button></div></div>${note}`;
-    $('#pull-stop', box).onclick = () => api('pull_stop');
+    $('#pull-stop', box).onclick = async e => { e.currentTarget.disabled = true; await api('pull_stop').catch(() => { }); drawPull(box); };
+    const look = () => { S.pullT = setTimeout(async () => {  // (should an event be missed)
+      const now = await api('pull_status').catch(() => null);
+      if (turn !== S.pullTurn || !box.isConnected) return;
+      if (now) S.listeners.pull[0](now);
+      if (turn === S.pullTurn) look();
+    }, 2000); };
+    look();
     return;
   }
   if (st.state === 'done' || st.waiting) {
