@@ -118,10 +118,12 @@ class KaraokeApi:
         def work():
             self.events.emit("kara", id=id, progress=0, eta=None, step="Starting…")
             try:
-                self._separate(id, s, report)
-                stopped = self.kara.pop(id, {}).get("stopped")
-                if stopped:
+                made = self._separate(id, s, report)
+                if self.kara.get(id, {}).get("stopped"):
                     raise UserError("Stopped.")
+                if not made:  # the voice came out but not the music without it (review, 22 Dec)
+                    raise RuntimeError("the music without the singer wasn't made")
+                self.kara.pop(id, None)
                 self.store.save_song(id, view="karaoke", auto_kara=0)
                 self.events.emit("kara", id=id, done=True)
                 self._keys_after_karaoke(id)
@@ -469,7 +471,7 @@ class KaraokeApi:
                         except ValueError:
                             continue
                         if frac - self.kara.get(job, {}).get("progress", 0) >= 0.01:
-                            self.kara[job] = {"progress": frac}
+                            self.kara.setdefault(job, {})["progress"] = frac  # (keeps a "stopped" mark: review 22 Dec)
                             self.events.emit("kvid", id=id, progress=frac)
                 err = p.stderr.read()
                 code = p.wait()

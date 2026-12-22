@@ -225,15 +225,16 @@ class writing:
 
 
 def sweep(folders):
-    """At start: results a stop left half-written (*.partial.*, and .tmp-* from atomic_write) are removed. -> how many.
-    (*.part downloads are left: they resume.)"""
+    """At start: results a stop left half-written (*.partial.*, .tmp-* from atomic_write, and *.part.<ext> from key
+    changes and iPhone copies: review 22 Dec) are removed. -> how many. (*.part downloads are left: they resume.)"""
     n = 0
     for folder in folders:
         folder = Path(folder)
         if not folder.is_dir():
             continue
         for f in folder.iterdir():
-            if (f.is_file() and (PARTIAL_TAG + "." in f.name or f.name.endswith(PARTIAL_TAG) or f.name.startswith(".tmp-"))) \
+            if (f.is_file() and (PARTIAL_TAG + "." in f.name or f.name.endswith(PARTIAL_TAG) or f.name.startswith(".tmp-")
+                                 or ".part." in f.name)) \
                     or (f.is_dir() and f.name.endswith(PARTIAL_TAG)):  # a folder of results (studio tracks) cut off
                 delete(f)
                 n += 1

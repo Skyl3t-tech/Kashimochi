@@ -1,5 +1,6 @@
 """Everything the app keeps: songs, lyrics lines, known words, decks, notes, cards and reviews.
 One SQLite file in the data folder."""
+import contextlib
 import json
 import sqlite3
 import threading
@@ -54,7 +55,7 @@ def retry_busy(fn):
             try:
                 return fn(self, *a, **kw)
             except sqlite3.OperationalError as e:
-                if not busy(e) or n == BUSY_TRIES:
+                if not busy(e) or n == BUSY_TRIES or getattr(self, "_batch", 0):  # (in a batch: the whole batch fails)
                     raise
                 with self.lock:
                     try:
@@ -170,8 +171,28 @@ class Store:
     def x(self, sql, args=()):
         with self.lock:
             cur = self.db.execute(sql, args)
-            self.db.commit()
+            if not self._batch:
+                self.db.commit()
             return cur.lastrowid
+
+    _batch = 0
+
+    @contextlib.contextmanager
+    def batch(self):
+        """with store.batch(): many x() calls written in one commit (a deck import of thousands of notes: review,
+        22 Dec), or none of them when the block fails. Other threads wait for the library meanwhile."""
+        with self.lock:
+            self._batch += 1
+            try:
+                yield self
+            except BaseException:
+                self._batch -= 1
+                if not self._batch and self.db.in_transaction:
+                    self.db.rollback()
+                raise
+            self._batch -= 1
+            if not self._batch:
+                self.db.commit()
 
     @retry_busy
     def delete_notes(self, ids):

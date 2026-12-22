@@ -16,6 +16,7 @@ from core.fmt import fmt_clock
 from infra import fs
 from infra.plain import plain
 from infra.errors import UserError
+from infra.routes import caller
 from paths import AUDIO, COVERS, NO_WINDOW
 
 
@@ -460,6 +461,8 @@ class VideoApi:
     def recent_sources(self):
         rows = self.store.q("SELECT id, kind, ref, title, duration, status FROM sources WHERE status = 'ready' "
                             "ORDER BY created DESC LIMIT 12")
+        if caller()[0] != "window":  # a paired phone isn't told where the computer's files are (review, 22 Dec)
+            rows = [{**r, "ref": "" if r.get("kind") == "file" else r.get("ref")} for r in rows]
         return rows
 
     def pick_file(self):

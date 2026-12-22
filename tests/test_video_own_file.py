@@ -30,5 +30,16 @@ class OldVideo(unittest.TestCase):
         self.assertTrue(mine.exists())
 
 
+class Sweep(unittest.TestCase):
+    def test_key_change_leftovers_swept_downloads_kept(self):
+        """*.part.m4a from a key change cut off goes at start; a download's .part stays (it resumes)."""
+        from infra import fs
+        d = Path(tempfile.mkdtemp())
+        for n in ("s1+2.part.m4a", "s1.ios-720.part.mp4", "model.onnx.part", "s1.m4a"):
+            (d / n).write_bytes(b"x")
+        self.assertEqual(fs.sweep([d]), 2)
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["model.onnx.part", "s1.m4a"])
+
+
 if __name__ == "__main__":
     unittest.main()
