@@ -65,6 +65,28 @@ Function OldInstallAt
   ${EndIf}
 FunctionEnd
 
+; The app gets a folder of its own (review 22 Dec): the install replaces "app" and "python" in $INSTDIR, and those could be
+; someone's own in a folder such as D:\. In a folder that holds other things and not this app, it goes into <INSTALL_SLUG>.
+; $R9 = "1" when $INSTDIR was changed.
+Function OwnFolder
+  StrCpy $R9 "0"
+  ${GetFileName} "$INSTDIR" $R7
+  ${If} $R7 != "${INSTALL_SLUG}"
+  ${AndIfNot} ${FileExists} "$INSTDIR\${INSTALL_SLUG}.exe"
+    ${DirState} "$INSTDIR" $R7
+    ${If} $R7 == "1"
+      ${If} $INSTDIR != ""
+        StrCpy $R7 $INSTDIR "" -1
+        ${If} $R7 == "\"
+          StrCpy $INSTDIR $INSTDIR -1
+        ${EndIf}
+      ${EndIf}
+      StrCpy $INSTDIR "$INSTDIR\${INSTALL_SLUG}"
+      StrCpy $R9 "1"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
   StrCpy $FromOld "0"
   StrCpy $OldDir ""
@@ -81,6 +103,7 @@ Function .onInit
     ${EndIf}
     StrCpy $INSTDIR $0
   ${EndIf}
+  Call OwnFolder
   ${If} $OldDir == ""
     ReadRegStr $OldDir HKCU "${UNKEY}\${OLD_NAME_1}" "InstallLocation"
   ${EndIf}
@@ -113,6 +136,11 @@ Function DirLeave
   Call OldInstallAt
   ${If} $R9 == "1"
     MessageBox MB_ICONEXCLAMATION "This folder holds version 1 of the app and its library. Choose another folder: version 1 stays as it is, and ${INSTALL_NAME} offers to copy its library when it opens."
+    Abort
+  ${EndIf}
+  Call OwnFolder
+  ${If} $R9 == "1"
+    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "This folder has other files in it, so ${INSTALL_NAME} goes into its own folder there:$\r$\n$\r$\n$INSTDIR" IDOK +2
     Abort
   ${EndIf}
 FunctionEnd

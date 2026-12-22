@@ -1,0 +1,29 @@
+# When V publishes a release: marks it "latest" and checks that the app's update check sees it (review 22 Dec). GitHub
+# picks "latest" by the highest number, and the beta (0.5) is lower than the old 1.10.2; the app reads the update.json of
+# the latest release only. Runs from main, where it must be before the release. The "dicts" and "models" releases aren't versions.
+name: Mark as latest
+on:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  latest:
+    if: startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      ID: ${{ github.event.release.id }}
+    steps:
+      - name: Mark it as the latest release
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -f make_latest=true --jq .tag_name
+      - name: The update feed answers with this version
+        run: |
+          for i in $(seq 1 20); do
+            got=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/update.json" | jq -r .version || true)
+            [ "v$got" = "$TAG" ] && { echo "::notice::The app sees $TAG"; exit 0; }
+            sleep 15
+          done
+          echo "::error::The app's update check sees '$got', not $TAG: tick Set as the latest release on $TAG"; exit 1

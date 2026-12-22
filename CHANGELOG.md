@@ -44,6 +44,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Texts added since version 1.10 are translated into all seven languages (a few messages are still in English).
 
 **Fixed**
+- The window remembers its choices after the app is closed: Studio's view, your practice results, the small player's place and where you were in the tutorial.
+- Windows installer: in a folder that already holds other files, the app goes into its own folder there, so nothing of yours can be replaced or removed.
 - Safety: a paired phone could ask the computer to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use.
 - Safety: the app's songs, covers and takes could be read by another program or web page on the computer without the window's key. Everything the window loads now needs it, and the app answers only to its own address.
 - Safety: phones no longer receive your DeepL and Microsoft keys or the list of paired phones, and can't restore a backup or change the computer's own settings (keys, export folder, service addresses, microphone, updates).

@@ -305,6 +305,8 @@ def inside(base, name):
 
 
 class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = sys.platform != "win32"  # (Windows: it would let two copies listen at the same address)
+
     def server_bind(self):
         # the standard one looks up the computer's network name, which on a Mac can ask to search the local network
         import socketserver

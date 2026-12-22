@@ -7,8 +7,8 @@
 #  4. the "release" environment (Settings › Environments: add V as required reviewer) approves the publish job.
 # Then it builds everything with build.yml, makes update.json and SHA256SUMS
 # (build/release_feed.py), and creates the GitHub release as a DRAFT: V reads it and presses Publish. Only a
-# published release is "latest", so the update feed sees it only from that click. "Set as the latest release"
-# must be ticked there and "pre-release" not: the old 1.10.2 has a higher number, and the feed is the latest release's.
+# published release is "latest", so the update feed sees it only from that click. latest.yml then marks it
+# as the latest release (the old 1.10.2 has a higher number) and checks the feed. It must not be a "pre-release".
 name: Release
 on:
   push:

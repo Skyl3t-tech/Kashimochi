@@ -123,7 +123,14 @@ jobs:
           if ($before -ne $after) { throw "the 1.x folder changed" }
           if (Test-Path "$old\$env:SLUG.exe") { throw "installed into the 1.x folder" }
           if (-not (Test-Path "$dest\$env:SLUG.exe")) { throw "not in its own folder" }
-          "4. uninstall: the program goes, the library stays"
+          "4. a folder with someone's own files: the app goes into its own folder in it, and they stay"
+          $other = "$env:RUNNER_TEMP\Other"
+          foreach ($d in 'app', 'python', 'tools') { New-Item -ItemType Directory -Force "$other\$d" | Out-Null; Set-Content "$other\$d\mine.txt" "mine" }
+          Start-Process $env:SETUP -ArgumentList '/S', '/MODEL=none', "/D=$other" -Wait
+          if (-not (Test-Path "$other\$env:SLUG\$env:SLUG.exe")) { throw "not in its own folder in $other" }
+          Start-Process "$other\$env:SLUG\Uninstall.exe" -ArgumentList '/S', "_?=$other\$env:SLUG" -Wait
+          foreach ($d in 'app', 'python', 'tools') { if (-not (Test-Path "$other\$d\mine.txt")) { throw "$other\$d was deleted" } }
+          "5. uninstall: the program goes, the library stays"
           Start-Process "$dest\Uninstall.exe" -ArgumentList '/S', "_?=$dest" -Wait
           if (Test-Path "$dest\app") { throw "the program is still there" }
           if (-not (Test-Path "$home2\data\library.db")) { throw "the uninstaller removed the library" }

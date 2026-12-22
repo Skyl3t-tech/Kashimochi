@@ -411,6 +411,31 @@ foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFo
         traceback.print_exc()
 
 
+def window_server(port=0):
+    """The window's server. Without a port: the one of last time when it's free, because the window's own memory (Studio's
+    choices, practice results, the tutorial's place…) belongs to its address; else any free one."""
+    kept = DATA / "window-port.txt"
+    if port:
+        return LocalServer(("127.0.0.1", port), Handler)
+    try:
+        last = int(kept.read_text(encoding="ascii"))
+        last = last if 1024 < last < 65536 else 0
+    except (OSError, ValueError):  # the first start
+        last = 0
+    if last:
+        try:
+            return LocalServer(("127.0.0.1", last), Handler)
+        except OSError:  # something else uses it now, often this app's last copy closing: next time again
+            pass
+    server = LocalServer(("127.0.0.1", 0), Handler)
+    if not last:
+        try:
+            kept.write_text(str(server.server_address[1]), encoding="ascii")
+        except OSError:
+            pass
+    return server
+
+
 def start(port=0, hooks=None, token=None):
     try:  # a checked copy of a 1.10 library waiting to be put in place (libmove.py; the window's start does it first)
         import libmove
@@ -438,7 +463,7 @@ def start(port=0, hooks=None, token=None):
     api.uploads.sweep()
     Handler.api = api
     Handler.token = token or secrets.token_urlsafe(16)
-    server = LocalServer(("127.0.0.1", port), Handler)
+    server = window_server(port)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=api._cleanup_voice_tries, daemon=True).start()
