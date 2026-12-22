@@ -23,6 +23,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from pathlib import Path
 
 from infra import log, fs, net
 from paths import MODELS
@@ -78,12 +79,17 @@ def model_path():
     return DIR / MODEL_FILE
 
 
+# the engine the installers put inside the app (V, 22 Dec: shipped, not downloaded at first use; build/fetch_llama.py)
+SHIPPED_ENGINE = Path(__file__).resolve().parent / "engines" / "llama"
+
+
 def server_path():
-    """The engine's program, wherever the release put it in its archive."""
-    if ENGINE_DIR.exists():
-        for p in sorted(ENGINE_DIR.rglob(SERVER)):
-            if p.is_file():
-                return p
+    """The engine's program, wherever the release put it in its archive: the app's own copy first."""
+    for d in (SHIPPED_ENGINE, ENGINE_DIR):
+        if d.exists():
+            for p in sorted(d.rglob(SERVER)):
+                if p.is_file():
+                    return p
     return ENGINE_DIR / SERVER
 
 

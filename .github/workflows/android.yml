@@ -6,7 +6,7 @@ name: Android beta
 on:
   push:
     branches: [rebuild]
-    paths: ["android/**", "app/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "app/**", ".github/workflows/android.yml", ".github/workflows/shipped-assets.yml", "build/fetch_shipped.py"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,8 +16,10 @@ concurrency:  # one at a time; a newer push waits (other work pushes to rebuild 
 jobs:
   beatmodel:  # the beat model, shipped inside the app (V, 19 Dec)
     uses: ./.github/workflows/beat-model-export.yml
+  shipped:  # the voice separation model and the Latin lyrics fonts, shipped inside the app (V, 22 Dec)
+    uses: ./.github/workflows/shipped-assets.yml
   apk:
-    needs: beatmodel
+    needs: [beatmodel, shipped]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -135,6 +137,11 @@ jobs:
         with:
           name: beat-model-${{ github.sha }}
           path: app/models/beats
+      - name: The voice model and lyrics fonts, inside the app
+        uses: actions/download-artifact@v4
+        with:
+          name: shipped-${{ github.sha }}
+          path: app
 
       - name: The app's Python, label and version
         run: |

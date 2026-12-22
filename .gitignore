@@ -10,3 +10,5 @@ build/*.exe
 build/downloads/
 *.part
 app/models/
+app/lyric-fonts/
+app/engines/

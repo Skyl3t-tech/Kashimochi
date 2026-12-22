@@ -29,9 +29,11 @@ concurrency:
 jobs:
   beatmodel:  # the beat model, shipped inside the app (V, 19 Dec)
     uses: ./.github/workflows/beat-model-export.yml
+  shipped:  # the voice separation model and the Latin lyrics fonts, shipped inside the app (V, 22 Dec)
+    uses: ./.github/workflows/shipped-assets.yml
   windows:
     if: inputs.only == '' || inputs.only == null || contains(inputs.only, 'windows')
-    needs: beatmodel
+    needs: [beatmodel, shipped]
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
@@ -67,6 +69,16 @@ jobs:
         with:
           name: beat-model-${{ github.sha }}
           path: app/models/beats
+      - name: The voice model and lyrics fonts, inside the app
+        uses: actions/download-artifact@v4
+        with:
+          name: shipped-${{ github.sha }}
+          path: app
+      - name: The translator's engine (llama.cpp), inside the app
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python build/fetch_shipped.py llama win-x64 app
       - name: Build
         shell: pwsh
         run: |
@@ -138,7 +150,7 @@ jobs:
           - flavour: intel    # Intel Macs, macOS 12+
             runner: macos-15-intel
             file: mac_intel
-    needs: beatmodel
+    needs: [beatmodel, shipped]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
@@ -151,6 +163,17 @@ jobs:
         with:
           name: beat-model-${{ github.sha }}
           path: app/models/beats
+      - name: The voice model and lyrics fonts, inside the app
+        if: env.RUN == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: shipped-${{ github.sha }}
+          path: app
+      - name: The translator's engine (llama.cpp), inside the app
+        if: env.RUN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 build/fetch_shipped.py llama ${{ matrix.flavour == 'intel' && 'macos-x64' || 'macos-arm64' }} app
       - name: Names (app/appname.py)
         id: n
         if: env.RUN == 'true'

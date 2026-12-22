@@ -15,7 +15,7 @@ tests check this file on Linux (tests/test_android.py).
 import os
 from pathlib import Path
 
-from .base import Device, Facts, Hooks, Mic, ML, NotAvailable, Paths, Platform
+from .base import shipped_or, Device, Facts, Hooks, Mic, ML, NotAvailable, Paths, Platform
 from .desktop import DesktopProcs, _meminfo
 from . import inproc
 
@@ -66,7 +66,7 @@ class AndroidPaths(Paths):
             "APP": app, "ROOT": data, "DATA": data, "TOOLS": data / "tools", "DICTS": data / "dicts", "MODELS": models,
             "USER_TOOLS": None, "GPU_LIBS": data / "gpu",
             "AUDIO": media / "audio", "CLIPS": media / "clips", "COVERS": data / "covers",
-            "VOCAL_MODEL": models / "vocals" / "htdemucs_ft_vocals_fp16weights.onnx",
+            "VOCAL_MODEL": shipped_or(app, models, "vocals", "htdemucs_ft_vocals_fp16weights.onnx"),
             "WEB": app / "web", "EXTRA_DICTS": data / "dicts", "PARTIAL": data / "partial", "INCOMING": data / "incoming",
             "VOCALS_DIR": media / "vocals", "FONTS_DIR": data / "fonts", "TAKES_DIR": media / "takes",
             "MEANINGS_DIR": data / "meanings", "KARAOKE_DIR": media / "karaoke", "RESTORE": data / "restore-pending",

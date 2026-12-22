@@ -23,6 +23,9 @@ from version import VERSION
 from .downloads import MAC_UPDATE_SCRIPT, ORT_GPU, update_file_names, VOCAL_MODEL_SHA256, VOCAL_MODEL_SIZE, VOCAL_MODEL_URL
 
 
+# lyrics fonts the build put inside the app: app/lyric-fonts/<key>.ttf
+SHIPPED_FONTS = Path(__file__).resolve().parents[2] / "lyric-fonts"
+
 class ModelsApi:
     def gpu_status(self):
         ready = any(GPU_LIBS.glob("nvidia/cublas/bin/*.dll")) and any(GPU_LIBS.glob("nvidia/cudnn/bin/*.dll"))
@@ -273,6 +276,12 @@ class ModelsApi:
         if not f.get("file"):
             return {"url": None}
         dest = FONTS_DIR / f"{key}.ttf"
+        shipped = SHIPPED_FONTS / f"{key}.ttf"  # the Latin ones are inside the app (V, 22 Dec; build/fetch_shipped.py)
+        if not dest.exists() and shipped.is_file():
+            FONTS_DIR.mkdir(parents=True, exist_ok=True)
+            part = fs.partial(dest)
+            shutil.copyfile(shipped, part)
+            fs.finish(part, dest)
         if not dest.exists():
             FONTS_DIR.mkdir(parents=True, exist_ok=True)
             try:  # resumed and retried (Google's font repository publishes no checksums)

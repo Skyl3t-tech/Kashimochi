@@ -20,6 +20,13 @@ def _missing(what):
     raise NotAvailable(f"{what} isn't available on this device.")
 
 
+
+def shipped_or(app, models, folder, name):
+    """A model the build put inside the app (app/models/<folder>/<name>, V 22 Dec: shipped, not downloaded at first
+    use), else where the app downloads it (the models folder). Copies without it (run from the source) download it."""
+    shipped = Path(app) / "models" / folder / name
+    return shipped if shipped.is_file() else Path(models) / folder / name
+
 class Paths:
     """Folders. data() holds the library; cache() may be emptied by the system; temp() is on the same volume as data()
     so a finished file can be renamed into place (F08)."""

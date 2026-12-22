@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from .base import Device, Facts, Handle, Hooks, Mic, NotAvailable, Paths, Platform, Procs, ToolResult, Tools
+from .base import shipped_or, Device, Facts, Handle, Hooks, Mic, NotAvailable, Paths, Platform, Procs, ToolResult, Tools
 
 APP = Path(__file__).resolve().parent.parent  # app/
 EXE = ".exe" if os.name == "nt" else ""
@@ -80,7 +80,7 @@ class DesktopPaths(Paths):
             "APP": self.APP, "ROOT": root, "DATA": data, "TOOLS": root / "tools", "DICTS": root / "dicts", "MODELS": models,
             "USER_TOOLS": self.USER_TOOLS, "GPU_LIBS": root / "gpu",
             "AUDIO": data / "audio", "CLIPS": data / "clips", "COVERS": data / "covers",
-            "VOCAL_MODEL": models / "vocals" / "htdemucs_ft_vocals_fp16weights.onnx",
+            "VOCAL_MODEL": shipped_or(self.APP, models, "vocals", "htdemucs_ft_vocals_fp16weights.onnx"),
             "WEB": self.APP / "web", "EXTRA_DICTS": data / "dicts", "PARTIAL": data / "partial",
             "INCOMING": data / "incoming",  # files sent by the window or a phone, until the call that uses them (infra/uploads.py)
             "VOCALS_DIR": data / "vocals",

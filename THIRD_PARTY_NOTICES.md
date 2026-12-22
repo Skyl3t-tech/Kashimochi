@@ -78,14 +78,14 @@ The app's interface font and the icon's lettering (かしもち) are M PLUS Roun
 | Component | Licence |
 |---|---|
 | Whisper speech models (OpenAI), in the CTranslate2 format from Systran and Mobius Labs on Hugging Face | MIT |
-| Clean vocals: HT-Demucs v4 fine-tuned vocals model (Meta, Alexandre Défossez et al.), ONNX export by StemSplit ([StemSplitio/htdemucs-ft-vocals-onnx](https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx)); the chunking code follows their demucs-onnx package | MIT |
+| Clean vocals: HT-Demucs v4 fine-tuned vocals model (Meta, Alexandre Défossez et al.), ONNX export by StemSplit ([StemSplitio/htdemucs-ft-vocals-onnx](https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx)); the chunking code follows their demucs-onnx package; shipped inside the installers and the Android app | MIT |
 | onnxruntime-gpu, NVIDIA CUDA runtime and cuFFT (only if you set up the graphics card) | MIT / NVIDIA's own licence terms |
 | NVIDIA cuBLAS and cuDNN (only if you set up the graphics card) | NVIDIA's own licence terms |
 | Ollama and its models (optional, installed by you) | their own licences |
 | The built-in translator's model: [Hy-MT2-1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B) (Q4_K_M GGUF from [tencent/Hy-MT2-1.8B-GGUF](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)). Hy-MT2 © 2026 Tencent, Apache-2.0 | Apache-2.0 ([licence text](https://www.apache.org/licenses/LICENSE-2.0); the model's LICENSE.txt is in its repository) |
 | Japanese pitch accent and kanji details (Settings › Dictionaries): [Kanjium](https://github.com/mifunetoshiro/kanjium) by Uros O. (accents.txt, kanjidict.txt, elements.txt), whose kanji data comes from [KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) and [KRADFILE](https://www.edrdg.org/krad/kradinf.html) (Electronic Dictionary Research and Development Group, [licence](https://www.edrdg.org/edrdg/licence.html)). "The pitch accent notation, verb particle data, phonetics, homonyms and other additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by Uros O. through his free database." The app turns the three files into data/dicts/ja-kanjium.db, an adaptation shared under the same licence; that folder's NOTICES.md names it again | CC BY-SA 4.0 |
 | Beats and bars of a song: [Beat This!](https://github.com/CPJKU/beat_this) (Francesco Foscarin, Jan Schlüter, Gerhard Widmer; Institute of Computational Perception, JKU Linz), its small model, exported to ONNX with its spectrogram by this project's "Beat model" workflow and published in the release tagged "models" | MIT (code and weights) |
-| The built-in translator's engine: [llama.cpp](https://github.com/ggml-org/llama.cpp)'s llama-server (the ggml authors), the build for your computer from its GitHub releases | MIT |
+| The built-in translator's engine: [llama.cpp](https://github.com/ggml-org/llama.cpp)'s llama-server (the ggml authors), the build for your computer from its GitHub releases, shipped inside the Windows and Mac installers (app/engines/llama, with its LICENSE) | MIT |
 
 ## Services you can connect
 
@@ -101,7 +101,7 @@ Reading and writing Anki deck packages uses Anki's own engine, the `anki` Python
 
 The English dictionary is built from Open English WordNet 2024 (english-wordnet contributors, https://github.com/globalwordnet/english-wordnet), licensed CC BY 4.0, with word frequencies from wordfreq (Robyn Speer, CC BY-SA 4.0).
 
-Lyrics fonts picked in Settings › Lyrics look are downloaded from the Google Fonts repository (https://github.com/google/fonts) the first time they're used: each is under the SIL Open Font License 1.1, except Permanent Marker (Apache License 2.0). M PLUS Rounded 1c ships with the app (OFL 1.1).
+Lyrics fonts picked in Settings › Lyrics look come from the Google Fonts repository (https://github.com/google/fonts): the Latin ones ship inside the app (app/lyric-fonts, each with its licence file), the others are downloaded the first time they're used. Each is under the SIL Open Font License 1.1, except Permanent Marker (Apache License 2.0). M PLUS Rounded 1c ships with the app (OFL 1.1).
 
 The built-in local AI downloads Ollama (https://github.com/ollama/ollama, MIT License) from its GitHub releases when you set it up; translation models are downloaded through it from the Ollama library under their own licenses (Qwen3: Apache 2.0).
 
