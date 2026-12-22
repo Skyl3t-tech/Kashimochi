@@ -102,6 +102,75 @@ def lrclib_search(title, artist="", duration=None, lang=None):
              "text": r.get("syncedLyrics") or r.get("plainLyrics")} for r in out[:8]]
 
 
+EXTRAS = re.compile(r"""\s*(?:[(\[【（〔「『《<][^)\]】）〕」』》>]*[)\]】）〕」』》>]|\b(?:official\b.*|m/?v\b|music video\b.*|lyrics?( video)?\b
+                        |audio\b|(?:feat|ft)\b.*)|뮤직비디오|가사)""", re.I | re.X)
+OTHER_VERSION = re.compile(r"\b(?:live|remix|cover|karaoke|acoustic|inst(?:rumental)?|sped up|slowed|nightcore)\b|라이브|ライブ|カラオケ", re.I)
+
+
+def bare_title(title):
+    """A video's title without what isn't the song's name: 눈,코,입 (EYES, NOSE, LIPS) M/V -> 눈,코,입."""
+    bare = re.sub(r"\s+", " ", EXTRAS.sub(" ", title or "")).strip(" -–|·~")
+    return bare or (title or "").strip()
+
+
+def _same_name(a, b):
+    a, b = "".join(norm(a)), "".join(norm(b))
+    return bool(a and b) and (a == b or (min(len(a), len(b)) >= 2 and (a in b or b in a)))
+
+
+def _alphabet(text):
+    return bool(re.search(r"[A-Za-z]", text or ""))
+
+
+def lrclib_best(rows, titles, artists, duration=None, lang=None):
+    """The LRCLIB entry that is surely this song, from lrclib_search's list. -> (entry, "synced"): its times fit this
+    recording (same length); (entry, "text"): only its words can be used, timed from the transcription, which also
+    checks them (heard_share); (None, "")."""
+    titles, artists = [t for t in titles if t], [a for a in artists if a]
+    text = None
+    for r in rows or []:
+        name, by = r.get("title") or "", r.get("artist") or ""
+        if not any(_same_name(name, t) for t in titles):
+            continue
+        if OTHER_VERSION.search(name) and not any(OTHER_VERSION.search(t) for t in titles):
+            continue
+        if native_share(r["text"], lang) < 0.3 or len(plain_to_lines(r["text"])) < 4:
+            continue
+        same = any(_same_name(by, a) for a in artists)
+        # 태양 and TAEYANG can't be compared: the length decides
+        if not same and artists and by and any(_alphabet(by) == _alphabet(a) for a in artists):
+            continue
+        off = abs(r["duration"] - duration) if duration and r.get("duration") else None
+        if r["synced"] and off is not None and off <= (3 if same else 2):
+            return r, "synced"
+        if text is None and (same or (off is not None and off <= 60)):
+            text = r
+    return (text, "text") if text else (None, "")
+
+
+def heard_share(lines, words):
+    """How much of the lyrics the transcription heard too (0-1), in pieces of two characters or more: another song's
+    lyrics share very little, whatever the speech model misheard."""
+    given = [c for l in lines for c in norm(l["text"])]
+    heard = [c for w in words for c in norm(w["w"])]
+    if not given or not heard:
+        return 0.0
+    sm = difflib.SequenceMatcher(None, given, heard, autojunk=False)
+    return sum(b.size for b in sm.get_matching_blocks() if b.size >= 2) / min(len(given), len(heard))
+
+
+def clock_shift(lines, words):
+    """Seconds between synced lyrics and this recording (a longer intro...), from the lines the transcription heard
+    too: 0.0 when they agree, or when the lines don't all differ alike."""
+    sung = align([{**l, "start": None, "end": None} for l in lines], words, fill=False)
+    off = sorted(a["start"] - l["start"] for l, a in zip(lines, sung) if a["start"] is not None)
+    if len(off) < 5 or len(off) < 0.4 * len(lines):
+        return 0.0
+    mid = off[len(off) // 2]
+    alike = sum(1 for x in off if abs(x - mid) <= 0.8) / len(off)
+    return round(mid, 2) if abs(mid) >= 0.6 and alike >= 0.6 else 0.0
+
+
 # ---------- lyrics page ----------
 BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "section", "article", "td", "pre", "table", "ul"}
 SKIP = {"script", "style", "noscript", "head", "nav", "footer", "header", "form", "button", "select", "svg", "iframe"}

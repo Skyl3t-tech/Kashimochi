@@ -18,7 +18,6 @@
  "Address of the results page": "検索結果ページのアドレス",
  "Advanced — less common words": "上級 — あまり使われない単語",
  "Advanced": "上級",
- "After a transcription, tell me when LRCLIB has the song's lyrics": "文字起こしの後、LRCLIBに歌詞があれば知らせる",
  "Again": "もう一度",
  "All": "すべて",
  "All decks": "すべての単語帳",
@@ -214,7 +213,6 @@
  "Local AI": "ローカルAI",
  "Local AI (Ollama)": "ローカル AI（Ollama）",
  "Look": "外観",
- "Look for synced lyrics on LRCLIB": "LRCLIBで同期歌詞を探す",
  "Looking it up…": "調べています…",
  "Looking up the links — playlists can take a little while.": "リンクを確認中 — プレイリストは少し時間がかかることがあります。",
  "かしもち {v}": "かしもち {v}",
@@ -362,7 +360,6 @@
  "Suggest names": "固有名詞も候補にする",
  "Sun": "日",
  "Sync with Anki": "Ankiと同期",
- "Synced lyrics for this song were found on LRCLIB.": "この曲の同期歌詞がLRCLIBで見つかりました。",
  "Syncing…": "同期中…",
  "Tag": "タグ",
  "Tags": "タグ",
@@ -2183,5 +2180,8 @@
  "{n} songs are in this phone’s library now. The library it had is kept aside.": "{n} 曲がこのスマホのライブラリに入りました。前のライブラリは別に保管されています。",
  "Get the songs again": "曲をもう一度受け取る",
  "Open the library": "ライブラリを開く",
- "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "処理中の曲が終わりしだい、このスマホのライブラリと置き換わります（今のライブラリは別に保管されます）。"
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "処理中の曲が終わりしだい、このスマホのライブラリと置き換わります（今のライブラリは別に保管されます）。",
+ "Get the lyrics from LRCLIB first": "まずLRCLIBから歌詞を取得",
+ "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "新しい曲にはLRCLIBの歌詞を使います。LRCLIBにない場合だけ文字起こしします。",
+ "Looking for the lyrics on LRCLIB...": "LRCLIBで歌詞を探しています..."
 }

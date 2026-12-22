@@ -150,8 +150,6 @@ class ProcessingApi:
         if sid in self.stopped:
             return
         self._job_transcribe(sid, args.get("model"), ctx=ctx)
-        if self.settings.get("check_lrclib"):
-            threading.Thread(target=self._check_lrclib, args=(sid,), daemon=True).start()
 
     @staticmethod
     def _timing_failed(sid, msg):
@@ -256,6 +254,7 @@ class ProcessingApi:
                 return self._job_file(sid, ctx=ctx)
         self.stopped.discard(sid)
         self.store.save_song(sid, status="working")
+        info = None
         if sid.startswith("pending-") or not s.get("audio"):
             self.progress(sid, "Reading the link...", 0.02)
             info = media.fetch_info(s["url"])
@@ -331,15 +330,20 @@ class ProcessingApi:
                 thumb = Path(f).name if f else ""
             self.store.save_song(sid, audio=audio, thumb=thumb)
             self.events.emit("songs")
-            if self._song_subtitles(sid, info):
-                return
         self._check(ctx)
-        self._queue_transcription(sid, None)
+        found, how = self._lrclib_first(sid)
+        self._check(ctx)
+        if info and self._song_subtitles(sid, info, translation_only=how == "synced"):
+            return
+        if how == "synced":
+            return self._use_found(sid, found)
+        self._transcribe_with(sid, found)
 
-    def _song_subtitles(self, sid, info):
+    def _song_subtitles(self, sid, info, translation_only=False):
         """Lyrics from the video's own subtitles when it has people-made ones in the language being
         studied (timed already, usually more accurate than a transcription); English subtitles become
-        the line-by-line translation. False when there are none: the song is then transcribed."""
+        the line-by-line translation. False when there are none: the song is then transcribed.
+        translation_only: the lyrics are already found (LRCLIB)."""
         choices = vid.link_sub_choices(info)
         if not choices:
             return False
@@ -363,7 +367,7 @@ class ProcessingApi:
                                  (sid, json.dumps(cues, ensure_ascii=False), label))
             target = self._choose_sub(choices, lang, "auto") if self.settings.get("prefer_subs") and \
                 lang in languages.LANGUAGES else None
-            if not target:
+            if not target or translation_only:
                 return False
             self.progress(sid, "Reading the subtitles...", 0.22)
             cues = self._sub_cues(src, target)
@@ -384,16 +388,6 @@ class ProcessingApi:
         finally:
             for f in vid.SOURCES.glob(f"{sid}.*"):
                 fs.delete(f)
-
-    def _check_lrclib(self, sid):
-        s = self.store.song(sid)
-        try:
-            found = self._lrclib_names(s)
-        except Exception:
-            return
-        good = [f for f in found if f["synced"] and (not s.get("duration") or abs((f["duration"] or 0) - s["duration"]) < 8)]
-        if good:
-            self.events.emit("lrclib", id=sid, count=len(good))
 
     def _job_transcribe(self, sid, model=None, ctx=None):
         s = self.store.song(sid)
@@ -455,6 +449,7 @@ class ProcessingApi:
         self._check(ctx)
         if result.get("words"):
             self.store.save_transcript(sid, result["words"], model)
+            self._check_found(sid, result["words"], model)
         if clean and (s.get("lyrics_source") or "").startswith("Transcription"):
             try:  # the separated voice is new: singing no line covers is listened to again
                 lines = self.fill_missed_singing(sid, ctx=ctx)  # (Stop: it raises, nothing is written)

@@ -153,11 +153,18 @@ class FilesApi:
         self.events.emit("songs")
         if given and self._file_lyrics(sid, given, kind):
             return
+        if given:  # plain lyrics: lined up with the transcription once it's made (_given_lyrics)
+            if is_video and self._file_subtitles(sid, src):
+                return
+            self.store.save_song(sid, lyrics_given=given)
+            return self._queue_transcription(sid, None)
+        found, how = self._lrclib_first(sid)
+        self._check(ctx)
+        if how == "synced":
+            return self._use_found(sid, found)
         if is_video and self._file_subtitles(sid, src):
             return
-        if given:  # plain lyrics: lined up with the transcription once it's made (_given_lyrics)
-            self.store.save_song(sid, lyrics_given=given)
-        self._queue_transcription(sid, None)
+        self._transcribe_with(sid, found)
 
     def _check_space(self, need):
         DATA.mkdir(parents=True, exist_ok=True)
@@ -252,11 +259,17 @@ class FilesApi:
         lines = lyr.plain_to_lines(given) if given else []
         if not lines:
             return False
+        online = s.get("lyrics_source") == "LRCLIB"
+        if online and lyr.heard_share(lines, words or []) < self.HEARD_ENOUGH:  # not this song's: the transcription's own
+            log.say("lyrics", f"{sid}: LRCLIB's lyrics aren't what is sung; the transcription is used")
+            self.store.save_song(sid, lyrics_given=None, lyrics_source=None, lyrics_page=None)
+            return False
         lines = lyr.align(lines, words) if words else lines
         if not words:
             lyr.fill_gaps(lines, s.get("duration"))
         self.store.save_lines(sid, lines)
-        self.store.save_song(sid, lyrics_source="Lyrics file (timed from the transcription)", lyrics_given=None)
+        self.store.save_song(sid, lyrics_given=None,
+                             lyrics_source=("LRCLIB" if online else "Lyrics file") + " (timed from the transcription)")
         return True
 
     # ------------------------------------------------------------------ playing a file left where it is

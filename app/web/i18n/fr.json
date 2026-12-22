@@ -18,7 +18,6 @@
  "Address of the results page": "Adresse de la page de résultats",
  "Advanced — less common words": "Avancé : mots moins courants",
  "Advanced": "Avancé",
- "After a transcription, tell me when LRCLIB has the song's lyrics": "Après une transcription, me prévenir si LRCLIB a les paroles",
  "Again": "À revoir",
  "All": "Tout",
  "All decks": "Tous les paquets",
@@ -214,7 +213,6 @@
  "Local AI": "IA locale",
  "Local AI (Ollama)": "IA locale (Ollama)",
  "Look": "Apparence",
- "Look for synced lyrics on LRCLIB": "Chercher des paroles synchronisées sur LRCLIB",
  "Looking it up…": "Recherche…",
  "Looking up the links — playlists can take a little while.": "Vérification des liens… Les playlists peuvent prendre un moment.",
  "かしもち {v}": "かしもち {v}",
@@ -362,7 +360,6 @@
  "Suggest names": "Suggérer les noms",
  "Sun": "dim.",
  "Sync with Anki": "Synchroniser avec Anki",
- "Synced lyrics for this song were found on LRCLIB.": "Des paroles synchronisées ont été trouvées sur LRCLIB pour cette chanson.",
  "Syncing…": "Synchronisation…",
  "Tag": "Étiquette",
  "Tags": "Étiquettes",
@@ -2183,5 +2180,8 @@
  "{n} songs are in this phone’s library now. The library it had is kept aside.": "{n} chansons sont maintenant dans la bibliothèque de ce téléphone. Celle qu’il avait est mise de côté.",
  "Get the songs again": "Recevoir à nouveau les chansons",
  "Open the library": "Ouvrir la bibliothèque",
- "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "Elles remplacent la bibliothèque de ce téléphone dès que la chanson en cours de traitement est terminée (la bibliothèque actuelle est mise de côté)."
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "Elles remplacent la bibliothèque de ce téléphone dès que la chanson en cours de traitement est terminée (la bibliothèque actuelle est mise de côté).",
+ "Get the lyrics from LRCLIB first": "Chercher d’abord les paroles sur LRCLIB",
+ "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "Les nouvelles chansons utilisent les paroles de LRCLIB. La chanson n’est transcrite que si LRCLIB ne l’a pas.",
+ "Looking for the lyrics on LRCLIB...": "Recherche des paroles sur LRCLIB..."
 }

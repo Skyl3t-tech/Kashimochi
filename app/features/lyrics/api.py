@@ -15,8 +15,10 @@ from infra import fs
 from infra.errors import UserError
 from paths import KARAOKE_DIR
 
+from .first import LrclibFirstApi
 
-class LyricsApi:
+
+class LyricsApi(LrclibFirstApi):
     def set_line_times(self, id, changes):
         """Lines moved or stretched in the Studio: [{idx, start, end}]. The karaoke fill follows (it's worked out
         from the line's time and what was heard in it)."""
@@ -75,7 +77,8 @@ class LyricsApi:
 
     def _lrclib_names(self, s):
         """LRCLIB, with the song's native-script names first when it has them, then its names in the alphabet."""
-        tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist"))]
+        tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist")),
+                 (lyr.bare_title(s["title"]), s.get("artist"))]
         found = []
         for title, artist in dict.fromkeys((t.strip(), (a or "").strip()) for t, a in tries if t and t.strip()):
             found = lyr.lrclib_search(title, artist, s.get("duration"), s.get("lang"))

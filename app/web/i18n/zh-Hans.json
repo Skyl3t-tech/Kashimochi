@@ -18,7 +18,6 @@
  "Address of the results page": "搜索结果页地址",
  "Advanced — less common words": "高级 — 较少见的词",
  "Advanced": "高级",
- "After a transcription, tell me when LRCLIB has the song's lyrics": "转写后，若 LRCLIB 有歌词则提醒我",
  "Again": "重来",
  "All": "全部",
  "All decks": "所有单词本",
@@ -214,7 +213,6 @@
  "Local AI": "本地 AI",
  "Local AI (Ollama)": "本地 AI（Ollama）",
  "Look": "外观",
- "Look for synced lyrics on LRCLIB": "在 LRCLIB 上查找同步歌词",
  "Looking it up…": "正在查找…",
  "Looking up the links — playlists can take a little while.": "正在查询链接——歌单可能需要一点时间。",
  "かしもち {v}": "かしもち {v}",
@@ -362,7 +360,6 @@
  "Suggest names": "推荐专有名词",
  "Sun": "周日",
  "Sync with Anki": "与 Anki 同步",
- "Synced lyrics for this song were found on LRCLIB.": "在 LRCLIB 上找到了这首歌的同步歌词。",
  "Syncing…": "正在同步…",
  "Tag": "标签",
  "Tags": "标签",
@@ -2183,5 +2180,8 @@
  "{n} songs are in this phone’s library now. The library it had is kept aside.": "{n} 首歌曲现在已在这部手机的曲库中。原来的曲库会另外保留。",
  "Get the songs again": "重新获取歌曲",
  "Open the library": "打开曲库",
- "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "正在处理的歌曲完成后，它们会替换这部手机的曲库（现在的曲库会另外保留）。"
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "正在处理的歌曲完成后，它们会替换这部手机的曲库（现在的曲库会另外保留）。",
+ "Get the lyrics from LRCLIB first": "优先从 LRCLIB 获取歌词",
+ "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "新歌曲使用 LRCLIB 上的歌词。只有 LRCLIB 没有时才会转写。",
+ "Looking for the lyrics on LRCLIB...": "正在 LRCLIB 上查找歌词..."
 }

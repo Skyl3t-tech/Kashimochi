@@ -37,7 +37,7 @@ async function pageSettings() {
       ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} ${(LANG_NAME[l.code] || l.name) !== LANG_LABEL[l.code] ? `<span class="faint">${LANG_NAME[l.code] || l.name}</span>` : ''}</div><div class="d">${tr('The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.')}</div></div>
         <div class="c"><label class="row faint" style="gap:var(--sp-2);margin-left:var(--sp-4)" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
       <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
-      <div class="setting"><div><div class="t">Look for synced lyrics on LRCLIB</div><div class="d">After a transcription, tell me when LRCLIB has the song's lyrics</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
+      <div class="setting"><div><div class="t">${tr('Get the lyrics from LRCLIB first')}</div><div class="d">${tr('New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.')}</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
     </div>
     <div class="section-title" data-sec="lyricslook">${tr('Lyrics look')}</div>
     <div class="card" id="look-set"></div>

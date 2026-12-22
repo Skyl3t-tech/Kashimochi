@@ -18,7 +18,6 @@
  "Address of the results page": "검색 결과 페이지 주소",
  "Advanced — less common words": "고급 — 덜 흔한 단어",
  "Advanced": "고급",
- "After a transcription, tell me when LRCLIB has the song's lyrics": "받아쓰기 후 LRCLIB에 가사가 있으면 알려 주기",
  "Again": "다시",
  "All": "전체",
  "All decks": "모든 단어장",
@@ -214,7 +213,6 @@
  "Local AI": "로컬 AI",
  "Local AI (Ollama)": "로컬 AI (Ollama)",
  "Look": "화면",
- "Look for synced lyrics on LRCLIB": "LRCLIB에서 싱크 가사 찾기",
  "Looking it up…": "찾는 중…",
  "Looking up the links — playlists can take a little while.": "링크를 확인하는 중 — 플레이리스트는 시간이 조금 걸릴 수 있습니다.",
  "かしもち {v}": "かしもち {v}",
@@ -362,7 +360,6 @@
  "Suggest names": "이름도 추천",
  "Sun": "일",
  "Sync with Anki": "Anki와 동기화",
- "Synced lyrics for this song were found on LRCLIB.": "이 노래의 싱크 가사를 LRCLIB에서 찾았습니다.",
  "Syncing…": "동기화하는 중…",
  "Tag": "태그",
  "Tags": "태그",
@@ -2183,5 +2180,8 @@
  "{n} songs are in this phone’s library now. The library it had is kept aside.": "이제 노래 {n}곡이 이 휴대폰의 라이브러리에 있어요. 이전 라이브러리는 따로 보관돼요.",
  "Get the songs again": "노래 다시 받기",
  "Open the library": "라이브러리 열기",
- "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "처리 중인 노래가 끝나는 대로 이 휴대폰의 라이브러리를 대체해요(지금 라이브러리는 따로 보관돼요)."
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "처리 중인 노래가 끝나는 대로 이 휴대폰의 라이브러리를 대체해요(지금 라이브러리는 따로 보관돼요).",
+ "Get the lyrics from LRCLIB first": "먼저 LRCLIB에서 가사 가져오기",
+ "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "새 노래는 LRCLIB에 있는 가사를 사용해요. LRCLIB에 없을 때만 받아쓰기를 해요.",
+ "Looking for the lyrics on LRCLIB...": "LRCLIB에서 가사를 찾는 중..."
 }

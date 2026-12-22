@@ -501,8 +501,6 @@ function connectEvents() {
     if (m.type === 'songs' && S.page === 'home') pageHome();
     if (m.type === 'songs' && S.page === 'karaoke') loadSongs().then(() => S.kdraw && S.kdraw());
     if (m.type === 'decks') refreshBadge();
-    if (m.type === 'lrclib' && S.song && S.song.song.id === m.id)
-      toast('Synced lyrics for this song were found on LRCLIB.', '', { label: 'Have a look', run: () => lyricsSheet('lrclib') });
     if (m.type === 'phone') drawPhone();  // a phone joined
     if (m.type === 'dict') { const el = $('#dict-step-' + m.lang); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
     if (m.type === 'gpu') { const el = $('#gpu-step'); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
