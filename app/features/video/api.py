@@ -19,6 +19,15 @@ from infra.errors import UserError
 from paths import AUDIO, COVERS, NO_WINDOW
 
 
+
+def drop_old_video(old):
+    """A song's previous video, once a new one replaced it: deleted only when it's the library's own copy. A song added
+    from your own video left where it is names that file by its full path: it is never deleted (review, 22 Dec)."""
+    if old and fs.is_inside(vid.VIDEOS / old, vid.VIDEOS):
+        fs.delete_soon([vid.VIDEOS / old])
+        return True
+    return False
+
 class VideoApi:
     def _download_song_video(self, sid, url, report=None):
         """The song's video; "" when it can't be had (the song then carries on with the sound only).
@@ -162,7 +171,7 @@ class VideoApi:
             note = ""
             try:
                 vid.download_video(url, tmp, int(self.settings.get("video_quality") or 720), report,
-                                   lambda p: self.active.__setitem__(id, p))
+                                   lambda p: self.active.__setitem__("mv:" + id, p))  # (its own key: not the song's steps)
                 if self.vdl.get(id, {}).get("stopped"):
                     raise media.MediaError("stopped")
                 self.events.emit("vdl", id=id, progress=0.92, eta=None, step="Lining the video up with the song…")
@@ -175,18 +184,17 @@ class VideoApi:
                 old, name = s.get("video"), f"{id}-mv{int(time.time())}.mp4"  # a new name: the window may still hold the old one
                 fs.move(tmp, vid.VIDEOS / name)
                 self.store.save_song(id, video=name, view="video", video_map=json.dumps(m["map"]))
-                if old:
-                    fs.delete_soon([vid.VIDEOS / old])
+                drop_old_video(old)
                 if len(m["map"]) > 1:
                     note = "The video adds scenes the song doesn't have; the picture skips them to stay with the music."
                 self.events.emit("song", id=id, status="video-ready", message=note)
-            except media.MediaError:
+            except Exception:  # (any failure: the window is told, not only a download's)
                 traceback.print_exc()
                 fs.delete(tmp)
                 if not self.vdl.get(id, {}).get("stopped"):
                     self.events.emit("song", id=id, status="video-failed")
             finally:
-                self.active.pop(id, None)
+                self.active.pop("mv:" + id, None)
                 if self.vdl.pop(id, {}).get("stopped"):
                     self.events.emit("vdl", id=id, stopped=True)
         threading.Thread(target=work, daemon=True).start()
@@ -195,7 +203,7 @@ class VideoApi:
     def stop_video(self, id):
         if id in self.vdl:
             self.vdl[id]["stopped"] = True
-            p = self.active.get(id)
+            p = self.active.get("mv:" + id) or self.active.get(id)
             if p:
                 try:
                     p.kill()
