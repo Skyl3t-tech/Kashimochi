@@ -11,13 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache
         with:
           path: out/beat_this_small.onnx
           key: beat-model-${{ hashFiles('build/models/export_beat_this.py') }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
@@ -31,7 +31,7 @@ jobs:
       - name: Export and check
         if: steps.cache.outputs.cache-hit != 'true'
         run: python build/models/export_beat_this.py out small0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: beat-model-${{ github.sha }}
           path: out/beat_this_small.onnx

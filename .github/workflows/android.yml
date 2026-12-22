@@ -41,25 +41,25 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
 
       # 3.12 for the English dictionary's tools (as the computer builds); set up first so 3.14 stays the default
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         id: py312
         with:
           python-version: "3.12"
 
       # Chaquopy's buildPython must match the app's Python major.minor (3.14)
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.14"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "9.6.0"
 
@@ -82,7 +82,7 @@ jobs:
       # restore and save apart, so what was built is kept even when a later step fails
       - name: Cached programs (ffmpeg, ffprobe, qjs)
         id: natives
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/km-natives
           key: natives-v1-${{ hashFiles('android/tools/build_natives.sh') }}-${{ steps.n.outputs.qjs }}
@@ -94,14 +94,14 @@ jobs:
 
       - name: Keep the programs
         if: steps.natives.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/km-natives
           key: ${{ steps.natives.outputs.cache-primary-key }}
 
       - name: Cached Whisper manifest
         id: wm
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/km-wm
           key: whisper-manifest-v1
@@ -117,14 +117,14 @@ jobs:
 
       - name: Keep the Whisper manifest
         if: steps.wm.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/km-wm
           key: whisper-manifest-v1
 
       - name: Cached dictionaries
         id: dicts
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/km-dicts
           key: dicts-v1-${{ hashFiles('build/build_dicts.py', 'build/build_freq.py') }}
@@ -144,7 +144,7 @@ jobs:
 
       - name: Keep the dictionaries
         if: steps.dicts.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/km-dicts
           key: ${{ steps.dicts.outputs.cache-primary-key }}
@@ -156,12 +156,12 @@ jobs:
           cp ~/km-dicts/dict-en.zip android/app/src/main/assets/dict-en.zip
 
       - name: The beat model, inside the app
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: beat-model-${{ github.sha }}
           path: app/models/beats
       - name: The voice model and lyrics fonts, inside the app
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: shipped-${{ github.sha }}
           path: app
@@ -240,7 +240,7 @@ jobs:
           rm -f "$K" "$RUNNER_TEMP/try.apk"
           echo "::notice::The release key works"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ steps.apk.outputs.apk }}${{ !inputs.release && format('-test-{0}', steps.n.outputs.short) || '' }}
           path: ${{ steps.apk.outputs.apk }}
