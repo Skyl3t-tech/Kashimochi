@@ -34,9 +34,9 @@ def say(*a):
 
 
 def snapshot(folder):
-    """{file: (size, SHA-256)} of a folder."""
-    return {f.relative_to(folder).as_posix(): (f.stat().st_size, hashlib.sha256(f.read_bytes()).hexdigest())
-            for f in sorted(Path(folder).rglob("*")) if f.is_file()}
+    """{file: (size, SHA-256)} of the library's files (not the whole folder: Windows locks the window's own cache)."""
+    found = [(rel, Path(folder) / rel) for rel, _ in MEDIA]
+    return {rel: (f.stat().st_size, hashlib.sha256(f.read_bytes()).hexdigest()) for rel, f in found if f.is_file()}
 
 
 def rows(db):
@@ -125,7 +125,7 @@ def main(new):
     r = running_app(data)
     songs = call(r["port"], r["token"], "songs")
     before = rows(data / "library.db")
-    files = {k: v for k, v in snapshot(data).items() if k in dict(MEDIA)}
+    files = snapshot(data)
     if len(songs) != 3 or len(files) != len(MEDIA):
         raise SystemExit(f"FAILED: {len(songs)} songs, {len(files)} files before the update")
 
