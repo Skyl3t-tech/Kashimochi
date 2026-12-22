@@ -208,3 +208,19 @@ class EngineSource(unittest.TestCase):
             rels[1]["assets"][0].pop("digest")
             with self.assertRaises(mt.MTError):
                 mt.engine_source()
+
+
+class Partial(unittest.TestCase):
+    """(V, 22 Dec) a download cut off by closing the app: Settings says how far it got and carries on."""
+    def test_partial_counts_the_part_file(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import builtin_mt as M
+        d = Path(tempfile.mkdtemp())
+        with mock.patch.object(M, "model_path", lambda: d / "m.gguf"):
+            self.assertEqual(M.partial(), 0)
+            (d / "m.gguf.part").write_bytes(b"x" * 10)
+            self.assertEqual(M.partial(), 10)
+            (d / "m.gguf").write_bytes(b"done")
+            self.assertEqual(M.partial(), 0)

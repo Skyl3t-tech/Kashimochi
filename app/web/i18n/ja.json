@@ -2156,5 +2156,6 @@
  "So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.": "テイクが音楽にぴったり合うように、アプリがクリック音を鳴らしてマイクで聞き取ります。数秒で終わります。スピーカーの音量を少し上げるか、イヤーカップをマイクに当ててください。",
  "Record anyway": "このまま録音",
  "Record": "録音",
- "The part plays again and again.": "パートを繰り返し再生します。"
+ "The part plays again and again.": "パートを繰り返し再生します。",
+ "Stopped at {a} of {b} GB. It carries on from there:": "{a} / {b} GB で止まっています。続きから再開します："
 }

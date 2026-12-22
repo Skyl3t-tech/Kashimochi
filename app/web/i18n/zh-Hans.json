@@ -2156,5 +2156,6 @@
  "So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.": "为了让你的录音正好对上音乐，应用会播放几声咔嗒声并用麦克风去听。只需几秒钟。请把扬声器音量调高一点，或把一只耳罩贴在麦克风上。",
  "Record anyway": "仍然录音",
  "Record": "录音",
- "The part plays again and again.": "这一段会反复播放。"
+ "The part plays again and again.": "这一段会反复播放。",
+ "Stopped at {a} of {b} GB. It carries on from there:": "停在 {b} GB 中的 {a} GB。将从那里继续："
 }

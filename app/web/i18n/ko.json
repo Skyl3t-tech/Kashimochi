@@ -2156,5 +2156,6 @@
  "So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.": "테이크가 음악에 딱 맞도록 앱이 클릭 소리를 몇 번 내고 마이크로 듣습니다. 몇 초면 됩니다. 스피커 볼륨을 조금 올리거나 이어컵 하나를 마이크에 대 주세요.",
  "Record anyway": "그냥 녹음",
  "Record": "녹음",
- "The part plays again and again.": "파트를 반복해서 재생합니다."
+ "The part plays again and again.": "파트를 반복해서 재생합니다.",
+ "Stopped at {a} of {b} GB. It carries on from there:": "{a} / {b} GB에서 멈췄습니다. 거기서부터 이어서 받습니다:"
 }

@@ -78,6 +78,7 @@ class Api(*features.MIXINS):
         self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
         self._mt_new_user()  # new users translate with the built-in translator; others keep their service
+        self._mt_resume()  # its download, if closing the app cut it off
         self._files_init()  # songs from your own files (features/files, F01–F03)
         # the job runner (infra/jobs.py, F09): downloads one after another ("net"), transcriptions and timing ("heavy";
         # how many run together is the "parallel" setting, 1 by default), one voice separation at a time ("sep")

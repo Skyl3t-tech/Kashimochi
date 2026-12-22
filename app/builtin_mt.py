@@ -101,9 +101,18 @@ def installed():
     return model_path().exists() and (SERVER_CMD is not None or server_path().exists())
 
 
+def partial():
+    """Bytes of the model already downloaded by a download that was cut off (the app closed, the internet went)."""
+    p = model_path().with_name(model_path().name + ".part")
+    try:
+        return p.stat().st_size if not model_path().exists() else 0
+    except OSError:
+        return 0
+
+
 def status():
     return {"supported": supported(), "installed": installed(), "model": model_path().exists(),
-            "engine": SERVER_CMD is not None or server_path().exists(), "size": MODEL_SIZE}
+            "engine": SERVER_CMD is not None or server_path().exists(), "size": MODEL_SIZE, "partial": partial()}
 
 
 def engine_source():

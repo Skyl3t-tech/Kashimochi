@@ -10,6 +10,12 @@ async function drawMt() {
   if (!box.isConnected) return;
   if (!r.supported) { $('#mt-state').textContent = tr('Not available on this device yet.'); box.innerHTML = ''; return; }
   if (r.busy) { $('#mt-state').textContent = tr('Downloading… It carries on if you leave this page.'); box.innerHTML = '<span class="spin"></span>'; return; }
+  if (!r.installed && r.partial > 0) {  // (V, 22 Dec) cut off: carries on from where it stopped
+    $('#mt-state').textContent = tr('Stopped at {a} of {b} GB. It carries on from there:').replace('{a}', (r.partial / 1e9).toFixed(2)).replace('{b}', ((r.size || 1.13e9) / 1e9).toFixed(2));
+    box.innerHTML = `<button class="btn tonal" id="mt-get">${icon('download', 18)} ${tr('Continue')}</button>`;
+    $('#mt-get').onclick = async () => { await call('mt_install'); if ($('#mt-step')) $('#mt-step').textContent = tr('Starting…'); drawMt(); };
+    return;
+  }
   if (!r.installed) {
     $('#mt-state').textContent = tr('Not downloaded yet (about 1.1 GB). It downloads by itself the first time you translate a song with it, or now:');
     box.innerHTML = `<button class="btn tonal" id="mt-get">${icon('download', 18)} ${tr('Download now')}</button>`;

@@ -50,6 +50,16 @@ class BuiltinMTApi:
         mt.remove()
         return True
 
+    def _mt_resume(self):
+        """(V, 22 Dec) a download cut off by closing the app carries on by itself when the app opens again, from where
+        it stopped."""
+        try:
+            if mt.supported() and not mt.installed() and mt.partial() > 0:
+                print("translator: carrying on with the download cut off last time")
+                self.mt_install()
+        except Exception:
+            traceback.print_exc()
+
     def _mt_new_user(self):
         """A new user starts with the built-in translator; someone updating keeps the service they had."""
         data = getattr(self.settings, "data", {})
