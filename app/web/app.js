@@ -533,7 +533,7 @@ function onSongEvent(m) {
     if (['ready', 'failed', 'stopped', 'translated'].includes(m.status)) { pageSong(S.params); return; }
     const st = $('#song-status');
     if (st) {
-      if (m.step) $('.step', st).textContent = m.step;
+      if (m.step) { $('.step', st).textContent = m.step; const h = $('#first-song-hint', st); if (h) h.hidden = !speechModelStep(m.step); }
       if (m.progress != null) { const bar = $('.progress', st); bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
     }
   }

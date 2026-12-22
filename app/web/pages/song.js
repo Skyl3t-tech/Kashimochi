@@ -23,6 +23,9 @@ function releaseSong(id) {
 // and follows #player too.
 const isClip = d => (d?.song?.kind || 'song') === 'video';
 const songClock = () => (S.song && !isClip(S.song) && playingPage()) ? player() : ($('#vv') || player());
+// (V, 22 Dec) "The first song takes longer" only while the speech model is being downloaded (its step, on a computer
+// or a phone: transcribe.py / plat/android_ml.py), not once it's there
+const speechModelStep = step => /speech model/i.test(step || '');
 function loadSong(d, scrollFn) {
   const p = player(), vo = voiceEl();
   const st = (d.karaoke_view && d.stems_key) || d.stems;
@@ -190,7 +193,7 @@ async function pageSong({ id, preload }) {
       </div></div>
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(s.id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div>
-      <div class="hint" style="margin-top:16px">The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
+      <div class="hint" id="first-song-hint" style="margin-top:16px" ${speechModelStep(s.step) ? '' : 'hidden'}>The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span>
       ${mochiSection(s.error) ? `<button class="btn small tonal" id="fail-set">${esc(tr('Open Settings'))} › ${esc(tr(mochiSection(s.error).name))}</button>` : ''}<button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
     ${data.lines.length ? `<div class="song-body">
