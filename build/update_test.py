@@ -104,7 +104,6 @@ def open_app(program):
 def main(new):
     if os.environ.get("CI") != "true":
         raise SystemExit("Only on a build machine: this test writes in the user's app folders.")
-    from features.models.downloads import MAC_UPDATE_SCRIPT
     from plat.desktop import home_folder
     work, home = Path(tempfile.mkdtemp()), home_folder()
     if home.exists():  # what the build's own tries left there
@@ -135,7 +134,8 @@ def main(new):
         subprocess.Popen([str(new), "/S", "/UPDATE", f"/D={where}"])
     else:
         script = work / "install.sh"
-        script.write_text(MAC_UPDATE_SCRIPT, encoding="utf-8")
+        source = (ROOT / "app/features/models/downloads.py").read_text(encoding="utf-8")  # (read: importing it needs the app's packages)
+        script.write_text(source.split('MAC_UPDATE_SCRIPT = r"""', 1)[1].split('"""', 1)[0], encoding="utf-8")
         subprocess.Popen(["/bin/bash", str(script), str(r["pid"]), str(where), str(new)])
     call(r["port"], r["token"], "quit_now")
     r2 = running_app(data, not_pid=r["pid"])
