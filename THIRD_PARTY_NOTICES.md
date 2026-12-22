@@ -21,7 +21,7 @@ Kashimochi bundles or downloads the following. Each keeps its own licence; thank
 | faster-whisper, CTranslate2, onnxruntime | MIT |
 | tokenizers, huggingface_hub, hf_xet, flatbuffers | Apache-2.0 |
 | PyAV (av) | BSD-3-Clause |
-| kiwipiepy, kiwipiepy_model (Korean) | Apache-2.0 |
+| kiwipiepy, kiwipiepy_model (Korean); on Android, Kiwi's own Android library | Apache-2.0 |
 | fugashi (Japanese) | MIT and BSD-3-Clause |
 | unidic-lite (Japanese) | MIT (as declared by the package) |
 | jieba, pypinyin (Chinese) | MIT |

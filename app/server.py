@@ -175,6 +175,19 @@ class Api(*features.MIXINS):
                         traceback.print_exc()
                 self.settings.update({"ja_readings_v2": True})
             threading.Thread(target=redo, daemon=True).start()
+        if not self.settings.get("ko_words"):  # (V, 22 Dec) Korean songs a phone made before it could split Korean
+            def split_korean():
+                if getattr(self.lang("ko"), "kiwi", None) is None:
+                    return
+                for row in self.store.q("SELECT id FROM songs WHERE lang = 'ko' AND status = 'ready'"):
+                    try:
+                        if not any(seg.get("w") for l in self.store.lines(row["id"]) for seg in l["segs"]):
+                            self.analyze(row["id"])
+                    except Exception:
+                        traceback.print_exc()
+                self.settings.update({"ko_words": True})
+            if self.store.one("SELECT 1 FROM songs WHERE lang = 'ko'"):
+                threading.Thread(target=split_korean, daemon=True).start()
         if not self.settings.get("setup_done") and self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
             self.settings.update({"setup_done": True})  # someone updating from an older version
 

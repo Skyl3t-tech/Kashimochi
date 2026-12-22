@@ -7,4 +7,5 @@ app/src/main/python/
 app/src/main/res/values/generated.xml
 app/src/main/jniLibs/
 app/wheels/
+app/libs/
 app/src/main/assets/

@@ -3,6 +3,7 @@
     python android/tools/prepare.py models <release assets.json> <out whisper_models.json>
     python android/tools/prepare.py source [--version-name 2.0.0-beta.N] [--manifest whisper_models.json]
     python android/tools/prepare.py wheels
+    python android/tools/prepare.py kiwi
 
 source: copies the shared app/ into app/src/main/python (Chaquopy's source folder; never committed), without what a
 phone never uses (caches, the desktop window's start file, the design gallery); sets VERSION in the copy's version.py
@@ -11,7 +12,9 @@ Whisper manifest into plat/whisper_models.json.
 models: from the GitHub listing of sherpa-onnx's "asr-models" release assets, the manifest of the Whisper archives a
 phone may download: url, size and SHA-256 (GitHub's digest; for an older asset without one, the archive is downloaded
 once here and hashed). The workflow keeps it in its cache (checked downloads, F45).
-wheels: makes py3-none-any wheels of what PyPI has only as source: jieba, and PyYAML's pure-Python part (for genanki).
+wheels: makes py3-none-any wheels of what PyPI has only as source: jieba, and PyYAML's pure-Python part (for genanki),
+and Kiwi's model (Korean words).
+kiwi: Kiwi's own Android library (Apache-2.0) from its GitHub release, into app/libs, checked against its SHA-256.
 """
 import json
 import re
@@ -26,6 +29,8 @@ ANDROID = ROOT / "android"
 PY = ANDROID / "app" / "src" / "main" / "python"
 SKIP_DIRS = {"__pycache__"}
 SKIP_FILES = {"lyricards.pyw", "gallery.html", "gallery.js"}
+KIWI = ("kiwi-android-v0.25.0.aar", "https://github.com/bab2min/Kiwi/releases/download/v0.25.0/kiwi-android-v0.25.0.aar",
+        "552cdaaa2a918026a2ac66dacde202ca23f7e1433d219799809bda71ddbfc074")  # the same minor version as requirements.txt's kiwipiepy
 WHISPER = ("tiny", "base", "small", "turbo")  # (medium and large-v3: too big for a phone)
 
 
@@ -96,6 +101,8 @@ def wheels():
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-binary", "jieba", "jieba==0.42.1",
                     "-w", str(out)], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-binary", "kiwipiepy_model",
+                    "kiwipiepy_model==0.25.0", "-w", str(out)], check=True)
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         subprocess.run([sys.executable, "-m", "pip", "download", "--no-deps", "--no-binary", ":all:", "PyYAML==6.0.2",
@@ -113,6 +120,20 @@ def wheels():
     print(sorted(p.name for p in out.iterdir()))
 
 
+def kiwi():
+    import hashlib
+    import urllib.request
+    name, url, want = KIWI
+    with urllib.request.urlopen(url, timeout=120) as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != want:
+        sys.exit(f"{name}: not the file expected")
+    out = ANDROID / "app" / "libs"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / name).write_bytes(data)
+    print(f"{name}: {len(data)} bytes")
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["source"]:
@@ -123,5 +144,7 @@ if __name__ == "__main__":
         models(args[1], args[2])
     elif args[:1] == ["wheels"]:
         wheels()
+    elif args[:1] == ["kiwi"]:
+        kiwi()
     else:
         sys.exit(__doc__)

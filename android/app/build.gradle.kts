@@ -93,10 +93,13 @@ chaquopy {
             install("-r", file("requirements.txt").absolutePath)
             install(file("wheels/local").absolutePath + "/jieba-0.42.1-py3-none-any.whl")
             install(file("wheels/local").absolutePath + "/pyyaml_pure-6.0.2-py3-none-any.whl")
+            // Kiwi's model (Korean words): the computer's kiwipiepy 0.25 uses the same one; the engine is libs/kiwi-android
+            install(file("wheels/local").absolutePath + "/kiwipiepy_model-0.25.0-py3-none-any.whl")
         }
     }
 }
 
 dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    implementation(files("libs/kiwi-android-v0.25.0.aar")) // the workflow downloads it (checked, tools/prepare.py kiwi)
 }

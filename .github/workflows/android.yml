@@ -147,6 +147,7 @@ jobs:
         run: |
           python android/tools/prepare.py source --version-name "${{ steps.n.outputs.beta }}" --manifest ~/km-wm/whisper_models.json
           python android/tools/prepare.py wheels
+          python android/tools/prepare.py kiwi
 
       - name: Patch sherpa-onnx 2.0.3 (its own onnxruntime gets a name of its own)
         run: |
@@ -180,7 +181,7 @@ jobs:
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 1
           "$BT/apksigner" verify --print-certs "$APK" | head -n 3
           "$BT/aapt2" dump badging "$APK" | head -n 2
-          unzip -l "$APK" | grep -E 'lib/arm64-v8a/lib(ffmpeg|ffprobe|qjs|onnxruntime|c\+\+_shared)\.so'
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/lib(ffmpeg|ffprobe|qjs|onnxruntime|KiwiJava|c\+\+_shared)\.so'
           ls -l "$APK"
           echo "apk=$APK" >> "$GITHUB_OUTPUT"
 
