@@ -182,7 +182,9 @@ def call(n, **a):
                                headers={'X-Token': 'tok', 'Content-Type': 'application/json'})
     return json.loads(urllib.request.urlopen(r, timeout=30).read())
 out = {}
-if MODE == 'pull':
+if MODE == 'pair':
+    out['pair'] = call('pull_pair', address=ADDR, code=CODE)
+elif MODE == 'pull':
     out['start'] = call('pull_start', address=ADDR, code=CODE)
     for _ in range(600):
         st = call('pull_status')['result']
@@ -282,6 +284,23 @@ class WholeTransfer(unittest.TestCase):
         self.assertEqual(kept.get("pull_from", {}).get("host"), "127.0.0.1", "the phone's own settings are kept")
         self.assertTrue(kept.get("android_setup"), "first-start choices are made once (the speech model isn't reset)")
         self.assertTrue(list((d / "data").glob("before-restore-*")), "the phone's old library is kept aside")
+
+    def test_the_qr_code_links_the_app_then_no_code_is_needed(self):
+        """(V, 22 Dec) The QR code's address and code, handed over by the phone's browser (kashimochi://pair)."""
+        st = window_call("transfer_open")[1]["result"]
+        for _ in range(200):
+            if self.api._xfer["state"] == "ready":
+                break
+            time.sleep(0.05)
+        d = Path(tempfile.mkdtemp(prefix="km-phone-"))
+        out = run_phone(d, "pair", f"127.0.0.1:{self.port}", st["pair"]["code"])["pair"]
+        self.assertTrue(out["ok"], out)
+        self.assertTrue(out["result"]["paired"])
+        self.assertEqual(out["result"]["state"], "idle")
+        self.assertFalse((d / "data" / "restore-pending").exists(), "linked only: nothing is fetched")
+        self.assertEqual(run_phone(d, "pull")["status"]["state"], "done")
+        bad = run_phone(Path(tempfile.mkdtemp(prefix="km-phone-")), "pair", f"127.0.0.1:{self.port}", "ZZZZ-ZZZZ")["pair"]
+        self.assertFalse(bad["ok"])
 
     def test_stop_answers_at_once_even_while_connecting(self):
         """(V, 22 Dec: "couldn't stop") The computer accepts the connection and never answers."""

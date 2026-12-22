@@ -2168,5 +2168,17 @@
  "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "このスマホはパソコン（{x}）とペアリング済みです。パソコンで「設定 › スマホ › 曲をスマホアプリに送る」を開き、ここで「曲を受け取る」を押してください。コードは不要です。どちらも同じ Wi-Fi に接続してください。このスマホの曲はパソコンの曲に置き換わります（今の曲は別に保管されます）。",
  "Another address or computer…": "別のアドレスまたはパソコン…",
  "Same computer with a new address: leave the code empty. Another computer: type its code.": "同じパソコンでアドレスが変わった場合は、コードを空のままにしてください。別のパソコンの場合は、そのコードを入力してください。",
- "A phone app that’s already paired needs no code: just press Get the songs there.": "ペアリング済みのスマホアプリにはコードは不要です。アプリで「曲を受け取る」を押すだけです。"
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "ペアリング済みのスマホアプリにはコードは不要です。アプリで「曲を受け取る」を押すだけです。",
+ "Add {app} to this phone": "このスマホに {app} を追加",
+ "Link the app": "アプリをペアリング",
+ "Use it in this browser": "このブラウザで使う",
+ "The app gets this computer’s songs and plays them anywhere. The browser plays them from the computer, on the same Wi-Fi.": "アプリはこのパソコンの曲を受け取り、どこでも再生できます。ブラウザは同じ Wi-Fi でパソコンから再生します。",
+ "Nothing happens? Install the app, or update it to the newest version.": "何も起きませんか？アプリをインストールするか、最新版に更新してください。",
+ "Link this phone with your computer?": "このスマホをパソコンとペアリングしますか？",
+ "The code comes from the computer at {x}. Once linked, this phone can get its songs without a code.": "コードは {x} のパソコンのものです。ペアリングすると、このスマホはコードなしで曲を受け取れます。",
+ "Linked with your computer.": "パソコンとペアリングしました。",
+ "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "パソコンに接続できませんでした。どちらも同じ Wi-Fi に接続しているか（VPN はオフ、またはローカルネットワークを許可）確認し、新しいコードを読み取ってください。",
+ "On an Android phone, it can link the app too.": "Android スマホでは、アプリのペアリングにも使えます。",
+ "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "もっと簡単に: パソコンで「設定 › スマホ › スマホを追加」を開き、QRコードをこのスマホのカメラで読み取って「アプリをペアリング」を選んでください。",
+ "Link this phone": "このスマホをペアリング"
 }

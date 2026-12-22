@@ -126,6 +126,7 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
 body.remote:not(.secure) .mic-ctl, body.remote:not(.secure) #s-recmenu { display: none !important; }
 .ph-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-top: 6px; }
 .ph-code b { font-size: 26px; letter-spacing: 2px; }
+.phone-gate > .btn { justify-content: center; text-decoration: none; }
 .pg-form { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
 .pg-form .input { width: 170px; text-align: center; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
 .pg-err { color: var(--bad) !important; }

@@ -2168,5 +2168,17 @@
  "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "Ce téléphone est associé à ton ordinateur ({x}). Sur l’ordinateur, ouvre Réglages › Ton téléphone › Envoyer mes chansons à l’app du téléphone, puis appuie ici sur Recevoir les chansons : pas besoin de code. Les deux sur le même Wi-Fi. Les chansons de ce téléphone sont remplacées par celles de l’ordinateur (celles d’ici sont mises de côté).",
  "Another address or computer…": "Autre adresse ou autre ordinateur…",
  "Same computer with a new address: leave the code empty. Another computer: type its code.": "Même ordinateur avec une nouvelle adresse : laisse le code vide. Autre ordinateur : tape son code.",
- "A phone app that’s already paired needs no code: just press Get the songs there.": "Une app de téléphone déjà associée n’a pas besoin de code : appuie juste sur Recevoir les chansons."
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "Une app de téléphone déjà associée n’a pas besoin de code : appuie juste sur Recevoir les chansons.",
+ "Add {app} to this phone": "Ajouter {app} à ce téléphone",
+ "Link the app": "Associer l’app",
+ "Use it in this browser": "L’utiliser dans ce navigateur",
+ "The app gets this computer’s songs and plays them anywhere. The browser plays them from the computer, on the same Wi-Fi.": "L’app reçoit les chansons de cet ordinateur et les lit partout. Le navigateur les lit depuis l’ordinateur, sur le même Wi-Fi.",
+ "Nothing happens? Install the app, or update it to the newest version.": "Rien ne se passe ? Installe l’app, ou mets-la à jour.",
+ "Link this phone with your computer?": "Associer ce téléphone à ton ordinateur ?",
+ "The code comes from the computer at {x}. Once linked, this phone can get its songs without a code.": "Le code vient de l’ordinateur à l’adresse {x}. Une fois associé, ce téléphone peut recevoir ses chansons sans code.",
+ "Linked with your computer.": "Associé à ton ordinateur.",
+ "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "Impossible de joindre l’ordinateur. Vérifie que les deux sont sur le même Wi-Fi (VPN désactivés, ou autorisant le réseau local), puis scanne un nouveau code.",
+ "On an Android phone, it can link the app too.": "Sur un téléphone Android, il peut aussi associer l’app.",
+ "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "Plus rapide : sur l’ordinateur, ouvre Réglages › Ton téléphone › Ajouter un téléphone, scanne le code QR avec l’appareil photo de ce téléphone, puis choisis Associer l’app.",
+ "Link this phone": "Associer ce téléphone"
 }

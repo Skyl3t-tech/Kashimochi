@@ -13,7 +13,7 @@ window is open; files are asked for by their number in the manifest, never by a 
 FEATURE = dict(
     name="transfer",
     routes=["transfer_open", "transfer_close", "transfer_status", "transfer_manifest",
-            "pull_start", "pull_status", "pull_stop"],
+            "pull_start", "pull_pair", "pull_status", "pull_stop"],
     phone=["transfer_manifest"],
     data=["transfer-out/", "transfer-in/"],
     emits=["transfer", "pull"],

@@ -2167,5 +2167,17 @@
  "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "Este teléfono está vinculado con tu ordenador ({x}). En el ordenador, abre Ajustes › Tu teléfono › Enviar mis canciones a la app del teléfono y pulsa aquí Recibir las canciones: no hace falta código. Los dos en la misma Wi-Fi. Las canciones de este teléfono se reemplazan por las del ordenador (las actuales se guardan aparte).",
  "Another address or computer…": "Otra dirección u otro ordenador…",
  "Same computer with a new address: leave the code empty. Another computer: type its code.": "Mismo ordenador con otra dirección: deja el código vacío. Otro ordenador: escribe su código.",
- "A phone app that’s already paired needs no code: just press Get the songs there.": "Una app de teléfono ya vinculada no necesita código: solo pulsa Recibir las canciones."
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "Una app de teléfono ya vinculada no necesita código: solo pulsa Recibir las canciones.",
+ "Add {app} to this phone": "Añadir {app} a este teléfono",
+ "Link the app": "Vincular la app",
+ "Use it in this browser": "Usarlo en este navegador",
+ "The app gets this computer’s songs and plays them anywhere. The browser plays them from the computer, on the same Wi-Fi.": "La app recibe las canciones de este ordenador y las reproduce en cualquier sitio. El navegador las reproduce desde el ordenador, en la misma Wi-Fi.",
+ "Nothing happens? Install the app, or update it to the newest version.": "¿No pasa nada? Instala la app o actualízala a la última versión.",
+ "Link this phone with your computer?": "¿Vincular este teléfono con tu ordenador?",
+ "The code comes from the computer at {x}. Once linked, this phone can get its songs without a code.": "El código viene del ordenador en {x}. Una vez vinculado, este teléfono puede recibir sus canciones sin código.",
+ "Linked with your computer.": "Vinculado con tu ordenador.",
+ "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "No se pudo conectar con el ordenador. Comprueba que los dos están en la misma Wi-Fi (VPN apagadas o con la red local permitida) y escanea un código nuevo.",
+ "On an Android phone, it can link the app too.": "En un teléfono Android también puede vincular la app.",
+ "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "Más rápido: en el ordenador, abre Ajustes › Tu teléfono › Añadir un teléfono, escanea el código QR con la cámara de este teléfono y elige Vincular la app.",
+ "Link this phone": "Vincular este teléfono"
 }

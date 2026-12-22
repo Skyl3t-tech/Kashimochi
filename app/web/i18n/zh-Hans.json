@@ -2168,5 +2168,17 @@
  "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "这部手机已与你的电脑（{x}）配对。在电脑上打开 设置 › 你的手机 › 把我的歌曲发送到手机应用，然后在这里按“获取歌曲”，无需代码。两者需连同一个 Wi-Fi。这部手机的歌曲会被电脑的歌曲替换（现有的会另外保留）。",
  "Another address or computer…": "其他地址或电脑…",
  "Same computer with a new address: leave the code empty. Another computer: type its code.": "同一台电脑但地址变了：代码留空。另一台电脑：输入它的代码。",
- "A phone app that’s already paired needs no code: just press Get the songs there.": "已配对的手机应用无需代码：在应用中按“获取歌曲”即可。"
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "已配对的手机应用无需代码：在应用中按“获取歌曲”即可。",
+ "Add {app} to this phone": "把 {app} 添加到这部手机",
+ "Link the app": "配对应用",
+ "Use it in this browser": "在此浏览器中使用",
+ "The app gets this computer’s songs and plays them anywhere. The browser plays them from the computer, on the same Wi-Fi.": "应用会获取这台电脑的歌曲，随处都能播放。浏览器则在同一个 Wi-Fi 下从电脑播放。",
+ "Nothing happens? Install the app, or update it to the newest version.": "没有反应？请安装应用，或更新到最新版本。",
+ "Link this phone with your computer?": "把这部手机与你的电脑配对？",
+ "The code comes from the computer at {x}. Once linked, this phone can get its songs without a code.": "代码来自 {x} 的电脑。配对后，这部手机无需代码即可获取歌曲。",
+ "Linked with your computer.": "已与你的电脑配对。",
+ "Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing the local network), then scan a new code.": "无法连接电脑。请确认两者连着同一个 Wi-Fi（关闭 VPN，或允许本地网络），然后扫描新代码。",
+ "On an Android phone, it can link the app too.": "在 Android 手机上，也可以用它配对应用。",
+ "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "更快的方法：在电脑上打开 设置 › 你的手机 › 添加手机，用这部手机的相机扫描二维码，然后选择“配对应用”。",
+ "Link this phone": "配对这部手机"
 }

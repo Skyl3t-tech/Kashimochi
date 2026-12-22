@@ -25,11 +25,23 @@ function androidBack() {
   return false;
 }
 function androidShared() {
-  const link = (window.AndroidShell?.takeShared() || '').match(/https?:\/\/[^\s<>"']+/);
+  const got = window.AndroidShell?.takeShared() || '';
+  if (got.startsWith('kashimochi://pair?')) return androidPair(new URLSearchParams(got.slice(got.indexOf('?') + 1)));
+  const link = got.match(/https?:\/\/[^\s<>"']+/);
   if (!link) return;
   if (!$('#sheet-root .scrim .af-url')) addSongSheet();
   const box = $('#sheet-root .scrim .af-url');
   if (box) box.value = link[0];
+}
+// the computer's QR code, scanned with the phone's camera (parts/phone-pair.js phoneChoice): asked first, as any page
+// could open such a link
+async function androidPair(q) {
+  const address = q.get('at') || '', code = q.get('code') || '';
+  if (!address || !code) return;
+  if (!(await confirmSheet(tr('Link this phone with your computer?'), tr('The code comes from the computer at {x}. Once linked, this phone can get its songs without a code.').replace('{x}', address), tr('Link this phone')))) return;
+  try { await api('pull_pair', { address, code }); } catch (e) { return mochiHelp(e.message, { detail: e.detail }); }
+  toast(tr('Linked with your computer.'));
+  S.setTab = 'phone'; go('settings');  // (the tab Settings opens on: parts/settings-more.js)
 }
 function androidCards(root) {
   // Settings: the sections a phone can't use yet

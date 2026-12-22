@@ -101,7 +101,8 @@ class MainActivity : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         }
-        takeShare(intent)
+        // (not again when the window is made anew, on a Fold's other screen, or opened from the recent apps)
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) takeShare(intent)
         MainService.start(this)
         poll()
     }
@@ -116,6 +117,8 @@ class MainActivity : Activity() {
     private fun takeShare(i: Intent?) {
         if (i?.action == Intent.ACTION_SEND && i.type?.startsWith("text/") == true) {
             shared = i.getStringExtra(Intent.EXTRA_TEXT)
+        } else if (i?.action == Intent.ACTION_VIEW && i.data?.scheme == "kashimochi") {
+            shared = i.data.toString()
         }
     }
 

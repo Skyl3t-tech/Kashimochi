@@ -119,6 +119,19 @@ class PullApi:
             p["thread"].start()
         return self.pull_status()
 
+    def pull_pair(self, address, code):
+        """Pairs with the computer without getting its songs yet (its QR code, scanned: android.js androidPair)."""
+        host, port, code = parse_address(address, code)
+        if not code:
+            raise UserError("Type the code shown on the computer.")
+        try:
+            self._pull_key(host, port, code)
+        except (OSError, http.client.HTTPException) as e:
+            log.say("transfer", f"pairing: {type(e).__name__}: {e}")
+            raise UserError("Couldn't reach the computer. Check that both are on the same Wi-Fi (VPNs off, or allowing "
+                            "the local network), then scan a new code.")
+        return self.pull_status()
+
     def pull_status(self):
         p = self._pull
         saved = self.settings.get("pull_from") or {}

@@ -51,9 +51,13 @@ class Export(unittest.TestCase):
 
     def wait(self, path, timeout=20):
         end = time.time() + timeout
-        while time.time() < end and not Path(path).exists():
-            time.sleep(0.05)
-        return Path(path).exists()
+        while time.time() < end:
+            try:
+                open(path, "rb").close()  # (Windows: there, but refused for the instant it's being renamed)
+                return True
+            except OSError:
+                time.sleep(0.05)
+        return False
 
     def test_backup_is_read_back_before_it_gets_its_name(self):
         from features.backup.api import verify_backup

@@ -74,6 +74,7 @@ async function drawPull(box) {
   const again = st.paired && ['error', 'stopped'].includes(st.state), asks = !st.paired || S.pullOther;
   box.innerHTML = `<div class="setting"><div style="flex:1">${head}
     <div class="d">${st.paired ? tr('This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).').replace('{x}', `<span class="mono notr">${esc(st.from)}</span>`) : tr('On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).')}</div>
+    ${st.paired ? '' : `<div class="d">${tr('Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.')}</div>`}
     ${st.error ? `<div class="d" style="color:var(--bad)">${esc(tr(st.error))}</div>` : ''}
     ${st.state === 'stopped' ? `<div class="d">${tr('Stopped. Continue carries on from where it stopped.')}</div>` : ''}
     ${asks ? `${st.paired ? `<div class="d">${tr('Same computer with a new address: leave the code empty. Another computer: type its code.')}</div>` : ''}<div class="row notr" style="gap:8px;flex-wrap:wrap;margin-top:8px">
