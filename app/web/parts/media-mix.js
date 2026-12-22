@@ -49,7 +49,12 @@ function iosDone(name, ok) {
   iosFile[name] = ok ? 'ready' : 'failed';
   if (name !== S.iosHold || !S.song || isClip(S.song)) return;
   S.iosHold = null;
-  const p = player(), want = !p.paused || p._iosWant;
+  const p = player();
+  // (V, 22 Dec) what played on while the file was made (the song's own sound, in the other element) stops here and
+  // the new file takes over from the same moment: one sound at a time
+  const other = [...document.querySelectorAll('audio, video')].find(m => m !== p && !m.paused && m.dataset.song === S.song.song.id);
+  if (other) { p._want = { t: other.currentTime, playing: true }; other.pause(); }
+  const want = !!other || !p.paused || p._iosWant;
   iosNote(ok ? null : 'failed');
   loadSong(S.song);
   if (!want) return;
@@ -115,6 +120,13 @@ function iosRelease(goOn = true) {
   v.pause();
   home.src = src; home.dataset.song = v.dataset.song; home.dataset.key = v.dataset.key; home.playbackRate = v.playbackRate;
   home.addEventListener('loadedmetadata', () => { home.currentTime = t; if (playing) home.play().catch(() => { }); }, { once: true });
+}
+if (IOS) {  // (V, 22 Dec) one sound at a time on an iPhone: whatever starts playing stops any other sound still going
+  document.addEventListener('play', e => {
+    const t = e.target;
+    if (t.muted) return;
+    document.querySelectorAll('audio, video').forEach(m => { if (m !== t && !m.paused && !m.muted) m.pause(); });
+  }, true);
 }
 if (IOS) {  // before a page is drawn again: the video page's sound goes on in #player
   const main = document.getElementById('main'), html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
