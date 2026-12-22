@@ -149,6 +149,9 @@ class ModelsApi:
         latest = (rel.get("tag_name") or "").lstrip("vV")
         want = update_file_names(latest, key)
         assets = {a.get("name"): a for a in rel.get("assets") or []}
+        if "update.json" not in assets:  # a release of the old 1.x app: its number is higher, but it isn't newer
+            return {"newer": False, "latest": VERSION, "current": VERSION, "via": "releases", "file": None, "can_install": False,
+                    "notes": "", "url": appname.HOMEPAGE + "/releases"}
         asset = next((assets[n] for n in want if n in assets), None)
         sha = self._update_sha(rel, asset) if asset else None
         return {"newer": updatefeed.newer(latest, VERSION), "latest": latest or VERSION, "current": VERSION, "via": "releases",

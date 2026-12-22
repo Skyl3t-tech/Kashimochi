@@ -11,10 +11,9 @@ A reader takes any format >= 1 with these keys and ignores keys it doesn't know;
 this way must use a new file name. "files" also lists the copies under 1.x's names (Kashimochi-Setup.exe…): 1.10.2
 doesn't read this file, but its SHA-256 lookup (and 2.0's) accepts update.json lines for any asset.
 
-How 1.10.2 sees 2.0 (it never reads update.json): it asks api.github.com/repos/<REPO>/releases/latest, compares the
-tag's first three numbers with 1.10.2, and downloads the asset with its fixed name (Kashimochi-Setup.exe on Windows;
-Kashimochi-mac.dmg, -mac-legacy.dmg or -mac-intel.dmg on a Mac by its build). So the 2.0 release must be the latest
-(published, not a draft or pre-release), tagged v2.0.0, and carry those copies (appname.OLD_UPDATE_COPIES).
+1.10.2 never reads update.json: it compares the latest release's number with its own, so a 0.x release is never offered
+there (V, 22 Dec: a fresh start). The other way round, this app takes no release without an update.json (check_update). Its
+own releases must be marked "latest" on GitHub (not a draft or pre-release): FEED_URL points there.
 """
 import re
 

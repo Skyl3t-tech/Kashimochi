@@ -20,10 +20,6 @@ import appname  # noqa: E402
 import updatefeed  # noqa: E402
 
 SHA = "ab" * 32
-# 1.10.2's own updater asks releases/latest for these fixed names (main: app/features/models/downloads.py
-# UPDATE_FILES, plus mac-legacy/mac-intel by its build); 1.4 (Lyricards) for the last two.
-NAMES_1X_LOOKS_FOR = {"Kashimochi-Setup.exe", "Kashimochi-mac.dmg", "Kashimochi-mac-legacy.dmg", "Kashimochi-mac-intel.dmg",
-                      "Lyricards-Setup.exe", "Lyricards-mac.dmg"}
 
 
 def num_1_10_2(v):
@@ -100,14 +96,9 @@ class Feed(unittest.TestCase):
         f = feed_for(format=2, delta={"x": 1})
         self.assertEqual(updatefeed.parse(f)["format"], 2)
 
-    def test_1_10_2_sees_2_0(self):
-        """What 1.10.2 needs from the 2.0 release: a newer tag by its compare, and its fixed file names among the assets."""
-        f = feed_for("2.0.0")
-        self.assertGreater(num_1_10_2("v2.0.0"), num_1_10_2("1.10.2"))
-        self.assertLessEqual(NAMES_1X_LOOKS_FOR, set(f["files"]))
-        for key, copies in appname.OLD_UPDATE_COPIES.items():  # each copy is the same bytes as its platform's file
-            for c in copies:
-                self.assertEqual(f["files"][c]["sha256"], f["files"][f["platforms"][key]]["sha256"])
+    def test_1_10_2_is_not_offered_the_beta(self):
+        """0.5 is a fresh start (V, 22 Dec): lower than 1.10.2 by its own compare, so nobody is moved without asking."""
+        self.assertLess(num_1_10_2("v0.5.0"), num_1_10_2("1.10.2"))
 
 
 class ReleaseFeed(unittest.TestCase):
@@ -120,8 +111,6 @@ class ReleaseFeed(unittest.TestCase):
         for key, name in appname.asset_names("2.0.0").items():
             (self.dir / name).write_bytes(key.encode() * 100)
         feed = release_feed.make(self.dir, "2.0.0")
-        for name in NAMES_1X_LOOKS_FOR:
-            self.assertTrue((self.dir / name).is_file(), name)
         on_disk = updatefeed.parse(json.loads((self.dir / "update.json").read_text(encoding="utf-8")))
         self.assertEqual(on_disk["files"].keys(), feed["files"].keys())
         sums = dict(line.split("  ")[::-1] for line in (self.dir / "SHA256SUMS").read_text().splitlines())
@@ -168,15 +157,15 @@ class CheckUpdate(unittest.TestCase):
             return a
         with mock.patch.object(m.net, "fetch_json", fetch_json), \
                 mock.patch.object(m.updatefeed, "platform_key", lambda *a: "windows"), \
-                mock.patch.object(m, "VERSION", "2.0.0-dev"), mock.patch.object(api, "_can_self_update", lambda: True):
+                mock.patch.object(m, "VERSION", "0.5.0"), mock.patch.object(api, "_can_self_update", lambda: True):
             return api.check_update(), calls
 
     def test_from_the_feed(self):
-        r, calls = self.run_check({appname.FEED_URL: feed_for("2.0.1")})
+        r, calls = self.run_check({appname.FEED_URL: feed_for("0.6.0")})
         self.assertEqual(calls, [appname.FEED_URL])
         self.assertTrue(r["newer"])
         self.assertEqual(r["via"], "feed")
-        self.assertEqual(r["file"]["name"], appname.asset_names("2.0.1")["windows"])
+        self.assertEqual(r["file"]["name"], appname.asset_names("0.6.0")["windows"])
         self.assertEqual(r["file"]["sha256"], SHA)
         self.assertTrue(r["can_install"])
 
@@ -192,9 +181,9 @@ class CheckUpdate(unittest.TestCase):
         self.assertEqual(r["via"], "releases")
 
     def test_a_bad_feed_is_not_used(self):
-        f = feed_for("2.0.1")
+        f = feed_for("0.6.0")
         f["files"][f["platforms"]["windows"]]["sha256"] = ""
-        rel = {"tag_name": "v2.0.1", "assets": []}
+        rel = {"tag_name": "v0.6.0", "assets": [{"name": "update.json"}]}
         r, calls = self.run_check({appname.FEED_URL: f, appname.RELEASES_API: rel})
         self.assertEqual(r["via"], "releases")
         self.assertIsNone(r["file"])
@@ -222,10 +211,12 @@ class OnePlace(unittest.TestCase):
             self.assertNotEqual(appname.INSTALL_SLUG.lower(), old.lower())
             self.assertNotEqual(appname.INSTALL_NAME.lower(), old.lower())
 
-    def test_mac_app_name(self):
-        """A beta sits beside 1.x; a release has the name 1.10.2's updater takes from the disk image."""
-        self.assertEqual(appname.mac_app_name("2.0.0-dev"), "Kashimochi 2")
-        self.assertEqual(appname.mac_app_name("2.0.0"), "Kashimochi")
+    def test_version_and_names_people_see(self):
+        import version
+        self.assertEqual([version.label(v) for v in ("0.5.0", "0.5.1", "0.10.0", "0.5.0-beta.3", "1.0.0")],
+                         ["Beta 0.5", "Beta 0.5.1", "Beta 0.10", "0.5.0-beta.3", "1.0.0"])
+        for v in ("0.5.0-dev", "0.5.0", "1.0.0"):  # a Mac app never takes 1.x's own name
+            self.assertNotIn(appname.mac_app_name(v), appname.OLD_NAMES)
 
     def test_new_name_is_two_lines(self):
         a = self.load(NAME="Utaneko", SLUG="Utaneko", NAME_NATIVE="うたねこ")

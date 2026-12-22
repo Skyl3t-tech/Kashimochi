@@ -33,7 +33,7 @@ def values():
         "INSTALL_SLUG": a.INSTALL_SLUG, "INSTALL_NAME": a.INSTALL_NAME, "APP_ID": a.APP_ID, "DATA_ID": a.DATA_ID,
         "MAC_NAME": a.mac_app_name(v), "MAC_DATA_FOLDER": a.MAC_DATA_FOLDER,
         "PUBLISHER": a.PUBLISHER, "REPO": a.REPO, "HOMEPAGE": a.HOMEPAGE, "ICON_WIN": a.ICON_WIN, "ICON_MAC": a.ICON_MAC,
-        "VERSION": v, "VERSION_NUM": numeric(v), "VERSION_SHORT": numeric(v).rsplit(".", 1)[0],
+        "VERSION": v, "LABEL": version.label(v), "VERSION_NUM": numeric(v), "VERSION_SHORT": numeric(v).rsplit(".", 1)[0],
         "WIN_SETUP": files["windows"], "MAC_ARM64": files["mac-arm64"], "MAC_ARM64_LEGACY": files["mac-arm64-legacy"],
         "MAC_INTEL": files["mac-intel"], "OLD_NAMES": " ".join(a.OLD_NAMES),
         **{f"OLD_NAME_{i}": n for i, n in enumerate(a.OLD_NAMES, 1)},

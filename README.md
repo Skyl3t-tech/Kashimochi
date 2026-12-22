@@ -35,7 +35,7 @@ Paste a link, and Kashimochi downloads the song, finds its lyrics or writes them
 
 ## Install
 
-Kashimochi 2.0 runs on four platforms:
+Kashimochi Beta 0.5 runs on four platforms:
 
 | Platform | Needs | File in the release |
 |---|---|---|
@@ -78,12 +78,11 @@ Transcription runs on the processor, so it's slower than on a PC with an NVIDIA 
 
 ### Coming from version 1
 
-- **Windows:** version 2 installs beside version 1, as **Kashimochi 2**. Version 1 and its library stay as they are.
-- **Mac:** version 2 replaces version 1's app. Version 1's library stays where it is, in `~/Library/Application Support/Lyricards`.
+The beta is a fresh start, numbered 0.5 until the full release. It installs beside version 1, as **Kashimochi Beta**, and version 1 won't offer it as an update: download it here once, and later versions update by themselves. Version 1 and its library stay as they are.
 
 The new version offers to copy your songs, cards, review progress and settings when it first opens. You can also do it later in **Settings › App › Storage**, while the new library is still empty. The old library is only read, never changed.
 
-Your library is kept in `%LOCALAPPDATA%\Lyricards` on Windows and `~/Library/Application Support/Kashimochi` on a Mac. Updating or uninstalling version 2 doesn't touch it.
+Your library is kept in `%LOCALAPPDATA%\Lyricards` on Windows and `~/Library/Application Support/Kashimochi` on a Mac. Updating or uninstalling the beta doesn't touch it.
 
 ### Android (beta)
 

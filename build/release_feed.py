@@ -3,7 +3,7 @@
     python build/release_feed.py <folder with the built files> <version> [--allow-missing]
 
 In that folder it writes:
-- the copies under 1.x's names (appname.OLD_UPDATE_COPIES: Kashimochi-Setup.exe…), so 1.x copies update by themselves;
+- copies under other names, when appname.OLD_UPDATE_COPIES lists any;
 - update.json (app/updatefeed.py, format 1): version, the release text from CHANGELOG.md's "## <version>" section,
   and per file its SHA-256, size and download address;
 - SHA256SUMS: one line per file, as `sha256sum` writes them.
@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "app"))
 import appname  # noqa: E402
 import updatefeed  # noqa: E402
+from version import label  # noqa: E402
 
 
 def sha256(path):
@@ -40,7 +41,7 @@ def notes_for(version, changelog=ROOT / "CHANGELOG.md"):
         text = ""
     m = re.search(rf"^## v?{re.escape(version)}\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
     body = m.group(1).split("**Internal**")[0].strip() if m else ""  # Internal lines stay out of the release text
-    return f"{appname.NAME} {version}\n\n{body}".strip()
+    return f"{appname.NAME} {label(version)}\n\n{body}".strip()
 
 
 def make(folder, version, allow_missing=False, today=None):

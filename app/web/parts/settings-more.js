@@ -201,16 +201,18 @@ async function checkUpdate(manual) {
   try {
     const r = await api('check_update');
     if (r.newer && manual) updateSheet(r);
-    else if (r.newer) toast(`${appName()} ${r.latest} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
+    else if (r.newer) toast(`${appName()} ${verLabel(r.latest)} is available.`, '', { label: 'See what\'s new', run: () => updateSheet(r) }, 10000);
     else if (manual) { toast(r.url ? 'You have the latest version.' : 'Update checks start once the app is published.'); }
   } catch (e) { if (manual) toast(e.message, 'bad'); }
 }
+// a version as people read it: "Beta 0.5" for 0.5.0 (app/version.py label())
+const verLabel = v => /^0\.\d+\.\d+$/.test(v || '') ? `Beta ${v.replace(/\.0$/, '')}` : String(v || '');
 // a new version: what's in it, then download and install without leaving the app
 function updateSheet(r) {
   const mb = r.file ? Math.round(r.file.size / 1e6) : 0;
   const how = (isMac() ? '{app} closes, replaces itself with the new version and opens again. Your songs, decks and settings stay.'
     : '{app} closes, installs the new version and opens again. Your songs, decks and settings stay.').replace('{app}', appName());
-  const sh = sheet(`<h2>${esc(appName())} ${esc(r.latest)} is available</h2><div class="muted">You have ${esc(r.current || S.boot.version)}.</div>
+  const sh = sheet(`<h2>${esc(appName())} ${esc(verLabel(r.latest))} is available</h2><div class="muted">You have ${esc(verLabel(r.current || S.boot.version))}.</div>
     ${r.notes ? `<div class="md upd-notes">${mdLite(r.notes)}</div>` : ''}
     <div id="upd-box" style="margin-top:var(--sp-4)">${r.can_install ? `<div class="faint" style="font-size:var(--fs-s)">${how}</div>` : `<div class="faint" style="font-size:var(--fs-s)">Download the new version from the release page and install it over this one. Your songs, decks and settings stay.</div>`}</div>
     <div class="actions"><button class="btn" data-close>Not now</button>${r.can_install

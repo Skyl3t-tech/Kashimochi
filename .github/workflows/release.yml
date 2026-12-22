@@ -1,17 +1,18 @@
-# Publishes a 2.0 release (spec §9), and ONLY when every gate below opens:
-#  1. a version tag v2.* is pushed (nothing else starts it: no branch push, no manual run);
-#  2. the repository variable RELEASE_2_ENABLED is "yes" (Settings › Secrets and variables › Actions › Variables;
-#     not set while 2.0 is being built, so this workflow skips everything);
+# Publishes a release (spec §9), and ONLY when every gate below opens:
+#  1. a version tag (v0.5.0…) is pushed (nothing else starts it: no branch push, no manual run);
+#  2. the repository variable RELEASE_ENABLED is "yes" (Settings › Secrets and variables › Actions › Variables;
+#     not set while the beta is being built, so this workflow skips everything);
 #  3. the tag is exactly "v" + app/version.py's VERSION, which is not a "-dev" version, and the tagged commit is on main
-#     (2.0 is released after rebuild is merged; a tag on rebuild alone is refused);
+#     (it's released after rebuild is merged; a tag on rebuild alone is refused);
 #  4. the "release" environment (Settings › Environments: add V as required reviewer) approves the publish job.
-# Then it builds everything with build.yml, makes the copies under 1.x's names, update.json and SHA256SUMS
+# Then it builds everything with build.yml, makes update.json and SHA256SUMS
 # (build/release_feed.py), and creates the GitHub release as a DRAFT: V reads it and presses Publish. Only a
-# published release is "latest", so 1.x copies (and the feed) see 2.0 only from that click.
-name: Release (2.0)
+# published release is "latest", so the update feed sees it only from that click. "Set as the latest release"
+# must be ticked there and "pre-release" not: the old 1.10.2 has a higher number, and the feed is the latest release's.
+name: Release
 on:
   push:
-    tags: ["v2.*"]
+    tags: ["v[0-9]*"]
 permissions:
   contents: read
 concurrency:
@@ -19,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   gate:
-    if: vars.RELEASE_2_ENABLED == 'yes' && github.repository == 'Skyl3t-tech/Kashimochi' && startsWith(github.ref, 'refs/tags/v2.')
+    if: vars.RELEASE_ENABLED == 'yes' && github.repository == 'Skyl3t-tech/Kashimochi' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -70,7 +71,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Copies under 1.x's names, update.json, SHA256SUMS
+      - name: update.json, SHA256SUMS
         run: |
           # only the apps: the run's other artifacts (models, fonts, screenshots) stay out
           find dist -mindepth 1 -maxdepth 1 ! -name '*.exe' ! -name '*.dmg' ! -name '*.apk' -exec rm -rf {} +
@@ -83,5 +84,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           name=$(python3 build/names.py github | sed -n 's/^name=//p')
+          label=$(python3 build/names.py github | sed -n 's/^label=//p')
           gh release create "${GITHUB_REF#refs/tags/}" dist/* --draft --verify-tag \
-            --title "$name ${{ needs.gate.outputs.version }}" --notes-file notes.md
+            --title "$name $label" --notes-file notes.md

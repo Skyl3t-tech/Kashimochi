@@ -9,10 +9,10 @@ build/names.py) and the CI workflows (build/names.py --github). build/checks/nam
 
 V decided (19 Dec 2026): the free app KEEPS the name Kashimochi / かしもち (the paid app gets a new name instead), so
 NAME, NAME_NATIVE and SLUG below are final. Because they equal a 1.x name (SAME_AS_1X), what gets installed is told apart:
-- Windows, betas and releases: "<NAME> 2" in its own folder and uninstall entry, so it never lands in, or takes over, a
-  1.10 install (whose uninstaller also removes its shortcuts by name).
-- Mac: a beta is "<NAME> 2.app"; a release is "<NAME>.app", the only name 1.10.2's updater takes from a disk image. It
-  replaces 1.10's app there, never its library: 2.0 keeps its own in another folder (MAC_DATA_FOLDER).
+- what people see is "<NAME> Beta" (V, 22 Dec: the beta is 0.5), on Windows and Mac, beside a 1.10 install (whose
+  uninstaller also removes its shortcuts by name). It may change at 1.0: setup.nsi must then remove the old shortcuts.
+- the folder, program and uninstall entry (INSTALL_SLUG) stay the same for good, so updates land in one place.
+- on a Mac the library has a folder of its own too (MAC_DATA_FOLDER).
 Both offer to copy 1.10's library when they first open (libmove.py, parts/old-library.js). APP_ID, DATA_ID, ENV_PREFIX and the Anki names never change
 (they are in users' files, folders and Anki collections).
 """
@@ -37,10 +37,10 @@ REPO = "Skyl3t-tech/Kashimochi"  # GitHub repo of releases and the update feed (
 TEMP_PREFIX = "lyricards-"  # temporary files and folders
 
 # ---- derived: don't edit ------------------------------------------------------------------------------------------
-SAME_AS_1X = NAME in OLD_NAMES or SLUG in OLD_NAMES  # the installed names then carry a 2
+SAME_AS_1X = NAME in OLD_NAMES or SLUG in OLD_NAMES  # the installed names then differ
 # what Windows and macOS see installed: its own folder, launcher, uninstall entry, shortcut, lock and Mac bundle
-INSTALL_SLUG = f"{SLUG}-2" if SAME_AS_1X else SLUG  # folder %LOCALAPPDATA%\Programs\<INSTALL_SLUG>, <INSTALL_SLUG>.exe
-INSTALL_NAME = f"{NAME} 2" if SAME_AS_1X else NAME  # shortcut, Apps & features; Mac: mac_app_name()
+INSTALL_SLUG = f"{SLUG}-App" if SAME_AS_1X else SLUG  # folder %LOCALAPPDATA%\Programs\<INSTALL_SLUG>, <INSTALL_SLUG>.exe
+INSTALL_NAME = f"{NAME} Beta" if SAME_AS_1X else NAME  # shortcut, Apps & features; Mac: mac_app_name()
 USER_AGENT = SLUG  # sent to GitHub, LRCLIB and the other services the app asks
 HOMEPAGE = f"https://github.com/{REPO}"
 # the update feed (spec §8-9): a file of every release from 2.0 on, in the same repo as 1.x (decision D4)
@@ -49,9 +49,8 @@ RELEASES_API = f"https://api.github.com/repos/{REPO}/releases/latest"  # what 1.
 
 
 def mac_app_name(version):
-    """The Mac app's name for a version ("<this>.app"): a beta (2.0.0-dev) installs beside 1.x, a release takes the
-    app's own name, which 1.10.2's updater looks for in the disk image."""
-    return INSTALL_NAME if "-" in version else NAME
+    """The Mac app's name ("<this>.app"): beside 1.x, whatever the version."""
+    return INSTALL_NAME
 
 
 def asset_names(version):
@@ -65,11 +64,6 @@ def asset_names(version):
     }
 
 
-# The copies 1.x's own updater looks for in releases/latest (fixed names in 1.10.2's features/models/downloads.py and
-# 1.4's), by the platform key whose file they copy. Decision 0002 / spec §8: every 2.0 release carries them.
-OLD_UPDATE_COPIES = {
-    "windows": ("Kashimochi-Setup.exe", "Lyricards-Setup.exe"),
-    "mac-arm64": ("Kashimochi-mac.dmg", "Lyricards-mac.dmg"),
-    "mac-arm64-legacy": ("Kashimochi-mac-legacy.dmg",),
-    "mac-intel": ("Kashimochi-mac-intel.dmg",),
-}
+# More names for the same file in a release, by platform key. Empty since 0.5: 1.x's updater looked for fixed names
+# (Kashimochi-Setup.exe…), but a 0.x release is never offered there, so copies would only be big and confusing.
+OLD_UPDATE_COPIES = {}

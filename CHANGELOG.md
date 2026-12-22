@@ -7,10 +7,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 ## Unreleased
 
 **Before you update**
-- Windows: version 2 installs beside version 1, in its own folder. Version 1 and its library stay as they are.
-- Mac: version 2 replaces version 1's app, but not its library. Version 2 keeps its own in a new folder.
-- In both cases your songs, cards, review progress and settings can be copied over: the app offers it when it first opens, or later in Settings › App › Storage, while the new library is still empty.
-- Updating or uninstalling version 2 never touches your library.
+- This is a fresh start, numbered 0.5 until the full release. It installs beside the old 1.x app, as Kashimochi Beta, with its own library. The old app and its library stay as they are, and it won't offer you this version by itself.
+- Your songs, cards, review progress and settings can be copied over: the app offers it when it first opens, or later in Settings › App › Storage, while the new library is still empty.
+- Updating or uninstalling the beta never touches your library.
 - The pitch lane and the practice scores on the singing screen are not in this version. Recording takes stays.
 
 **New**
@@ -41,7 +40,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Smaller changes: the Study and Karaoke switch opens the song that is playing; picking a translation no longer moves the page, and the menu says how many there are; lyrics can be dragged in the look preview; the Processing list is in the order songs joined it and shows work on finished songs; on iPhone, the video copy is made in the background with its progress and no longer plays two sounds; the microphone delay can be measured with headphones, and takes say when sound was lost or too loud.
 - Show the file: the song's menu opens the folder that holds its sound file.
 - Update checks read a small file published with each release that lists every download and its checksum.
-- Texts added in version 2 are translated into all seven languages (a few messages are still in English).
+- Texts added since version 1.10 are translated into all seven languages (a few messages are still in English).
 
 **Fixed**
 - Safety: a paired phone could ask the computer to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use.
