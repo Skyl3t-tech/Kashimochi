@@ -387,6 +387,9 @@ def main(argv):
     a.add_argument("--to", required=True, help="the new folder: the copy becomes <to>/data and <to>/models")
     o = a.parse_args(argv)
     to = Path(o.to)
+    if running(Path(o.old)):  # (V, 22 Dec: said first, whatever the folder)
+        print("\nREFUSED: The old app is still open. Close it (also in the taskbar's corner), then try again.")
+        return 1
     if (to / "data").exists():
         print(f"{to / 'data'} exists already: pick an empty folder.")
         return 2
