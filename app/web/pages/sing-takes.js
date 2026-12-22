@@ -7,7 +7,11 @@ function outLatency() {
   try { if (!S.outCtx) S.outCtx = new (window.AudioContext || window.webkitAudioContext)(); return (S.outCtx.baseLatency || 0) + (S.outCtx.outputLatency || 0); } catch (e) { return 0.02; }
 }
 function recInd(on) { $('#s-rec')?.classList.toggle('on', on); $('#s-recmenu')?.classList.toggle('rec-on', on); const r = $('#rp-rec'); if (r) r.innerHTML = on ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`; }
-function togglePitch() { const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt')?.classList.toggle('on', on); const c = $('#rp-pt'); if (c) c.checked = on; }
+// (V, 22 Dec) the pitch lane is parked until after the beta: it needs the least delay on any microphone first.
+// Recording stays, lined up with the measured delay. Set to false to bring the lane (and practice scores) back.
+const PITCH_PARKED = true;
+function togglePitch() { if (PITCH_PARKED) return;
+  const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt')?.classList.toggle('on', on); const c = $('#rp-pt'); if (c) c.checked = on; }
 // everything about recording, in one menu: record a take, the pitch lane, the microphone's settings, takes, Studio
 function recPop(id, ready) {
   const old = $('.rec-pop'); if (old) { old.remove(); return; }
@@ -15,23 +19,44 @@ function recPop(id, ready) {
   const pop = document.createElement('div'); pop.className = 'vlook-pop rec-pop';
   pop.innerHTML = `<button class="btn ${S.take ? 'danger' : 'primary'} rp-big" id="rp-rec" ${ready ? '' : 'disabled'}>${S.take ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`}</button>
     ${S.player_speed && S.player_speed !== 1 ? `<div class="faint" style="margin:6px 2px 0">${tr('Takes are recorded at normal speed.')}</div>` : ''}
-    <label class="row rp-row"><span>${icon('chart', 18)}</span><span style="flex:1">${tr('Pitch lane')} <span class="kbd">P</span></span><label class="switch"><input type="checkbox" id="rp-pt" ${S.boot.settings.sing_pitch !== false ? 'checked' : ''}><span></span></label></label>
+    ${PITCH_PARKED ? '' : `<label class="row rp-row"><span>${icon('chart', 18)}</span><span style="flex:1">${tr('Pitch lane')} <span class="kbd">P</span></span><label class="switch"><input type="checkbox" id="rp-pt" ${S.boot.settings.sing_pitch !== false ? 'checked' : ''}><span></span></label></label>`}
     <button class="rp-row" id="rp-mic"><span>${icon('headphones', 18)}</span><span style="flex:1">${tr('Hear yourself, echo, microphone…')}</span></button>
     <button class="rp-row" id="rp-takes"><span>${icon('music', 18)}</span><span style="flex:1">${tr('Takes of this song')}</span></button>
     <button class="rp-row" id="rp-studio"><span>${icon('sliders', 18)}</span><span style="flex:1">${tr('Studio')}</span><span class="faint" style="font-size:12px">${tr('layers, grid, lyrics timing')}</span></button>`;
   $('.rec-wrap').appendChild(pop); hydrate(pop);
   pop.onclick = e => e.stopPropagation();
   $('#rp-rec', pop).onclick = () => { if (S.take) takeStop(); else { pop.remove(); takeStart(); } };
-  $('#rp-pt', pop).onchange = () => togglePitch();
+  $('#rp-pt', pop)?.addEventListener('change', togglePitch);
   $('#rp-mic', pop).onclick = () => { pop.remove(); micPop(); };
   $('#rp-takes', pop).onclick = () => { pop.remove(); takesSheet(id); };
   $('#rp-studio', pop).onclick = () => { pop.remove(); go('studio', { id }); };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
+// (V, 22 Dec) takes must sit on the music: before the first take with a microphone whose delay was never measured,
+// offer to measure it (a few clicks out of the speakers, heard back by the microphone). -> false: don't record now
+async function delayMeasured() {
+  const dev = S.mic?.info?.device, kept = S.boot.settings.mic_take_offset || {};
+  if (dev == null || kept[dev] != null || S.delaySkipped?.[dev]) return true;
+  return new Promise(res => {
+    let done = false;
+    const sh = sheet(`<h2>${tr('Measure the delay first?')}</h2>
+      <p class="muted">${tr('So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.')}</p>
+      <div class="faint" id="dm-res" style="min-height:1.4em"></div>
+      <div class="actions"><button class="btn" id="dm-skip">${tr('Record anyway')}</button><button class="btn primary" id="dm-go">${tr('Measure')}</button></div>`,
+      { onClose: () => { if (!done) res(false); } });
+    $('#dm-skip', sh.el).onclick = () => { done = true; (S.delaySkipped ||= {})[dev] = true; sh.close(); res(true); };
+    $('#dm-go', sh.el).onclick = async () => {
+      const btn = $('#dm-go', sh.el);
+      await measureDelay(btn, $('#dm-res', sh.el));
+      if ((S.boot.settings.mic_take_offset || {})[dev] != null) { btn.textContent = tr('Record'); btn.onclick = () => { done = true; sh.close(); res(true); }; }
+    };
+  });
+}
 async function takeStart() {
   if (player().playbackRate !== 1) { player().playbackRate = 1; S.player_speed = 1; toast(tr('Back to normal speed to record.')); }
   if (!S.mic && !(await micOn())) return;
   const p = player(), m = S.mic;
+  if (m.native && !(await delayMeasured())) return;
   if (m.native) {
     S.take = { native: true, id: S.song.song.id, t0: performance.now(), starting: true };
     try { await api('mic_record_start', { id: S.take.id, start: p.currentTime, out_latency: outLatency() }); }
@@ -237,7 +262,7 @@ function detectPitch(buf, rate) {
 function pitchLoop() {
   requestAnimationFrame(pitchLoop);
   const cv = document.getElementById('s-pitch');
-  const show = S.page === 'sing' && cv && PT.ref && S.mic && S.boot.settings.sing_pitch !== false;
+  const show = !PITCH_PARKED && S.page === 'sing' && cv && PT.ref && S.mic && S.boot.settings.sing_pitch !== false;
   if (cv) cv.hidden = !show;
   if (!show) return;
   const p = player(), hop = PT.ref.hop, t = p.currentTime - (S.song.song.sync || 0);

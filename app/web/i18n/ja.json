@@ -2151,5 +2151,10 @@
  "Forget them": "消す",
  "Couldn't find the song's parts.": "曲のパートが見つかりませんでした。",
  "Finding the song's parts…": "曲のパートを探しています…",
- "Edit parts": "パートを編集"
+ "Edit parts": "パートを編集",
+ "Measure the delay first?": "先に遅延を測りますか？",
+ "So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.": "テイクが音楽にぴったり合うように、アプリがクリック音を鳴らしてマイクで聞き取ります。数秒で終わります。スピーカーの音量を少し上げるか、イヤーカップをマイクに当ててください。",
+ "Record anyway": "このまま録音",
+ "Record": "録音",
+ "The part plays again and again.": "パートを繰り返し再生します。"
 }

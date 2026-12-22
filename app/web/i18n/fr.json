@@ -2151,5 +2151,10 @@
  "Forget them": "Les oublier",
  "Couldn't find the song's parts.": "Impossible de trouver les parties de la chanson.",
  "Finding the song's parts…": "Recherche des parties de la chanson…",
- "Edit parts": "Modifier les parties"
+ "Edit parts": "Modifier les parties",
+ "Measure the delay first?": "Mesurer le délai d'abord ?",
+ "So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.": "Pour que tes prises tombent pile sur la musique, l'app joue quelques clics et les écoute avec le micro. Ça prend quelques secondes. Monte un peu le son des enceintes, ou tiens un écouteur contre le micro.",
+ "Record anyway": "Enregistrer quand même",
+ "Record": "Enregistrer",
+ "The part plays again and again.": "La partie tourne en boucle."
 }

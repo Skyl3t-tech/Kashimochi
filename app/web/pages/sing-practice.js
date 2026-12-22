@@ -165,7 +165,7 @@ function pracPop() {
   $$('input[type=range]', pop).forEach(fillRange);
   pop.onclick = e => e.stopPropagation();
   const desc = m => {
-    $('#pp-mdesc', pop).textContent = m === 'echo' ? tr('Each line plays with the singer, then again for you to sing.') : m === 'drill' ? tr('Each line plays a few times, then the next one.') : tr('The part plays again and again; with the pitch lane on, each pass gets a score.');
+    $('#pp-mdesc', pop).textContent = m === 'echo' ? tr('Each line plays with the singer, then again for you to sing.') : m === 'drill' ? tr('Each line plays a few times, then the next one.') : (PITCH_PARKED ? tr('The part plays again and again.') : tr('The part plays again and again; with the pitch lane on, each pass gets a score.'));
     $('#pp-repsrow', pop).hidden = m !== 'drill';
     $('.prac-mode', pop).title = $('#pp-mdesc', pop).textContent;  // (the box under the player shows it as a tooltip: compact)
   };
@@ -459,6 +459,7 @@ async function measureDelay(btn, out, quiet = false) {
     const lines = [r.ms ? tr('Hearing yourself: {n} ms').replace('{n}', r.ms) : tr(quiet ? "The click wasn't heard back. Hold the earcup right on the microphone and turn the volume up a little." : "The click wasn't heard back. Measuring needs the microphone to hear the speakers.")];
     if (r.ms) {
       const t = await windowClicks(quiet);
+      if (t.ms != null && S.mic?.info) S.boot.settings.mic_take_offset = { ...(S.boot.settings.mic_take_offset || {}), [S.mic.info.device]: t.ms };  // (the window's copy too)
       lines.push(t.ms != null ? tr('Takes are moved {n} ms earlier to sit on the music (average of {k} clicks).').replace('{n}', t.ms).replace('{k}', t.heard) : tr("The window's clicks weren't heard: takes keep the delay the sound card reports."));
     }
     out.textContent = lines.join(' · ');

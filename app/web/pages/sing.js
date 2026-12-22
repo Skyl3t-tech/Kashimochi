@@ -241,7 +241,7 @@ async function pageSing({ id, practice }) {
   p.onplay = p.onpause = () => { setIcon(); if (p.paused) { savePosition(true); takeStop(); } };
   p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); pitchRun(); };
   const ready0 = ready; $('#s-recmenu').onclick = e => { e.stopPropagation(); recPop(id, ready0); };
-  pitchLoad(id);
+  if (!PITCH_PARKED) pitchLoad(id);
   if (ready) api('retime_check', { id }).catch(() => { });
   $('#s-mic').onclick = () => S.mic ? micOff() : micOn();
 

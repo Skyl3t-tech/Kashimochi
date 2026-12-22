@@ -2151,5 +2151,10 @@
  "Forget them": "清除",
  "Couldn't find the song's parts.": "找不到这首歌的段落。",
  "Finding the song's parts…": "正在查找这首歌的段落…",
- "Edit parts": "编辑段落"
+ "Edit parts": "编辑段落",
+ "Measure the delay first?": "先测量延迟吗？",
+ "So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.": "为了让你的录音正好对上音乐，应用会播放几声咔嗒声并用麦克风去听。只需几秒钟。请把扬声器音量调高一点，或把一只耳罩贴在麦克风上。",
+ "Record anyway": "仍然录音",
+ "Record": "录音",
+ "The part plays again and again.": "这一段会反复播放。"
 }

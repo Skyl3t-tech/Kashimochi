@@ -2151,5 +2151,10 @@
  "Forget them": "지우기",
  "Couldn't find the song's parts.": "곡의 파트를 찾지 못했습니다.",
  "Finding the song's parts…": "곡의 파트를 찾는 중…",
- "Edit parts": "파트 편집"
+ "Edit parts": "파트 편집",
+ "Measure the delay first?": "먼저 지연을 측정할까요?",
+ "So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.": "테이크가 음악에 딱 맞도록 앱이 클릭 소리를 몇 번 내고 마이크로 듣습니다. 몇 초면 됩니다. 스피커 볼륨을 조금 올리거나 이어컵 하나를 마이크에 대 주세요.",
+ "Record anyway": "그냥 녹음",
+ "Record": "녹음",
+ "The part plays again and again.": "파트를 반복해서 재생합니다."
 }
