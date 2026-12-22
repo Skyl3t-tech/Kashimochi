@@ -11,6 +11,7 @@ import http.client
 import ipaddress
 import json
 import re
+import secrets
 import shutil
 import threading
 import time
@@ -121,12 +122,16 @@ class PullApi:
     def pull_status(self):
         p = self._pull
         saved = self.settings.get("pull_from") or {}
-        out = {"state": "idle", "from": f"{saved['host']}:{saved.get('port') or 47280}" if saved.get("host") else ""}
+        out = {"state": "idle", "from": f"{saved['host']}:{saved.get('port') or 47280}" if saved.get("host") else "",
+               "paired": bool(saved.get("key"))}
         if p:
             out.update({k: p[k] for k in ("state", "step", "progress", "done", "total", "error") if k in p})
             if p.get("songs") is not None:
                 out["songs"] = p["songs"]
         out["waiting"] = (RESTORE / "library.db").exists()
+        if out["state"] == "done" and not out["waiting"]:  # cancelled: ready to start again
+            out["state"] = "idle"
+            out.pop("songs", None)
         return out
 
     def pull_stop(self):
@@ -156,6 +161,7 @@ class PullApi:
             log.say("transfer", f"getting the songs from {host}:{port}")
             key = self._pull_key(host, port, code)
             man = self._pull_manifest(p, host, port, key)
+            self.settings.update({"pull_from": {"host": host, "port": port, "key": key}})  # (its address may be new)
             files = checked_files(man)
             self._pull_files(p, host, port, key, man["id"], files)
             songs = self._pull_install(files)
@@ -189,13 +195,18 @@ class PullApi:
         return c, c.getresponse()
 
     def _pull_key(self, host, port, code):
-        """This phone's key for that computer: the one kept from before, else a new one for the pairing code."""
+        """This phone's key for that computer: paired once, it's kept (V, 22 Dec). Without a code it's used at the
+        address given too: the same computer, whose address changed. With a code: a new pairing."""
         saved = self.settings.get("pull_from") or {}
-        if saved.get("host") == host and int(saved.get("port") or 0) == port and saved.get("key") and not code:
+        if saved.get("key") and not code:
             return saved["key"]
         if not code:
             raise UserError("Type the code shown on the computer.")
-        c, r = self._http(host, port, "POST", "/pair", {"code": code, "name": "Android app"})
+        app = self.settings.get("app_id")
+        if not app:  # which phone this is, for the computer's list (random, told only when pairing)
+            app = secrets.token_hex(16)
+            self.settings.update({"app_id": app})
+        c, r = self._http(host, port, "POST", "/pair", {"code": code, "name": "Android app", "app": app})
         try:
             j = json.loads(r.read() or b"{}")
         finally:
@@ -216,7 +227,9 @@ class PullApi:
             finally:
                 c.close()
             if status == 403:
-                self.settings.update({"pull_from": {}})
+                saved = self.settings.get("pull_from") or {}
+                if saved.get("host") == host:  # (another address may be another computer: the pairing stays)
+                    self.settings.update({"pull_from": {"host": host, "port": port}})
                 raise UserError("The computer doesn't know this phone any more. Show a new code on the computer and type it here.")
             j = json.loads(raw or b"{}")
             if not j.get("ok"):

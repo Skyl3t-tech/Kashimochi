@@ -26,6 +26,7 @@ async function drawTransfer(box) {
     <div class="d">${tr('In the phone app: Settings › Your phone › Get songs from my computer, then type this address and code:')}</div>
     <div class="ph-code notr"><span class="mono">${esc((st.urls[0] || '').replace(/^https?:\/\/|\/$/g, ''))}</span><b class="mono">${esc(st.pair?.code || '')}</b></div>
     ${st.urls.length > 1 ? `<div class="d">${tr('Phone can’t connect? Try another address of this computer:')} <span class="mono notr">${st.urls.slice(1).map(u => esc(u.replace(/^https?:\/\/|\/$/g, ''))).join(' · ')}</span></div>` : ''}
+    <div class="d">${tr('A phone app that’s already paired needs no code: just press Get the songs there.')}</div>
     <div class="d">${tr('Open for {n} more minutes. A code works for one phone, for 5 minutes; a new one shows by itself.').replace('{n}', mins)}</div></div>
     <div class="c"><button class="btn" id="xfer-close">${tr('Stop sending')}</button></div>`;
   $('#xfer-close', row).onclick = async () => { await call('transfer_close'); drawTransfer(box); };
@@ -70,20 +71,20 @@ async function drawPull(box) {
     $('#pull-quit', box).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast(tr('Close the app and open it again to finish.')); };
     return;
   }
-  const again = st.from && ['error', 'stopped'].includes(st.state);
+  const again = st.paired && ['error', 'stopped'].includes(st.state), asks = !st.paired || S.pullOther;
   box.innerHTML = `<div class="setting"><div style="flex:1">${head}
-    <div class="d">${tr('On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).')}</div>
+    <div class="d">${st.paired ? tr('This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).').replace('{x}', `<span class="mono notr">${esc(st.from)}</span>`) : tr('On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).')}</div>
     ${st.error ? `<div class="d" style="color:var(--bad)">${esc(tr(st.error))}</div>` : ''}
     ${st.state === 'stopped' ? `<div class="d">${tr('Stopped. Continue carries on from where it stopped.')}</div>` : ''}
-    <div class="row notr" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+    ${asks ? `${st.paired ? `<div class="d">${tr('Same computer with a new address: leave the code empty. Another computer: type its code.')}</div>` : ''}<div class="row notr" style="gap:8px;flex-wrap:wrap;margin-top:8px">
       <input class="input mono" id="pull-addr" placeholder="192.168.1.20:47280" inputmode="url" autocapitalize="off" spellcheck="false" style="flex:2;min-width:180px" value="${esc(st.from || '')}">
-      <input class="input mono" id="pull-code" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" maxlength="12" style="flex:1;min-width:110px"></div></div>
-    <div class="c" style="gap:8px">${again ? `<button class="btn" id="pull-again">${tr('Continue')}</button>` : ''}<button class="btn primary" id="pull-go">${tr('Get the songs')}</button></div></div>${note}`;
+      <input class="input mono" id="pull-code" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" maxlength="12" style="flex:1;min-width:110px"></div>` : `<button class="btn small tonal" id="pull-other" style="margin-top:8px">${tr('Another address or computer…')}</button>`}</div>
+    <div class="c" style="gap:8px"><button class="btn primary" id="pull-go">${again && !asks ? tr('Continue') : tr('Get the songs')}</button></div></div>${note}`;
   $('#pull-go', box).onclick = async () => {
-    try { await api('pull_start', { address: $('#pull-addr', box).value, code: $('#pull-code', box).value }); } catch (e) { mochiHelp(e.message, { detail: e.detail }); }
+    try { await api('pull_start', asks ? { address: $('#pull-addr', box).value, code: $('#pull-code', box).value } : {}); S.pullOther = false; } catch (e) { mochiHelp(e.message, { detail: e.detail }); }
     drawPull(box);
   };
-  if (again) $('#pull-again', box).onclick = async () => { try { await api('pull_start', {}); } catch (e) { mochiHelp(e.message); } drawPull(box); };
+  if (!asks) $('#pull-other', box).onclick = () => { S.pullOther = true; drawPull(box); };
 }
 S.listeners.pull = [m => {
   const box = $('#phone-set'); if (!box || !androidOn()) return;

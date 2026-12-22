@@ -2164,5 +2164,9 @@
  "Restart {app} now": "立即重新啟動 {app}",
  "{app} opened on your backup from {x}.": "{app} 已用你 {x} 的備份開啟。",
  "{app} opened on your backup.": "{app} 已用你的備份開啟。",
- "{app} opened on the library you already had, unchanged.": "{app} 用你原本的資料庫開啟，沒有變化。"
+ "{app} opened on the library you already had, unchanged.": "{app} 用你原本的資料庫開啟，沒有變化。",
+ "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "這支手機已與你的電腦（{x}）配對。在電腦上打開 設定 › 你的手機 › 把我的歌曲傳送到手機應用，然後在這裡按「取得歌曲」，無需代碼。兩者需連同一個 Wi-Fi。這支手機的歌曲會被電腦的歌曲取代（現有的會另外保留）。",
+ "Another address or computer…": "其他網址或電腦…",
+ "Same computer with a new address: leave the code empty. Another computer: type its code.": "同一台電腦但網址變了：代碼留空。另一台電腦：輸入它的代碼。",
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "已配對的手機應用無需代碼：在應用中按「取得歌曲」即可。"
 }

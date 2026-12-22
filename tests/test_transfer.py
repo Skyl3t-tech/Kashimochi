@@ -257,6 +257,18 @@ class WholeTransfer(unittest.TestCase):
         self.assertEqual(phone_settings["pull_from"]["host"], "127.0.0.1")
         # the computer now lists the phone app as a paired phone
         self.assertIn("Android app", [x["name"] for x in self.api.settings.get("phone_devices")])
+        # paired once: a second time needs no code, and pairing again with a code keeps one line in the list (V, 22 Dec)
+        mine = lambda: [x for x in self.api.settings.get("phone_devices") if x["name"] == "Android app"]  # noqa: E731
+        n = len(mine())
+        self.assertTrue(out["status"]["paired"])
+        again = run_phone(d, "pull")
+        self.assertEqual(again["status"]["state"], "done", again["status"])
+        self.assertEqual(len(mine()), n)
+        code = window_call("transfer_status")[1]["result"]["pair"]["code"]
+        again = run_phone(d, "pull", f"127.0.0.1:{self.port}", code)
+        self.assertEqual(again["status"]["state"], "done", again["status"])
+        self.assertEqual(len(mine()), n)
+        self.assertNotIn("app_id", json.dumps(window_call("phone_status")[1]))
         # next start: the library is in place, the phone's own settings kept
         run_phone(d, "start")
         db = sqlite3.connect(str(d / "data" / "library.db"))

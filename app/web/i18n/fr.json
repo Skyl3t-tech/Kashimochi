@@ -2164,5 +2164,9 @@
  "Restart {app} now": "Redémarrer {app} maintenant",
  "{app} opened on your backup from {x}.": "{app} s'est ouvert sur ta sauvegarde du {x}.",
  "{app} opened on your backup.": "{app} s'est ouvert sur ta sauvegarde.",
- "{app} opened on the library you already had, unchanged.": "{app} s'est ouvert sur la bibliothèque que tu avais déjà, sans changement."
+ "{app} opened on the library you already had, unchanged.": "{app} s'est ouvert sur la bibliothèque que tu avais déjà, sans changement.",
+ "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "Ce téléphone est associé à ton ordinateur ({x}). Sur l’ordinateur, ouvre Réglages › Ton téléphone › Envoyer mes chansons à l’app du téléphone, puis appuie ici sur Recevoir les chansons : pas besoin de code. Les deux sur le même Wi-Fi. Les chansons de ce téléphone sont remplacées par celles de l’ordinateur (celles d’ici sont mises de côté).",
+ "Another address or computer…": "Autre adresse ou autre ordinateur…",
+ "Same computer with a new address: leave the code empty. Another computer: type its code.": "Même ordinateur avec une nouvelle adresse : laisse le code vide. Autre ordinateur : tape son code.",
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "Une app de téléphone déjà associée n’a pas besoin de code : appuie juste sur Recevoir les chansons."
 }

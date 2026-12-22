@@ -2164,5 +2164,9 @@
  "Restart {app} now": "{app}を今すぐ再起動",
  "{app} opened on your backup from {x}.": "{app}は {x} のバックアップで開きました。",
  "{app} opened on your backup.": "{app}はバックアップで開きました。",
- "{app} opened on the library you already had, unchanged.": "{app}は今までのライブラリのまま開きました。"
+ "{app} opened on the library you already had, unchanged.": "{app}は今までのライブラリのまま開きました。",
+ "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "このスマホはパソコン（{x}）とペアリング済みです。パソコンで「設定 › スマホ › 曲をスマホアプリに送る」を開き、ここで「曲を受け取る」を押してください。コードは不要です。どちらも同じ Wi-Fi に接続してください。このスマホの曲はパソコンの曲に置き換わります（今の曲は別に保管されます）。",
+ "Another address or computer…": "別のアドレスまたはパソコン…",
+ "Same computer with a new address: leave the code empty. Another computer: type its code.": "同じパソコンでアドレスが変わった場合は、コードを空のままにしてください。別のパソコンの場合は、そのコードを入力してください。",
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "ペアリング済みのスマホアプリにはコードは不要です。アプリで「曲を受け取る」を押すだけです。"
 }

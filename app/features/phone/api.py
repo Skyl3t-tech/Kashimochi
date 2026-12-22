@@ -105,11 +105,11 @@ class PhoneApi:
         return self.phone_status()
 
     # ---- used by httpd.LanHandler ----
-    def _phone_join(self, code, name):
+    def _phone_join(self, code, name, app=None):
         with _JOIN:  # two phones sending the code at the same instant: only the first gets a key (review, 20 Dec)
-            return self._phone_join_one(code, name)
+            return self._phone_join_one(code, name, app)
 
-    def _phone_join_one(self, code, name):
+    def _phone_join_one(self, code, name, app=None):
         p = self._pair
         if not p or p["until"] < time.time():
             return None
@@ -121,8 +121,12 @@ class PhoneApi:
         self._pair = None  # one phone per code
         token = secrets.token_urlsafe(24)
         devs = list(self.settings.get("phone_devices") or [])
-        devs.append({"id": secrets.token_hex(4), "name": str(name or "Phone")[:60], "key": key_hash(token),
-                     "added": time.time(), "seen": time.time()})
+        new = {"id": secrets.token_hex(4), "name": str(name or "Phone")[:60], "key": key_hash(token),
+               "added": time.time(), "seen": time.time()}
+        if isinstance(app, str) and 8 <= len(app) <= 64:  # the phone app says which phone it is: paired again, it takes
+            new["app"] = key_hash(app)  # its old place in the list (V, 22 Dec: each try added a phone)
+            devs = [d for d in devs if d.get("app") != new["app"]]
+        devs.append(new)
         self.settings.update({"phone_devices": devs})
         self.events.emit("phone")
         return token

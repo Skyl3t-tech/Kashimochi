@@ -2164,5 +2164,9 @@
  "Restart {app} now": "立即重启 {app}",
  "{app} opened on your backup from {x}.": "{app} 已用你 {x} 的备份打开。",
  "{app} opened on your backup.": "{app} 已用你的备份打开。",
- "{app} opened on the library you already had, unchanged.": "{app} 用你原来的资料库打开，没有变化。"
+ "{app} opened on the library you already had, unchanged.": "{app} 用你原来的资料库打开，没有变化。",
+ "This phone is paired with your computer ({x}). On the computer, open Settings › Your phone › Send my songs to the phone app, then press Get the songs here: no code needed. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "这部手机已与你的电脑（{x}）配对。在电脑上打开 设置 › 你的手机 › 把我的歌曲发送到手机应用，然后在这里按“获取歌曲”，无需代码。两者需连同一个 Wi-Fi。这部手机的歌曲会被电脑的歌曲替换（现有的会另外保留）。",
+ "Another address or computer…": "其他地址或电脑…",
+ "Same computer with a new address: leave the code empty. Another computer: type its code.": "同一台电脑但地址变了：代码留空。另一台电脑：输入它的代码。",
+ "A phone app that’s already paired needs no code: just press Get the songs there.": "已配对的手机应用无需代码：在应用中按“获取歌曲”即可。"
 }

@@ -404,7 +404,7 @@ class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/
             if self._authorized():  # already joined (the QR code's link opened again): keep the key it has
                 self._give_cookie = self._key() if not self._cookie_key() else None
                 return self._send(200, json.dumps({"token": self._key(), "joined": True}))
-            token = self.api._phone_join(body.get("code"), body.get("name"))
+            token = self.api._phone_join(body.get("code"), body.get("name"), body.get("app"))
             self._give_cookie = token
             return self._send(200 if token else 403, json.dumps({"token": token} if token else {"error": "This code is used or too old. Show a new one on the computer."}))
         if not self._cookie_key() and self._authorized():  # joined before the cookie existed: give it now
