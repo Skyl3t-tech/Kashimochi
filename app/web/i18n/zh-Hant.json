@@ -2235,5 +2235,6 @@
  "Go to the library": "前往資料庫",
  "Lyrics file (.lrc)": "歌詞檔案（.lrc）",
  "Lyrics file": "歌詞檔案",
- "The file's lyrics": "檔案中的歌詞"
+ "The file's lyrics": "檔案中的歌詞",
+ "You've seen today's new cards. Waiting for tomorrow: {n}.": "今天的新卡片已看完。留到明天的：{n} 張。"
 }

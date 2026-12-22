@@ -38,7 +38,7 @@ async function nextCard() {
   refreshBadge();
   if (!r.card) {
     $('#rv-card').innerHTML = `<div class="flash"><div style="font-size:54px">🎉</div><div class="big-word" style="font-size:var(--fs-xl)">All done</div>
-      <div class="muted">${r.counts.new_total > r.counts.new ? `You've seen today's new cards. ${plural(r.counts.new_total, 'new card')} wait for tomorrow.` : 'Add words from a song to get more cards.'}</div>
+      <div class="muted">${r.counts.new_total > r.counts.new ? tr('You\'ve seen today\'s new cards. Waiting for tomorrow: {n}.').replace('{n}', r.counts.new_total) : 'Add words from a song to get more cards.'}</div>
       <div class="row" style="margin-top:var(--sp-5)"><button class="btn tonal" data-goto="library">Go to the library</button></div></div>`;
     return;
   }

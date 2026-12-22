@@ -2234,5 +2234,6 @@
  "Go to the library": "Ir a la biblioteca",
  "Lyrics file (.lrc)": "Archivo de letra (.lrc)",
  "Lyrics file": "Archivo de letra",
- "The file's lyrics": "Letra del archivo"
+ "The file's lyrics": "Letra del archivo",
+ "You've seen today's new cards. Waiting for tomorrow: {n}.": "Ya has visto las tarjetas nuevas de hoy. En espera para mañana: {n}."
 }

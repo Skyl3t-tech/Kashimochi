@@ -2235,5 +2235,6 @@
  "Go to the library": "ライブラリへ",
  "Lyrics file (.lrc)": "歌詞ファイル（.lrc）",
  "Lyrics file": "歌詞ファイル",
- "The file's lyrics": "ファイルの歌詞"
+ "The file's lyrics": "ファイルの歌詞",
+ "You've seen today's new cards. Waiting for tomorrow: {n}.": "今日の新しいカードはすべて見ました。明日に回るカード：{n}枚。"
 }

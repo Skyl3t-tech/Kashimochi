@@ -2235,5 +2235,6 @@
  "Go to the library": "보관함으로 가기",
  "Lyrics file (.lrc)": "가사 파일(.lrc)",
  "Lyrics file": "가사 파일",
- "The file's lyrics": "파일의 가사"
+ "The file's lyrics": "파일의 가사",
+ "You've seen today's new cards. Waiting for tomorrow: {n}.": "오늘의 새 카드를 모두 봤습니다. 내일 나올 카드: {n}장."
 }
