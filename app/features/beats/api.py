@@ -38,7 +38,7 @@ class BeatsApi:
             raise UserError("The song's sound isn't ready yet.")
         src = AUDIO / s["audio"]
         sync = float(s.get("sync") or 0)
-        lines = [{"start": l["start"] + sync, "end": (l.get("end") or l["start"] + 2) + sync}
+        lines = [{"start": l["start"] + sync, "end": (l.get("end") or l["start"] + 2) + sync, "text": l.get("text") or ""}
                  for l in self.store.lines(id) if l.get("start") is not None and (l.get("text") or "").strip()]
         key = hashlib.sha1(json.dumps([structure.VERSION, lines], separators=(",", ":")).encode()).hexdigest()[:16]
         cache = KARAOKE_DIR / f"{id}.parts.json"

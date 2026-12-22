@@ -31,6 +31,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - A song that sounds or is named like one you have asks whether it is the same song. Settings › Storage can check the whole library.
 - Better timing: no lyrics where nobody sings, pasted lyrics keep the timing heard in the song, and each timed line is checked against where it was heard.
 - Practise a part: pick any lines, or a part of the song found from its sound and lyrics (you can rename and move the parts). Practice has its own panel and lyrics list, with a metronome and a bar of clicks between passes.
+- Song parts are found better: a chorus sung again with the same words is always a chorus, and a verse that sounds a bit like the chorus is no longer called one. Parts you renamed or moved yourself are kept as they are.
 - Key changes use Signalsmith Stretch, so the voice sounds clearer in other keys, and run in their own process. A key picked for a song that doesn't have its karaoke version yet is kept and made first once it has one.
 - Find the details uses MusicBrainz and the Cover Art Archive. Genres come from Wikidata. Apple's catalogue is no longer asked.
 - Errors are explained in plain words, with a button to what fixes them.

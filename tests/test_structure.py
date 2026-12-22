@@ -68,6 +68,40 @@ class Structure(unittest.TestCase):
         self.assertEqual(structure.snap(20.0, lines, 2.0), 20.0)
 
 
+class Words(unittest.TestCase):
+    """A chorus sung again shares its words (V, 22 Dec: Monster's choruses came out as verses)."""
+    def test_words_compared_by_script(self):
+        self.assertEqual(structure._grams("Hello, hello world!"), {"hello", "world"})
+        self.assertEqual(structure._grams("君の笑顔"), {"君の", "の笑", "笑顔"})
+        # English letter pairs would make any two verses alike: two different English lines share no words here
+        a = structure._grams("in this fair world we were making our way")
+        b = structure._grams("the sun is shining through the open window glass")
+        self.assertEqual(structure.lyric_sim(a, b), 0.0)
+        self.assertIsNone(structure.lyric_sim({"one"}, b))  # too few words to say
+
+    def test_same_words_same_part(self):
+        # four sung parts whose sound says nothing (all alike at the threshold); parts 0 and 2 share their words
+        segs = [(0, 4), (4, 8), (8, 12), (12, 16)]
+        S = np.full((16, 16), -0.8)
+        for a, b in segs:
+            S[a:b, a:b] = 3.0
+        chorus = structure._grams("涙こぼれ落ちないように 君には笑ってほしいから 強く強くなりたいんだよ")
+        verse1 = structure._grams("素晴らしき世界に今日も乾杯 街に飛び交う笑い声も")
+        verse2 = structure._grams("清く正しく生きること 誰も悲しませずに生きること")
+        g = structure.group(S, segs, [True] * 4, [chorus, verse1, chorus, verse2])
+        self.assertEqual(g[0], g[2])
+        self.assertNotEqual(g[1], g[3])
+
+    def test_no_chaining(self):
+        # 0 is like 1, 1 is like 2, but 0 is not like 2: average linkage keeps 0 and 2 apart
+        S = np.full((12, 12), -1.0)
+        np.fill_diagonal(S, 3.0)
+        for (a, b), v in {((0, 4), (4, 8)): 2.0, ((4, 8), (8, 12)): 2.0}.items():
+            S[a[0]:a[1], b[0]:b[1]] = S[b[0]:b[1], a[0]:a[1]] = v
+        g = structure.group(S, [(0, 4), (4, 8), (8, 12)], [True] * 3)
+        self.assertNotEqual(g[0], g[2])
+
+
 class Route(unittest.TestCase):
     """song_parts: in lyrics time (the song's sync taken off), kept until the lyrics change."""
     def test_kept_and_found_again_when_lyrics_change(self):

@@ -11,7 +11,10 @@ How:
    diagonal, Foote 2000), plus every place the singing starts or stops (lyric lines). Boundaries are kept 4 bars or
    more apart, and a part never starts in the middle of a line.
 3. Which parts are the same: two parts are the same when their bars, side by side from the start, are similar
-   (the best of a few small shifts), with the threshold set from this song's own similarities.
+   (the best of a few small shifts), with the threshold set from this song's own similarities. Groups join only
+   when their parts are alike on average (one part that looks like both a verse and the chorus no longer chains
+   them together), and two sung parts that share most of their words are the same part (version 2, deep work
+   22 Dec: Idol's rap verse and Monster's second verse had been called choruses).
 4. Names: parts without singing are the intro, an instrumental or the outro. Of the sung groups, the chorus is the
    one heard most often and loudest; the group sung most often right before a chorus is the pre-chorus; the first
    other group is the verse; a sung part heard once, late in the song, is the bridge. Verses and choruses are
@@ -21,13 +24,18 @@ How:
 
 Written for 2.0 (V, 22 Dec); numpy only, no engine code.
 """
+import re
+
 import numpy as np
 
-VERSION = 1           # bump when the way parts are found changes: kept answers are found again
+VERSION = 2           # bump when the way parts are found changes: kept answers are found again
 KINDS = ("intro", "verse", "prechorus", "chorus", "bridge", "instrumental", "outro", "part")
 MIN_BARS = 4          # a part is at least this many bars long
 KERNEL = 8            # bars on each side of the novelty kernel
 FFT, HOP = 4096, 1024
+LYRIC_SAME = 0.5      # two sung parts sharing this much of their words are the same part
+_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")
+LYRIC_MIN = 8         # letter pairs a part needs before its words are compared
 NBANDS = 16           # the sound's colour: loudness in 16 bands from 60 Hz to 10 kHz
 
 
@@ -166,8 +174,28 @@ def _seg_sim(S, a, b):
     return best
 
 
-def group(S, segs, sung_seg):
-    """A group number per part: parts alike, and both sung or both not, share one."""
+def _grams(text):
+    """A part's words as a set, for comparing lyrics: whole words where words are spaced (English, Korean…), pairs of
+    letters in Japanese and Chinese (no spaces). Letter pairs in English would make any two verses look alike."""
+    out = set()
+    for w in re.findall(r"\w+", (text or "").lower()):
+        if _CJK.search(w):
+            out.update(w[k:k + 2] for k in range(len(w) - 1))
+        elif len(w) > 1:
+            out.add(w)
+    return out
+
+
+def lyric_sim(a, b):
+    """How much of the shorter part's words the other one sings too (0 to 1); None when either has too few words."""
+    if min(len(a), len(b)) < LYRIC_MIN:
+        return None
+    return len(a & b) / min(len(a), len(b))
+
+
+def group(S, segs, sung_seg, words=None):
+    """A group number per part: parts alike, and both sung or both not, share one. Two sung parts that share most of
+    their words (a chorus sung again) are the same part whatever the sound says."""
     n = len(segs)
     off = S[~np.eye(len(S), dtype=bool)]
     thr = float(np.percentile(off, 80)) if off.size else 0.5
@@ -176,18 +204,26 @@ def group(S, segs, sung_seg):
         for j in range(i + 1, n):
             if sung_seg[i] == sung_seg[j]:
                 sim[i, j] = sim[j, i] = _seg_sim(S, segs[i], segs[j])
-    g = list(range(n))
-
-    def root(x):
-        while g[x] != x:
-            x = g[x]
-        return x
-    for i, j in sorted(((i, j) for i in range(n) for j in range(i + 1, n)), key=lambda p: -sim[p]):
-        if sim[i, j] < thr:
+                ls = lyric_sim(words[i], words[j]) if words and sung_seg[i] else None
+                if ls is not None and ls >= LYRIC_SAME:
+                    sim[i, j] = sim[j, i] = max(sim[i, j], thr + 2.0)
+    # average linkage: two groups join only when their parts are alike on average (single linkage chained a verse
+    # into the chorus through one part that looked like both)
+    groups = [[i] for i in range(n)]
+    while len(groups) > 1:
+        best, pair = thr, None
+        for x in range(len(groups)):
+            for y in range(x + 1, len(groups)):
+                v = [sim[i, j] for i in groups[x] for j in groups[y]]
+                m = float(np.mean(v))
+                if min(v) > -1.0 and m >= best:
+                    best, pair = m, (x, y)
+        if pair is None:
             break
-        g[root(j)] = root(i)
-    roots = {}
-    return [roots.setdefault(root(i), len(roots)) for i in range(n)]
+        x, y = pair
+        groups[x] += groups.pop(y)
+    gid = {i: k for k, grp in enumerate(sorted(groups, key=min)) for i in grp}
+    return [gid[i] for i in range(n)]
 
 
 def name(segs, groups, sung_seg, energy):
@@ -287,7 +323,9 @@ def find(audio, sr, beats, downbeats, lines, duration):
     segs = [(a, b) for a, b in zip(starts, starts[1:] + [len(bars)])]
     sung_seg = [bool(sung[a:b].mean() > 0.25) for a, b in segs]
     seg_energy = [float(energy[a:b].mean()) for a, b in segs]
-    groups = group(S, segs, sung_seg)
+    words = [_grams(" ".join(ln.get("text") or "" for ln in lines
+                              if bars[a][0] - 0.5 <= ln["start"] < bars[b - 1][1] - 0.5)) for a, b in segs]
+    groups = group(S, segs, sung_seg, words)
     kinds = name(segs, groups, sung_seg, seg_energy)
     bar_len = float(np.median([b - a for a, b, _ in bars]))
     parts = []
