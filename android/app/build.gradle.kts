@@ -76,6 +76,9 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.14"
+        // Janome reads its dictionary files (sysdic/entries_*.py) as raw bytes through mmap: they must stay real .py
+        // files on disk, not .pyc inside the APK (V, 22 Dec: Japanese songs failed with "a file is missing")
+        extractPackages("janome.sysdic")
         pip {
             // every package is listed, with what it needs (genanki without PyYAML's compiled part): no surprises
             options("--no-deps")
