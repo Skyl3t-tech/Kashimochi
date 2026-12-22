@@ -28,6 +28,7 @@ class NoteUid(unittest.TestCase):
         uid = api.store.one("SELECT uid FROM notes WHERE id = ?", (nid,))["uid"]
         self.assertTrue(re.fullmatch(r"[0-9a-f]{16}", uid), uid)
 
+    @unittest.skipUnless(__import__("importlib").util.find_spec("genanki"), "needs genanki")
     def test_anki_id_and_guid(self):
         import genanki
         from ankifiles import note_fields, note_key

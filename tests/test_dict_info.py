@@ -33,7 +33,10 @@ class DictInfo(unittest.TestCase):
             self.assertIn("en", json.loads((d / "info.json").read_text()))
             with mock.patch("lang.base.Language.dict_info", side_effect=AssertionError("must not count")):
                 self.assertEqual(SA.dict_infos()["en"]["entries"], 3)
-            lang.get("en", d)._local.__dict__.clear()
+            loc = lang.get("en", d)._local.__dict__
+            for v in list(loc.values()):  # (Windows can't delete a file still open)
+                getattr(v, "close", lambda: None)()
+            loc.clear()
             (d / "en.db").unlink()
             make_dict(d / "en.db", 5)
             got = SA.dict_infos()["en"]["entries"]
