@@ -6,46 +6,56 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 ## Unreleased
 
+**Before you update**
+- Windows: version 2 installs beside version 1, in its own folder. Version 1 and its library stay as they are.
+- Mac: version 2 replaces version 1's app, but not its library. Version 2 keeps its own in a new folder.
+- In both cases your songs, cards, review progress and settings can be copied over: the app offers it when it first opens, or later in Settings › App › Storage, while the new library is still empty.
+- Updating or uninstalling version 2 never touches your library.
+- The pitch lane and the practice scores on the singing screen are not in this version. Recording takes stays.
+
 **New**
+- Android (beta): the app on an Android phone, on its own, without a computer. Add a song from a link (or Share it from YouTube to the app); the phone finds the lyrics or writes them down, and you study, make cards, review and sing along to the karaoke. Long jobs carry on with the screen off, show their progress in a notification with a Stop button, and pick up where they stopped. What a phone can't do yet says "On a computer for now".
+- Songs from the computer to the phone app: on the computer, Settings › Your phone › "Send my songs to the phone app" opens for 30 minutes and shows an address and a code. In the Android app, type them under "Get songs from my computer", over the same Wi-Fi. Songs come with their sound, lyrics, timings, translations, decks, cards and review progress. The phone's library is replaced by the computer's, and the old one is kept aside. A cut transfer carries on where it stopped. After the first time, no code is needed. You can also link the app by scanning the QR code of Settings › Your phone › Add a phone.
 - Songs from your own files: in Add a song, pick music or video files, or a whole folder. Names, album and cover come from the files' tags (or are cleaned up from the file names), lyrics from a same-name .lrc or .txt, the tags, or a video's subtitles; otherwise they're written down as usual. Files are copied into the library, or left where they are (Settings › Your own files); a moved or renamed file is found again.
 - A whole folder shows how many songs it holds, their size and the free space before anything is added, then its progress, with a Stop that keeps or removes what was added. Your own files are never deleted.
 - Watched folders: music and videos saved into them are added by themselves.
-- Drop files or folders on the window to add them, or use "Open with" on a file: an app that's already open takes it.
-- Key changes use Signalsmith Stretch, so the voice sounds clearer in other keys, and run in their own process. A key picked for a song that doesn't have its karaoke version yet is kept and made first once it has one.
-- Practise a part offers the song's sections (intro, verses, chorus, breaks, outro) found from its timed lyrics, when none were marked in the Studio.
-- Genres come from Wikidata first (open data), then from Apple's catalogue as before.
+- Drop files or folders on the window to add them.
+- New songs take their lyrics from LRCLIB first. When it doesn't have the song, the video's own subtitles or writing them down from the singing are used.
+- Built-in translator that works offline, the default on new installs. It comes with the Windows app and the Apple Silicon Mac app (macOS 14 or later), and downloads its model (about 1.1 GB) the first time.
+- Korean: words are shown as they are sung, with their helper verbs, as for Japanese.
+- Japanese: pitch accent and kanji details in the word sheet (a small download in Settings › Dictionaries).
+- Hear any word or line, offline, with your device's own voices.
 - The song's language is worked out from four parts of the song, not only its start. When they disagree, the song page asks which language it is, and lyrics written down from the singing are written down again in the one you pick.
 - Editing lyrics keeps the timing of the lines you didn't change or only reworded, understands [mm:ss] tags, and can give lyrics to a song that had none.
 - Edit furigana: on a Japanese song, press a word and write its reading. Your readings are kept when the song is analysed again.
+- A song that sounds or is named like one you have asks whether it is the same song. Settings › Storage can check the whole library.
+- Better timing: no lyrics where nobody sings, pasted lyrics keep the timing heard in the song, and each timed line is checked against where it was heard.
+- Practise a part: pick any lines, or a part of the song found from its sound and lyrics (you can rename and move the parts). Practice has its own panel and lyrics list, with a metronome and a bar of clicks between passes.
+- Key changes use Signalsmith Stretch, so the voice sounds clearer in other keys, and run in their own process. A key picked for a song that doesn't have its karaoke version yet is kept and made first once it has one.
+- Find the details uses MusicBrainz and the Cover Art Archive. Genres come from Wikidata. Apple's catalogue is no longer asked.
+- Errors are explained in plain words, with a button to what fixes them.
+- The app's language follows your computer's until you pick one.
+- DeepL and Microsoft keys are kept in your computer's password store.
+- The voice separation model, the beat model and the Latin lyrics fonts come inside the app, so they need no download.
+- Smaller changes: the Study and Karaoke switch opens the song that is playing; picking a translation no longer moves the page, and the menu says how many there are; lyrics can be dragged in the look preview; the Processing list is in the order songs joined it and shows work on finished songs; on iPhone, the video copy is made in the background with its progress and no longer plays two sounds; the microphone delay can be measured with headphones, and takes say when sound was lost or too loud.
 - Show the file: the song's menu opens the folder that holds its sound file.
-- Version 2 installs beside version 1 instead of over it, in its own folder, and keeps your songs and decks in your own user folder: updating or uninstalling the app never touches them. Version 1 and its library stay as they are; the new version offers to copy your songs, cards, review progress and settings when it first opens, or later in Settings › App › Storage.
 - Update checks read a small file published with each release that lists every download and its checksum.
-- Android (beta): the app on an Android phone, on its own, without a computer. Add a song from a link (or Share it from YouTube to the app), and the phone downloads it, writes down the lyrics (or finds them on LRCLIB), and you study, make cards, review and sing along to the karaoke as on the computer. Long jobs carry on with the screen off, show their progress in a notification with a Stop button, and pick up where they stopped if the phone closed the app. What a phone can't do yet says "On a computer for now".
-
-- Songs from the computer to the phone app: on the computer, Settings › Your phone › "Send my songs to the phone app" opens for 30 minutes and shows an address and a code; in the Android app, Settings › Your phone › "Get songs from my computer" takes them, over the same Wi-Fi. Lyrics, timings, translations, decks, cards and review progress come with the songs' sound, covers and karaoke versions. A cut transfer carries on from where it stopped, every file is checked, and the phone's own library is kept aside.
-- The Android app's own texts, and most messages added in version 2, in all seven languages.
+- Texts added in version 2 are translated into all seven languages (a few messages are still in English).
 
 **Fixed**
-- Android (beta): the speech model picked in Settings › Transcription is no longer reset at every start.
-- Restoring a backup on the phone puts the songs' sound in the phone's media folder.
-- Android (beta): Settings › Credits and licenses lists what the phone app is built on; links (the song page, GitHub, the release page) open in the phone's browser; Settings › Transcription offers only the speech models a phone has, with their sizes; "Open the folder" buttons say what to do on a phone instead of failing.
-- Safety: a phone paired with the computer could ask it to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use, files only arrive as uploads, and lyrics pages must be web addresses.
+- Safety: a paired phone could ask the computer to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use.
 - Safety: the app's songs, covers and takes could be read by another program or web page on the computer without the window's key. Everything the window loads now needs it, and the app answers only to its own address.
-- Safety: phones no longer receive your DeepL and Microsoft keys or the list of paired phones, and can't change the computer's own settings (keys, export folder, service addresses, microphone, updates).
-- Restoring a backup only takes the library, settings, covers, takes and songs from the file, and nothing can land outside the app's folder. Big backups no longer need their whole size in memory.
+- Safety: phones no longer receive your DeepL and Microsoft keys or the list of paired phones, and can't restore a backup or change the computer's own settings (keys, export folder, service addresses, microphone, updates).
+- Restoring a backup only takes the library, settings, covers, takes and songs from the file, and nothing can land outside the app's folder. The computer keeps its own settings, and Restart reopens the app. Big backups no longer need their whole size in memory.
+- Backups are read back and checked before they get their name, and say how many songs left in their own folders they don't hold. A damaged backup or one from a newer version is refused, with the reason.
 - Updates are installed only when the downloaded file matches the checksum published with the release; otherwise the app says so and installs nothing. The local AI's download is checked the same way, and the vocals model and fonts pick up where a cut-off download stopped.
 - Songs whose sound file is missing are no longer started over and downloaded again by themselves: the app lists them and asks whether to download them again, remove them, or keep them as they are.
-- An unreadable settings file is kept aside as settings.bad instead of being replaced, and a library made by a newer version is refused instead of opened. Half-written files from a stop are cleaned up at the next start, and deleting a song only removes files inside the app's own folder.
-- Stop during a song's or a video's download now also ends the programs the download started (the converter kept running in the background before).
-- When the library is busy for a moment (another program has it open), the app waits and tries again instead of failing.
-- Stop during a transcription or a voice separation now also ends the audio converter it had started, and a helper left running by a crash is ended at the next start.
-- Stop now really stops a song's work: nothing from the stopped run is saved afterwards, and Try again right after Stop starts cleanly.
-- A song no longer stays "working" after the app crashed or was closed: its work carries on at the next start, and if the app closed twice during the same step the song stops with a message instead of trying again for ever.
-- Asking for a song's lyric timing again while it is being timed now times it once more afterwards, instead of running two at once or not at all.
-- Before the library is updated to a new format, a checked copy of it is kept in the data folder's backups (the last three). A library from a newer version shows a plain message instead of failing to open.
-- Backups are read back and checked before they get their name, so a backup that was cut off or damaged never looks finished. Restoring refuses a damaged backup or one made by a newer version, and says why.
-- Results (separated voices, karaoke versions, clips, videos, mixes, the transcript) are written under a temporary name and renamed only when complete, so a stop or a crash never leaves a half-made file that looks finished.
-- Speech models, the lyric timing model, OCR models and meaning dictionaries are checked against the checksum their publisher lists before they are used, and every download uses a secure connection.
+- Your files are safer: results are only renamed into place when complete, half-written files are cleaned up, an unreadable settings file is kept aside, the library is copied before its format changes, and a library from a newer version is refused with a message.
+- Stop now ends a song's work and every program it started, and Try again right after starts cleanly.
+- A song no longer stays "working" after a crash or a close, a busy library is waited for, and asking for lyric timing again while it runs times it once more.
+- Downloads of speech models, the timing model, OCR models and meaning dictionaries are checked before use, over a secure connection, and cut-off downloads carry on.
+- A song deleted while it was being worked on stays deleted.
+- Finding the music video never deletes your own video file, and an exported deck never overwrites an earlier one.
 
 **Internal**
 - Computer → phone transfer (R8): app/features/transfer (api.py: the 30-minute window, a library copy made with SQLite's backup call, numbered files with SHA-256, served on the phones' server by number with Range; pull.py: the phone's pairing, checked manifest names, staging by SHA-256 with resume, install through the restore folder). tests/test_transfer.py runs a real Android-mode app in its own process against the test computer.

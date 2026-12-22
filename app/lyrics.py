@@ -507,6 +507,24 @@ def join_held(lines, gap=0.3):
     return out
 
 
+def _width(text):
+    """How long a line looks: a Latin letter takes about 0.6 of a Chinese, Japanese or Korean character."""
+    return sum(0.6 if ord(c) < 0x250 else 1 for c in text)
+
+
+def drop_unsung_end(lines, words, duration=None):
+    """Lyrics longer than this recording (a short version): the lines after the last one heard, when what's left of the
+    recording has no room for them (under a second each). -> the lines without them."""
+    if not words:
+        return lines
+    end = words[-1]["e"]
+    n = len(lines)
+    while n and (lines[n - 1]["start"] >= end - 0.3 or lines[n - 1]["end"] - lines[n - 1]["start"] < 0.3 and lines[n - 1]["start"] > end - 5):
+        n -= 1
+    left = len(lines) - n
+    return lines[:n] if n and left > 2 and (duration or end) - end < left else lines  # (one or two: words the model missed)
+
+
 def lines_from_transcript(words, max_chars=28, gap=0.8):
     """Whisper words -> lyric lines, broken at pauses, punctuation, or when a line gets long."""
     words = drop_not_sung(words)
@@ -522,7 +540,7 @@ def lines_from_transcript(words, max_chars=28, gap=0.8):
     for w in words:
         if cur:
             pause = w["s"] - cur[-1]["e"]
-            length = len("".join(x["w"] for x in cur).strip())
+            length = _width("".join(x["w"] for x in cur).strip())
             if pause > gap or length >= max_chars or w.get("seg_start") or (length > 8 and cur[-1]["w"].strip()[-1:] in ",.!?、。！？"):
                 flush()
         cur.append(w)

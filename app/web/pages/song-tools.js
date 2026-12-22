@@ -109,6 +109,8 @@ async function videoTextTab(body, sh, s, chosen) {
 }
 
 // ---------- word sheet ----------
+// what tells a word from the others written alike: its reading, or the kanji a word in kana stands for in its line
+const wordHint = w => w?.r || w?.h || '';
 async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
   const lang = S.song?.song.lang || S.params.lang;
   if (nav) { const it = nav.items[nav.pos]; lemmas = [it.lemma]; lineIdx = it.line; readings = [it.r]; }
@@ -179,7 +181,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   const decks = (await api('decks')).filter(x => x.lang === lang);
   const rows = await Promise.all(lemmas.map(async k => {
     const w = d.words.find(x => x.lemma === k);
-    const hint = hints[k] || w?.r || '';
+    const hint = hints[k] || wordHint(w);
     const r = await api('word', { lang, lemma: k, reading: hint || null });
     const li = lineIdx ?? w?.lines[0];
     const f = await api('word_form', { song_id: d.song.id, line_idx: li ?? null, lemma: k }).catch(() => ({}));

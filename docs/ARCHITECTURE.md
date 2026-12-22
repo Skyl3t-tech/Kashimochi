@@ -6,27 +6,28 @@ How Kashimochi is put together today, and where it's heading. It follows the App
 
 ```
 Window (pywebview: WebView2 on Windows, WebKit on a Mac)          app/lyricards.pyw
+  (on Android: a WebView in the shell in android/, started by app/main_android.py)
   │  shows app/web/ (plain HTML, CSS, JS, no build step)
   │  POST /api/<method>  ·  GET /events (server-sent events)  ·  GET /media/…
   ▼
 Local server (ThreadingHTTPServer on 127.0.0.1)                     app/httpd.py (+ app/server.py: Api, start-up)
   │  only the calls the feature manifests list, per caller (window, phone, guest): app/infra/routes.py, docs/security.md
-  └─ Api: the feature mixins; 201 listed calls today
+  └─ Api: the feature mixins; 250 listed calls today
        ├─ Store (SQLite, data/library.db) and Settings (data/settings.json)    app/store.py
        ├─ Events: one queue per open window, sent over /events
-       ├─ worker threads: downloads (1), transcriptions (3, "parallel" setting), alignment, keys, ad-hoc threads
-       ├─ child processes: separate.py (voice/music), transcribe.py (Whisper), ffmpeg, the built-in Ollama
+       ├─ the job runner (below), and ad-hoc threads
+       ├─ child processes: separate.py (voice/music), transcribe.py (Whisper), align_run.py, keyshift.py, ffmpeg, llama-server (built-in translator), the built-in Ollama
        └─ in-process modules: lang/*, lyrics, analysis, pitch, aligner (ONNX), ocr (ONNX), audio_engine (microphone)
 ```
 
-The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, audio, vocals, karaoke files, takes, covers, fonts, dictionaries and models. On a Mac it's `~/Library/Application Support/Lyricards/data/`.
+The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, audio, vocals, karaoke files, takes, covers, fonts, dictionaries and models. On Windows it's `%LOCALAPPDATA%\Lyricards\data\`, on a Mac `~/Library/Application Support/Kashimochi/data/` (1.10's library, in `…/Lyricards/`, is only read).
 
 ## Code map
 
 | Area | Where today | Notes |
 |---|---|---|
 | Start-up, window, crash/safe mode | `app/lyricards.pyw` | redirects output to `log.txt`; start-up failures are shown in an alert |
-| Platform layer | `app/plat/` | `base.py` interfaces (Paths, Tools, Procs/Handle, ML: Transcriber, OnnxSession; Mic, Facts, Hooks), `desktop.py` + `desktop_ml.py` (Windows/Mac), `android.py` (stubs until R4), `fake.py` (tests); picked once at import (`KM_PLATFORM` for tests), used as `from plat import P`. Called `plat` because `app/platform/` would hide Python's own `platform` |
+| Platform layer | `app/plat/` | `base.py` interfaces (Paths, Tools, Procs/Handle, ML: Transcriber, OnnxSession; Mic, Facts, Hooks), `desktop.py` + `desktop_ml.py` (Windows/Mac), `android.py` + `android_ml.py` + `inproc.py` (the phone app), `fake.py` (tests); picked once at import (`KM_PLATFORM` for tests), used as `from plat import P`. Called `plat` because `app/platform/` would hide Python's own `platform` |
 | Paths, tools, environment | `app/paths.py` | the names the code has always used, read from `P.paths` / `P.tools` |
 | Job runner | `app/infra/jobs.py` (+ `jobrows.py`, `jobsignals.py`, `budget.py`, `workers.py`, `proc.py`) | every song step that downloads or listens runs here (below) |
 | Version, GitHub repo | `app/version.py` | read by the Mac build too |

@@ -47,6 +47,8 @@ def new_tagger():
         from .ja_janome import Tagger
         return Tagger()
     return fugashi.Tagger()
+
+
 _AS_WORD = {}
 
 
@@ -98,6 +100,15 @@ def sung_kana(words, i):
 COLLOQUIAL = {"やっぱ": "やっぱり", "あたし": "わたし", "すげー": "すごい", "すげえ": "すごい", "なんか": "なにか"}
 
 
+def romaji_before(kana, following):
+    """romaji() of a word whose last っ doubles the next word's first consonant: いっ before た -> it."""
+    if not kana.endswith(("ッ", "っ")):
+        return romaji(kana)
+    after = romaji(following)
+    both = romaji(kana + following)
+    return both[:len(both) - len(after)] if after[:1].isascii() and after[:1].isalpha() else romaji(kana[:-1])
+
+
 def unsqueezed(tok):
     """A contracted ending as it's written in full: ちゃう -> てしまう, てる -> ている, なきゃ -> なければ. None if it isn't one."""
     t, f = tok.surface, tok.feature
@@ -127,6 +138,35 @@ class Japanese(Language):
     def __init__(self, dict_dir, extra_dir=None):
         super().__init__(dict_dir, extra_dir)
         self.tagger = new_tagger()
+        self._usual = {}
+
+    def usual(self, word):
+        """A word by itself -> (its usual spelling, its usual reading in hiragana): いる -> 居る, よい -> 良い, 里 -> さと."""
+        if word not in self._usual:
+            ws = list(self.tagger(word))
+            f = ws[0].feature if len(ws) == 1 else None
+            kana = f.kana if f is not None and f.kana and f.kana != "*" else ""
+            self._usual[word] = ((f.lemma or "").split("-")[0] if f is not None else "", to_hiragana(kana))
+        return self._usual[word]
+
+    def lookup(self, word, limit=4, reading=None):
+        """The dictionary ranks words written alike by their number only: the one meant comes first (いる: 居る, not 射る).
+        reading: how it's read, or, for a word written in kana, the spelling its line showed it stands for (analyze's
+        "h": きく in 声をきく -> 聞く)."""
+        spelled = reading if reading and any(is_kanji(c) for c in reading) else ""
+        reading = "" if spelled else reading
+        found = super().lookup(word, max(limit, 24), reading)
+        if len(found) > 1:
+            head, kana = (spelled, "") if spelled else self.usual(word)
+            want = reading or (kana if any(is_kanji(c) for c in word) else "")
+            found.sort(key=lambda e: (bool(want) and not self.same_reading(e.get("reading"), want), e["head"] != head))
+        return found[:limit]
+
+    @staticmethod
+    def spelled(w, lemma):
+        """For a word written in kana: the kanji it stands for in this line, as UniDic reads it ("" when it has none)."""
+        full = (w.feature.lemma or "").split("-")[0]
+        return full if full != lemma and any(is_kanji(c) for c in full) and not any(is_kanji(c) for c in lemma) else ""
 
     def lemma_of(self, word):
         f = word.feature
@@ -151,7 +191,7 @@ class Japanese(Language):
             if kana and any(is_kanji(c) for c in surface):
                 seg["rb"] = [list(p) for p in furigana(surface, kana)]
             if kana:
-                seg["ro"] = romaji(kana)
+                seg["ro"] = romaji_before(kana, sung_kana(words, i + 1) if i + 1 < len(words) else "")
             p1, p2 = f.pos1, f.pos2
             kind = POS.get(p1)
             auxiliary = p2 == "非自立可能" and prev is not None and prev.feature.pos1 in ("助詞", "動詞") and \
@@ -165,6 +205,7 @@ class Japanese(Language):
                 if as_word:  # a common word UniDic took for a name: the word, not the name
                     lform, lemma, p2 = to_hiragana(as_word[0]), as_word[1].split("-")[0], "普通名詞"
                 seg["w"] = [{"k": lemma, "p": kind, **({"r": lform} if lform and lform != lemma else {}),
+                             **({"h": spelled} if (spelled := self.spelled(w, lemma)) else {}),
                              **({"n": True} if p2 == "固有名詞" else {})}]
             segs.append(seg)
             prev = w
@@ -222,13 +263,18 @@ class Japanese(Language):
 
     def romanize(self, text):
         words = list(self.tagger(text))
-        return " ".join(romaji(k) if (k := sung_kana(words, i)) else w.surface for i, w in enumerate(words))
+        kana, out = [sung_kana(words, i) for i in range(len(words))], ""
+        for i, w in enumerate(words):
+            out += romaji_before(kana[i], kana[i + 1] if i + 1 < len(words) else "") if kana[i] else w.surface
+            out += "" if kana[i].endswith(("ッ", "っ")) else " "  # いっ|た is one word to read: itta
+        return out.strip()
 
     def same_reading(self, a, b):
         return to_hiragana(a or "") == to_hiragana(b or "")
 
     def word_reading(self, lemma, entry=None, hint=None):
         reading = entry["reading"] if entry and entry.get("reading") else (hint or "")
+        reading = "" if any(is_kanji(c) for c in reading) else reading  # (a spelling, not a reading)
         if not reading:
             ws = list(self.tagger(lemma))
             reading = to_hiragana("".join(sung_kana(ws, i) or w.surface for i, w in enumerate(ws)))

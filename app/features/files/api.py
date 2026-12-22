@@ -265,6 +265,8 @@ class FilesApi:
             self.store.save_song(sid, lyrics_given=None, lyrics_source=None, lyrics_page=None)
             return False
         lines = lyr.align(lines, words) if words else lines
+        if online and words:
+            lines = lyr.drop_unsung_end(lines, words, s.get("duration"))
         if not words:
             lyr.fill_gaps(lines, s.get("duration"))
         self.store.save_lines(sid, lines)

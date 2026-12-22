@@ -239,7 +239,7 @@ function segHtml(sg, lang) {
   const text = roOnTop(lang) && sg.ro && sg.t.trim() ? `<ruby>${esc(sg.t)}<rt>${esc(sg.ro)}</rt></ruby>` : sg.rb ? `<ruby>${sg.rb.map(([t, r]) => r ? `${esc(t)}<rt>${esc(r)}</rt>` : `${esc(t)}<rt></rt>`).join('')}</ruby>` : esc(sg.t);
   if (!sg.w || !sg.w.length) return text;
   const k = sg.w[0].k;
-  return `<span class="seg-w ${sg.w.map(w => wordClass(w.k)).join(' ')}" data-k="${esc(k)}" data-ks="${esc(JSON.stringify(sg.w.map(w => w.k)))}" data-rs="${esc(JSON.stringify(sg.w.map(w => w.r || '')))}">${text}</span>`;
+  return `<span class="seg-w ${sg.w.map(w => wordClass(w.k)).join(' ')}" data-k="${esc(k)}" data-ks="${esc(JSON.stringify(sg.w.map(w => w.k)))}" data-rs="${esc(JSON.stringify(sg.w.map(w => wordHint(w))))}">${text}</span>`;
 }
 function drawLyrics() {
   const d = S.song, el = $('#lyrics'), st = S.boot.settings;
@@ -313,7 +313,7 @@ async function drawWords() {
     const chk = $('.check', r);
     if (chk) chk.onclick = e => { e.stopPropagation(); S.selected.has(k) ? S.selected.delete(k) : S.selected.add(k); chk.classList.toggle('on'); const b = $('#add-sel'); if (b) b.innerHTML = `${icon('plus', 18)} Add ${S.selected.size} to deck`; };
     // from the stand-out words: the sheet can step through the whole list (arrows, ← →), and moves on after I know it / Add card
-    r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: w.r || '' })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
+    r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: wordHint(w) })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
   });
   if ($('#add-sel', card)) {
     $('#add-sel', card).onclick = () => addCardsSheet([...S.selected]);
@@ -328,7 +328,7 @@ async function drawWords() {
   const need = list.slice(0, 60);
   for (const w of need) {
     if (w._gloss === undefined) {
-      api('word', { lang: d.song.lang, lemma: w.lemma, reading: w.r || null }).then(r => {
+      api('word', { lang: d.song.lang, lemma: w.lemma, reading: wordHint(w) || null }).then(r => {
         w._gloss = r.entries[0] ? r.entries[0].glosses.slice(0, 2).join('; ') : '';
         w._reading = r.reading;
         const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = (w._reading && d.song.lang !== 'ko' ? w._reading + ' · ' : '') + w._gloss;

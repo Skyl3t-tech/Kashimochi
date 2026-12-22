@@ -14,7 +14,7 @@ def collect(lines):
         for seg in line["segs"]:
             for w in seg.get("w", []):
                 e = words.setdefault(w["k"], {"pos": w.get("p", ""), "name": bool(w.get("n")), "count": 0, "lines": [],
-                                              "surface": seg["t"], "r": w.get("r", "")})
+                                              "surface": seg["t"], "r": w.get("r", ""), "h": w.get("h", "")})
                 e["count"] += 1
                 if line["idx"] not in e["lines"]:
                     e["lines"].append(line["idx"])
@@ -56,7 +56,7 @@ def pick(language, lines, vocab, in_decks, level="beginner", limit=12, include_n
         if e["name"] and not include_names:
             score -= 3.0
         out.append({"lemma": lemma, "pos": e["pos"], "name": e["name"], "count": e["count"], "lines": e["lines"],
-                    "surface": e["surface"], "r": e["r"], "zipf": z, "status": status, "score": round(score, 2),
+                    "surface": e["surface"], "r": e["r"], "h": e["h"], "zipf": z, "status": status, "score": round(score, 2),
                     "has_entry": has_entry})
     out.sort(key=lambda w: (-w["score"], w["lines"][0]))
     n = 0

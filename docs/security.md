@@ -7,8 +7,8 @@ something that could name a file (F39). Batch R1 of the rebuild, December 2026.
 
 | Caller | How it proves itself | What it reaches |
 |---|---|---|
-| window | the per-launch token: `X-Token` header, `?t=` (media, events), or the `km_t` cookie (HttpOnly, SameSite=Strict) set when the window opens; compared in constant time | the calls the manifests list in `routes` (201 today) |
-| phone | its own key from pairing (stored hashed), same ways, cookie `km_key` | only the calls listed in `phone=[...]` (138 today) |
+| window | the per-launch token: `X-Token` header, `?t=` (media, events), or the `km_t` cookie (HttpOnly, SameSite=Strict) set when the window opens; compared in constant time | the calls the manifests list in `routes` (250 today) |
+| phone | its own key from pairing (stored hashed), same ways, cookie `km_key` | only the calls listed in `phone=[...]` (158 today) |
 | guest | the party key (`X-Party` or cookie `km_party`), until the party ends | the 16 calls of `guest=[...]` through `/party/api/<call>`, and covers |
 | none | – | the window's own files (`app/web/`, open source) and, on the phones' server, pairing and joining a party |
 

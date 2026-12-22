@@ -212,6 +212,11 @@ ruby rt { font-size: 50%; color: var(--text-2); font-family: inherit; user-selec
 
 .player { position: sticky; bottom: 18px; margin-top: 18px; background: var(--surface); border-radius: 999px; padding: 10px 18px 10px 10px;
   display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 30px rgba(20,24,40,.12); z-index: 5; }
+.player-wrap { container-type: inline-size; }
+@container (max-width: 820px) {  /* narrow: the controls go under the seek bar instead of squeezing it */
+  .player { flex-wrap: wrap; border-radius: 32px; row-gap: 4px; }
+  .player #seek { flex: 1 1 calc(100% - 200px); }
+}
 :root[data-theme="dark"] .player { box-shadow: 0 8px 30px rgba(0,0,0,.5); border: 1px solid var(--line); }
 .player .time { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-s); min-width: 92px; text-align: center; }
 .player .speed { font-weight: var(--fw-bold); font-size: var(--fs-s); min-width: 52px; }

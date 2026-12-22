@@ -69,7 +69,7 @@ class Korean(Language):
         """Kiwi's pieces, with two that Kiwi cuts differently from one version to the next made whole: 지우지 | 못해
         (못하: one helper verb, not the words 못 and 하다) and 주세 | 요 (one ending)."""
         out = []
-        for t in self.kiwi.tokenize(text) if self.kiwi is not None else []:
+        for t in self._pieces(text) if self.kiwi is not None else []:
             t = Token(t.form, t.tag, t.start, t.len)
             last, before = out[-1] if out else None, out[-2] if len(out) > 1 else None
             if last and before and last.form == "못" and last.tag == "MAG" and before.tag == "EC" and before.form == "지" \
@@ -80,6 +80,18 @@ class Korean(Language):
             else:
                 out.append(t)
         return out
+
+    def _pieces(self, text):
+        """Kiwi's analysis; words written apart that it takes for one name (반짝반짝 작은 별, a song's title) are analysed one
+        by one, so each can be looked up."""
+        for t in self.kiwi.tokenize(text):
+            part = text[t.start:t.start + t.len]
+            if t.tag == "NNP" and " " in part.strip():
+                for m in re.finditer(r"\S+", part):
+                    for x in self.kiwi.tokenize(m.group()):
+                        yield Token(x.form, x.tag, t.start + m.start() + x.start, x.len)
+            else:
+                yield t
 
     def words_of(self, tokens):
         """Morphemes -> words, joining a noun or root with the 하다/스럽다 that makes it a verb."""
