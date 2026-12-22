@@ -87,7 +87,7 @@ Your library is kept in `%LOCALAPPDATA%\Lyricards` on Windows and `~/Library/App
 
 ### Android (beta)
 
-For Android 8 or later on a 64-bit ARM phone. The beta isn't one of the release files yet: it's a test build made by the **Android beta** workflow in this repository.
+For Android 8 or later on a 64-bit ARM phone. Download the file ending in `-android-beta.apk` from the release, open it on the phone, and allow your browser to install apps when Android asks. The app tells you when there's a newer version, which installs over it and keeps your songs.
 
 The phone app works on its own: add a song from a link or Share it from YouTube, then study, review and sing along. It can also get your songs from the computer app over Wi-Fi (**Settings › Your phone**).
 

@@ -1,7 +1,7 @@
 """Gets android/ ready for Gradle (the workflow runs it; a developer too, before building by hand).
 
     python android/tools/prepare.py models <release assets.json> <out whisper_models.json>
-    python android/tools/prepare.py source [--version-name 2.0.0-beta.N] [--manifest whisper_models.json]
+    python android/tools/prepare.py source [--beta] [--version-name 2.0.0-beta.N] [--manifest whisper_models.json]
     python android/tools/prepare.py wheels
     python android/tools/prepare.py kiwi
 
@@ -34,7 +34,7 @@ KIWI = ("kiwi-android-v0.25.0.aar", "https://github.com/bab2min/Kiwi/releases/do
 WHISPER = ("tiny", "base", "small", "turbo")  # (medium and large-v3: too big for a phone)
 
 
-def source(version_name=None, models=None):
+def source(version_name=None, models=None, beta=False):
     if PY.exists():
         shutil.rmtree(PY)
     src = ROOT / "app"
@@ -53,7 +53,7 @@ def source(version_name=None, models=None):
         v.write_text(text, encoding="utf-8")
     sys.path.insert(0, str(src))
     import appname
-    label = f"{appname.NAME} beta" if version_name and "beta" in version_name else appname.NAME
+    label = f"{appname.NAME} beta" if beta else appname.NAME
     res = ANDROID / "app" / "src" / "main" / "res" / "values"
     res.mkdir(parents=True, exist_ok=True)
     esc = label.replace("&", "&amp;").replace("<", "&lt;").replace("'", "\\'")
@@ -139,7 +139,7 @@ if __name__ == "__main__":
     if args[:1] == ["source"]:
         vn = args[args.index("--version-name") + 1] if "--version-name" in args else None
         md = args[args.index("--manifest") + 1] if "--manifest" in args else None
-        source(vn, md)
+        source(vn, md, "--beta" in args)
     elif args[:1] == ["models"]:
         models(args[1], args[2])
     elif args[:1] == ["wheels"]:

@@ -12,3 +12,4 @@ build/downloads/
 app/models/
 app/lyric-fonts/
 app/engines/
+*.p12

@@ -1,6 +1,9 @@
 # 2.0 (branch rebuild): the Android beta APK (spec §9 build.yml's Android part, kept apart so a desktop change doesn't
 # rebuild it). A TEST build: signed with the committed test key, id "<app id>.test", version 2.0.0-beta.<run number>.
-# It NEVER publishes anything (read-only token): the APK is a workflow artifact. V's own key comes later as secrets.
+# It NEVER publishes anything (read-only token): the APK is a workflow artifact.
+# release.yml calls it with release: true: then it's the real app, the version of app/version.py signed with the owner's
+# key (secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD, made with build/make_android_key.ps1). Once those
+# secrets exist, every beta build also checks that the key opens and signs.
 # Proven pieces and versions: the proof app (branch android-proof, proof-app notes).
 name: Android beta
 on:
@@ -8,6 +11,16 @@ on:
     branches: [rebuild]
     paths: ["android/**", "app/**", ".github/workflows/android.yml", ".github/workflows/shipped-assets.yml", "build/fetch_shipped.py"]
   workflow_dispatch:
+  workflow_call:  # release.yml, after build.yml: the shipped models are that run's artifacts already
+    inputs:
+      release:
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_B64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
 permissions:
   contents: read
 concurrency:  # one at a time; a newer push waits (other work pushes to rebuild often: never cut a build off)
@@ -15,11 +28,14 @@ concurrency:  # one at a time; a newer push waits (other work pushes to rebuild 
   cancel-in-progress: false
 jobs:
   beatmodel:  # the beat model, shipped inside the app (V, 19 Dec)
+    if: ${{ !inputs.release }}
     uses: ./.github/workflows/beat-model-export.yml
   shipped:  # the voice separation model and the Latin lyrics fonts, shipped inside the app (V, 22 Dec)
+    if: ${{ !inputs.release }}
     uses: ./.github/workflows/shipped-assets.yml
   apk:
     needs: [beatmodel, shipped]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -51,8 +67,15 @@ jobs:
         id: n
         run: |
           python build/names.py github >> "$GITHUB_OUTPUT"
-          echo "beta=2.0.0-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-          echo "code=$((2000000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.release }}" = "true" ]; then
+            v=$(python build/names.py github | sed -n 's/^version=//p')
+            IFS=. read -r a b c <<< "$v"
+            echo "beta=$v" >> "$GITHUB_OUTPUT"
+            echo "code=$((a * 1000000 + b * 10000 + c * 100))" >> "$GITHUB_OUTPUT"  # 2.0.1 is 2000100: always grows
+          else
+            echo "beta=2.0.0-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "code=$((2000000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
+          fi
           echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
           echo "qjs=$(gh api repos/quickjs-ng/quickjs/releases/latest --jq .tag_name || echo v0.10.1)" >> "$GITHUB_OUTPUT"
 
@@ -145,7 +168,7 @@ jobs:
 
       - name: The app's Python, label and version
         run: |
-          python android/tools/prepare.py source --version-name "${{ steps.n.outputs.beta }}" --manifest ~/km-wm/whisper_models.json
+          python android/tools/prepare.py source --beta --version-name "${{ steps.n.outputs.beta }}" --manifest ~/km-wm/whisper_models.json
           python android/tools/prepare.py wheels
           python android/tools/prepare.py kiwi
 
@@ -165,8 +188,21 @@ jobs:
           cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$OUT/"
           cat ~/km-natives/VERSIONS.txt; ls -l "$OUT"
 
+      - name: The owner's key (a release only)
+        if: inputs.release
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$B64" | base64 -di > "$RUNNER_TEMP/own.p12"
+          echo "KM_KEYSTORE=$RUNNER_TEMP/own.p12" >> "$GITHUB_ENV"
+          echo "KM_KEY_ALIAS=$(bash android/tools/key_alias.sh "$RUNNER_TEMP/own.p12")" >> "$GITHUB_ENV"
+
       - name: Build the APK
         working-directory: android
+        env:  # empty in a test build, which has its own key
+          KM_KEYSTORE_PASSWORD: ${{ inputs.release && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KM_KEY_PASSWORD: ${{ inputs.release && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: >
           gradle --no-daemon --stacktrace assembleRelease
           -PkmVersionName="${{ steps.n.outputs.beta }}" -PkmVersionCode="${{ steps.n.outputs.code }}"
@@ -176,6 +212,7 @@ jobs:
         run: |
           SRC=$(ls android/app/build/outputs/apk/release/*.apk)
           APK="${{ steps.n.outputs.slug }}-${{ steps.n.outputs.beta }}-android-arm64.apk"
+          if [ "${{ inputs.release }}" = "true" ]; then APK="${{ steps.n.outputs.slug }}-${{ steps.n.outputs.beta }}-android-beta.apk"; fi
           cp "$SRC" "$APK"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 1
@@ -183,10 +220,28 @@ jobs:
           "$BT/aapt2" dump badging "$APK" | head -n 2
           unzip -l "$APK" | grep -E 'lib/arm64-v8a/lib(ffmpeg|ffprobe|qjs|onnxruntime|KiwiJava|c\+\+_shared)\.so'
           ls -l "$APK"
+          if [ "${{ inputs.release }}" = "true" ] && "$BT/aapt2" dump badging "$APK" | head -n 1 | grep -q "\.test'"; then
+            echo "::error::the release APK was built as a test app"; exit 1
+          fi
           echo "apk=$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Does the owner's key work? (signs a copy that is thrown away)
+        if: ${{ !inputs.release }}
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$B64" ] || [ -z "$KM_KEYSTORE_PASSWORD" ]; then echo "::notice::No release key yet"; exit 0; fi
+          K="$RUNNER_TEMP/own.p12"; BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          printf '%s' "$B64" | base64 -di > "$K"
+          A=$(bash android/tools/key_alias.sh "$K")
+          "$BT/apksigner" sign --ks "$K" --ks-key-alias "$A" --ks-pass env:KM_KEYSTORE_PASSWORD --out "$RUNNER_TEMP/try.apk" "${{ steps.apk.outputs.apk }}"
+          "$BT/apksigner" verify "$RUNNER_TEMP/try.apk"
+          rm -f "$K" "$RUNNER_TEMP/try.apk"
+          echo "::notice::The release key works"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.apk }}-test-${{ steps.n.outputs.short }}
+          name: ${{ steps.apk.outputs.apk }}${{ !inputs.release && format('-test-{0}', steps.n.outputs.short) || '' }}
           path: ${{ steps.apk.outputs.apk }}
           retention-days: 30

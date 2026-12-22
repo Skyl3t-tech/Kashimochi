@@ -63,7 +63,8 @@ def make(folder, version, allow_missing=False, today=None):
     feed = updatefeed.make(appname.NAME, version, appname.REPO, files, appname.OLD_UPDATE_COPIES,
                            notes=notes_for(version), released=released)
     (folder / "update.json").write_text(json.dumps(feed, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    sums = sorted((name, f["sha256"]) for name, f in feed["files"].items())
+    sums = sorted([(name, f["sha256"]) for name, f in feed["files"].items()]
+                  + [(p.name, sha256(p)) for p in folder.glob("*.apk")])  # the Android app: not in the feed, it has no installer
     (folder / "SHA256SUMS").write_text("".join(f"{sha}  {name}\n" for name, sha in sums), encoding="utf-8")
     return feed
 

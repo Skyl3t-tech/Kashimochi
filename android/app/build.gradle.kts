@@ -8,7 +8,7 @@ plugins {
 
 fun prop(name: String, default: String) = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() } ?: default
 
-// V's own release key (later, from GitHub secrets: KEYSTORE_B64 and its passwords) makes the real app. Without it the
+// The owner's release key (from GitHub secrets, .github/workflows/android.yml) makes the real app. Without it the
 // build is a test build: the committed TEST key and the ".test" id, so it installs beside the real app, never over it.
 val releaseStore = System.getenv("KM_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
 

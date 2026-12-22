@@ -36,6 +36,12 @@ jobs:
           git fetch -q origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$tag is not on main"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The Android key is there
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$B64" ] && [ -n "$PW" ] || { echo "::error::no Android key (build/make_android_key.ps1)"; exit 1; }
 
   build:
     needs: gate
@@ -43,8 +49,17 @@ jobs:
     with:
       release: true
 
-  publish:
+  android:  # after build: it uses that run's models
     needs: [gate, build]
+    uses: ./.github/workflows/android.yml
+    with:
+      release: true
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+  publish:
+    needs: [gate, build, android]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -57,7 +72,9 @@ jobs:
           merge-multiple: true
       - name: Copies under 1.x's names, update.json, SHA256SUMS
         run: |
-          rm -f dist/*.png
+          # only the apps: the run's other artifacts (models, fonts, screenshots) stay out
+          find dist -mindepth 1 -maxdepth 1 ! -name '*.exe' ! -name '*.dmg' ! -name '*.apk' -exec rm -rf {} +
+          ls dist/*.apk
           python3 build/release_feed.py dist "${{ needs.gate.outputs.version }}"
           ls -l dist
           python3 -c "import json; print(json.load(open('dist/update.json'))['notes'])" > notes.md
