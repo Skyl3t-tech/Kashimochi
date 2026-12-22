@@ -62,8 +62,11 @@ class BuiltinMTApi:
 
     def _mt_new_user(self):
         """A new user starts with the built-in translator; someone updating keeps the service they had."""
-        data = getattr(self.settings, "data", {})
-        if "tr_default" in data or self.settings.get("setup_done"):
+        # (V, 22 Dec: the tour picked DeepL) settings.json's own keys, not the defaults filled in at the start
+        chosen = getattr(self.settings, "from_file", None)
+        if chosen is None:
+            chosen = set(getattr(self.settings, "data", {}))
+        if "tr_default" in chosen or self.settings.get("setup_done"):
             return
         if self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
             self.settings.update({"tr_default": "deepl"})  # the default they had before 2.0

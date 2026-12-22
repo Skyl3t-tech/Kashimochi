@@ -165,19 +165,31 @@ class BuiltinMT(unittest.TestCase):
 
     def test_5_new_users_only(self):
         _, api, _ = kmtest.app()
-        saved = dict(api.settings.data)
+        saved, saved_ff = dict(api.settings.data), set(api.settings.from_file)
         try:
             api.settings.data.pop("tr_default", None)
+            api.settings.from_file.discard("tr_default")
             api.settings.data["setup_done"] = False
             n = api.store.one("SELECT COUNT(*) n FROM songs")["n"]
             api._mt_new_user()
             self.assertEqual(api.settings.get("tr_default"), "deepl" if n else "builtin")
             api.settings.data["tr_default"] = "ms"
+            api.settings.from_file.add("tr_default")
             api._mt_new_user()
             self.assertEqual(api.settings.get("tr_default"), "ms")  # a choice made stays
         finally:
             api.settings.data.clear()
             api.settings.data.update(saved)
+            api.settings.from_file = saved_ff
+
+    def test_5b_a_new_install_is_not_taken_for_a_choice(self):
+        """(V, 22 Dec) the tour showed DeepL picked: the defaults filled in at the start counted as a choice."""
+        import tempfile
+        from pathlib import Path
+        from store import Settings
+        st = Settings(Path(tempfile.mkdtemp()) / "settings.json")
+        self.assertEqual(st.get("tr_default"), "deepl")  # (the default)
+        self.assertNotIn("tr_default", st.from_file)
 
 
 def kmtest_drain(q):

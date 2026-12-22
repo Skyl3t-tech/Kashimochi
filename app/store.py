@@ -368,6 +368,7 @@ class Settings:
             log.say("settings", f"settings.json is from a newer version (format {self.data.get('format')}); unknown keys are kept")
         if not isinstance(self.data.get("format"), int):
             self.data["format"] = SETTINGS_FORMAT
+        self.from_file = set(self.data)  # the keys settings.json held at this start (the rest are defaults)
         for k, v in self.DEFAULTS.items():
             self.data.setdefault(k, v)
         self._secrets = {}
