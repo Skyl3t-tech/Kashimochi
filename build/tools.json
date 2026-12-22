@@ -1,0 +1,11 @@
+{
+ "_note": "Pinned tools for the installers (review 22 Dec point 12). Found by the Tool pins workflow (build/tool_pins.py find, 2026-12-22); yt-dlp.exe and the Windows ffmpeg checked again from the cloud. To update: run that workflow, check, and replace the entries.",
+ "yt-dlp-win": {"version": "2026.12.12", "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe", "sha256": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6", "size": 23676803},
+ "yt-dlp-mac": {"version": "2026.12.12", "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos", "sha256": "1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619", "size": 37929376},
+ "deno-win": {"version": "v2.9.9", "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip", "sha256": "efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade", "size": 44360302},
+ "deno-mac-arm64": {"version": "v2.9.9", "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-apple-darwin.zip", "sha256": "09a92f9c78ae8f6215631156dd5585f038aa81f9e20d185d6f8a7dcfe925e17f", "size": 39730351},
+ "deno-mac-x64": {"version": "v2.9.9", "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-apple-darwin.zip", "sha256": "a9b39ef1fb1839eb3a5c37573f3967ce43be4ea0cc0592cacec7a924b2f9e6cb", "size": 44261942},
+ "ffmpeg-win": {"version": "9.1", "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd", "size": 119467219},
+ "ffmpeg-mac-arm64": {"version": "1795207104_9.1", "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip", "sha256": "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1", "size": 28623086},
+ "ffmpeg-mac-x64": {"version": "1795212433_9.1", "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffmpeg.zip", "sha256": "35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e", "size": 34064287}
+}

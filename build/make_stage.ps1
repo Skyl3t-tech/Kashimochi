@@ -24,11 +24,12 @@ Remove-Item -Recurse -Force "$stage\python\Lib\test", "$stage\python\Doc", "$sta
 
 # 2. Tools: yt-dlp, ffmpeg (gyan.dev essentials build, GPLv3), deno (yt-dlp uses it for YouTube)
 New-Item -ItemType Directory -Force "$stage\tools" | Out-Null
-Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "$stage\tools\yt-dlp.exe"
-Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$dl\ffmpeg.zip"
+# (the versions and SHA-256 pinned in build/tools.json, checked by build/tool_pins.py: review 22 Dec point 12)
+python "$root\build\tool_pins.py" get yt-dlp-win "$stage\tools\yt-dlp.exe"; if ($LASTEXITCODE) { throw "yt-dlp" }
+python "$root\build\tool_pins.py" get ffmpeg-win "$dl\ffmpeg.zip"; if ($LASTEXITCODE) { throw "ffmpeg" }
 Expand-Archive -Force "$dl\ffmpeg.zip" "$dl\ffmpeg"
 Copy-Item (Get-ChildItem "$dl\ffmpeg" -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1).FullName "$stage\tools\"
-Invoke-WebRequest "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "$dl\deno.zip"
+python "$root\build\tool_pins.py" get deno-win "$dl\deno.zip"; if ($LASTEXITCODE) { throw "deno" }
 Expand-Archive -Force "$dl\deno.zip" "$stage\tools"
 
 # 3. Dictionaries (built with build\build_dicts.py and build\build_freq.py; see README)

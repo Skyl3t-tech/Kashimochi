@@ -81,11 +81,13 @@ cp -a "$DL/python/lib" "$C/lib"
 clang -O2 -arch "$ARCH" -mmacosx-version-min="$MIN" -DAPP_NAME="\"$KM_INSTALL_NAME\"" -DDATA_ID="\"$KM_DATA_ID\"" \
   -o "$C/MacOS/$KM_INSTALL_SLUG" build/mac/launcher.c
 
-# 3. Tools: yt-dlp (macOS build), ffmpeg (static arm64 build from ffmpeg.martin-riedl.de), deno (yt-dlp uses it for YouTube)
-curl -fsSL -o "$C/Resources/tools/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
-curl -fsSL -o "$DL/ffmpeg.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$FFA/release/ffmpeg.zip"
+# 3. Tools: yt-dlp (macOS build), ffmpeg (static build from ffmpeg.martin-riedl.de), deno (yt-dlp uses it for YouTube):
+#    the versions and SHA-256 pinned in build/tools.json (review 22 Dec point 12), checked by build/tool_pins.py
+TK=$([ "$ARCH" = arm64 ] && echo arm64 || echo x64)
+python3 build/tool_pins.py get yt-dlp-mac "$C/Resources/tools/yt-dlp"
+python3 build/tool_pins.py get "ffmpeg-mac-$TK" "$DL/ffmpeg.zip"
 rm -rf "$DL/ffmpeg" && unzip -o -q "$DL/ffmpeg.zip" -d "$DL/ffmpeg" && cp "$(find "$DL/ffmpeg" -type f -name ffmpeg | head -1)" "$C/Resources/tools/ffmpeg"
-curl -fsSL -o "$DL/deno.zip" "https://github.com/denoland/deno/releases/latest/download/deno-$DENO-apple-darwin.zip"
+python3 build/tool_pins.py get "deno-mac-$TK" "$DL/deno.zip"
 unzip -o -q "$DL/deno.zip" -d "$C/Resources/tools"
 chmod +x "$C/Resources/tools/"*
 
