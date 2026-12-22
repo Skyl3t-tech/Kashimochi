@@ -6,7 +6,7 @@ import time
 import lang as languages
 import video as vid
 from ankidirect import DirectAnki, peek, profiles
-from ankifiles import AnkiConnect, anki_engine, anki_deck_name, guess_mapping, note_fields, strip_html
+from ankifiles import AnkiConnect, anki_engine, anki_deck_name, guess_mapping, note_fields, note_key, strip_html
 from core.cards import song_label
 from infra.errors import UserError
 from paths import CLIPS
@@ -103,7 +103,7 @@ class AnkiApi:
                 except RuntimeError as e:
                     if "duplicate" not in str(e).lower():
                         raise
-                    found = a("findNotes", query=f'"deck:{target}" "LyricardsId:{n["id"]}"')
+                    found = a("findNotes", query=f'"deck:{target}" "LyricardsId:{note_key(n)}"')
                     nid = found[0] if found else None
                 if nid:
                     self.store.x("UPDATE notes SET anki_id = ?, anki_mod = ? WHERE id = ?", (nid, time.time() + 1, n["id"]))

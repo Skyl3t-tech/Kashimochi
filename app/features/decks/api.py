@@ -82,7 +82,7 @@ class DecksApi:
 
         def work():
             try:
-                cols = [r["name"] for r in self.store.q("PRAGMA table_info(notes)") if r["name"] not in ("id", "anki_id", "anki_mod")]
+                cols = [r["name"] for r in self.store.q("PRAGMA table_info(notes)") if r["name"] not in ("id", "anki_id", "anki_mod", "uid")]  # (a copy is a new word: its own uid)
                 total = sum(self.store.one("SELECT COUNT(*) n FROM notes WHERE deck_id = ?", (d["id"],))["n"] for d in decks)
                 done = 0
                 for d in decks:
@@ -379,8 +379,9 @@ class DecksApi:
         folder.mkdir(parents=True, exist_ok=True)
         path = unique_path(folder / f"{file_name(deck['name'])}.apkg")  # never over an earlier export (review, 22 Dec)
         kinds = json.loads(deck["kinds"] or "[]")
-        progress = {(str(c["note_id"]), c["kind"]): c for c in self.store.q(
-            "SELECT c.note_id, c.kind, c.fsrs, c.reps, c.suspended FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ?", (id,))}
+        progress = {(c["note_key"], c["kind"]): c for c in self.store.q(  # (keyed as the Anki id field: ankifiles.note_key)
+            "SELECT COALESCE(NULLIF(n.uid, ''), CAST(n.id AS TEXT)) note_key, c.kind, c.fsrs, c.reps, c.suspended "
+            "FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ?", (id,))}
         export_apkg(deck["name"], id, notes, path, CLIPS,
                     lambda n: [c["kind"] for c in n["cards"] if c["suspended"] != 2] or kinds, vid.FRAMES,
                     progress=progress if with_progress else None)
