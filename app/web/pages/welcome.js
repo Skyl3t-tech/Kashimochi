@@ -78,7 +78,7 @@ async function setupWizard() {
       };
     }
     if (k === 'done') box.innerHTML = `<h2>All set</h2><p class="muted">Add a song with its link, or paste several links — or a whole playlist — with Batch links. The lyrics are written down, the stand-out words are underlined, and anything you click can become a card.</p>
-      <div class="row" style="margin-top:18px"><button class="btn primary" id="wadd">${icon('plus', 18)} ${addLabel()}</button><button class="btn tonal" id="wbatch">${icon('paste', 18)} Batch links</button></div>
+      <div class="row" style="margin-top:18px"><button class="btn primary" id="wtuto">${tr('Show me how')}</button><button class="btn tonal" id="wadd">${icon('plus', 18)} ${addLabel()}</button><button class="btn tonal" id="wbatch">${icon('paste', 18)} Batch links</button></div>
       <div class="actions"><button class="btn" id="wb">Back</button><button class="btn" id="wn">Close</button></div>`;
     $('#wb', box) && ($('#wb', box).onclick = () => { step--; if (steps[step] === 'ollama' && S.boot.settings.tr_default !== 'llm') step--; draw(); });
     $('#wskip', box) && ($('#wskip', box).onclick = () => { save({ setup_done: true }); sh.close(); });
@@ -90,7 +90,7 @@ async function setupWizard() {
     };
     if ($('#wl', box)) $('#wl', box).onchange = async e => { await save({ ui_lang: e.target.value, ui_lang_set: true }); sessionStorage.setItem('lyricards-wz', step); location.reload(); };
     $$('[data-lv] button', box).forEach(b => b.onclick = () => $$('button', b.parentNode).forEach(x => x.classList.toggle('on', x === b)));
-    if (k === 'done') { $('#wadd', box).onclick = () => { S.skipAsk = true; save({ setup_done: true, section_asked: true }); sh.close(); go('library'); addSongSheet(); }; $('#wbatch', box).onclick = () => { S.skipAsk = true; save({ setup_done: true, section_asked: true }); sh.close(); go('library'); batchSheet(); }; }
+    if (k === 'done') { $('#wadd', box).onclick = () => { S.skipAsk = true; save({ setup_done: true, section_asked: true }); sh.close(); go('library'); addSongSheet(); }; $('#wtuto', box).onclick = () => { S.skipAsk = true; save({ setup_done: true, section_asked: true }); sh.close(); tutorialStart(); }; $('#wbatch', box).onclick = () => { S.skipAsk = true; save({ setup_done: true, section_asked: true }); sh.close(); go('library'); batchSheet(); }; }
   };
   const olListen = Object.assign(m => {
     const el = $('#ol-step'); if (!el) return;

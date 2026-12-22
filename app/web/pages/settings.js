@@ -155,6 +155,7 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
       <div class="setting"><div><div class="t">Credits and licenses</div><div class="d">The programs, packages and dictionaries かしもち is built on.</div></div><div class="c"><button class="btn small" id="credits">Show</button></div></div>
       <div class="setting"><div><div class="t">Keyboard shortcuts</div><div class="d">${tr('Press ? on any page to see its keys.')}</div></div><div class="c"><button class="btn small" id="keys">Show</button></div></div>
       <div class="setting"><div><div class="t">Welcome tour</div><div class="d">The first-run setup: languages, speech model, translations.</div></div><div class="c"><button class="btn small" id="tour">Run it again</button></div></div>
+      ${REMOTE ? '' : `<div class="setting"><div><div class="t">${tr('Tutorial')}</div><div class="d">${tr('Adding a song from a link and setting it up, step by step.')}</div></div><div class="c"><button class="btn small" id="tuto-run">${tr('Show me')}</button></div></div>`}
       <div class="faint" style="font-size:var(--fs-s);margin-top:var(--sp-3)">Dictionaries: JMdict (EDRDG, CC BY-SA 4.0), CC-CEDICT (MDBG, CC BY-SA 4.0), Kengdic (MPL 2.0); Wiktionary data via kaikki.org and kaikki-to-yomitan (CC BY-SA). Pitch accent and kanji details: Kanjium by Uros O., with KANJIDIC and KRADFILE (EDRDG), CC BY-SA 4.0.</div>
       <div class="faint" style="font-size:var(--fs-s);margin-top:var(--sp-3)">Word frequencies from wordfreq (CC BY-SA 4.0). Transcription with Whisper (OpenAI) through faster-whisper. Downloads with yt-dlp.</div></div>
   </div>`;
@@ -192,6 +193,7 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
   $('#rep').onclick = async () => { const r = await api('problem_report'); try { await navigator.clipboard.writeText(r.text); toast('Report copied. Paste it into your bug report.'); } catch { sheet(`<h2>Problem report</h2><textarea class="input" style="min-height:360px" readonly>${esc(r.text)}</textarea><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); } };
   $('#logs').onclick = () => api('open_logs');
   $('#tour').onclick = () => setupWizard();
+  if ($('#tuto-run')) $('#tuto-run').onclick = () => tutorialStart();
   $('#keys').onclick = () => shortcutsSheet();
   $('#mochi-news').onclick = () => mochiNews(true);
   $$('#mochi-cheer button').forEach(b => b.onclick = () => {

@@ -88,6 +88,8 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
 
   /* Mochi's messages above the bottom bar */
   .mochi-cheer { bottom: calc(var(--phone-bottom) + 70px); }
+  .card.tuto { left: 12px; right: 12px; width: auto; bottom: calc(var(--phone-bottom) + var(--safe-bottom) + 12px); }
+  .card.tuto.other { left: 12px; right: 12px; bottom: auto; top: calc(var(--phone-top) + 8px); }
 
   /* the Studio is for the computer: not in the bar, nor its buttons elsewhere */
   #rail [data-page="kstudio"], #rp-studio, #tk-studio { display: none !important; }

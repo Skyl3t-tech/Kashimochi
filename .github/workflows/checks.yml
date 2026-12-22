@@ -16,5 +16,5 @@ jobs:
         with:
           node-version: "20"
       # pyflakes, and what the checks' tests import from the app (versions from requirements.txt)
-      - run: pip install --quiet pyflakes numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8
+      - run: pip install --quiet pyflakes numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8 jieba==0.42.1 pypinyin==0.55.0
       - run: bash build/checks/run.sh

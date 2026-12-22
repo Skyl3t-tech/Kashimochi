@@ -519,3 +519,13 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .ios-note .bar { margin-top: 6px; width: min(240px, 50vw); height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
 .ios-note .bar i { display: block; height: 100%; background: var(--accent); }
 .ios-note .ic { vertical-align: -4px; }
+
+/* The tutorial (parts/tutorial.js): its card, and the outline of what a step is about */
+.card.tuto { position: fixed; right: var(--sp-5); bottom: var(--sp-5); width: 340px; z-index: 45; box-shadow: var(--shadow); border: 2px solid var(--accent); }
+.tuto .t { font-weight: var(--fw-bold); font-size: var(--fs-l); }
+.tuto .d { color: var(--text-2); margin: var(--sp-1) 0 var(--sp-4); }
+.tuto-n { font-size: var(--fs-s); }
+.tuto-go { gap: var(--sp-2); }
+.card.tuto.other { right: auto; left: 260px; }
+.tuto-at { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-m); }
+.add-card .tuto-at { outline-color: var(--on-accent); }

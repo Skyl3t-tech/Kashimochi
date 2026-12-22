@@ -18,6 +18,7 @@
   if (!S.boot.settings.setup_done || again) { if (REMOTE || again || !(await oldLibraryOffer(setupWizard))) setupWizard(); }
   else if (!S.boot.settings.section_asked) askSection();
   else { if (S.boot.settings.update_check) checkUpdate(false); mochiStart(); }
+  tutorialResume();
   setTimeout(crashNote, 2500);
   if (!REMOTE) api('restore_result').then(restoreNote).catch(() => { });  // (V, 22 Dec) after a start that restored a backup
   if (!REMOTE) setTimeout(missingSongs, 4000);  // songs whose sound file is gone: you choose what happens (F07)
