@@ -18,7 +18,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Editing lyrics keeps the timing of the lines you didn't change or only reworded, understands [mm:ss] tags, and can give lyrics to a song that had none.
 - Edit furigana: on a Japanese song, press a word and write its reading. Your readings are kept when the song is analysed again.
 - Show the file: the song's menu opens the folder that holds its sound file.
-- Version 2 installs beside version 1 instead of over it, in its own folder, and keeps your songs and decks in your own user folder: updating or uninstalling the app never touches them. Version 1 and its library stay as they are; the new version offers to copy the library when it opens.
+- Version 2 installs beside version 1 instead of over it, in its own folder, and keeps your songs and decks in your own user folder: updating or uninstalling the app never touches them. Version 1 and its library stay as they are; the new version offers to copy your songs, cards, review progress and settings when it first opens, or later in Settings › App › Storage.
 - Update checks read a small file published with each release that lists every download and its checksum.
 - Android (beta): the app on an Android phone, on its own, without a computer. Add a song from a link (or Share it from YouTube to the app), and the phone downloads it, writes down the lyrics (or finds them on LRCLIB), and you study, make cards, review and sing along to the karaoke as on the computer. Long jobs carry on with the screen off, show their progress in a notification with a Stop button, and pick up where they stopped if the phone closed the app. What a phone can't do yet says "On a computer for now".
 

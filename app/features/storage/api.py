@@ -74,9 +74,11 @@ class StorageApi:
         import libmove
         self._oldlibs = libmove.find(DATA)
         found = [{"n": i, "where": str(f["data"]), "size": f["size"], "songs": f["songs"], "cards": f["cards"],
-                  "running": f["running"], "models": bool(f["models"])} for i, f in enumerate(self._oldlibs)]
+                  "running": f["running"], "models": libmove.size_of(f["models"]) if f["models"] else 0}
+                 for i, f in enumerate(self._oldlibs)]
         return {"found": found, "free": libmove._free(DATA.parent), "moved": libmove.moved_from(DATA),
-                "waiting": bool(libmove.pending(DATA)), "songs_here": self.store.one("SELECT COUNT(*) n FROM songs")["n"]}
+                "waiting": (libmove.pending(DATA) or {}).get("rows", {}).get("songs"),
+                "busy": bool(getattr(self, "_oldbusy", False)), "songs_here": self.store.one("SELECT COUNT(*) n FROM songs")["n"]}
 
     def oldlib_move(self, n, models=True):
         """Copies library n (from oldlib_find) and checks the copy, in the background ("oldlib" events). The copy takes
@@ -90,7 +92,10 @@ class StorageApi:
             raise UserError("Look for the old library again.")
         if self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
             raise UserError("This library already has songs: the old one can only be copied into an empty library.")
+        if getattr(self, "_oldbusy", False):
+            return True
         f = found[n]
+        self._oldbusy = True
 
         def work():
             try:
@@ -102,5 +107,7 @@ class StorageApi:
             except Exception as e:
                 log.error("library", "the 1.10 library couldn't be copied")
                 self.events.emit("oldlib", error=f"The old library couldn't be copied: {e}")
+            finally:
+                self._oldbusy = False
         threading.Thread(target=work, daemon=True, name="oldlib").start()
         return True

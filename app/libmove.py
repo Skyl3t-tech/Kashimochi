@@ -144,6 +144,11 @@ def _listing(folder):
     return out, sum(s for _, s in out)
 
 
+def size_of(folder):
+    """How much of a folder would be copied, in bytes."""
+    return _listing(folder)[1]
+
+
 def _db_size(data):
     return sum((Path(data) / n).stat().st_size for n in ("library.db", "library.db-wal") if (Path(data) / n).exists())
 

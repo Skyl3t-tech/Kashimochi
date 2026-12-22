@@ -2183,5 +2183,18 @@
  "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "正在處理的歌曲完成後，它們會取代這支手機的曲庫（現在的曲庫會另外保留）。",
  "Get the lyrics from LRCLIB first": "優先從 LRCLIB 取得歌詞",
  "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "新歌曲使用 LRCLIB 上的歌詞。只有 LRCLIB 沒有時才會轉寫。",
- "Looking for the lyrics on LRCLIB...": "正在 LRCLIB 上尋找歌詞..."
+ "Looking for the lyrics on LRCLIB...": "正在 LRCLIB 上尋找歌詞...",
+ "Your songs from version 1 are on this computer": "版本 1 的歌曲在這台電腦上",
+ "{n} songs and {m} cards ({x}). {app} copies them with your lyrics, decks, review progress and settings. Version 1 and its library stay as they are.": "{n} 首歌曲和 {m} 張卡片（{x}）。{app} 會連同歌詞、牌組、複習進度和設定一起複製。版本 1 及其曲庫保持不變。",
+ "Your songs are ready": "歌曲已準備好",
+ "{n} songs were copied and checked. They open when {app} restarts.": "已複製並檢查 {n} 首歌曲。{app} 重新啟動後即可開啟。",
+ "Copying your songs": "正在複製歌曲",
+ "Each file is checked. Keep {app} open until it’s done.": "每個檔案都會檢查。完成前請保持 {app} 開啟。",
+ "Also copy the speech models ({x}), so they don’t download again": "同時複製語音模型（{x}），無需重新下載",
+ "You can also do this later in Settings › App › Storage, while this library is still empty.": "只要此曲庫仍為空，之後也可以在「設定 › 應用程式 › 儲存空間」中進行。",
+ "Copy my songs": "複製我的歌曲",
+ "Copied here on {d}. The old library still takes {x}: once you’ve checked your songs here, you can delete it.": "已於 {d} 複製到這裡。舊曲庫仍佔用 {x}：在這裡確認歌曲無誤後即可刪除。",
+ "It’s still on this computer ({n} songs). It can only be copied into an empty library, and this one has songs.": "它仍在這台電腦上（{n} 首歌曲）。只能複製到空曲庫，而此曲庫已有歌曲。",
+ "Your library from version 1": "版本 1 的曲庫",
+ "The old app is still open. Close it (also in the taskbar's corner), then try again.": "舊版應用程式仍在執行。請將其關閉（也檢查工作列角落），然後再試一次。"
 }

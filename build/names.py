@@ -29,8 +29,9 @@ def values():
     a = appname
     files = a.asset_names(v)
     return {
-        "NAME": a.NAME, "NAME_NATIVE": a.NAME_NATIVE, "SLUG": a.SLUG, "PLACEHOLDER": "1" if a.PLACEHOLDER else "",
+        "NAME": a.NAME, "NAME_NATIVE": a.NAME_NATIVE, "SLUG": a.SLUG, "SAME_AS_1X": "1" if a.SAME_AS_1X else "",
         "INSTALL_SLUG": a.INSTALL_SLUG, "INSTALL_NAME": a.INSTALL_NAME, "APP_ID": a.APP_ID, "DATA_ID": a.DATA_ID,
+        "MAC_NAME": a.mac_app_name(v), "MAC_DATA_FOLDER": a.MAC_DATA_FOLDER,
         "PUBLISHER": a.PUBLISHER, "REPO": a.REPO, "HOMEPAGE": a.HOMEPAGE, "ICON_WIN": a.ICON_WIN, "ICON_MAC": a.ICON_MAC,
         "VERSION": v, "VERSION_NUM": numeric(v), "VERSION_SHORT": numeric(v).rsplit(".", 1)[0],
         "WIN_SETUP": files["windows"], "MAC_ARM64": files["mac-arm64"], "MAC_ARM64_LEGACY": files["mac-arm64-legacy"],

@@ -3,8 +3,8 @@
 <!-- A template: build/names.py fills the @…@ values from app/appname.py and app/version.py (build/make_mac.sh). -->
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>@INSTALL_NAME@</string>
-  <key>CFBundleDisplayName</key><string>@INSTALL_NAME@</string>
+  <key>CFBundleName</key><string>@MAC_NAME@</string>
+  <key>CFBundleDisplayName</key><string>@MAC_NAME@</string>
   <key>CFBundleIdentifier</key><string>@APP_ID@</string>
   <key>CFBundleExecutable</key><string>@INSTALL_SLUG@</string>
   <key>CFBundleIconFile</key><string>icon</string>

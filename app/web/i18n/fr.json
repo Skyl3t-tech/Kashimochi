@@ -2183,5 +2183,18 @@
  "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "Elles remplacent la bibliothèque de ce téléphone dès que la chanson en cours de traitement est terminée (la bibliothèque actuelle est mise de côté).",
  "Get the lyrics from LRCLIB first": "Chercher d’abord les paroles sur LRCLIB",
  "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "Les nouvelles chansons utilisent les paroles de LRCLIB. La chanson n’est transcrite que si LRCLIB ne l’a pas.",
- "Looking for the lyrics on LRCLIB...": "Recherche des paroles sur LRCLIB..."
+ "Looking for the lyrics on LRCLIB...": "Recherche des paroles sur LRCLIB...",
+ "Your songs from version 1 are on this computer": "Vos chansons de la version 1 sont sur cet ordinateur",
+ "{n} songs and {m} cards ({x}). {app} copies them with your lyrics, decks, review progress and settings. Version 1 and its library stay as they are.": "{n} chansons et {m} cartes ({x}). {app} les copie avec vos paroles, vos paquets, votre progression et vos réglages. La version 1 et sa bibliothèque restent telles quelles.",
+ "Your songs are ready": "Vos chansons sont prêtes",
+ "{n} songs were copied and checked. They open when {app} restarts.": "{n} chansons ont été copiées et vérifiées. Elles s’ouvrent au redémarrage de {app}.",
+ "Copying your songs": "Copie de vos chansons",
+ "Each file is checked. Keep {app} open until it’s done.": "Chaque fichier est vérifié. Laissez {app} ouvert jusqu’à la fin.",
+ "Also copy the speech models ({x}), so they don’t download again": "Copier aussi les modèles vocaux ({x}), pour ne pas les retélécharger",
+ "You can also do this later in Settings › App › Storage, while this library is still empty.": "Vous pourrez aussi le faire plus tard dans Réglages › Application › Stockage, tant que cette bibliothèque est vide.",
+ "Copy my songs": "Copier mes chansons",
+ "Copied here on {d}. The old library still takes {x}: once you’ve checked your songs here, you can delete it.": "Copiée ici le {d}. L’ancienne bibliothèque occupe encore {x} : une fois vos chansons vérifiées ici, vous pouvez la supprimer.",
+ "It’s still on this computer ({n} songs). It can only be copied into an empty library, and this one has songs.": "Elle est toujours sur cet ordinateur ({n} chansons). Elle ne peut être copiée que dans une bibliothèque vide, et celle-ci contient des chansons.",
+ "Your library from version 1": "Votre bibliothèque de la version 1",
+ "The old app is still open. Close it (also in the taskbar's corner), then try again.": "L’ancienne application est encore ouverte. Fermez-la (aussi dans le coin de la barre des tâches), puis réessayez."
 }

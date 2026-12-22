@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds build/<INSTALL_NAME>.app and a disk image. Used by .github/workflows/build.yml; can also be run by hand from
+# Builds build/<MAC_NAME>.app and a disk image. Used by .github/workflows/build.yml; can also be run by hand from
 # the repository root: bash build/make_mac.sh [main|legacy|intel]
 # The name, ids, icon and version come from app/appname.py and app/version.py (build/names.py); file names:
 #   main    Apple Silicon, macOS 14 and newer (the current onnxruntime and PyAV need 14)  → <SLUG>-<version>-mac-arm64.dmg
@@ -13,8 +13,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 DL="$ROOT/build/downloads"
-eval "$(python3 build/names.py sh)"   # KM_INSTALL_NAME, KM_INSTALL_SLUG, KM_DATA_ID, KM_VERSION, KM_MAC_* …
-APP="$ROOT/build/$KM_INSTALL_NAME.app"
+eval "$(python3 build/names.py sh)"   # KM_MAC_NAME, KM_INSTALL_SLUG, KM_MAC_DATA_FOLDER, KM_VERSION, KM_MAC_* …
+APP="$ROOT/build/$KM_MAC_NAME.app"
 C="$APP/Contents"
 FLAVOUR="${1:-main}"
 case "$FLAVOUR" in
@@ -78,7 +78,7 @@ cp -a "$DL/python/bin/." "$C/MacOS/"
 cp -a "$DL/python/lib" "$C/lib"
 
 # 2. The launcher (the app's main program)
-clang -O2 -arch "$ARCH" -mmacosx-version-min="$MIN" -DAPP_NAME="\"$KM_INSTALL_NAME\"" -DDATA_ID="\"$KM_DATA_ID\"" \
+clang -O2 -arch "$ARCH" -mmacosx-version-min="$MIN" -DAPP_NAME="\"$KM_MAC_NAME\"" -DDATA_FOLDER="\"$KM_MAC_DATA_FOLDER\"" \
   -o "$C/MacOS/$KM_INSTALL_SLUG" build/mac/launcher.c
 
 # 3. Tools: yt-dlp (macOS build), ffmpeg (static build from ffmpeg.martin-riedl.de), deno (yt-dlp uses it for YouTube):
@@ -152,13 +152,13 @@ codesign --verify --verbose "$APP" || echo "warning: the signature check reporte
 mkdir -p build/dmg && cp -a "$APP" build/dmg/ && ln -s /Applications build/dmg/Applications
 # the app itself opens (a window on the build machine's screen) and keeps running
 open "$APP" && sleep 25
-if pgrep -f "$KM_INSTALL_NAME.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
+if pgrep -f "$KM_MAC_NAME.app/Contents/MacOS/python3" > /dev/null; then echo "app ok: running"; else echo "app didn't stay open"; fi
 screencapture -x build/mac-screenshot.png || true
 if [ -n "${CI:-}" ] && [ -f build/mac-screenshot.png ]; then  # a small copy in the log, to look at without downloading
   sips -Z 1100 -s format jpeg -s formatOptions 70 build/mac-screenshot.png --out /tmp/shot.jpg > /dev/null && echo "SHOT-BEGIN" && base64 -i /tmp/shot.jpg && echo "SHOT-END"
 fi
-tail -20 "$HOME/Library/Application Support/$KM_DATA_ID/data/log.txt" 2>/dev/null || true
-pkill -f "$KM_INSTALL_NAME.app/Contents/MacOS/python3" || true
+tail -20 "$HOME/Library/Application Support/$KM_MAC_DATA_FOLDER/data/log.txt" 2>/dev/null || true
+pkill -f "$KM_MAC_NAME.app/Contents/MacOS/python3" || true
 sleep 2
-hdiutil create -volname "$KM_INSTALL_NAME" -srcfolder build/dmg -ov -format UDZO "build/$DMG"
+hdiutil create -volname "$KM_MAC_NAME" -srcfolder build/dmg -ov -format UDZO "build/$DMG"
 echo "Built build/$DMG"

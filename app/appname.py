@@ -8,9 +8,12 @@ build/stage/names.nsh from here), the Mac bundle (Info.plist, launcher.c and mak
 build/names.py) and the CI workflows (build/names.py --github). build/checks/name.py fails when a build file spells a name.
 
 V decided (19 Dec 2026): the free app KEEPS the name Kashimochi / かしもち (the paid app gets a new name instead), so
-NAME, NAME_NATIVE and SLUG below are final. Because they equal a 1.x name, PLACEHOLDER stays True for the betas: a beta
-installs as "<NAME> 2" in its own folder and uninstall entry, so it never lands in, or takes over, a 1.10 install. How
-the 2.0 release replaces 1.10 in place (same name, data moved by libmove) is a release-day step (rebuild-log, R10). APP_ID, DATA_ID, ENV_PREFIX and the Anki names never change
+NAME, NAME_NATIVE and SLUG below are final. Because they equal a 1.x name (SAME_AS_1X), what gets installed is told apart:
+- Windows, betas and releases: "<NAME> 2" in its own folder and uninstall entry, so it never lands in, or takes over, a
+  1.10 install (whose uninstaller also removes its shortcuts by name).
+- Mac: a beta is "<NAME> 2.app"; a release is "<NAME>.app", the only name 1.10.2's updater takes from a disk image. It
+  replaces 1.10's app there, never its library: 2.0 keeps its own in another folder (MAC_DATA_FOLDER).
+Both offer to copy 1.10's library when they first open (libmove.py, parts/old-library.js). APP_ID, DATA_ID, ENV_PREFIX and the Anki names never change
 (they are in users' files, folders and Anki collections).
 """
 # ---- chosen by V: Kashimochi (19 Dec) ---------------------------------------------------------------------------------
@@ -23,7 +26,8 @@ ICON_WEB = "app/web/logo.svg"  # the logo in the window (top bar, About, phone p
 
 # ---- permanent: never renamed -------------------------------------------------------------------------------------
 APP_ID = "io.github.skyl3t-tech.lyricards"  # Mac bundle id (Info.plist); Android: decision D1
-DATA_ID = "Lyricards"  # the data folder: Windows %LOCALAPPDATA%\\<DATA_ID>, Mac ~/Library/Application Support/<DATA_ID>
+DATA_ID = "Lyricards"  # the data folder: Windows %LOCALAPPDATA%\\<DATA_ID>; the keys' name in the system's key store
+MAC_DATA_FOLDER = "Kashimochi"  # Mac: ~/Library/Application Support/<this> (<DATA_ID> there is 1.10's own library)
 ENV_PREFIX = "LYRICARDS_"  # environment names read by paths.py (LYRICARDS_DATA, LYRICARDS_ROOT…)
 ANKI_DECK_ROOT = "Kashimochi"  # never renamed: decks already in users' Anki
 ANKI_ID_FIELD = "LyricardsId"  # never renamed: the note field that ties a card to the app
@@ -33,15 +37,21 @@ REPO = "Skyl3t-tech/Kashimochi"  # GitHub repo of releases and the update feed (
 TEMP_PREFIX = "lyricards-"  # temporary files and folders
 
 # ---- derived: don't edit ------------------------------------------------------------------------------------------
-PLACEHOLDER = NAME in OLD_NAMES or SLUG in OLD_NAMES  # True until V's name is in
+SAME_AS_1X = NAME in OLD_NAMES or SLUG in OLD_NAMES  # the installed names then carry a 2
 # what Windows and macOS see installed: its own folder, launcher, uninstall entry, shortcut, lock and Mac bundle
-INSTALL_SLUG = f"{SLUG}-2" if PLACEHOLDER else SLUG  # folder %LOCALAPPDATA%\Programs\<INSTALL_SLUG>, <INSTALL_SLUG>.exe
-INSTALL_NAME = f"{NAME} 2" if PLACEHOLDER else NAME  # shortcut, Apps & features, <INSTALL_NAME>.app, disk image name
+INSTALL_SLUG = f"{SLUG}-2" if SAME_AS_1X else SLUG  # folder %LOCALAPPDATA%\Programs\<INSTALL_SLUG>, <INSTALL_SLUG>.exe
+INSTALL_NAME = f"{NAME} 2" if SAME_AS_1X else NAME  # shortcut, Apps & features; Mac: mac_app_name()
 USER_AGENT = SLUG  # sent to GitHub, LRCLIB and the other services the app asks
 HOMEPAGE = f"https://github.com/{REPO}"
 # the update feed (spec §8-9): a file of every release from 2.0 on, in the same repo as 1.x (decision D4)
 FEED_URL = f"https://github.com/{REPO}/releases/latest/download/update.json"
 RELEASES_API = f"https://api.github.com/repos/{REPO}/releases/latest"  # what 1.x asks, kept as the fallback
+
+
+def mac_app_name(version):
+    """The Mac app's name for a version ("<this>.app"): a beta (2.0.0-dev) installs beside 1.x, a release takes the
+    app's own name, which 1.10.2's updater looks for in the disk image."""
+    return INSTALL_NAME if "-" in version else NAME
 
 
 def asset_names(version):

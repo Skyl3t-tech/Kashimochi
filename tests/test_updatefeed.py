@@ -215,19 +215,25 @@ class OnePlace(unittest.TestCase):
         exec(compile(src, "appname_v", "exec"), mod.__dict__)
         return mod
 
-    def test_placeholder_never_collides_with_1_x(self):
-        self.assertTrue(appname.PLACEHOLDER)
+    def test_never_collides_with_1_x(self):
+        self.assertTrue(appname.SAME_AS_1X)
+        self.assertNotIn(appname.MAC_DATA_FOLDER, ("Lyricards", ""))  # 1.10's own library on a Mac
         for old in appname.OLD_NAMES:
             self.assertNotEqual(appname.INSTALL_SLUG.lower(), old.lower())
             self.assertNotEqual(appname.INSTALL_NAME.lower(), old.lower())
 
+    def test_mac_app_name(self):
+        """A beta sits beside 1.x; a release has the name 1.10.2's updater takes from the disk image."""
+        self.assertEqual(appname.mac_app_name("2.0.0-dev"), "Kashimochi 2")
+        self.assertEqual(appname.mac_app_name("2.0.0"), "Kashimochi")
+
     def test_new_name_is_two_lines(self):
         a = self.load(NAME="Utaneko", SLUG="Utaneko", NAME_NATIVE="うたねこ")
-        self.assertFalse(a.PLACEHOLDER)
+        self.assertFalse(a.SAME_AS_1X)
         self.assertEqual((a.INSTALL_SLUG, a.INSTALL_NAME, a.USER_AGENT), ("Utaneko", "Utaneko", "Utaneko"))
         self.assertEqual(a.asset_names("2.0.0")["windows"], "Utaneko-2.0.0-windows-setup.exe")
         # what never changes with the name
-        for k in ("APP_ID", "DATA_ID", "ENV_PREFIX", "ANKI_DECK_ROOT", "ANKI_ID_FIELD", "OLD_NAMES", "REPO", "OLD_UPDATE_COPIES"):
+        for k in ("APP_ID", "DATA_ID", "MAC_DATA_FOLDER", "ENV_PREFIX", "ANKI_DECK_ROOT", "ANKI_ID_FIELD", "OLD_NAMES", "REPO", "OLD_UPDATE_COPIES"):
             self.assertEqual(getattr(a, k), getattr(appname, k), k)
 
     def test_build_values_come_from_appname(self):

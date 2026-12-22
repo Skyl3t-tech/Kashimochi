@@ -18,16 +18,16 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def home_folder(environ=None, platform=None):
-    """2.0's own folder for the library and models (spec §4), outside the install folder, named by DATA_ID (never
-    renamed): Windows %LOCALAPPDATA%\\<DATA_ID>, Mac ~/Library/Application Support/<DATA_ID>, Linux
-    $XDG_DATA_HOME/<DATA_ID>."""
-    from appname import DATA_ID
+    """2.0's own folder for the library and models (spec §4), outside the install folder, never renamed:
+    Windows %LOCALAPPDATA%\\<DATA_ID>, Mac ~/Library/Application Support/<MAC_DATA_FOLDER> (<DATA_ID> there is 1.10's
+    library, only read: libmove.py), Linux $XDG_DATA_HOME/<DATA_ID>."""
+    from appname import DATA_ID, MAC_DATA_FOLDER
     e = os.environ if environ is None else environ
     platform = platform or sys.platform
     if platform == "win32":
         base = Path(e.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     elif platform == "darwin":
-        base = Path.home() / "Library" / "Application Support"
+        return Path.home() / "Library" / "Application Support" / MAC_DATA_FOLDER
     else:
         base = Path(e.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     return base / DATA_ID

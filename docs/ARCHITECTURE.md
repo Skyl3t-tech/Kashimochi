@@ -117,7 +117,7 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 ## Library format and data folders (R3)
 
 - `PRAGMA user_version` is the library's format; `app/migrations/NNNN_*.py` are the steps (`up(db, ctx)`), each in one transaction with its version. A newer library is refused (`LibraryTooNew`, a plain message); an older one is copied first (SQLite backup call, integrity and rows checked; last 3 kept in `data/backups/`). Tests start from `tests/fixtures/library-1.10.2.sql`, made by 1.10.2's own store.py.
-- Folders: with no `LYRICARDS_*` folder named and no `data/` in the install folder, data and models live in `home_folder()` (`%LOCALAPPDATA%\<DATA_ID>`, `~/Library/Application Support/<DATA_ID>`, `$XDG_DATA_HOME/<DATA_ID>`); otherwise 1.10's layout.
+- Folders: with no `LYRICARDS_*` folder named and no `data/` in the install folder, data and models live in `home_folder()` (`%LOCALAPPDATA%\<DATA_ID>`, `~/Library/Application Support/<MAC_DATA_FOLDER>`, `$XDG_DATA_HOME/<DATA_ID>`); otherwise 1.10's layout.
 - `app/libmove.py`: a 1.10 library is copied into `<data>.incoming` (library.db and -wal as bytes, then SQLite's backup call from that copy), checked (sizes, SHA-256 for the database, settings and takes, integrity, rows per table), and put in place at the next start. The old folder is only read. Any difference: the copy is removed and the move refused with the reason.
 - Backups carry a SHA-256 per file and the format; they're read back before they get their name. Restore refuses a backup it can't verify or a newer one; `apply_restore` needs the `.verified` mark.
 - The window releases a song's player before deleting or resetting it (`releaseSong`).

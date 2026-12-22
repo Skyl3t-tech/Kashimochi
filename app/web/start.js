@@ -14,7 +14,8 @@
   window.go = (p, params) => { S.prevPage = !['song', 'sreview'].includes(S.page) ? S.page : S.prevPage; origGo(p, params); };  // a song's own pages don't count as where you came from
   go(S.boot.settings.section === 'karaoke' ? 'karaoke' : 'home');
   refreshBadge();
-  if (!S.boot.settings.setup_done || sessionStorage.getItem('lyricards-wz') != null) setupWizard();
+  const again = sessionStorage.getItem('lyricards-wz') != null;  // (the setup, back after a change of language)
+  if (!S.boot.settings.setup_done || again) { if (REMOTE || again || !(await oldLibraryOffer(setupWizard))) setupWizard(); }
   else if (!S.boot.settings.section_asked) askSection();
   else { if (S.boot.settings.update_check) checkUpdate(false); mochiStart(); }
   setTimeout(crashNote, 2500);

@@ -29,6 +29,7 @@ async function drawStorage() {
     toast(tr('{x} freed.').replace('{x}', fmtBytes(r.freed)));
     drawStorage();
   });
+  drawOldLibrary();
 }
 S.listeners.backup = [m => {
   const el = $('#bk-step');

@@ -228,7 +228,7 @@ class Routes(unittest.TestCase):
     def test_find_through_the_window(self):
         _, api, _ = kmtest.app()
         out = api.oldlib_find()
-        self.assertEqual(set(out), {"found", "free", "moved", "waiting", "songs_here"})
+        self.assertEqual(set(out), {"found", "free", "moved", "waiting", "busy", "songs_here"})
         with self.assertRaises(Exception):
             api.oldlib_move(99)
 

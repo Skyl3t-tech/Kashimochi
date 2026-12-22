@@ -2183,5 +2183,18 @@
  "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "処理中の曲が終わりしだい、このスマホのライブラリと置き換わります（今のライブラリは別に保管されます）。",
  "Get the lyrics from LRCLIB first": "まずLRCLIBから歌詞を取得",
  "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "新しい曲にはLRCLIBの歌詞を使います。LRCLIBにない場合だけ文字起こしします。",
- "Looking for the lyrics on LRCLIB...": "LRCLIBで歌詞を探しています..."
+ "Looking for the lyrics on LRCLIB...": "LRCLIBで歌詞を探しています...",
+ "Your songs from version 1 are on this computer": "バージョン1の曲がこのパソコンにあります",
+ "{n} songs and {m} cards ({x}). {app} copies them with your lyrics, decks, review progress and settings. Version 1 and its library stay as they are.": "{n}曲とカード{m}枚（{x}）。{app}が歌詞、デッキ、復習の進み具合、設定と一緒にコピーします。バージョン1とそのライブラリはそのまま残ります。",
+ "Your songs are ready": "曲の準備ができました",
+ "{n} songs were copied and checked. They open when {app} restarts.": "{n}曲をコピーして確認しました。{app}を再起動すると開きます。",
+ "Copying your songs": "曲をコピーしています",
+ "Each file is checked. Keep {app} open until it’s done.": "ファイルを1つずつ確認しています。終わるまで{app}を開いたままにしてください。",
+ "Also copy the speech models ({x}), so they don’t download again": "音声モデル（{x}）もコピーする（再ダウンロードが不要になります）",
+ "You can also do this later in Settings › App › Storage, while this library is still empty.": "このライブラリが空のうちは、あとで「設定 › アプリ › ストレージ」からもできます。",
+ "Copy my songs": "曲をコピーする",
+ "Copied here on {d}. The old library still takes {x}: once you’ve checked your songs here, you can delete it.": "{d}にここへコピーしました。古いライブラリはまだ{x}を使っています。ここで曲を確認したら、削除してかまいません。",
+ "It’s still on this computer ({n} songs). It can only be copied into an empty library, and this one has songs.": "まだこのパソコンにあります（{n}曲）。コピーできるのは空のライブラリだけですが、ここにはすでに曲があります。",
+ "Your library from version 1": "バージョン1のライブラリ",
+ "The old app is still open. Close it (also in the taskbar's corner), then try again.": "古いアプリがまだ開いています。閉じてから（タスクバーの隅も確認）、もう一度お試しください。"
 }

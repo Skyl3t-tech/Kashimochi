@@ -2182,5 +2182,18 @@
  "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "Reemplazan la biblioteca de este teléfono en cuanto termine la canción que se está procesando (la biblioteca actual se guarda aparte).",
  "Get the lyrics from LRCLIB first": "Buscar primero la letra en LRCLIB",
  "New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.": "Las canciones nuevas usan la letra de LRCLIB. La canción solo se transcribe si LRCLIB no la tiene.",
- "Looking for the lyrics on LRCLIB...": "Buscando la letra en LRCLIB..."
+ "Looking for the lyrics on LRCLIB...": "Buscando la letra en LRCLIB...",
+ "Your songs from version 1 are on this computer": "Tus canciones de la versión 1 están en este ordenador",
+ "{n} songs and {m} cards ({x}). {app} copies them with your lyrics, decks, review progress and settings. Version 1 and its library stay as they are.": "{n} canciones y {m} tarjetas ({x}). {app} las copia con tus letras, mazos, progreso de repaso y ajustes. La versión 1 y su biblioteca se quedan como están.",
+ "Your songs are ready": "Tus canciones están listas",
+ "{n} songs were copied and checked. They open when {app} restarts.": "Se han copiado y comprobado {n} canciones. Se abren cuando {app} se reinicia.",
+ "Copying your songs": "Copiando tus canciones",
+ "Each file is checked. Keep {app} open until it’s done.": "Se comprueba cada archivo. Deja {app} abierto hasta que termine.",
+ "Also copy the speech models ({x}), so they don’t download again": "Copiar también los modelos de voz ({x}), para no volver a descargarlos",
+ "You can also do this later in Settings › App › Storage, while this library is still empty.": "También puedes hacerlo más tarde en Ajustes › App › Almacenamiento, mientras esta biblioteca siga vacía.",
+ "Copy my songs": "Copiar mis canciones",
+ "Copied here on {d}. The old library still takes {x}: once you’ve checked your songs here, you can delete it.": "Copiada aquí el {d}. La biblioteca antigua aún ocupa {x}: cuando hayas comprobado tus canciones aquí, puedes eliminarla.",
+ "It’s still on this computer ({n} songs). It can only be copied into an empty library, and this one has songs.": "Sigue en este ordenador ({n} canciones). Solo se puede copiar en una biblioteca vacía, y esta tiene canciones.",
+ "Your library from version 1": "Tu biblioteca de la versión 1",
+ "The old app is still open. Close it (also in the taskbar's corner), then try again.": "La aplicación antigua sigue abierta. Ciérrala (también en la esquina de la barra de tareas) e inténtalo de nuevo."
 }
