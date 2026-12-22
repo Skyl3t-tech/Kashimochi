@@ -13,6 +13,7 @@ import json
 import mimetypes
 import queue
 import re
+import sys
 import threading
 import time
 import urllib.parse
@@ -305,6 +306,11 @@ class LocalServer(ThreadingHTTPServer):
         import socketserver
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def handle_error(self, request, client_address):
+        """A window or phone that hangs up mid-request is normal (a page left, a song skipped): it doesn't fill the log."""
+        if not isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)):
+            super().handle_error(request, client_address)
 
 
 

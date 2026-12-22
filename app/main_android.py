@@ -35,7 +35,8 @@ ON_A_COMPUTER = {
         ("mic_start", "mic_record_start", "mic_latency", "mic_sync", "mic_devices", "studio_export", "studio_tune",
          "redetect_melody", "import_take"),
     "Made on a computer, plays here: karaoke videos, clips and reading lyrics from a video are on a computer for now.":
-        ("export_karaoke_video", "export_karaoke_pack", "make_clips", "pick_file", "iphone_prepare", "iphone_space"),
+        ("export_karaoke_video", "export_karaoke_pack", "make_clips", "pick_file", "iphone_prepare", "iphone_space",
+         "read_video_text"),
     "Hosting a party or pairing a phone works from a computer. This phone can join a computer's party in its browser.":
         ("party_start", "phone_set", "phone_pair"),
     "Adding your own music files is on a computer for now. Add songs from a link here.":

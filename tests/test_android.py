@@ -310,7 +310,8 @@ b = call('boot')
 out = {{'boot': b['ok'], 'android': b['result']['android'], 'party': call('party_start'),
        'page': urllib.request.urlopen(f'http://127.0.0.1:{{port}}/?t=tok123', timeout=30).status,
        'link': main_android.shared_link('Listen: https://youtu.be/abc?si=1 shared'),
-       'models': [m['id'] for m in b['result']['models']], 'logs': call('open_logs')}}
+       'models': [m['id'] for m in b['result']['models']], 'logs': call('open_logs'),
+       'video': call('read_video_text', id='x')}}
 sys.__stdout__.write(json.dumps(out) + chr(10))
 """
         env = {k: v for k, v in os.environ.items() if not k.startswith("LYRICARDS_")}
@@ -328,9 +329,28 @@ sys.__stdout__.write(json.dumps(out) + chr(10))
         self.assertEqual(out["models"], ["turbo", "small", "base", "tiny"], "only the phone's speech models are offered")
         self.assertFalse(out["logs"]["ok"])
         self.assertIn("Copy a report", out["logs"]["error"])
+        self.assertIn("reading lyrics from a video", out["video"]["error"])  # (V, 22 Dec: it failed with "No module named 'av'")
         log = (Path(d) / "data" / "log.txt").read_text(encoding="utf-8")
         self.assertIn("(Android) started", log)
         self.assertNotIn("Traceback", log)
+
+
+class HangUpTest(unittest.TestCase):
+    def test_a_window_that_hangs_up_leaves_no_traceback(self):
+        import contextlib
+        import io
+
+        import httpd
+        srv = httpd.LocalServer(("127.0.0.1", 0), httpd.BaseHTTPRequestHandler)
+        self.addCleanup(srv.server_close)
+        for err, logged in ((ConnectionResetError(104, "reset"), False), (ValueError("a real one"), True)):
+            out = io.StringIO()
+            with contextlib.redirect_stderr(out):
+                try:
+                    raise err
+                except Exception:
+                    srv.handle_error(None, ("127.0.0.1", 1))
+            self.assertEqual("Traceback" in out.getvalue(), logged)
 
 
 if __name__ == "__main__":

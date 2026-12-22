@@ -105,7 +105,7 @@ async function videoTextTab(body, sh, s, chosen) {
   S.listeners.ocr = (S.listeners.ocr || []).filter(f => f.vt !== 1).concat(Object.assign(listen, { vt: 1 }));
   if (st.busy) { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); }
   else if (st.lines) show(st.lines);
-  $('#vt-go', body).onclick = async () => { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); try { await call('read_video_text', { id }); } catch (e) { $('#vt-go', body).disabled = false; } };
+  $('#vt-go', body).onclick = async () => { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); try { await call('read_video_text', { id }); } catch (e) { $('#vt-go', body).disabled = false; $('#vt-note', body).textContent = ''; } };
 }
 
 // ---------- word sheet ----------
