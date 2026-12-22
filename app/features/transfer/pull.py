@@ -1,7 +1,9 @@
 """Computer → phone (see __init__.py): the phone's side. It pairs with the computer (the code shown there), reads the
 manifest, then pulls each file into a staging folder, resuming a cut file with HTTP Range, and checks each one's size
 and SHA-256 before keeping it. When every file is there: the songs' files go to their folders and the library waits in
-the restore folder; it is put in place at the next start (server.apply_restore), with this phone's own settings.
+the restore folder; it takes the place of the phone's library at once (server.put_in_place), or, while a song is being
+worked on, as soon as that is done. An app closed before that does it at its next start (server.apply_restore). The
+phone's own settings stay.
 
 Runs in Python on the phone (plain sockets: Android's cleartext rule covers the WebView and Java, not Python). Only a
 private address of the home network (or this device) is ever contacted, and only the names a manifest may hold are
@@ -26,6 +28,7 @@ STAGE = "transfer-in"  # next to the songs' sound (the same drive): <sha256>.par
 MAX_FILE = 64 << 30
 _HEX = re.compile(r"[0-9a-f]{64}")
 TRIES, PAUSE = 6, 3  # a cut (the Wi-Fi, a drive of the computer): tried again by itself this often, seconds apart
+WAIT = 2  # seconds between two looks at whether the songs being worked on are done
 CONNECT = 10  # seconds to reach the computer
 # a plain file name, as the computer's own files are named ("<id>.k+1.m4a": a song in another key): no folder, not
 # hidden, nothing Android's storage refuses
@@ -143,7 +146,8 @@ class PullApi:
             if p.get("songs") is not None:
                 out["songs"] = p["songs"]
         out["waiting"] = (RESTORE / "library.db").exists()
-        if out["state"] == "done" and not out["waiting"]:  # cancelled: ready to start again
+        out["placed"] = bool(p and p.get("placed"))
+        if out["state"] == "done" and not out["waiting"] and not out["placed"]:  # cancelled: ready to start again
             out["state"] = "idle"
             out.pop("songs", None)
         return out
@@ -163,7 +167,7 @@ class PullApi:
         if p is not self._pull:
             return  # a run before this one
         self.events.emit("pull", **{k: v for k, v in p.items() if k in ("state", "step", "progress", "done", "total",
-                                                                           "error", "songs")})
+                                                                           "error", "songs", "placed")})
 
     def _pull_run(self, p, host, port, code):
         try:
@@ -179,8 +183,8 @@ class PullApi:
             files = checked_files(man)
             self._pull_files(p, host, port, key, man["id"], files)
             songs = self._pull_install(files)
-            self._pull_say(p, state="done", step="", progress=1.0, songs=songs)
             log.say("transfer", f"got {len(files)} files ({songs} songs) from {host}")
+            self._pull_place(p, songs)
         except Stopped:
             self._pull_say(p, state="stopped", step="")
         except UserError as e:
@@ -194,6 +198,34 @@ class PullApi:
         except Exception as e:
             log.error("transfer", "pull failed")
             self._pull_say(p, state="error", error=f"Getting the songs failed: {e}")
+
+    def _pull_place(self, p, songs):
+        """The library that came takes the place of this one, without closing the app (V, 22 Dec). While a song is being
+        worked on it waits ("done", with "waiting" in pull_status); Cancel ends the wait."""
+        from features.backup.api import RESTORING
+        from server import put_in_place
+        said = False
+        while p is self._pull:
+            with RESTORING:
+                if not (RESTORE / "library.db").exists():
+                    return  # cancelled
+                try:
+                    placed = put_in_place(self)
+                except Exception as e:
+                    log.error("transfer", "the library that came couldn't be put in place")
+                    fs.delete(RESTORE)
+                    raise UserError(f"The songs came, but this phone couldn't open their library ({e}). Its own library "
+                                    "is still here.")
+            if placed:
+                p["placed"] = True
+                log.say("transfer", "the library is in place")
+                p["stop"] = False
+                return self._pull_say(p, state="done", step="", progress=1.0, songs=songs, placed=True)
+            if not said:
+                said = True
+                log.say("transfer", "a song is being worked on: the library waits for it")
+                self._pull_say(p, state="done", step="", progress=1.0, songs=songs)
+            time.sleep(WAIT)
 
     @staticmethod
     def _http(host, port, method, path, body=None, headers=None, timeout=30):

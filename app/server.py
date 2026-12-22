@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -87,14 +88,7 @@ class Api(*features.MIXINS):
         # work cut off when the app last closed: the runner's own rows first (a step cut off twice fails instead of
         # starting a third time; a worker left running by a crash is ended), then songs left mid-way without a row
         self.jobs.resume(kill=proc.end_orphan if not P.procs.in_process else None, keep=self._resume_keep)
-        for s in self.store.q("SELECT id, audio FROM songs WHERE status IN ('working', 'queued') ORDER BY created"):
-            if self.jobs.busy(s["id"]):
-                continue
-            if s["audio"]:
-                self._queue_transcription(s["id"], None)
-            else:
-                self.store.save_song(s["id"], status="queued", step="Waiting to download...")
-                self.jobs.submit(s["id"], "song")
+        self._requeue_midway()
         self.jobs.start()
         self.watch_start()  # watched folders, and songs left where they are whose file went away (F03)
         # karaoke versions that were being made (or waiting for their song) when the app closed
@@ -103,6 +97,17 @@ class Api(*features.MIXINS):
             for r in self.store.q("SELECT id FROM songs WHERE auto_kara = 1 AND status = 'ready' ORDER BY created"):
                 self._auto_karaoke(r["id"])
         threading.Thread(target=resume_karaoke, daemon=True).start()
+
+    def _requeue_midway(self):
+        """Songs left mid-way without a job of their own are queued again."""
+        for s in self.store.q("SELECT id, audio FROM songs WHERE status IN ('working', 'queued') ORDER BY created"):
+            if self.jobs.busy(s["id"]):
+                continue
+            if s["audio"]:
+                self._queue_transcription(s["id"], None)
+            else:
+                self.store.save_song(s["id"], status="queued", step="Waiting to download...")
+                self.jobs.submit(s["id"], "song")
 
     # ------------------------------------------------------------------ helpers
     def lang(self, code):
@@ -227,9 +232,9 @@ __all__ = ["Api", "ROUTES", "Handler", "LanHandler", "LocalServer", "lan_server"
 
 def apply_restore():
     """A backup chosen in Settings is put in place when the app starts, before the library opens. What was there
-    is kept aside in data/before-restore-<date>, in case."""
+    is kept aside in data/before-restore-<date>, in case. -> what it did ({"ok", "aside"...}), None: nothing waits."""
     if not (RESTORE / "library.db").exists():
-        return
+        return None
     from features.backup.api import VERIFIED, UserError, _library_ok
     try:  # only a backup restore_backup finished checking (not one cut off half-way), and never a newer one (R3)
         if not (RESTORE / VERIFIED).is_file():
@@ -238,8 +243,7 @@ def apply_restore():
     except UserError as e:
         log.say("backup", f"the backup waiting to be restored was not used: {e}")
         fs.delete(RESTORE)
-        _restore_result({"ok": False, "error": str(e)})
-        return
+        return _restore_result({"ok": False, "error": str(e)})
     try:
         created = json.loads((RESTORE / "manifest.json").read_text(encoding="utf-8")).get("created")
     except (OSError, ValueError):
@@ -261,7 +265,52 @@ def apply_restore():
     fs.delete(RESTORE)
     _keep_own_settings(aside / "settings.json", DATA / "settings.json")
     log.say("backup", "restored a backup; the previous library is in", aside)
-    _restore_result({"ok": True, "created": created, "aside": aside.name})
+    return _restore_result({"ok": True, "created": created, "aside": aside.name})
+
+
+def put_in_place(api):
+    """(V, 22 Dec: "without having to close and reopen the app") The computer's songs a phone just got take the place
+    of its library while the app runs; its settings stay as they are. -> True when it's done, False while a song is
+    being worked on (its work would be lost: asked again a little later). Raises when it can't be done: the library
+    that was there is back."""
+    if api.kara or api.vdl or api.active:
+        return False
+    had = {p.name for p in DATA.glob("before-restore-*")}
+
+    def change(undo=False):
+        if not undo:
+            if (DATA / "settings.json").is_file():  # (as they are now, not as they were when the songs came)
+                shutil.copyfile(DATA / "settings.json", RESTORE / "settings.json")
+            r = apply_restore()
+            fs.delete(DATA / RESTORE_RESULT)  # (that note is for a start)
+            if not r or not r["ok"]:
+                raise RuntimeError((r or {}).get("error") or "nothing is waiting")
+            return
+        for aside in DATA.glob("before-restore-*"):
+            if aside.name not in had and (aside / "library.db").exists():
+                for name in ("library.db-wal", "library.db-shm"):
+                    fs.delete(DATA / name)
+                for f in list(aside.iterdir()):
+                    fs.move(f, DATA / f.name)
+                fs.delete(aside)
+
+    with api.jobs.nothing_new() as idle:
+        if not idle:
+            return False
+        try:
+            api.store.swap(change)
+        except TimeoutError:
+            return False
+        finally:
+            api.settings.update({})  # (settings.json written again: a change made meanwhile isn't lost)
+    api.jobs.rows = LibraryRows(api.store)
+    api.live.clear()
+    for cache in ("_gaps_cache", "_align_cache", "_mel_cache"):  # kept by song
+        api.__dict__.pop(cache, None)
+    api._requeue_midway()
+    api.events.emit("songs")
+    api.events.emit("decks")
+    return True
 
 
 RESTORE_RESULT = "restore-result.json"
@@ -273,6 +322,7 @@ def _restore_result(r):
         fs.atomic_write(DATA / RESTORE_RESULT, json.dumps({**r, "when": time.time()}))
     except OSError:
         log.error("backup", "restore result")
+    return r
 
 
 def _keep_own_settings(before, restored):

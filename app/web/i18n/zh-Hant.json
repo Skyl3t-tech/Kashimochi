@@ -2058,10 +2058,7 @@
  "Get songs from my computer": "從我的電腦取得歌曲",
  "{a} of {b}": "{a} / {b}",
  "{n} songs are here.": "{n} 首歌曲已送達。",
- "They replace this phone’s library when the app starts again (the library here now is kept aside).": "應用下次啟動時，它們會取代這支手機的曲庫（現在的曲庫會另外保留）。",
- "Close the app now": "立即關閉應用",
  "Cancelled: this phone keeps its own library.": "已取消：這支手機保留自己的曲庫。",
- "Close the app and open it again to finish.": "關閉應用後重新開啟即可完成。",
  "On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "在電腦上：設定 › 你的手機 › 把我的歌曲傳送到手機應用。然後在這裡輸入顯示的網址和代碼。兩者需連同一個 Wi-Fi。這支手機的歌曲會被電腦的歌曲取代（現有的會另外保留）。",
  "Stopped. Continue carries on from where it stopped.": "已停止。點「繼續」會從停下的地方接著進行。",
  "Get the songs": "取得歌曲",
@@ -2182,5 +2179,9 @@
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "更快的方法：在電腦上打開 設定 › 你的手機 › 新增手機，用這支手機的相機掃描 QR 碼，然後選擇「配對應用」。",
  "Link this phone": "配對這支手機",
  "The connection was cut. Trying again…": "連線中斷，正在重試…",
- "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "電腦現在無法讀取其中一個檔案。如果歌曲在其他硬碟上，請確認已連接，然後按「繼續」：會從中斷處繼續。"
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "電腦現在無法讀取其中一個檔案。如果歌曲在其他硬碟上，請確認已連接，然後按「繼續」：會從中斷處繼續。",
+ "{n} songs are in this phone’s library now. The library it had is kept aside.": "{n} 首歌曲現在已在這支手機的曲庫中。原來的曲庫會另外保留。",
+ "Get the songs again": "重新取得歌曲",
+ "Open the library": "開啟曲庫",
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "正在處理的歌曲完成後，它們會取代這支手機的曲庫（現在的曲庫會另外保留）。"
 }

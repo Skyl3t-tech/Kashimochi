@@ -159,8 +159,11 @@ class BackupApi:
         return r
 
     def cancel_restore(self):
-        fs.delete(RESTORE)
-        return True
+        """-> True when something was waiting (False: it's in place already)."""
+        with RESTORING:
+            was = (RESTORE / "library.db").exists()
+            fs.delete(RESTORE)
+        return was
 
 
 def backup_folders():
@@ -169,6 +172,7 @@ def backup_folders():
     return {"covers": COVERS, "takes": TAKES_DIR, "audio": AUDIO, "clips": CLIPS, "videos": vid.VIDEOS}
 
 
+RESTORING = threading.Lock()  # held while what waits is put in place, or cancelled
 VERIFIED = ".verified"  # in the restore folder: written only after the checks; apply_restore needs it
 
 

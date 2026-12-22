@@ -2058,10 +2058,7 @@
  "Get songs from my computer": "Recibir canciones de mi ordenador",
  "{a} of {b}": "{a} de {b}",
  "{n} songs are here.": "Ya hay {n} canciones aquí.",
- "They replace this phone’s library when the app starts again (the library here now is kept aside).": "Reemplazan la biblioteca de este teléfono cuando la app vuelva a abrirse (la biblioteca actual se guarda aparte).",
- "Close the app now": "Cerrar la app ahora",
  "Cancelled: this phone keeps its own library.": "Cancelado: este teléfono conserva su biblioteca.",
- "Close the app and open it again to finish.": "Cierra la app y vuelve a abrirla para terminar.",
  "On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "En el ordenador: Ajustes › Tu teléfono › Enviar mis canciones a la app del teléfono. Luego escribe aquí la dirección y el código que muestra. Los dos en la misma Wi-Fi. Las canciones de este teléfono se reemplazan por las del ordenador (las actuales se guardan aparte).",
  "Stopped. Continue carries on from where it stopped.": "Detenido. Continuar sigue desde donde se quedó.",
  "Get the songs": "Recibir las canciones",
@@ -2181,5 +2178,9 @@
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "Más rápido: en el ordenador, abre Ajustes › Tu teléfono › Añadir un teléfono, escanea el código QR con la cámara de este teléfono y elige Vincular la app.",
  "Link this phone": "Vincular este teléfono",
  "The connection was cut. Trying again…": "Se cortó la conexión. Intentándolo de nuevo…",
- "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "El ordenador no puede leer uno de sus archivos ahora. Si tus canciones están en otra unidad, comprueba que está conectada y pulsa Continuar: sigue desde donde se paró."
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "El ordenador no puede leer uno de sus archivos ahora. Si tus canciones están en otra unidad, comprueba que está conectada y pulsa Continuar: sigue desde donde se paró.",
+ "{n} songs are in this phone’s library now. The library it had is kept aside.": "Ya hay {n} canciones en la biblioteca de este teléfono. La que tenía se guarda aparte.",
+ "Get the songs again": "Recibir las canciones otra vez",
+ "Open the library": "Abrir la biblioteca",
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "Reemplazan la biblioteca de este teléfono en cuanto termine la canción que se está procesando (la biblioteca actual se guarda aparte)."
 }

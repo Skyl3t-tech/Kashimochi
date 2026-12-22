@@ -85,6 +85,9 @@ class Store:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.gone = set()  # songs deleted while this run lasts: a job still running can't bring them back (save_song)
+        self._open()
+
+    def _open(self):
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         v = migrations.version(self.db)
         if v > FORMAT:
@@ -109,6 +112,33 @@ class Store:
         except MigrationFailed:
             self.db.close()
             raise
+
+    def swap(self, change):
+        """Another library takes this one's place while the app runs (server.put_in_place): this one is closed,
+        change() puts the new file there, and it's opened (brought up to date if it's older). Every other thread waits
+        meanwhile. When change() or the opening fails, change(undo=True) puts the old one back, and the error goes up."""
+        if not self.lock.acquire(timeout=10):
+            raise TimeoutError("the library is in use")
+        try:
+            if self._batch:
+                raise TimeoutError("the library is in use")
+            before = {r["id"] for r in self.q("SELECT id FROM songs")}
+            self.db.commit()
+            self.db.close()
+            try:
+                change()
+                self._open()
+            except BaseException:
+                self.db.close()
+                change(undo=True)
+                self._open()
+                raise
+            # songs only the old library had: what a late thread still writes for them is dropped (save_song)
+            now = {r["id"] for r in self.q("SELECT id FROM songs")}
+            self.gone = (self.gone | before) - now
+            self.guard_orphans()
+        finally:
+            self.lock.release()
 
     def migrate(self):
         """Columns added after the first version."""

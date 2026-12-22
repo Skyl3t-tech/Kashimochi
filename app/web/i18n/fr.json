@@ -2058,10 +2058,7 @@
  "Get songs from my computer": "Recevoir les chansons de mon ordinateur",
  "{a} of {b}": "{a} sur {b}",
  "{n} songs are here.": "{n} chansons sont arrivées.",
- "They replace this phone’s library when the app starts again (the library here now is kept aside).": "Elles remplacent la bibliothèque de ce téléphone au prochain démarrage de l’app (la bibliothèque actuelle est mise de côté).",
- "Close the app now": "Fermer l’app maintenant",
  "Cancelled: this phone keeps its own library.": "Annulé : ce téléphone garde sa bibliothèque.",
- "Close the app and open it again to finish.": "Ferme l’app et rouvre-la pour terminer.",
  "On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "Sur l’ordinateur : Réglages › Ton téléphone › Envoyer mes chansons à l’app du téléphone. Puis tape ici l’adresse et le code affichés. Les deux sur le même Wi-Fi. Les chansons de ce téléphone sont remplacées par celles de l’ordinateur (celles d’ici sont mises de côté).",
  "Stopped. Continue carries on from where it stopped.": "Arrêté. Continuer reprend là où ça s’est arrêté.",
  "Get the songs": "Recevoir les chansons",
@@ -2182,5 +2179,9 @@
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "Plus rapide : sur l’ordinateur, ouvre Réglages › Ton téléphone › Ajouter un téléphone, scanne le code QR avec l’appareil photo de ce téléphone, puis choisis Associer l’app.",
  "Link this phone": "Associer ce téléphone",
  "The connection was cut. Trying again…": "Connexion coupée. Nouvel essai…",
- "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "L’ordinateur n’arrive pas à lire un de ses fichiers pour l’instant. Si tes chansons sont sur un autre disque, vérifie qu’il est branché, puis appuie sur Continuer : ça reprend là où ça s’est arrêté."
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "L’ordinateur n’arrive pas à lire un de ses fichiers pour l’instant. Si tes chansons sont sur un autre disque, vérifie qu’il est branché, puis appuie sur Continuer : ça reprend là où ça s’est arrêté.",
+ "{n} songs are in this phone’s library now. The library it had is kept aside.": "{n} chansons sont maintenant dans la bibliothèque de ce téléphone. Celle qu’il avait est mise de côté.",
+ "Get the songs again": "Recevoir à nouveau les chansons",
+ "Open the library": "Ouvrir la bibliothèque",
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "Elles remplacent la bibliothèque de ce téléphone dès que la chanson en cours de traitement est terminée (la bibliothèque actuelle est mise de côté)."
 }

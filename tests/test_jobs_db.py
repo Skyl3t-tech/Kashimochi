@@ -1,6 +1,7 @@
 """Jobs kept in the library (table `jobs`): a job cut off by a crash goes back in the queue at the next start, a job cut
 off twice fails with a plain message instead of starting again, and a busy library is waited for (store calls) or the
 step is queued again a little later (bounded)."""
+import os
 import sqlite3
 import tempfile
 import threading
@@ -194,6 +195,33 @@ class BusyTest(unittest.TestCase):
         self.assertEqual(len(tries), 1 + J.BUSY_REQUEUES)
         self.assertEqual(failed, [J.BUSY_FAILED])
         self.assertEqual(J.LibraryRows(store).get(bad)["error"], J.BUSY_FAILED)
+
+
+class Swap(unittest.TestCase):
+    """Store.swap: another library takes the place of the open one (computer -> phone, V, 22 Dec)."""
+
+    def test_swapped_and_put_back_when_the_new_one_cant_be_opened(self):
+        d = Path(tempfile.mkdtemp(prefix="km-swap-"))
+        a, b = Store(d / "library.db"), Store(d / "new.db")
+        a.save_song("old", title="Old", kind="song", status="ready")
+        b.save_song("new", title="New", kind="song", status="ready")
+        b.db.close()
+
+        def change(undo=False):
+            if undo:
+                os.replace(d / "aside.db", d / "library.db")
+            else:
+                os.replace(d / "library.db", d / "aside.db")
+                os.replace(d / "new.db", d / "library.db")
+        a.swap(change)
+        self.assertEqual([r["id"] for r in a.q("SELECT id FROM songs")], ["new"])
+        self.assertIsNone(a.save_song("old", position=3), "a late write for a song that isn't there is dropped")
+        (d / "new.db").write_bytes(b"not a library" * 1000)
+        with self.assertRaises(Exception):
+            a.swap(change)
+        self.assertEqual([r["id"] for r in a.q("SELECT id FROM songs")], ["new"])
+        a.save_song("new", title="Still written to")
+        a.db.close()
 
 
 if __name__ == "__main__":

@@ -5,8 +5,8 @@ its size and SHA-256), then each file, resumable (HTTP Range). The phone never o
 
 What goes: the library (songs, lyrics, timings, translations, decks, cards and their review state: one consistent
 copy of library.db) and the songs' files (audio, videos, covers, clips, frames, karaoke versions, takes). Settings,
-keys and paired devices stay on the computer. The phone puts the library in place at its next start (the backup
-restore path), keeping its own settings; its old library is kept aside.
+keys and paired devices stay on the computer. The phone puts the library in place as soon as it's all there, without
+closing the app (server.put_in_place), keeping its own settings; its old library is kept aside.
 
 Security (F42–F44): the manifest and the files are phone-class calls on the phones' server, answered only while the
 window is open; files are asked for by their number in the manifest, never by a name or a path."""

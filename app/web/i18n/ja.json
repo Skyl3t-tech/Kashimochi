@@ -2058,10 +2058,7 @@
  "Get songs from my computer": "パソコンから曲を受け取る",
  "{a} of {b}": "{a} / {b}",
  "{n} songs are here.": "{n} 曲が届きました。",
- "They replace this phone’s library when the app starts again (the library here now is kept aside).": "次にアプリを起動したとき、このスマホのライブラリと置き換わります（今のライブラリは別に保管されます）。",
- "Close the app now": "今すぐアプリを閉じる",
  "Cancelled: this phone keeps its own library.": "キャンセルしました。このスマホのライブラリはそのままです。",
- "Close the app and open it again to finish.": "アプリを閉じてもう一度開くと完了します。",
  "On the computer: Settings › Your phone › Send my songs to the phone app. Then type here the address and the code it shows. Both on the same Wi-Fi. This phone’s songs are replaced by the computer’s (the ones here now are kept aside).": "パソコンで「設定 › スマホ › 曲をスマホアプリに送る」を開き、表示されたアドレスとコードをここに入力してください。どちらも同じ Wi-Fi に接続してください。このスマホの曲はパソコンの曲に置き換わります（今の曲は別に保管されます）。",
  "Stopped. Continue carries on from where it stopped.": "停止しました。「続ける」で止まったところから再開します。",
  "Get the songs": "曲を受け取る",
@@ -2182,5 +2179,9 @@
  "Quicker: on the computer, open Settings › Your phone › Add a phone, scan the QR code with this phone’s camera, then choose Link the app.": "もっと簡単に: パソコンで「設定 › スマホ › スマホを追加」を開き、QRコードをこのスマホのカメラで読み取って「アプリをペアリング」を選んでください。",
  "Link this phone": "このスマホをペアリング",
  "The connection was cut. Trying again…": "接続が切れました。もう一度試しています…",
- "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "パソコンが今、ファイルの1つを読み込めません。曲が別のドライブにある場合は接続を確認し、「続ける」を押してください。止まったところから再開します。"
+ "The computer can't read one of its files right now. If your songs are on another drive, check that it's connected, then press Continue: it carries on from where it stopped.": "パソコンが今、ファイルの1つを読み込めません。曲が別のドライブにある場合は接続を確認し、「続ける」を押してください。止まったところから再開します。",
+ "{n} songs are in this phone’s library now. The library it had is kept aside.": "{n} 曲がこのスマホのライブラリに入りました。前のライブラリは別に保管されています。",
+ "Get the songs again": "曲をもう一度受け取る",
+ "Open the library": "ライブラリを開く",
+ "They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).": "処理中の曲が終わりしだい、このスマホのライブラリと置き換わります（今のライブラリは別に保管されます）。"
 }

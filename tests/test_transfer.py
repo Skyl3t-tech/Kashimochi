@@ -189,7 +189,12 @@ def call(n, **a):
 out = {}
 if MODE == 'pair':
     out['pair'] = call('pull_pair', address=ADDR, code=CODE)
-elif MODE == 'pull':
+elif MODE.startswith('pull'):
+    store = main_android._STATE['api'].store
+    if not store.song('phoneown'):
+        store.save_song('phoneown', title='Only here', kind='song', status='ready')
+    if MODE == 'pull-busy':
+        main_android._STATE['api'].kara['phoneown'] = {'progress': 0}
     out['start'] = call('pull_start', address=ADDR, code=CODE)
     for _ in range(600):
         st = call('pull_status')['result']
@@ -197,6 +202,17 @@ elif MODE == 'pull':
             break
         time.sleep(0.1)
     out['status'] = st
+    if MODE == 'pull-busy':  # a song is being worked on: the library waits, then comes in
+        out['before'] = [x['id'] for x in call('songs')['result']]
+        main_android._STATE['api'].kara.clear()
+        for _ in range(100):
+            out['status'] = call('pull_status')['result']
+            if out['status']['placed']:
+                break
+            time.sleep(0.1)
+    # the same running app: its library is the computer's now, and it can be written to
+    out['songs'] = [x['id'] for x in call('songs')['result']]
+    out['edit'] = call('song_meta', id='xfsong1', values={'bpm': 120}) if 'xfsong1' in out['songs'] else None
 else:
     out['boot'] = call('boot')['ok']
 sys.__stdout__.write(json.dumps(out) + chr(10))
@@ -269,7 +285,13 @@ class WholeTransfer(unittest.TestCase):
         self.assertEqual(sha(d / "media" / "karaoke" / "xfsong1.m4a"), k["sha256"], "the damaged piece was fetched again")
         self.assertEqual(sha(d / "media" / "audio" / "own-xfown1.mp3"), sha(self.own))
         self.assertEqual(sha(d / "data" / "covers" / "xfsong1.jpg"), files["covers/xfsong1.jpg"]["sha256"])
-        self.assertTrue((d / "data" / "restore-pending" / ".verified").is_file())
+        # the library is in place in the app that's running (V, 22 Dec: no closing and reopening)
+        self.assertTrue(out["status"]["placed"], out["status"])
+        self.assertFalse(out["status"]["waiting"])
+        self.assertIn("xfsong1", out["songs"])
+        self.assertNotIn("phoneown", out["songs"])
+        self.assertTrue(out["edit"]["ok"], out["edit"])
+        self.assertFalse((d / "data" / "restore-pending").exists())
         self.assertFalse(stage.exists(), "the staging folder is cleared")
         phone_settings = json.loads((d / "data" / "settings.json").read_text(encoding="utf-8"))
         self.assertEqual(phone_settings["pull_from"]["host"], "127.0.0.1")
@@ -287,7 +309,7 @@ class WholeTransfer(unittest.TestCase):
         self.assertEqual(again["status"]["state"], "done", again["status"])
         self.assertEqual(len(mine()), n)
         self.assertNotIn("app_id", json.dumps(window_call("phone_status")[1]))
-        # next start: the library is in place, the phone's own settings kept
+        # and still there at the next start, with the phone's own settings
         run_phone(d, "start")
         db = sqlite3.connect(str(d / "data" / "library.db"))
         try:
@@ -300,6 +322,19 @@ class WholeTransfer(unittest.TestCase):
         self.assertEqual(kept.get("pull_from", {}).get("host"), "127.0.0.1", "the phone's own settings are kept")
         self.assertTrue(kept.get("android_setup"), "first-start choices are made once (the speech model isn't reset)")
         self.assertTrue(list((d / "data").glob("before-restore-*")), "the phone's old library is kept aside")
+
+    def test_the_library_waits_for_a_song_being_worked_on(self):
+        st = window_call("transfer_open")[1]["result"]
+        for _ in range(200):
+            if self.api._xfer["state"] == "ready":
+                break
+            time.sleep(0.05)
+        d = Path(tempfile.mkdtemp(prefix="km-phone-"))
+        out = run_phone(d, "pull-busy", f"127.0.0.1:{self.port}", st["pair"]["code"])
+        self.assertIn("phoneown", out["before"], "nothing changes while it's worked on")
+        self.assertTrue(out["status"]["placed"], out["status"])
+        self.assertIn("xfsong1", out["songs"])
+        self.assertNotIn("phoneown", out["songs"])
 
     def test_the_qr_code_links_the_app_then_no_code_is_needed(self):
         """(V, 22 Dec) The QR code's address and code, handed over by the phone's browser (kashimochi://pair)."""

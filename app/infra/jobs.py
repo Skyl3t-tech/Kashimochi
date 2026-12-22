@@ -22,6 +22,7 @@ The rules (design-r2-platform §3):
 
 Written for 2.0 (F09 "rewrite"); no engine code.
 """
+import contextlib
 import sqlite3
 import threading
 import time
@@ -362,6 +363,14 @@ class Jobs(JobSignals):
         with self.cond:
             return any(j.song == song and (steps is None or j.step in steps)
                        for j in list(self.queue) + list(self.running.values()) if j.state in ("queued", "running"))
+
+    @contextlib.contextmanager
+    def nothing_new(self):
+        """with jobs.nothing_new() as idle: no job can join the line meanwhile; idle: none waits or runs."""
+        with self._submitting:
+            with self.cond:
+                idle = not self.queue and not self.running
+            yield idle
 
     def snapshot(self):
         """(waiting, running) as lists of (song, step, resource), in order: for the Api's "N songs ahead" texts."""

@@ -63,12 +63,19 @@ async function drawPull(box) {
     look();
     return;
   }
-  if (st.state === 'done' || st.waiting) {
+  if (st.state === 'done' && st.placed && !S.pullAgain) {  // (V, 22 Dec) in place without closing the app
     box.innerHTML = `<div class="setting"><div style="flex:1">${head}
-      <div class="d">${st.songs != null ? tr('{n} songs are here.').replace('{n}', st.songs) + ' ' : ''}${tr('They replace this phone’s library when the app starts again (the library here now is kept aside).')}</div></div>
-      <div class="c" style="gap:8px"><button class="btn" id="pull-cancel">${tr('Cancel')}</button><button class="btn primary" id="pull-quit">${tr('Close the app now')}</button></div></div>${note}`;
-    $('#pull-cancel', box).onclick = async () => { await call('cancel_restore'); toast(tr('Cancelled: this phone keeps its own library.')); drawPull(box); };
-    $('#pull-quit', box).onclick = async () => { const ok = await api('quit_now'); if (!ok) toast(tr('Close the app and open it again to finish.')); };
+      <div class="d">${tr('{n} songs are in this phone’s library now. The library it had is kept aside.').replace('{n}', st.songs)}</div></div>
+      <div class="c" style="gap:8px"><button class="btn" id="pull-again">${tr('Get the songs again')}</button><button class="btn primary" id="pull-open">${tr('Open the library')}</button></div></div>${note}`;
+    $('#pull-again', box).onclick = () => { S.pullAgain = true; drawPull(box); };
+    $('#pull-open', box).onclick = () => go('library');
+    return;
+  }
+  if (st.waiting && st.state !== 'stopped') {
+    box.innerHTML = `<div class="setting"><div style="flex:1">${head}
+      <div class="d">${st.songs != null ? tr('{n} songs are here.').replace('{n}', st.songs) + ' ' : ''}${tr('They replace this phone’s library as soon as the song being processed is done (the library here now is kept aside).')}</div></div>
+      <div class="c"><button class="btn" id="pull-cancel">${tr('Cancel')}</button></div></div>${note}`;
+    $('#pull-cancel', box).onclick = async () => { if (await call('cancel_restore')) toast(tr('Cancelled: this phone keeps its own library.')); drawPull(box); };
     return;
   }
   const again = st.paired && ['error', 'stopped'].includes(st.state), asks = !st.paired || S.pullOther;
@@ -82,12 +89,13 @@ async function drawPull(box) {
       <input class="input mono" id="pull-code" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" maxlength="12" style="flex:1;min-width:110px"></div>` : `<button class="btn small tonal" id="pull-other" style="margin-top:8px">${tr('Another address or computer…')}</button>`}</div>
     <div class="c" style="gap:8px"><button class="btn primary" id="pull-go">${again && !asks ? tr('Continue') : tr('Get the songs')}</button></div></div>${note}`;
   $('#pull-go', box).onclick = async () => {
-    try { await api('pull_start', asks ? { address: $('#pull-addr', box).value, code: $('#pull-code', box).value } : {}); S.pullOther = false; } catch (e) { mochiHelp(e.message, { detail: e.detail }); }
+    try { await api('pull_start', asks ? { address: $('#pull-addr', box).value, code: $('#pull-code', box).value } : {}); S.pullOther = S.pullAgain = false; } catch (e) { mochiHelp(e.message, { detail: e.detail }); }
     drawPull(box);
   };
   if (!asks) $('#pull-other', box).onclick = () => { S.pullOther = true; drawPull(box); };
 }
 S.listeners.pull = [m => {
+  if (m.placed && androidOn() && S.page !== 'settings') toast(tr('{n} songs are in this phone’s library now. The library it had is kept aside.').replace('{n}', m.songs), '', { label: tr('Open the library'), run: () => go('library') });
   const box = $('#phone-set'); if (!box || !androidOn()) return;
   if (m.state === 'working' && $('#pull-bar', box)) {
     if (m.step) $('#pull-step', box).textContent = tr(m.step);

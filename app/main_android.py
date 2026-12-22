@@ -167,7 +167,7 @@ def _defaults(api, P):
 
 
 def quit_app():
-    """The window's "Close the app now" (a restored backup, or songs from a computer, are put in place at the next
+    """The window's "Close the app now" (a restored backup is put in place at the next
     start): the shell stops its service and ends the app; opening it again starts Python afresh."""
     from plat import android
     b = android._BRIDGE.get("it")
