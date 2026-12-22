@@ -2136,5 +2136,20 @@
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "Ouvrir un dossier marche sur un ordinateur. Sur le téléphone, Réglages › À propos › Copier un rapport donne le journal.",
  "Base — for phones with less memory": "Base — pour les téléphones avec moins de mémoire",
  "Tiny — quickest, least accurate": "Tiny — le plus rapide, le moins précis",
- "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "{n} chansons dont le fichier reste dans son propre dossier n'y sont pas : garde aussi ces fichiers."
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "{n} chansons dont le fichier reste dans son propre dossier n'y sont pas : garde aussi ces fichiers.",
+ "Instrumental": "Instrumental",
+ "Start at the line playing now": "Commencer à la ligne en cours",
+ "Start here": "Commencer ici",
+ "New part at the line playing now": "Nouvelle partie à la ligne en cours",
+ "Back to the suggestion": "Revenir à la suggestion",
+ "Done": "Terminé",
+ "Play the song to the line where a part starts, then press Start here.": "Lis la chanson jusqu'à la ligne où commence une partie, puis appuie sur Commencer ici.",
+ "Part name": "Nom de la partie",
+ "Couldn't save.": "Impossible d'enregistrer.",
+ "Back to the suggestion?": "Revenir à la suggestion ?",
+ "Your own names and starts for this song's parts are forgotten.": "Tes noms et débuts pour les parties de cette chanson seront oubliés.",
+ "Forget them": "Les oublier",
+ "Couldn't find the song's parts.": "Impossible de trouver les parties de la chanson.",
+ "Finding the song's parts…": "Recherche des parties de la chanson…",
+ "Edit parts": "Modifier les parties"
 }

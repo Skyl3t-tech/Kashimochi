@@ -2136,5 +2136,20 @@
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "フォルダーを開くのはパソコンでできます。スマホでは「設定 › このアプリについて › レポートをコピー」でログを取れます。",
  "Base — for phones with less memory": "Base — メモリの少ないスマホ向け",
  "Tiny — quickest, least accurate": "Tiny — 最速、精度は最も低い",
- "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "元のフォルダーにファイルを置いたままの {n} 曲は含まれていません。それらのファイルも保管してください。"
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "元のフォルダーにファイルを置いたままの {n} 曲は含まれていません。それらのファイルも保管してください。",
+ "Instrumental": "間奏",
+ "Start at the line playing now": "再生中の行から始める",
+ "Start here": "ここから",
+ "New part at the line playing now": "再生中の行に新しいパート",
+ "Back to the suggestion": "提案に戻す",
+ "Done": "完了",
+ "Play the song to the line where a part starts, then press Start here.": "パートが始まる行まで再生して、「ここから」を押してください。",
+ "Part name": "パート名",
+ "Couldn't save.": "保存できませんでした。",
+ "Back to the suggestion?": "提案に戻しますか？",
+ "Your own names and starts for this song's parts are forgotten.": "この曲のパートに付けた名前と開始位置は消えます。",
+ "Forget them": "消す",
+ "Couldn't find the song's parts.": "曲のパートが見つかりませんでした。",
+ "Finding the song's parts…": "曲のパートを探しています…",
+ "Edit parts": "パートを編集"
 }

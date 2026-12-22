@@ -46,7 +46,7 @@ class RoutesAgainstPages(unittest.TestCase):
         files = [f for f in window_files() if not NOT_ON_PHONES.search(f.relative_to(WEB).as_posix())]
         calls = calls_in(files)
         missing = {n: f for n, f in calls.items() if not self.routes.allowed(n, "phone") and not n.startswith(REFUSED_BEFORE)
-                   and n not in ("source_open", "song_show_file", "speak", "restore_backup", "cancel_restore")}  # source_open: a phone can still open links, not files (F39; see docs/security.md); song_show_file, speak: only on the computer (REMOTE: a phone uses its own voices); restore_backup, cancel_restore: the Restore row isn't drawn on a phone (review, 20 Dec)
+                   and n not in ("source_open", "song_show_file", "speak", "restore_backup", "cancel_restore", "song_meta")}  # song_meta: editing practice parts is computer-only (REMOTE hides it, 22 Dec); source_open: a phone can still open links, not files (F39; see docs/security.md); song_show_file, speak: only on the computer (REMOTE: a phone uses its own voices); restore_backup, cancel_restore: the Restore row isn't drawn on a phone (review, 20 Dec)
         self.assertEqual(missing, {}, "calls a phone's pages make that phones may not")
         self.assertGreater(len(calls), 100)
 

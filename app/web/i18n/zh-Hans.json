@@ -2136,5 +2136,20 @@
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "打开文件夹需在电脑上进行。在手机上，设置 › 关于 › 复制报告 可以获取日志。",
  "Base — for phones with less memory": "Base — 适合内存较小的手机",
  "Tiny — quickest, least accurate": "Tiny — 最快，最不准确",
- "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "文件留在原文件夹中的 {n} 首歌曲未包含在内：请同时保留这些文件。"
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "文件留在原文件夹中的 {n} 首歌曲未包含在内：请同时保留这些文件。",
+ "Instrumental": "间奏",
+ "Start at the line playing now": "从正在播放的这一行开始",
+ "Start here": "从这里开始",
+ "New part at the line playing now": "在正在播放的这一行新建段落",
+ "Back to the suggestion": "恢复为建议",
+ "Done": "完成",
+ "Play the song to the line where a part starts, then press Start here.": "播放到段落开始的那一行，然后按“从这里开始”。",
+ "Part name": "段落名称",
+ "Couldn't save.": "无法保存。",
+ "Back to the suggestion?": "恢复为建议？",
+ "Your own names and starts for this song's parts are forgotten.": "你为这首歌的段落设置的名称和起点将被清除。",
+ "Forget them": "清除",
+ "Couldn't find the song's parts.": "找不到这首歌的段落。",
+ "Finding the song's parts…": "正在查找这首歌的段落…",
+ "Edit parts": "编辑段落"
 }

@@ -2136,5 +2136,20 @@
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "폴더 열기는 컴퓨터에서 돼요. 휴대폰에서는 설정 › 정보 › 보고서 복사로 로그를 얻을 수 있어요.",
  "Base — for phones with less memory": "Base — 메모리가 적은 휴대폰용",
  "Tiny — quickest, least accurate": "Tiny — 가장 빠르고 가장 덜 정확함",
- "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "원래 폴더에 파일이 있는 {n}곡은 포함되지 않았습니다. 그 파일들도 보관하세요."
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "원래 폴더에 파일이 있는 {n}곡은 포함되지 않았습니다. 그 파일들도 보관하세요.",
+ "Instrumental": "간주",
+ "Start at the line playing now": "재생 중인 줄에서 시작",
+ "Start here": "여기서 시작",
+ "New part at the line playing now": "재생 중인 줄에 새 파트",
+ "Back to the suggestion": "추천으로 되돌리기",
+ "Done": "완료",
+ "Play the song to the line where a part starts, then press Start here.": "파트가 시작되는 줄까지 재생한 다음 '여기서 시작'을 누르세요.",
+ "Part name": "파트 이름",
+ "Couldn't save.": "저장할 수 없습니다.",
+ "Back to the suggestion?": "추천으로 되돌릴까요?",
+ "Your own names and starts for this song's parts are forgotten.": "이 곡의 파트에 붙인 이름과 시작 위치가 지워집니다.",
+ "Forget them": "지우기",
+ "Couldn't find the song's parts.": "곡의 파트를 찾지 못했습니다.",
+ "Finding the song's parts…": "곡의 파트를 찾는 중…",
+ "Edit parts": "파트 편집"
 }

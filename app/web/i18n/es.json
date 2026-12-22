@@ -2135,5 +2135,20 @@
  "Set up a translation service first (Settings › Translations).": "Primero configura un servicio de traducción (Ajustes › Traducciones).",
  "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.": "Abrir una carpeta funciona en un ordenador. En el teléfono, Ajustes › Acerca de › Copiar un informe da el registro.",
  "Base — for phones with less memory": "Base — para teléfonos con menos memoria",
- "Tiny — quickest, least accurate": "Tiny — el más rápido, el menos preciso"
+ "Tiny — quickest, least accurate": "Tiny — el más rápido, el menos preciso",
+ "Instrumental": "Instrumental",
+ "Start at the line playing now": "Empezar en la línea que suena",
+ "Start here": "Empezar aquí",
+ "New part at the line playing now": "Nueva parte en la línea que suena",
+ "Back to the suggestion": "Volver a la sugerencia",
+ "Done": "Listo",
+ "Play the song to the line where a part starts, then press Start here.": "Reproduce la canción hasta la línea donde empieza una parte y pulsa Empezar aquí.",
+ "Part name": "Nombre de la parte",
+ "Couldn't save.": "No se pudo guardar.",
+ "Back to the suggestion?": "¿Volver a la sugerencia?",
+ "Your own names and starts for this song's parts are forgotten.": "Se olvidarán tus nombres e inicios de las partes de esta canción.",
+ "Forget them": "Olvidarlos",
+ "Couldn't find the song's parts.": "No se encontraron las partes de la canción.",
+ "Finding the song's parts…": "Buscando las partes de la canción…",
+ "Edit parts": "Editar partes"
 }

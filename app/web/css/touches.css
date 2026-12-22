@@ -88,6 +88,10 @@ h2, h3 { font-weight: var(--fw-bold); }
 .prac-side .seg { margin-top: 2px; }
 .prac-side .seg button { padding: 4px 4px; }
 .prac-side .prac-parts { margin-top: 2px; max-height: 76px; }
+/* (V, 22 Dec) editing the parts: one row each, the box grows to hold them */
+.prac-parts.editing, .prac-side .prac-parts.editing { flex-direction: column; flex-wrap: nowrap; max-height: 260px; }
+.prac-part-row { gap: 8px; align-items: center; }
+.prac-part-row .btn.small { padding: 3px 9px; font-size: var(--fs-s); }
 .prac-side .rp-big { margin-top: 8px !important; }
 .prac-layout .vbox, .prac-layout .vbox.novideo, .prac-layout .vbox video { max-height: max(220px, calc(100vh - 470px)); }
 #prac-lyrics { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 10px; display: flex; flex-direction: column; max-height: calc(100vh - 120px);

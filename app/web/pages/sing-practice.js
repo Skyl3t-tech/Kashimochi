@@ -5,19 +5,32 @@
 // out a little more each time round, and the speed can start slow and go up each time round. The words can be hidden bit by bit to learn them by heart; a word
 // shows as it's sung. With the pitch lane on, each pass of a loop gets a score.
 const MEM_LEVELS = [['All the words', 0], ['Hints', 1], ['Gaps', 2], ['From memory', 3]];
-// a section found from the lyrics (F14): its name in the app's language
+// a section found from the lyrics (F14) or from the sound (song_parts): its name in the app's language
 function sectionName(x) {
-  const fixed = { intro: 'Intro', break: 'Break', outro: 'Outro' }[x.kind];
+  const fixed = { intro: 'Intro', break: 'Break', outro: 'Outro', prechorus: 'Pre-chorus', bridge: 'Bridge', instrumental: 'Instrumental' }[x.kind];
   if (fixed) return tr(fixed);
   const pat = x.kind === 'verse' ? 'Verse {n}' : x.kind === 'chorus' ? (x.n > 1 ? 'Chorus {n}' : 'Chorus') : 'Part {n}';
   return tr(pat).replace('{n}', x.n);
 }
+// (V, 22 Dec) the song's parts found from its sound and its lyrics (Verse 1, Chorus…), asked once per song; the
+// person's own parts (saved as the song's sections, shared with the Studio) always come first
+const SP = { got: {}, asks: {}, err: {}, editing: null };  // editing: the song whose parts box stays in edit mode when drawn again
+function pracFindParts() {
+  const id = S.song?.song?.id; if (!id) return Promise.resolve(false);
+  if (SP.got[id]) return Promise.resolve(true);
+  if (SP.asks[id]) return SP.asks[id];
+  delete SP.err[id];
+  return SP.asks[id] = api('song_parts', { id }).then(r => { SP.got[id] = r.parts || []; return true; })
+    .catch(e => { SP.err[id] = e?.message || ' '; return false; }).finally(() => { delete SP.asks[id]; });
+}
+function pracOwnParts() { try { return JSON.parse(S.song.song.sections || '[]'); } catch (e) { return []; } }
 function pracParts() {
   const s = S.song.song, end = s.outro ?? (player().duration || s.duration || 0);
   const lines = S.song.lines.filter(l => l.start != null).sort((a, b) => a.start - b.start);
-  let secs = []; try { secs = JSON.parse(s.sections || '[]'); } catch (e) { }
+  const secs = pracOwnParts(), found = SP.got[s.id] || [];
   const parts = [];
   if (secs.length) secs.forEach((x, i) => parts.push({ label: x.name || tr('Section'), from: x.t, to: secs[i + 1]?.t ?? end }));
+  else if (found.length) found.forEach(x => parts.push({ label: sectionName(x), from: x.t, to: x.end }));  // from the sound
   else if ((S.song.sections_auto || []).some(x => x.kind !== 'part')) S.song.sections_auto.forEach(x => parts.push({ label: sectionName(x), from: x.t, to: x.end }));  // found from the lyrics (F14)
   else for (let i = 0; i < lines.length; i += 4) {
     const grp = lines.slice(i, i + 4);
@@ -76,6 +89,48 @@ function pracLineNow() {
   const l = [...lines].reverse().find(x => x.start <= t + 0.2) || lines[0];
   return l ? { label: tr('This line'), from: l.start, to: (l.end ?? l.start + 3) + 0.4 } : null;
 }
+// the practice box drawn again where it is (beside the player, or the pop-up if it's open)
+function pracRedraw() {
+  if ($('#prac-side')) return pracPop();
+  const old = $('.prac-pop'); if (old) { old.remove(); pracPop(); }
+}
+// (V, 22 Dec) correct the parts: rename, start at the line playing now, delete, add. Saved as the song's sections
+// (the Studio shows the same ones); "Back to the suggestion" forgets them.
+function partNames() {
+  return [tr('Intro'), ...[1, 2, 3].map(n => tr('Verse {n}').replace('{n}', n)), tr('Pre-chorus'), tr('Chorus'), tr('Bridge'), tr('Instrumental'), tr('Outro')];
+}
+async function pracSaveParts(list) {
+  const secs = list.map(x => ({ t: Math.round(x.t * 100) / 100, name: x.name })).sort((a, b) => a.t - b.t)
+    .filter((x, i, a) => !i || x.t > a[i - 1].t + 0.2);
+  try { await api('song_meta', { id: S.song.song.id, values: { sections: secs } }); }
+  catch (e) { toast(e?.message || tr('Couldn\'t save.'), 'bad'); return; }
+  S.song.song.sections = JSON.stringify(secs);
+  pracRedraw();
+}
+function pracEditParts(pop) {
+  const parts = pracParts(), box = $('.prac-parts', pop), own = pracOwnParts().length > 0;
+  const list = parts.map(x => ({ t: x.from, name: x.label }));
+  const lineNow = () => { const l = pracLineNow(); return l ? l.from : null; };
+  box.classList.add('editing');
+  box.innerHTML = list.map((x, i) => `<div class="row prac-part-row" data-i="${i}">
+      <button class="chip" data-ren title="${tr('Rename')}">${esc(x.name)}</button><span class="faint mono">${fmtTime(x.t)}</span><span style="flex:1"></span>
+      <button class="btn small" data-here title="${tr('Start at the line playing now')}">${tr('Start here')}</button>
+      <button class="btn small" data-del title="${tr('Delete')}" ${list.length < 2 ? 'disabled' : ''}>${icon('trash', 15)}</button></div>`).join('')
+    + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="chip" data-add>${icon('plus', 14)} ${tr('New part at the line playing now')}</button>
+      ${own ? `<button class="chip" data-reset>${tr('Back to the suggestion')}</button>` : ''}<button class="chip on" data-done>${tr('Done')}</button></div>
+      <div class="faint" style="margin-top:4px">${tr('Play the song to the line where a part starts, then press Start here.')}</div>`;
+  hydrate(box);
+  $$('.prac-part-row', box).forEach(r => {
+    const i = +r.dataset.i;
+    $('[data-ren]', r).onclick = async () => { const n = await askText(tr('Part name'), list[i].name, partNames()); if (n) { list[i].name = n.slice(0, 40); pracSaveParts(list); } };
+    $('[data-here]', r).onclick = () => { const t = lineNow(); if (t == null) return; list[i].t = t; pracSaveParts(list); };
+    $('[data-del]', r).onclick = () => { if (list.length < 2) return; const t0 = list[0].t; list.splice(i, 1); if (i === 0) list[0].t = t0; pracSaveParts(list); };
+  });
+  $('[data-add]', box).onclick = async () => { const t = lineNow(); if (t == null) return; const n = await askText(tr('Part name'), '', partNames()); if (n) { list.push({ t, name: n.slice(0, 40) }); pracSaveParts(list); } };
+  $('[data-done]', box).onclick = () => { SP.editing = null; if (!own) pracSaveParts(list); else pracRedraw(); };
+  const reset = $('[data-reset]', box);
+  if (reset) reset.onclick = async () => { if (await confirmSheet(tr('Back to the suggestion?'), tr('Your own names and starts for this song\'s parts are forgotten.'), tr('Forget them'), true)) { SP.editing = null; pracSaveParts([]); } };
+}
 function pracPop() {
   // (V, 19 Dec) beside the player in Practice: always there, drawn again after each choice
   const side = $('#prac-side');
@@ -86,7 +141,8 @@ function pracPop() {
   pop.innerHTML = `<div class="pc"><div class="t">${tr('Practise a part')}</div>
     <div class="prac-parts">${parts.map((x, i) => `<button class="chip ${pr.on && Math.abs(pr.from - x.from) < 0.05 ? 'on' : ''}" data-i="${i}">${esc(x.label)} <span class="faint mono">${fmtTime(x.from)}</span></button>`).join('')}
       <button class="chip" data-line>${tr('This line')}</button></div>
-    ${parts.length ? '' : `<div class="faint" style="margin-top:4px">${tr('Mark sections in the Studio to practise them by name.')}</div>`}
+    ${pracOwnParts().length || SP.got[S.song.song.id] ? '' : `<div class="faint" style="margin-top:4px">${SP.err[S.song.song.id] ? esc(tr('Couldn\'t find the song\'s parts.') + ' ' + SP.err[S.song.song.id]) : tr('Finding the song\'s parts…')}</div>`}
+    ${parts.length && !REMOTE ? `<button class="btn small" id="pp-edit" style="margin-top:6px">${icon('edit', 13)} ${tr('Edit parts')}</button>` : ''}
     ${side ? `<div class="faint" style="margin-top:4px">${tr('Or pick lines in the lyrics.')}</div>` : ''}
     <div class="t" style="margin-top:14px">${tr('How')}</div>
     <div class="seg prac-mode"><button data-m="loop" class="${mode === 'loop' ? 'on' : ''}">${tr('Loop')}</button><button data-m="echo" class="${mode === 'echo' ? 'on' : ''}">${tr('Listen, then sing')}</button><button data-m="drill" class="${mode === 'drill' ? 'on' : ''}">${tr('Line drill')}</button></div>
@@ -119,6 +175,12 @@ function pracPop() {
   const go = part => { pracStart({ ...part, mode: curMode, guide: $('#pp-guide', pop).checked }); done(); };
   $$('.prac-parts [data-i]', pop).forEach(b => b.onclick = () => go(parts[+b.dataset.i]));
   $('.prac-parts [data-line]', pop).onclick = () => { const l = pracLineNow(); if (l) go(l); };
+  const ed = $('#pp-edit', pop); if (ed) ed.onclick = () => { SP.editing = S.song.song.id; ed.hidden = true; pracEditParts(pop); };
+  if (ed && SP.editing === S.song.song.id) { ed.hidden = true; pracEditParts(pop); }
+  if (!pracOwnParts().length && !SP.got[S.song.song.id] && !SP.err[S.song.song.id]) {  // the parts from the sound: found once, then drawn
+    const id = S.song.song.id;
+    pracFindParts().then(() => { if (S.song?.song?.id === id && !$('.prac-parts.editing')) pracRedraw(); });
+  }
   if (side) pracLyricsBox(go);
   $('#pp-guide', pop).onchange = e => { if (S.prac?.on) { S.prac.guide = e.target.checked; pracGuide(); } };
   const keep = v => { Object.assign(S.boot.settings, v); api('settings_update', { values: v }).catch(() => { }); if (S.prac?.on) { Object.assign(S.prac, { fade: !!S.boot.settings.prac_fade, ramp: !!S.boot.settings.prac_ramp, reps: S.boot.settings.prac_reps ?? 3 }); pracGuide(); pracSpeed(); pracChip(); } };
