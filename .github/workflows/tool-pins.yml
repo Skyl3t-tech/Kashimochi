@@ -1,9 +1,12 @@
 # Finds the newest yt-dlp, deno and ffmpeg builds the installers use, with their SHA-256, and prints build/tools.json
 # for them (review 22 Dec point 12: the installers take pinned versions, checked). Run by hand; it changes nothing:
-# the printed file is committed after a look.
+# the printed file is committed after a look. Also runs when this file or build/tool_pins.py changes.
 name: Tool pins
 on:
   workflow_dispatch: {}
+  push:  # (a workflow only on rebuild can't be started by hand)
+    branches: [rebuild]
+    paths: ["build/tool_pins.py", ".github/workflows/tool-pins.yml"]
 permissions:
   contents: read
 jobs:
