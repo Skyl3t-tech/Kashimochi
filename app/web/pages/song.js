@@ -141,7 +141,8 @@ function applyMix() {
   // never quite 0 (-80 dB, not heard): at 0 the browser stops sending the voice to the speakers, and once turned up again
   // it came late until the next jump or pause (V, 23 Dec)
   const v = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
-  if (vo && v > 0.001 && vo._low && !vo.paused && !player().seeking) { vo._seekAt = performance.now(); vo.currentTime = player().currentTime; }
+  if (VOICE_CUED) { if (vo && v > 0.001 && vo._low && !vo.paused && !player().paused) voiceCue(vo, player(), performance.now()); }
+  else if (vo && v > 0.001 && vo._low && !vo.paused && !player().seeking) { vo._seekAt = performance.now(); vo.currentTime = player().currentTime; }
   if (vo) vo._low = v <= 0.001;
   mediaVolume(vo, Math.max(0.0001, v));
 }
