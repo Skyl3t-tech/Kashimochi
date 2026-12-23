@@ -113,22 +113,23 @@ class BudgetTest(unittest.TestCase):
 
     def test_admit_per_tier(self):
         self.assertEqual(self.check(12 * GB, 4 * GB, "whisper", "turbo"), (None, []))
-        msg, waited = self.check(12 * GB, 3 * GB, "whisper", "turbo")  # 2.9 GB + 0.4 GB margin don't fit in 3 GB
+        msg, waited = self.check(12 * GB, 2.6 * GB, "whisper", "turbo")  # 2.3 GB + 0.4 GB margin don't fit in 2.6 GB
         self.assertIn("smaller speech model", msg)
         self.assertEqual(waited, [5])  # collected, waited 5 s, checked once more
-        self.assertEqual(self.check(12 * GB, 3 * GB, "whisper", "turbo", free_after=4 * GB), (None, [5]))
-        self.assertEqual(self.check(12 * GB, 3.3 * GB, "separation")[0], None)
-        # mid tier: at least 3 GB free, and never less than the peak and the margin (3.2 GB)
-        self.assertIsNone(self.check(8 * GB, 3.3 * GB, "separation")[0])
-        self.assertIsNotNone(self.check(8 * GB, 3.1 * GB, "separation")[0])
+        self.assertEqual(self.check(12 * GB, 2.6 * GB, "whisper", "turbo", free_after=4 * GB), (None, [5]))
+        self.assertEqual(self.check(12 * GB, 2912 * MB, "whisper", "turbo"), (None, []))  # V's Fold, 23 Dec
+        self.assertEqual(self.check(12 * GB, 3 * GB, "separation")[0], None)
+        # mid tier: at least 3 GB free, and never less than the peak and the margin (2.9 GB)
+        self.assertIsNone(self.check(8 * GB, 3.05 * GB, "separation")[0])
+        self.assertIsNotNone(self.check(8 * GB, 2.95 * GB, "separation")[0])
         self.assertEqual(self.check(4 * GB, 4 * GB, "separation"), (budget.SEP_OFF, []))  # off below 6 GB
         self.assertIsNone(self.check(4 * GB, 1.2 * GB, "whisper", "base")[0])
 
     def test_admit_counts_what_the_app_holds(self):
-        f = fake.FakeFacts(ram_total=12 * GB, ram_free=3 * GB)
+        f = fake.FakeFacts(ram_total=12 * GB, ram_free=int(2.4 * GB))
         f.ram_own = lambda: int(0.8 * GB)  # the app's own memory, before any heavy step: nothing taken off
         self.assertIsNotNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
-        f.ram_own = lambda: int(1.4 * GB)  # 0.6 GB left by an earlier model: 3.3 - 0.6 = 2.7 GB needed
+        f.ram_own = lambda: int(1.4 * GB)  # 0.6 GB left by an earlier model: 2.7 - 0.6 = 2.1 GB needed
         self.assertIsNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
         f.ram_own = lambda: 100 * MB  # given back to the phone since: nothing taken off
         self.assertIsNotNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
@@ -159,7 +160,7 @@ class BudgetTest(unittest.TestCase):
         finally:
             jobsignals.log.say = real
         first, last = [t for a, t in said if a == "memory"]
-        self.assertEqual(first, "transcribe for s with turbo: 4096 MB free, 3370 MB needed, the app holds 300 MB")
+        self.assertEqual(first, "transcribe for s with turbo: 4096 MB free, 2755 MB needed, the app holds 300 MB")
         self.assertIn("at least 1024 MB stayed free, the app held up to 300 MB", last)
 
     def test_a_lighter_speech_model_when_memory_is_short(self):

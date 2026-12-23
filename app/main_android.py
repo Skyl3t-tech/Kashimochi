@@ -99,6 +99,10 @@ def start(token, folders, bridge=None):
     print(f"{platform.platform()} · Python {platform.python_version()} · folders {f}", file=log)
     import faulthandler
     faulthandler.enable(file=log, all_threads=False)
+    # a thread's dictionary connections close with it; Python here warned about each, two lines at a time, until a
+    # report held little else (V's Fold, 23 Dec)
+    import warnings
+    warnings.simplefilter("ignore", ResourceWarning)
     from plat import P, inproc
     inproc.install()  # steps' prints go to their jobs; the rest to the log
     try:

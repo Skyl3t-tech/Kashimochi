@@ -6,9 +6,14 @@ peak plus a margin. If it doesn't, memory is collected, and after 5 s it is chec
 a plain message (a smaller model, or the computer).
 
 | RAM        | Whisper (default)               | Voice separation                                     |
-| >= 10 GB   | large-v3-turbo int8, peak 2.9 GB | HT-Demucs ft fp16, peak 2.8 GB (measured, Fold 7)    |
+| >= 10 GB   | large-v3-turbo int8, adds 2.3 GB | HT-Demucs ft fp16, adds 2.5 GB                       |
 | 6-9 GB     | small int8, peak 1.4 GB (Linux)  | only with 3 GB free (and peak + margin) [assumption] |
 | < 6 GB     | base int8, peak 0.7 GB (Linux)   | off                                                  |
+
+The figures are what a step adds to the app, as the free memory is read with the app already in it. The Fold 7's 2.9 GB
+(turbo) and 2.8 GB (separation), 15 Dec, were the whole process, 0.35 GB of it there before any step; asked for in full,
+they turned turbo away with 2.9 GB free (V, 23 Dec). Turbo with the phone's model files adds 2.25 GB on Linux, and small
+1.3 GB there as on the Fold.
 
 Written for 2.0 (F09 "rewrite"); no engine code.
 """
@@ -17,9 +22,9 @@ import time
 
 GB, MB = 1 << 30, 1 << 20
 MARGIN = 400 * MB  # [assumption]
-PEAKS = {"turbo": int(2.9 * GB), "small": int(1.4 * GB), "base": int(0.7 * GB),  # small and base: measured
+PEAKS = {"turbo": int(2.3 * GB), "small": int(1.4 * GB), "base": int(0.7 * GB),  # small and base: measured
          # on Linux with the phone's model files (23 Dec), not yet on a phone
-         "separation": int(2.8 * GB),
+         "separation": int(2.5 * GB),
          "translator": int(1.6 * GB)}  # Hy-MT2 1.8B Q4_K_M: a 1.06 GB file, its context and buffers [assumption]
 TIERS = (  # (lowest total RAM, name, default Whisper model, separation: True / "if_free" / False)
     (10 * GB, "large", "turbo", True),

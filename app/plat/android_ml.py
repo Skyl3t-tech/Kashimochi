@@ -124,6 +124,17 @@ def spread_words(text, start, end, lang=""):
     return out
 
 
+def give_back():
+    """A closed model's memory goes back to the phone now: Android's allocator otherwise keeps part of it for a while,
+    on top of the next model (up to 0.9 GB kept on a Fold, 23 Dec)."""
+    gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so").mallopt(-101, 0)  # M_PURGE (bionic's malloc.h, Android 9)
+    except (OSError, AttributeError):
+        pass  # not Android's libc
+
+
 class SherpaTranscriber(Transcriber):
     """sherpa-onnx Whisper with the window walk. One model at a time; close() frees it (the runner's memory rule)."""
     def __init__(self, folder, threads=0):
@@ -136,7 +147,7 @@ class SherpaTranscriber(Transcriber):
         lang = "" if lang in (None, "", "auto") else lang
         if self._rec is None or self._rec_lang != lang:
             self._rec = None
-            gc.collect()
+            give_back()
             enc, dec, tok = self.files
             self._rec = sherpa().OfflineRecognizer.from_whisper(
                 encoder=enc, decoder=dec, tokens=tok, language=lang, task="transcribe", num_threads=self.threads,
@@ -200,7 +211,7 @@ class SherpaTranscriber(Transcriber):
 
     def close(self):
         self._rec = None
-        gc.collect()
+        give_back()
 
 
 # ---------------------------------------------------------------------------------------------------- ONNX (Java)
@@ -274,4 +285,4 @@ class BridgeSession(OnnxSession):
             self.sess.close()
             self.opts.close()
         self.sess = None
-        gc.collect()
+        give_back()

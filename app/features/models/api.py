@@ -319,6 +319,6 @@ class ModelsApi:
     def models_on_disk(self):
         out = []
         for d in MODELS.glob("*"):
-            if (d / "model.bin").exists():
-                out.append({"id": d.name, "size": sum(f.stat().st_size for f in d.rglob("*") if f.is_file())})
+            if (d / "model.bin").exists() or (d / ".complete").exists():  # (the second: a phone's, whisper-<name>)
+                out.append({"id": d.name.removeprefix("whisper-"), "size": sum(f.stat().st_size for f in d.rglob("*") if f.is_file())})
         return out
