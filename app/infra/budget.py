@@ -7,8 +7,8 @@ a plain message (a smaller model, or the computer).
 
 | RAM        | Whisper (default)               | Voice separation                                     |
 | >= 10 GB   | large-v3-turbo int8, peak 2.9 GB | HT-Demucs ft fp16, peak 2.8 GB (measured, Fold 7)    |
-| 6-9 GB     | small int8 [assumption]          | only with 3 GB free (and peak + margin) [assumption] |
-| < 6 GB     | base int8 [assumption]           | off                                                  |
+| 6-9 GB     | small int8, peak 1.4 GB (Linux)  | only with 3 GB free (and peak + margin) [assumption] |
+| < 6 GB     | base int8, peak 0.7 GB (Linux)   | off                                                  |
 
 Written for 2.0 (F09 "rewrite"); no engine code.
 """
@@ -17,7 +17,8 @@ import time
 
 GB, MB = 1 << 30, 1 << 20
 MARGIN = 400 * MB  # [assumption]
-PEAKS = {"turbo": int(2.9 * GB), "small": int(1.0 * GB), "base": int(0.5 * GB),  # small and base: [assumption]
+PEAKS = {"turbo": int(2.9 * GB), "small": int(1.4 * GB), "base": int(0.7 * GB),  # small and base: measured
+         # on Linux with the phone's model files (23 Dec), not yet on a phone
          "separation": int(2.8 * GB),
          "translator": int(1.6 * GB)}  # Hy-MT2 1.8B Q4_K_M: a 1.06 GB file, its context and buffers [assumption]
 TIERS = (  # (lowest total RAM, name, default Whisper model, separation: True / "if_free" / False)
@@ -26,7 +27,6 @@ TIERS = (  # (lowest total RAM, name, default Whisper model, separation: True / 
     (0, "small", "base", False),
 )
 SEP_FREE = 3 * GB
-BASE_RSS = 200 * MB  # the proof's own process before a step, inside the measured peaks [assumption]
 TOO_BIG = ("This phone doesn't have enough free memory for {what} right now. Close other apps, pick a smaller speech "
            "model in Settings, or do it on the computer.")
 NO_ROOM_TO_TRANSLATE = ("This phone doesn't have enough free memory for the built-in translator right now. Close other apps "
@@ -56,15 +56,25 @@ def peak(what, model=None):
     return PEAKS.get(model or "", PEAKS["turbo"])
 
 
+def kept(facts):
+    """What earlier heavy steps left in the app's memory (bytes): a model that was closed leaves room the next one
+    uses again. The app's own memory (its window's data, dictionaries) isn't room for a model, so only what was added
+    since the least the app held before a heavy step counts."""
+    own = getattr(facts, "ram_own", None)
+    now = own() if own else 0
+    if not now:
+        return 0
+    facts.ram_start = min(now, getattr(facts, "ram_start", None) or now)
+    return now - facts.ram_start
+
+
 def needed(facts, what, model=None):
     """The free memory (bytes) a step needs to start now."""
     t = tier(facts.device().ram_total)
     need = peak(what, model) + MARGIN
     if what == "translator":  # a program of its own: what the app holds already isn't part of it
         return need
-    # On a phone the step runs inside the app: what the app already holds beyond the proof's own start counts as paid.
-    own = getattr(facts, "ram_own", None)
-    need -= max(0, (own() if own else 0) - BASE_RSS)
+    need -= kept(facts)
     if what == "separation" and t["separation"] == "if_free":
         need = max(need, SEP_FREE)
     return need

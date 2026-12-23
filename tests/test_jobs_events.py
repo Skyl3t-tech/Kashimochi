@@ -8,7 +8,7 @@ import kmtest
 
 assert kmtest.ROOT
 
-from infra import budget  # noqa: E402
+from infra import budget, jobsignals  # noqa: E402
 from infra.events import Events  # noqa: E402
 from infra.jobs import Job, Jobs, MemoryRows  # noqa: E402
 from plat import fake  # noqa: E402
@@ -122,19 +122,50 @@ class BudgetTest(unittest.TestCase):
         self.assertIsNone(self.check(8 * GB, 3.3 * GB, "separation")[0])
         self.assertIsNotNone(self.check(8 * GB, 3.1 * GB, "separation")[0])
         self.assertEqual(self.check(4 * GB, 4 * GB, "separation"), (budget.SEP_OFF, []))  # off below 6 GB
-        self.assertIsNone(self.check(4 * GB, 1 * GB, "whisper", "base")[0])
+        self.assertIsNone(self.check(4 * GB, 1.2 * GB, "whisper", "base")[0])
 
     def test_admit_counts_what_the_app_holds(self):
         f = fake.FakeFacts(ram_total=12 * GB, ram_free=3 * GB)
-        f.ram_own = lambda: int(0.8 * GB)  # 0.6 GB beyond the proof's start: 3.3 - 0.6 = 2.7 GB needed
-        self.assertIsNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
-        f.ram_own = lambda: 100 * MB  # less than the proof's start: nothing taken off
+        f.ram_own = lambda: int(0.8 * GB)  # the app's own memory, before any heavy step: nothing taken off
         self.assertIsNotNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
+        f.ram_own = lambda: int(1.4 * GB)  # 0.6 GB left by an earlier model: 3.3 - 0.6 = 2.7 GB needed
+        self.assertIsNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
+        f.ram_own = lambda: 100 * MB  # given back to the phone since: nothing taken off
+        self.assertIsNotNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
+
+    def test_small_needs_what_was_measured(self):
+        """(23 Dec: 1.35 GB measured, 1.0 assumed before) with the margin, 1.8 GB free; base 1.1 GB."""
+        self.assertIsNotNone(self.check(12 * GB, 1.7 * GB, "whisper", "small")[0])
+        self.assertIsNone(self.check(12 * GB, 1.85 * GB, "whisper", "small")[0])
+        self.assertIsNotNone(self.check(12 * GB, 1 * GB, "whisper", "base")[0])
+
+    def test_memory_in_the_log(self):
+        """A phone's report shows each heavy step's free memory before it, and the least and the most during it."""
+        P = fake.make(ram_total=12 * GB, ram_free=4 * GB)
+        P.procs.in_process = True
+        P.facts.ram_own = lambda: 300 * MB
+        said, real = [], jobsignals.log.say
+        jobsignals.log.say = lambda area, *parts: said.append((area, " ".join(map(str, parts))))
+        try:
+            jobs = Jobs(MemoryRows(), None, P, Settings(parallel=1))
+
+            def step(ctx, song, args):
+                P.facts.free = 1 * GB
+                time.sleep(1.3)
+            jobs.register("transcribe", step, "heavy", memory="whisper")
+            jobs.start()
+            jobs.submit("s", "transcribe", {"model": "turbo"})
+            self.assertTrue(until(lambda: len([1 for a, _ in said if a == "memory"]) == 2, 6))
+        finally:
+            jobsignals.log.say = real
+        first, last = [t for a, t in said if a == "memory"]
+        self.assertEqual(first, "transcribe for s with turbo: 4096 MB free, 3370 MB needed, the app holds 300 MB")
+        self.assertIn("at least 1024 MB stayed free, the app held up to 300 MB", last)
 
     def test_a_lighter_speech_model_when_memory_is_short(self):
         """(V, 23 Dec: a Fold refused to write the lyrics down with turbo) small, then base; the refusal comes last."""
         for free, want in ((4, {"model": "turbo"}), (2, {"model": "small", "smaller": True}),
-                           (1, {"model": "base", "smaller": True}), (0.5, None)):
+                           (1.2, {"model": "base", "smaller": True}), (0.5, None)):
             P = fake.make(ram_total=12 * GB, ram_free=int(free * GB))
             P.procs.in_process = True
             jobs = Jobs(MemoryRows(), None, P, Settings(parallel=1))

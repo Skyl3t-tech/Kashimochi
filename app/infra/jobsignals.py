@@ -3,6 +3,7 @@ lengths on this device (kept in settings), the phone's memory budget before a he
 platform's hooks (Android: notification and wake lock; nothing on a computer). Mixed into Jobs.
 Written for 2.0 (F09 "rewrite"); no engine code.
 """
+import threading
 import time
 
 from infra import log
@@ -58,14 +59,38 @@ class JobSignals:
             return None
         model = job.args.get("model") or (self.settings or {}).get("model") or t["whisper"]
         refused = budget.admit(facts, what, model=model)
+        free = facts.ram_available()
         if refused and what == "whisper":  # short of memory just now: a lighter speech model rather than no lyrics
-            free = facts.ram_available()
             for m in budget.smaller(model):
                 if free >= budget.needed(facts, what, m):
                     log.say("jobs", f"{job.step} for {job.song}: not enough memory for {model}, done with {m}")
                     job.args = {**job.args, "model": m, "smaller": True}
-                    return None
+                    model, refused = m, None
+                    break
+        self._memory_log(job, what, model, free, budget.needed(facts, what, model), refused)
         return refused
+
+    def _memory_log(self, job, what, model, free, need, refused):
+        """The memory before a heavy step on a phone, and once it ends the least that was free and the most the app
+        held, looked at every second (budget.py's figures are checked against these lines in a problem report)."""
+        facts, name = self.P.facts, f"{job.step} for {job.song}" + (f" with {model}" if what == "whisper" else "")
+        own = getattr(facts, "ram_own", lambda: 0)
+
+        def mb(n):
+            return f"{n / (1 << 20):.0f} MB"
+        log.say("memory", f"{name}: {mb(free)} free, {mb(need)} needed, the app holds {mb(own())}" +
+                (": refused" if refused else ""))
+        if refused:
+            return
+
+        def watch():
+            least, most = free, own()
+            while job.id in self.running:
+                least, most = min(least, facts.ram_available()), max(most, own())
+                time.sleep(1.0)
+            log.say("memory", f"{name}, ended: at least {mb(least)} stayed free, the app held up to {mb(most)}, "
+                    f"now {mb(own())}")
+        threading.Thread(target=watch, name="memory-log", daemon=True).start()
 
     @staticmethod
     def _title(job, text=""):
