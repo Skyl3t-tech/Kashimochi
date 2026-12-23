@@ -158,7 +158,7 @@ jobs:
             runner: macos-latest
             file: mac_arm64
           - flavour: legacy   # Apple Silicon, macOS 12-13
-            runner: macos-15
+            runner: macos-latest  # (macos-15 had no free machine for hours, 23 Dec)
             file: mac_arm64_legacy
           - flavour: intel    # Intel Macs, macOS 12+
             runner: macos-15-intel
