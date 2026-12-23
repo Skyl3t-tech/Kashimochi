@@ -39,7 +39,7 @@ async function karaokeSheet(id) {
   if (now) { karaSheetBind(sheet(karaSheetBody()), id); karaSheetStep(now); return; }
   const v = await api('vocals_status');
   const sh = sheet(`<h2>Make a karaoke version?</h2><p class="muted">かしもち takes the singer's voice out and keeps the music. In Karaoke, the song plays without the voice${S.song?.song?.video ? ', with its video,' : ''} and the lyrics light up as they're sung.</p>
-    <div class="faint" style="margin-top:10px;font-size:13.5px">It takes about a minute with a good graphics card, and several minutes on the processor. You can keep using the app meanwhile.</div>
+    <div class="faint" style="margin-top:10px;font-size:13.5px">${S.boot.android ? 'It takes several minutes on a phone. You can keep using the app meanwhile.' : 'It takes about a minute with a good graphics card, and several minutes on the processor. You can keep using the app meanwhile.'}</div>
     ${v.have ? '' : `<div class="ask-box" style="margin-top:12px">First, the voice separation model downloads once (${Math.round((v.size || 165612636) / 1e6)} MB). It's also what Clean vocals uses.</div>`}
     <div class="actions"><button class="btn" data-close>Not now</button><button class="btn primary" id="kara-go">${icon('mic', 18)} Make it</button></div>`);
   $('#kara-go', sh.el).onclick = async () => {

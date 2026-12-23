@@ -2256,5 +2256,8 @@
  "This phone doesn't have enough free memory for the built-in translator right now. Close other apps and try again, or translate with DeepL or Microsoft.": "这部手机目前没有足够的可用内存运行内置翻译器。请关闭其他应用后重试，或使用 DeepL 或 Microsoft 翻译。",
  "Local AI (Ollama) runs on a computer. On a phone: the built-in translator, or a DeepL or Microsoft key.": "本地 AI（Ollama）在电脑上运行。在手机上请使用内置翻译器，或 DeepL、Microsoft 密钥。",
  "A translation model that runs inside the app, on this phone.": "在应用内、在这部手机上运行的翻译模型。",
- "Downloads about 1.1 GB the first time you translate. Slower than the online services, and it needs a phone with plenty of memory.": "第一次翻译时下载约 1.1 GB。比在线服务慢，并且需要内存充足的手机。"
+ "Downloads about 1.1 GB the first time you translate. Slower than the online services, and it needs a phone with plenty of memory.": "第一次翻译时下载约 1.1 GB。比在线服务慢，并且需要内存充足的手机。",
+ "Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. On a phone it works, but takes a while for each song.": "在转写之前，在后台把人声和音乐分开，让歌词和卡拉OK时间更准确。在手机上可以使用，但每首歌需要一些时间。",
+ "It takes several minutes on a phone. You can keep using the app meanwhile.": "在手机上需要几分钟。期间你可以继续使用应用。",
+ "It writes down the lyrics of each song, on your phone. It downloads once; until then the first song takes longer.": "它在你的手机上写下每首歌的歌词。只需下载一次；在此之前，第一首歌会花更长时间。"
 }

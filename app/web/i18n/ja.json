@@ -2256,5 +2256,8 @@
  "This phone doesn't have enough free memory for the built-in translator right now. Close other apps and try again, or translate with DeepL or Microsoft.": "今は内蔵翻訳に必要な空きメモリがありません。ほかのアプリを閉じてやり直すか、DeepLかMicrosoftで翻訳してください。",
  "Local AI (Ollama) runs on a computer. On a phone: the built-in translator, or a DeepL or Microsoft key.": "ローカルAI（Ollama）はコンピューターで動きます。スマートフォンでは、内蔵翻訳か、DeepLまたはMicrosoftのキーを使ってください。",
  "A translation model that runs inside the app, on this phone.": "アプリの中、このスマートフォン上で動く翻訳モデルです。",
- "Downloads about 1.1 GB the first time you translate. Slower than the online services, and it needs a phone with plenty of memory.": "初めて翻訳するときに約1.1 GBをダウンロードします。オンラインサービスより遅く、メモリの多いスマートフォンが必要です。"
+ "Downloads about 1.1 GB the first time you translate. Slower than the online services, and it needs a phone with plenty of memory.": "初めて翻訳するときに約1.1 GBをダウンロードします。オンラインサービスより遅く、メモリの多いスマートフォンが必要です。",
+ "Separates the voice from the music before transcribing, in the background, for better lyrics and karaoke timing. On a phone it works, but takes a while for each song.": "文字起こしの前に、バックグラウンドで歌声と音楽を分け、歌詞とカラオケのタイミングをより正確にします。スマートフォンでも動きますが、1曲ごとに時間がかかります。",
+ "It takes several minutes on a phone. You can keep using the app meanwhile.": "スマートフォンでは数分かかります。その間もアプリを使えます。",
+ "It writes down the lyrics of each song, on your phone. It downloads once; until then the first song takes longer.": "曲ごとの歌詞を、このスマートフォン上で書き起こします。ダウンロードは一度だけです。それまでは最初の曲に時間がかかります。"
 }
