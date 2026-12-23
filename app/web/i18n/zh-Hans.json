@@ -131,7 +131,6 @@
  "Export .apkg": "导出 .apkg",
  "Fewest words known": "已认识的词最少",
  "Fill in the lyric": "填写歌词",
- "Follow Windows": "跟随 Windows",
  "For songs and clips. Higher looks better and takes more space": "用于歌曲和片段。越高越清晰，也更占空间",
  "Forgotten most often in the last 2 months": "近两个月最常忘记的词",
  "Free and private: an AI model runs on your PC through Ollama, using your graphics card. Gives the most natural phrasing; slower than the online services.": "免费且私密：AI 模型通过 Ollama 在你的电脑上用显卡运行。译文最自然，但比在线服务慢。",
@@ -2263,8 +2262,8 @@
  "{n} songs were added to this phone’s library.": "已将 {n} 首歌曲加入这部手机的曲库。",
  "This phone already has songs: {n}": "这部手机已有歌曲：{n}",
  "Replace…": "替换…",
- "the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "电脑的歌曲、卡片和复习进度会加入这部手机。两边都有的歌曲保持手机上的样子。",
- "this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "这部手机会使用电脑的曲库，原有的歌曲、卡片和复习进度会移出。",
+ "Add: the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "添加：电脑的歌曲、卡片和复习进度会加入这部手机。两边都有的歌曲保持手机上的样子。",
+ "Replace: this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "替换：这部手机会使用电脑的曲库，原有的歌曲、卡片和复习进度会移出。",
  "Replace this phone’s songs?": "要替换这部手机的歌曲吗？",
  "Songs that leave this phone’s library: {n}, with their cards and review progress. They are kept aside, and can be brought back from this page.": "将移出这部手机曲库的歌曲：{n}，连同卡片和复习进度。它们会另外保留，可以在此页面找回。",
  "Replace them": "替换",
@@ -2272,5 +2271,8 @@
  "Kept on this phone, not in the library now: {n} songs. Words in their decks: {w}. Bringing them back adds them, with their cards and review progress; nothing is replaced.": "保留在这部手机上、现不在曲库中的歌曲：{n}。卡组中的单词：{w}。找回时会连同卡片和复习进度一起加入，不会替换任何内容。",
  "Bring them back": "找回",
  "Brought back: {n} songs, {w} words.": "已找回：{n} 首歌曲，{w} 个单词。",
- "Choose first: add the computer's songs to this phone's, or replace them.": "请先选择：把电脑的歌曲加入这部手机，或替换现有的歌曲。"
+ "Choose first: add the computer's songs to this phone's, or replace them.": "请先选择：把电脑的歌曲加入这部手机，或替换现有的歌曲。",
+ "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "进度显示在上方。你可以离开此页面：制作会继续，完成后歌曲会在这里播放。",
+ "This phone already has cards": "这部手机已有卡片",
+ "Songs whose sound file is gone: {n}.": "音频文件已不存在的歌曲：{n}。"
 }

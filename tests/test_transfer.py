@@ -192,7 +192,7 @@ if MODE == 'pair':
 elif MODE.startswith('pull'):
     store = main_android._STATE['api'].store
     if not store.song('phoneown'):
-        store.save_song('phoneown', title='Only here', kind='song', status='ready')
+        store.save_song('phoneown', title='Only here', kind='song', status='ready', audio='gone.m4a')
     if MODE == 'pull-busy':
         main_android._STATE['api'].kara['phoneown'] = {'progress': 0}
     if MODE == 'pull-add':  # a word reviewed here, and the phone's own version of a song the computer has too
@@ -397,6 +397,7 @@ class WholeTransfer(unittest.TestCase):
         self.assertNotIn("phoneown", out["songs"])
         self.assertEqual(out["kept"]["songs"], 1)
         self.assertEqual(out["back"]["result"]["songs"], 1, out["back"])
+        self.assertEqual(out["back"]["result"]["missing"], 1, "its sound file isn't there: told")
         self.assertIn("phoneown", out["after"])
         self.assertIn("xfsong1", out["after"])
         self.assertEqual(out["kept_after"], {"songs": 0, "words": 0})

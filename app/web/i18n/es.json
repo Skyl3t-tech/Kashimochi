@@ -131,7 +131,6 @@
  "Export .apkg": "Exportar .apkg",
  "Fewest words known": "Menos palabras conocidas",
  "Fill in the lyric": "Completar la letra",
- "Follow Windows": "Igual que Windows",
  "For songs and clips. Higher looks better and takes more space": "Para canciones y clips. Más alta se ve mejor y ocupa más espacio",
  "Forgotten most often in the last 2 months": "Los más olvidados en los últimos 2 meses",
  "Free and private: an AI model runs on your PC through Ollama, using your graphics card. Gives the most natural phrasing; slower than the online services.": "Gratis y privado: un modelo de IA se ejecuta en tu PC con Ollama, usando tu tarjeta gráfica. Da las frases más naturales; más lento que los servicios en línea.",
@@ -2262,8 +2261,8 @@
  "{n} songs were added to this phone’s library.": "Se han añadido {n} canciones a la biblioteca de este teléfono.",
  "This phone already has songs: {n}": "Este teléfono ya tiene canciones: {n}",
  "Replace…": "Reemplazar…",
- "the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "las canciones, las tarjetas y el progreso de repaso del ordenador se suman a los de este teléfono. Una canción que está en los dos se queda como está aquí.",
- "this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "este teléfono recibe la biblioteca del ordenador; sus propias canciones, tarjetas y progreso de repaso salen de ella.",
+ "Add: the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "Añadir: las canciones, las tarjetas y el progreso de repaso del ordenador se suman a los de este teléfono. Una canción que está en los dos se queda como está aquí.",
+ "Replace: this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "Reemplazar: este teléfono recibe la biblioteca del ordenador; sus propias canciones, tarjetas y progreso de repaso salen de ella.",
  "Replace this phone’s songs?": "¿Reemplazar las canciones de este teléfono?",
  "Songs that leave this phone’s library: {n}, with their cards and review progress. They are kept aside, and can be brought back from this page.": "Canciones que salen de la biblioteca de este teléfono: {n}, con sus tarjetas y su progreso de repaso. Se guardan aparte y se pueden recuperar desde esta página.",
  "Replace them": "Reemplazarlas",
@@ -2271,5 +2270,8 @@
  "Kept on this phone, not in the library now: {n} songs. Words in their decks: {w}. Bringing them back adds them, with their cards and review progress; nothing is replaced.": "Guardadas en este teléfono, fuera de la biblioteca actual: {n} canciones. Palabras en sus mazos: {w}. Recuperarlas las añade, con sus tarjetas y su progreso de repaso; no se reemplaza nada.",
  "Bring them back": "Recuperarlas",
  "Brought back: {n} songs, {w} words.": "Recuperado: {n} canciones, {w} palabras.",
- "Choose first: add the computer's songs to this phone's, or replace them.": "Elige primero: añadir las canciones del ordenador a las de este teléfono o reemplazarlas."
+ "Choose first: add the computer's songs to this phone's, or replace them.": "Elige primero: añadir las canciones del ordenador a las de este teléfono o reemplazarlas.",
+ "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "El progreso se ve arriba. Puedes salir de esta página: sigue en marcha y la canción sonará aquí cuando esté lista.",
+ "This phone already has cards": "Este teléfono ya tiene tarjetas",
+ "Songs whose sound file is gone: {n}.": "Canciones cuyo archivo de audio ya no está: {n}."
 }

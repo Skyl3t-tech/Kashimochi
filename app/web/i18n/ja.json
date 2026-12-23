@@ -131,7 +131,6 @@
  "Export .apkg": ".apkgを書き出す",
  "Fewest words known": "知っている単語が少ない順",
  "Fill in the lyric": "歌詞の穴埋め",
- "Follow Windows": "Windowsに合わせる",
  "For songs and clips. Higher looks better and takes more space": "曲とクリップ用。高いほど画質は良く、容量も増えます",
  "Forgotten most often in the last 2 months": "この2か月で忘れた回数が多い単語",
  "Free and private: an AI model runs on your PC through Ollama, using your graphics card. Gives the most natural phrasing; slower than the online services.": "無料でプライベート：AIモデルがOllama経由でパソコン上で動き、グラフィックカードを使います。最も自然な訳になりますが、オンラインサービスより遅くなります。",
@@ -2263,8 +2262,8 @@
  "{n} songs were added to this phone’s library.": "{n} 曲をこのスマホのライブラリに追加しました。",
  "This phone already has songs: {n}": "このスマホにはすでに曲があります：{n}",
  "Replace…": "置き換え…",
- "the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "パソコンの曲・カード・復習の進み具合が、このスマホのものに加わります。両方にある曲は、このスマホのまま残ります。",
- "this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "このスマホはパソコンのライブラリになり、もとの曲・カード・復習の進み具合は外れます。",
+ "Add: the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "追加：パソコンの曲・カード・復習の進み具合が、このスマホのものに加わります。両方にある曲は、このスマホのまま残ります。",
+ "Replace: this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "置き換え：このスマホはパソコンのライブラリになり、もとの曲・カード・復習の進み具合は外れます。",
  "Replace this phone’s songs?": "このスマホの曲を置き換えますか？",
  "Songs that leave this phone’s library: {n}, with their cards and review progress. They are kept aside, and can be brought back from this page.": "このスマホのライブラリから外れる曲：{n}（カードと復習の進み具合も含む）。別に保管され、このページから元に戻せます。",
  "Replace them": "置き換える",
@@ -2272,5 +2271,8 @@
  "Kept on this phone, not in the library now: {n} songs. Words in their decks: {w}. Bringing them back adds them, with their cards and review progress; nothing is replaced.": "このスマホに保管中で、今のライブラリにない曲：{n}。デッキの単語：{w}。元に戻すと、カードと復習の進み具合ごと追加されます。何も置き換わりません。",
  "Bring them back": "元に戻す",
  "Brought back: {n} songs, {w} words.": "元に戻しました：{n} 曲、{w} 語。",
- "Choose first: add the computer's songs to this phone's, or replace them.": "先に選んでください：パソコンの曲をこのスマホの曲に追加するか、置き換えるか。"
+ "Choose first: add the computer's songs to this phone's, or replace them.": "先に選んでください：パソコンの曲をこのスマホの曲に追加するか、置き換えるか。",
+ "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "進み具合は上に表示されます。このページを離れても作業は続き、できあがるとここで曲が流れます。",
+ "This phone already has cards": "このスマホにはすでにカードがあります",
+ "Songs whose sound file is gone: {n}.": "音声ファイルがなくなった曲：{n}。"
 }

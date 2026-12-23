@@ -100,13 +100,14 @@ async function drawPull(box) {
   drawKept(box, turn);
 }
 const pullDone = st => (st.how === 'add' ? tr('{n} songs were added to this phone’s library.') : tr('{n} songs are in this phone’s library now. The library it had is kept aside.')).replace('{n}', st.songs);
+const boldLabel = s => esc(s).replace(/^[^:：]+/, '<b>$&</b>');  // "Add: …" with its first word in bold
 // The phone has songs or words of its own: add to them, or replace them (asked a second time). -> 'add', 'replace', null
 function askHow(own) {
   return new Promise(res => {
     let how = null;
-    const s = sheet(`<h2>${esc(tr('This phone already has songs: {n}').replace('{n}', own))}</h2>
-      <p class="muted"><b>${esc(tr('Add'))}</b>: ${esc(tr('the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.'))}</p>
-      <p class="muted"><b>${esc(tr('Replace'))}</b>: ${esc(tr('this phone gets the computer’s library, and its own songs, cards and review progress leave it.'))}</p>
+    const s = sheet(`<h2>${esc(own ? tr('This phone already has songs: {n}').replace('{n}', own) : tr('This phone already has cards'))}</h2>
+      <p class="muted">${boldLabel(tr('Add: the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.'))}</p>
+      <p class="muted">${boldLabel(tr('Replace: this phone gets the computer’s library, and its own songs, cards and review progress leave it.'))}</p>
       <div class="actions" style="flex-wrap:wrap"><button class="btn" data-close>${esc(tr('Cancel'))}</button><button class="btn danger" id="how-replace">${esc(tr('Replace…'))}</button><button class="btn primary" id="how-add">${esc(tr('Add'))}</button></div>`,
       { onClose: () => res(how) });
     $('#how-add', s.el).onclick = () => { how = 'add'; s.close(); };
@@ -122,14 +123,14 @@ async function drawKept(box, turn) {
   if (!k || !(k.songs || k.words) || turn !== S.pullTurn || !box.isConnected) return;
   $('#kept-row', box)?.remove();
   const row = document.createElement('div'); row.className = 'setting'; row.id = 'kept-row';
-  row.innerHTML = `<div style="flex:1"><div class="t">${tr('Songs from before an import')}</div>
+  row.innerHTML = `<div><div class="t">${tr('Songs from before an import')}</div>
     <div class="d">${esc(tr('Kept on this phone, not in the library now: {n} songs. Words in their decks: {w}. Bringing them back adds them, with their cards and review progress; nothing is replaced.').replace('{n}', k.songs).replace('{w}', k.words))}</div></div>
     <div class="c"><button class="btn" id="kept-add">${tr('Bring them back')}</button></div>`;
-  box.appendChild(row);
+  box.firstElementChild.after(row);  // (right under the import, before the note)
   $('#kept-add', row).onclick = async e => {
     e.currentTarget.disabled = true;
     const got = await call('kept_add');
-    if (got) toast(tr('Brought back: {n} songs, {w} words.').replace('{n}', got.songs).replace('{w}', got.words), '', { label: tr('Open the library'), run: () => go('library') });
+    if (got) toast(tr('Brought back: {n} songs, {w} words.'.replace('{n}', got.songs).replace('{w}', got.words)) + (got.missing ? ' ' + tr('Songs whose sound file is gone: {n}.'.replace('{n}', got.missing)) : ''), '', { label: tr('Open the library'), run: () => go('library') });
     drawPull(box);
   };
 }

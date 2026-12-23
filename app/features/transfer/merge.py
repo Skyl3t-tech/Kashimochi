@@ -11,7 +11,7 @@ from pathlib import Path
 
 import migrations
 from infra import fs, log
-from paths import DATA
+from paths import AUDIO, DATA
 
 COPIES = "library-before-adding"  # data/backups/<this>-<time>.db, the last few kept
 ADDED = "added-back.json"  # in a before-restore folder: its songs were brought back, it isn't offered again
@@ -108,7 +108,8 @@ def _add_decks(db, other):
             did = _insert(db, "decks", {**{c: v for c, v in d.items() if c != "id"}, "name": name})
         for n in _rows(other, "SELECT * FROM notes WHERE deck_id = ? ORDER BY id", (d["id"],)):
             same = db.execute("SELECT id FROM notes WHERE deck_id = ? AND lang IS ? AND lemma IS ? AND "
-                              "COALESCE(kind, 'word') = COALESCE(?, 'word')", (did, n["lang"], n["lemma"], n.get("kind"))).fetchone()
+                              "COALESCE(kind, 'word') = COALESCE(?, 'word') AND (COALESCE(kind, 'word') = 'word' OR song_id IS ?)",
+                              (did, n["lang"], n["lemma"], n.get("kind"), n["song_id"])).fetchone()  # (a line: of the same song)
             if same:
                 nid = same[0]
             else:
@@ -179,7 +180,9 @@ class KeptApi:
         return {"songs": len(songs), "words": words}
 
     def kept_add(self):
-        """Brings them back: added to the library as it is now. The replaced libraries stay where they are."""
+        """Brings them back: added to the library as it is now. The replaced libraries stay where they are.
+        -> {"songs", "words", "missing": those songs whose sound file isn't on the phone any more}."""
+        had = {r["id"] for r in self.store.q("SELECT id FROM songs")}
         out = {"songs": 0, "words": 0}
         for d in _kept():
             work = DATA / WORK
@@ -191,6 +194,8 @@ class KeptApi:
                 fs.delete(work)
             out = {k: out[k] + got[k] for k in out}
             fs.atomic_write_json(d / ADDED, {"added": time.time(), **got})
+        out["missing"] = sum(1 for r in self.store.q("SELECT id, audio FROM songs WHERE COALESCE(audio, '') <> ''")
+                             if r["id"] not in had and not (AUDIO / r["audio"]).is_file())  # (a full path stays one)
         self._library_grew()
         return out
 

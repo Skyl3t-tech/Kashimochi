@@ -131,7 +131,6 @@
  "Export .apkg": ".apkg 내보내기",
  "Fewest words known": "아는 단어가 적은 순",
  "Fill in the lyric": "가사 빈칸 채우기",
- "Follow Windows": "Windows 설정 따르기",
  "For songs and clips. Higher looks better and takes more space": "노래와 클립용. 높을수록 화질이 좋고 용량이 커집니다",
  "Forgotten most often in the last 2 months": "최근 2개월간 가장 자주 잊은 단어",
  "Free and private: an AI model runs on your PC through Ollama, using your graphics card. Gives the most natural phrasing; slower than the online services.": "무료이고 개인정보가 보호됩니다: AI 모델이 Ollama를 통해 PC에서 그래픽 카드로 실행됩니다. 가장 자연스러운 번역이지만 온라인 서비스보다 느립니다.",
@@ -2263,8 +2262,8 @@
  "{n} songs were added to this phone’s library.": "노래 {n}곡을 이 휴대폰의 라이브러리에 추가했어요.",
  "This phone already has songs: {n}": "이 휴대폰에 이미 노래가 있어요: {n}",
  "Replace…": "대체…",
- "the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "컴퓨터의 노래, 카드, 복습 진도가 이 휴대폰의 것에 더해져요. 양쪽에 다 있는 노래는 이 휴대폰의 상태 그대로예요.",
- "this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "이 휴대폰은 컴퓨터의 라이브러리를 받고, 원래 있던 노래, 카드, 복습 진도는 빠져요.",
+ "Add: the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.": "추가: 컴퓨터의 노래, 카드, 복습 진도가 이 휴대폰의 것에 더해져요. 양쪽에 다 있는 노래는 이 휴대폰의 상태 그대로예요.",
+ "Replace: this phone gets the computer’s library, and its own songs, cards and review progress leave it.": "바꾸기: 이 휴대폰은 컴퓨터의 라이브러리를 받고, 원래 있던 노래, 카드, 복습 진도는 빠져요.",
  "Replace this phone’s songs?": "이 휴대폰의 노래를 대체할까요?",
  "Songs that leave this phone’s library: {n}, with their cards and review progress. They are kept aside, and can be brought back from this page.": "이 휴대폰의 라이브러리에서 빠지는 노래: {n}(카드와 복습 진도 포함). 따로 보관되고, 이 페이지에서 되돌릴 수 있어요.",
  "Replace them": "대체하기",
@@ -2272,5 +2271,8 @@
  "Kept on this phone, not in the library now: {n} songs. Words in their decks: {w}. Bringing them back adds them, with their cards and review progress; nothing is replaced.": "이 휴대폰에 보관되어 있지만 지금 라이브러리에 없는 노래: {n}. 덱의 단어: {w}. 되돌리면 카드와 복습 진도까지 추가되고, 아무것도 대체되지 않아요.",
  "Bring them back": "되돌리기",
  "Brought back: {n} songs, {w} words.": "되돌렸어요: 노래 {n}곡, 단어 {w}개.",
- "Choose first: add the computer's songs to this phone's, or replace them.": "먼저 골라 주세요: 컴퓨터의 노래를 이 휴대폰의 노래에 추가할지, 대체할지."
+ "Choose first: add the computer's songs to this phone's, or replace them.": "먼저 골라 주세요: 컴퓨터의 노래를 이 휴대폰의 노래에 추가할지, 대체할지.",
+ "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "진행 상황은 위에 표시돼요. 이 페이지를 떠나도 계속 진행되고, 준비되면 여기에서 노래가 재생돼요.",
+ "This phone already has cards": "이 휴대폰에 이미 카드가 있어요",
+ "Songs whose sound file is gone: {n}.": "소리 파일이 없어진 노래: {n}."
 }
