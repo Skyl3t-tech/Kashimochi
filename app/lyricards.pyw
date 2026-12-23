@@ -6,6 +6,7 @@ Window.listen_drops: Provenance: tobi-engine 0.72.0, tobi_engine/launcher.py lin
 import os
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -139,27 +140,18 @@ class Window:
         return list(r) if r else []
 
     def listen_drops(self, api):
-        """Files dropped on the window (F04): pywebview (5.0+) gives their full paths (pywebviewFullPath) to a "drop"
-        listener on the page; they're added (api.handoff_files, event "files"). False when this pywebview can't (the
-        page then says to use Add songs). From tobi-engine 0.72.0, tobi_engine/launcher.py lines 257–283 (see handoff.py)."""
-        try:
-            from webview.dom import DOMEventHandler
-        except ImportError:
-            return False
-        import time
+        """Files dropped on the window (F04) are added (api.handoff_files, event "files"). Called at each load of the page:
+        the listener goes with the page. False when the window can't (handoff.page_drops)."""
         last = [None, 0.0]
 
-        def on_drop(e):
-            files = ((e or {}).get("dataTransfer") or {}).get("files") or []
-            paths = [f["pywebviewFullPath"] for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
+        def on_drop(paths):
             now = time.monotonic()
-            if not paths or (paths == last[0] and now - last[1] < 1.5):  # the same drop seen by two listeners
+            if paths == last[0] and now - last[1] < 1.5:  # the same drop seen by two listeners
                 return
             last[:] = [paths, now]
             threading.Thread(target=api.handoff_files, args=(paths,), daemon=True).start()
         try:
-            self.main.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
-            return True
+            return handoff.page_drops(self.main, on_drop)
         except Exception:
             traceback.print_exc()
             return False
@@ -338,10 +330,9 @@ def run(log, files=()):
     def on(ev):
         print("window", ev, file=log)
         if ev == "loaded":
-            if not loaded.is_set():
-                win.listen_drops(api)
-                if files:  # started by "Open with": the files are added once the window shows them
-                    threading.Timer(1.5, api.handoff_files, args=(list(files),)).start()
+            print("window takes dropped files:", "yes" if win.listen_drops(api) else "no", file=log)  # (build/update_test.py)
+            if not loaded.is_set() and files:  # started by "Open with": the files are added once the window shows them
+                threading.Timer(1.5, api.handoff_files, args=(list(files),)).start()
             loaded.set()
             set_state("loaded")
     for ev in ("shown", "loaded", "minimized", "restored"):  # where opening stops, when the window doesn't appear

@@ -123,6 +123,8 @@ def main(new):
     say("1. the app opens its library")
     open_app(program)
     r = running_app(data)
+    log = data / "log.txt"
+    until("the window takes dropped files (log.txt)", lambda: "window takes dropped files: yes" in log.read_text(encoding="utf-8", errors="replace"))
     songs = call(r["port"], r["token"], "songs")
     before = rows(data / "library.db")
     files = snapshot(data)

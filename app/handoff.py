@@ -102,3 +102,37 @@ def listen_mac_open(callback):
     NSAppleEventManager.sharedAppleEventManager().setEventHandler_andSelector_forEventClass_andEventID_(
         handler, b"handleOpen:withReply:", fourcc("aevt"), fourcc("odoc"))
     return True
+
+
+class _DropTarget:
+    """What pywebview looks up when its page reports an event: the functions to call for each kind of event."""
+    def __init__(self, on_event):
+        self._event_handlers = {"drop": [on_event]}
+
+
+# no eval: the window's pages refuse it (httpd.CSP). Its last value tells whether the listener is there.
+DROP_JS = """(function () {
+  if (!window.pywebview || !pywebview._jsApiCallback) return 'no';
+  document.addEventListener('drop', function (e) {
+    e.preventDefault();
+    pywebview._jsApiCallback('pywebviewEventHandler', { event: e, nodeId: 'app-drop' }, 'eventHandler');
+  });
+  return 'yes';
+})()"""
+
+
+def page_drops(window, on_paths):
+    """Calls on_paths([full paths]) when files are dropped on the pywebview window's page; True once it listens. To call at
+    each load of the page. pywebview's own way (dom.document.events.drop) runs its script through eval, which the page
+    refuses; this registers the same listener with run_js. The full paths (pywebviewFullPath) come from pywebview, which
+    notes them only while num_listeners isn't 0."""
+    from webview.dom import _dnd_state
+
+    def on_event(e):
+        files = ((e or {}).get("dataTransfer") or {}).get("files") or []
+        paths = [f["pywebviewFullPath"] for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
+        if paths:
+            on_paths(paths)
+    window.dom._elements["app-drop"] = _DropTarget(on_event)
+    _dnd_state["num_listeners"] = max(1, _dnd_state["num_listeners"])
+    return window.run_js(DROP_JS) == "yes"
