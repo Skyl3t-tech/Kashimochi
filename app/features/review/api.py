@@ -70,9 +70,10 @@ class ReviewApi:
         if not card:
             # learning steps due in the next 20 minutes: show them now rather than end the session
             soon = srs.iso(srs.now() + timedelta(minutes=20))
-            card = self.store.one(f"SELECT c.* FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND "
-                                  f"c.reps > 0 AND c.state != 2 AND c.due <= ? {where} {skip_sql} ORDER BY c.due LIMIT 1",
-                                  (soon, *args, *skip_args))
+            cands = self.store.q(f"SELECT c.*, n.lang || ':' || n.lemma wkey FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.suspended = 0 AND COALESCE(c.buried, '') <= datetime('now') AND "
+                                  f"c.reps > 0 AND c.state != 2 AND c.due <= ? {where} {skip_sql} ORDER BY c.due LIMIT 8",
+                                 (soon, *args, *skip_args))
+            card = next((x for x in cands if x["wkey"] != last), cands[0] if cands else None)
         if not card:
             return {"card": None, "counts": counts}
         note = self.store.one("SELECT n.*, s.title song_title, s.artist song_artist FROM notes n LEFT JOIN songs s "
