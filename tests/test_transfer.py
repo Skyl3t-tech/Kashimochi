@@ -195,7 +195,15 @@ elif MODE.startswith('pull'):
         store.save_song('phoneown', title='Only here', kind='song', status='ready')
     if MODE == 'pull-busy':
         main_android._STATE['api'].kara['phoneown'] = {'progress': 0}
-    out['start'] = call('pull_start', address=ADDR, code=CODE)
+    if MODE == 'pull-add':  # a word reviewed here, and the phone's own version of a song the computer has too
+        store.save_song('xfsong1', title='Mine', kind='song', status='ready')
+        api_ = main_android._STATE['api']
+        did = store.x("INSERT INTO decks(name, lang, kinds) VALUES('Deck', 'ja', '[]')")
+        nid = store.x("INSERT INTO notes(deck_id, lang, lemma, meaning) VALUES(?, 'ja', '花', 'mine')", (did,))
+        cid = store.x("INSERT INTO cards(note_id, kind, due, state, reps) VALUES(?, 'recognition', '2030-01-01', 2, 5)", (nid,))
+        store.x("INSERT INTO reviews(card_id, rating, at) VALUES(?, 3, '2026-12-20T10:00:00')", (cid,))
+    out['unasked'] = call('pull_start', address=ADDR, code=CODE)
+    out['start'] = call('pull_start', address=ADDR, code=CODE, how='add' if MODE == 'pull-add' else 'replace')
     for _ in range(600):
         st = call('pull_status')['result']
         if st['state'] != 'working':
@@ -212,6 +220,14 @@ elif MODE.startswith('pull'):
             time.sleep(0.1)
     # the same running app: its library is the computer's now, and it can be written to
     out['songs'] = [x['id'] for x in call('songs')['result']]
+    out['titles'] = {x['id']: x['title'] for x in call('songs')['result']}
+    out['words'] = store.q("SELECT d.name, n.lemma, n.meaning, n.uid, c.reps, (SELECT COUNT(*) FROM reviews r WHERE r.card_id = c.id) AS n "
+                           "FROM notes n JOIN decks d ON d.id = n.deck_id JOIN cards c ON c.note_id = n.id ORDER BY n.lemma")
+    out['kept'] = call('kept_songs')['result']
+    if MODE == 'pull-back':
+        out['back'] = call('kept_add')
+        out['after'] = [x['id'] for x in call('songs')['result']]
+        out['kept_after'] = call('kept_songs')['result']
     out['edit'] = call('song_meta', id='xfsong1', values={'bpm': 120}) if 'xfsong1' in out['songs'] else None
 else:
     out['boot'] = call('boot')['ok']
@@ -323,6 +339,69 @@ class WholeTransfer(unittest.TestCase):
         self.assertTrue(kept.get("android_setup"), "first-start choices are made once (the speech model isn't reset)")
         self.assertTrue(list((d / "data").glob("before-restore-*")), "the phone's old library is kept aside")
 
+    def _ready(self):
+        st = window_call("transfer_open")[1]["result"]
+        for _ in range(200):
+            if self.api._xfer["state"] == "ready":
+                break
+            time.sleep(0.05)
+        return st
+
+    def _words(self):
+        """On the computer: a word the phone has too, reviewed later here, and one only here with the same number as id."""
+        x = self.api.store.x
+        did = x("INSERT INTO decks(name, lang, kinds) VALUES('deck', 'ja', '[]')")
+        for lemma, meaning, at in (("花", "theirs", "2026-12-21T10:00:00"), ("海", "sea", "2026-12-19T10:00:00")):
+            nid = x("INSERT INTO notes(deck_id, lang, lemma, meaning, song_id) VALUES(?, 'ja', ?, ?, 'xfown1')", (did, lemma, meaning))
+            cid = x("INSERT INTO cards(note_id, kind, due, state, reps) VALUES(?, 'recognition', '2031-01-01', 2, 9)", (nid,))
+            x("INSERT INTO reviews(card_id, rating, at) VALUES(?, 3, ?)", (cid, at))
+            self.addCleanup(self.api.store.delete_notes, [nid])
+        self.addCleanup(x, "DELETE FROM decks WHERE id = ?", (did,))
+
+    def test_added_to_the_phones_songs(self):
+        """(V, 23 Dec) The import can add to the phone's library: nothing of the phone's goes."""
+        self._words()
+        st = self._ready()
+        import httpd
+        sent = []
+        real = httpd.Handler._file
+        httpd.LanHandler._file = lambda h, p: (sent.append(p.name), real(h, p))[1]
+        d = Path(tempfile.mkdtemp(prefix="km-phone-"))
+        try:
+            out = run_phone(d, "pull-add", f"127.0.0.1:{self.port}", st["pair"]["code"])
+        finally:
+            del httpd.LanHandler._file
+        self.assertFalse(out["unasked"]["ok"], "never without the person's choice")
+        self.assertEqual(out["status"]["state"], "done", out["status"])
+        self.assertTrue(out["status"]["placed"])
+        self.assertEqual(out["status"]["songs"], self.api.store.one("SELECT COUNT(*) AS n FROM songs")["n"] - 1)
+        self.assertEqual(out["titles"]["phoneown"], "Only here")
+        self.assertEqual(out["titles"]["xfown1"], "Own")
+        self.assertEqual(out["titles"]["xfsong1"], "Mine", "a song on both stays as it is on the phone")
+        self.assertNotIn("xfsong1.m4a", sent, "and its files aren't sent")
+        self.assertFalse((d / "media" / "audio" / "xfsong1.m4a").exists())
+        self.assertEqual(sha(d / "media" / "audio" / "own-xfown1.mp3"), sha(self.own))
+        words = {w["lemma"]: w for w in out["words"]}
+        self.assertNotIn("deck", {w["name"] for w in out["words"]}, "the same deck, not a second one")
+        self.assertEqual((words["花"]["meaning"], words["花"]["reps"], words["花"]["n"]), ("mine", 9, 2), "the later review counts, both histories")
+        self.assertEqual((words["海"]["meaning"], words["海"]["reps"], words["海"]["n"]), ("sea", 9, 1))
+        self.assertFalse(list((d / "data").glob("before-restore-*")))
+        self.assertTrue(list((d / "data" / "backups").glob("library-before-adding-*.db")), "a copy is made first")
+        self.assertFalse((d / "media" / "transfer-in").exists())
+
+    def test_songs_a_replaced_library_held_come_back(self):
+        """(V, 23 Dec: "there were songs that aren't on the phone anymore")"""
+        st = self._ready()
+        d = Path(tempfile.mkdtemp(prefix="km-phone-"))
+        out = run_phone(d, "pull-back", f"127.0.0.1:{self.port}", st["pair"]["code"])
+        self.assertNotIn("phoneown", out["songs"])
+        self.assertEqual(out["kept"]["songs"], 1)
+        self.assertEqual(out["back"]["result"]["songs"], 1, out["back"])
+        self.assertIn("phoneown", out["after"])
+        self.assertIn("xfsong1", out["after"])
+        self.assertEqual(out["kept_after"], {"songs": 0, "words": 0})
+        self.assertTrue(list((d / "data").glob("before-restore-*/library.db")), "the kept library itself stays")
+
     def test_the_library_waits_for_a_song_being_worked_on(self):
         st = window_call("transfer_open")[1]["result"]
         for _ in range(200):
@@ -362,11 +441,12 @@ class WholeTransfer(unittest.TestCase):
         api = pull.PullApi()
         said = []
         api.settings = kmtest.app()[1].settings
+        api.store = kmtest.app()[1].store
         before = api.settings.get("pull_from")
         self.addCleanup(lambda: api.settings.update({"pull_from": before}))
         api.settings.update({"pull_from": {}})
         api.events = type("E", (), {"emit": lambda self, kind, **k: said.append(k)})()
-        st = api.pull_start(f"127.0.0.1:{srv.getsockname()[1]}", "ABCD-EFGH")
+        st = api.pull_start(f"127.0.0.1:{srv.getsockname()[1]}", "ABCD-EFGH", how="add")
         self.assertEqual(st["state"], "working")
         conn, _ = srv.accept()
         t = time.time()

@@ -1,7 +1,9 @@
 """Computer → phone (see __init__.py): the phone's side. It pairs with the computer (the code shown there), reads the
 manifest, then pulls each file into a staging folder, resuming a cut file with HTTP Range, and checks each one's size
-and SHA-256 before keeping it. When every file is there: the songs' files go to their folders and the library waits in
-the restore folder; it takes the place of the phone's library at once (server.put_in_place), or, while a song is being
+and SHA-256 before keeping it. The person chose to add the computer's songs to the phone's or to replace them (V, 23 Dec).
+
+Added: the songs that aren't here come with their files, and merge.py adds the library. Replaced: when every file is
+there, the songs' files go to their folders and the library waits in the restore folder; it takes the place of the phone's library at once (server.put_in_place), or, while a song is being
 worked on, as soon as that is done. An app closed before that does it at its next start (server.apply_restore). The
 phone's own settings stay.
 
@@ -23,6 +25,8 @@ from pathlib import Path
 from infra import fs, log
 from infra.errors import UserError
 from paths import AUDIO, DATA, RESTORE
+
+from .merge import KeptApi, add_library, kept_file
 
 STAGE = "transfer-in"  # next to the songs' sound (the same drive): <sha256>.part while it comes, <sha256> when checked
 MAX_FILE = 64 << 30
@@ -99,14 +103,19 @@ class Stopped(Exception):
     pass
 
 
-class PullApi:
+class PullApi(KeptApi):
     _pull = None  # {state, step, progress, done, total, error, songs}
     _pull_lock = threading.Lock()
 
     # ------------------------------------------------------------------ the window's calls
-    def pull_start(self, address="", code=""):
+    def pull_start(self, address="", code="", how=""):
         """Gets the songs from a computer: pairs (when this phone has no key for it yet), then pulls the files.
+        how: "add" them to this phone's songs, or "replace" those; it must be said once the phone has songs or words.
         Pressed again after a cut, it carries on from where it stopped."""
+        if how not in ("add", "replace"):
+            if self._has_own():
+                raise UserError("Choose first: add the computer's songs to this phone's, or replace them.")
+            how = "replace"  # nothing here to lose
         saved = self.settings.get("pull_from") or {}
         if not address and saved.get("host"):
             host, port = saved["host"], int(saved.get("port") or 47280)
@@ -116,12 +125,15 @@ class PullApi:
             if self._pull and self._pull.get("state") == "working":
                 return self.pull_status()
             self._pull = {"state": "working", "step": "Connecting to the computer…", "progress": 0.0, "done": 0,
-                          "total": 0, "error": "", "stop": False, "host": host,
+                          "total": 0, "error": "", "stop": False, "host": host, "how": how,
                           "before": (self._pull or {}).get("thread")}  # a stopped run may still be letting go
             p = self._pull
             p["thread"] = threading.Thread(target=self._pull_run, args=(p, host, port, code), daemon=True, name="pull")
             p["thread"].start()
         return self.pull_status()
+
+    def _has_own(self):
+        return bool(self.store.one("SELECT (SELECT COUNT(*) FROM songs) + (SELECT COUNT(*) FROM notes) AS n")["n"])
 
     def pull_pair(self, address, code):
         """Pairs with the computer without getting its songs yet (its QR code, scanned: android.js androidPair)."""
@@ -140,9 +152,10 @@ class PullApi:
         p = self._pull
         saved = self.settings.get("pull_from") or {}
         out = {"state": "idle", "from": f"{saved['host']}:{saved.get('port') or 47280}" if saved.get("host") else "",
-               "paired": bool(saved.get("key"))}
+               "paired": bool(saved.get("key")), "own": self.store.one("SELECT COUNT(*) AS n FROM songs")["n"],
+               "has_own": self._has_own()}
         if p:
-            out.update({k: p[k] for k in ("state", "step", "progress", "done", "total", "error") if k in p})
+            out.update({k: p[k] for k in ("state", "step", "progress", "done", "total", "error", "how") if k in p})
             if p.get("songs") is not None:
                 out["songs"] = p["songs"]
         out["waiting"] = (RESTORE / "library.db").exists()
@@ -167,7 +180,7 @@ class PullApi:
         if p is not self._pull:
             return  # a run before this one
         self.events.emit("pull", **{k: v for k, v in p.items() if k in ("state", "step", "progress", "done", "total",
-                                                                           "error", "songs", "placed")})
+                                                                           "error", "songs", "placed", "how")})
 
     def _pull_run(self, p, host, port, code):
         try:
@@ -181,6 +194,8 @@ class PullApi:
             man = self._pull_manifest(p, host, port, key)
             self.settings.update({"pull_from": {"host": host, "port": port, "key": key}})  # (its address may be new)
             files = checked_files(man)
+            if p["how"] == "add":
+                return self._pull_add(p, host, port, key, man["id"], files)
             self._pull_files(p, host, port, key, man["id"], files)
             songs = self._pull_install(files)
             log.say("transfer", f"got {len(files)} files ({songs} songs) from {host}")
@@ -198,6 +213,52 @@ class PullApi:
         except Exception as e:
             log.error("transfer", "pull failed")
             self._pull_say(p, state="error", error=f"Getting the songs failed: {e}")
+
+    def _pull_add(self, p, host, port, key, xid, files):
+        """The computer's songs added to this phone's: its library first, then only the files this phone doesn't have
+        (none of a song that is here already: that song stays as it is)."""
+        from features.backup.api import _library_ok
+        stage = stage_dir()
+        lib = next(f for f in files if f["name"] == "library.db")
+        self._pull_files(p, host, port, key, xid, [lib])
+        _library_ok(stage / lib["sha256"])
+        here = {r["id"] for r in self.store.q("SELECT id FROM songs")}
+        known = targets()
+        new = []
+        for f in files:
+            folder, _, base = f["name"].partition("/")
+            if base and not kept_file(base, here) and not (known[folder] / base).exists():
+                new.append(f)
+        self._pull_files(p, host, port, key, xid, [lib] + new)
+        if p["stop"]:
+            raise Stopped
+        self._put_files(new)
+        work = stage / "library.db"
+        fs.move(stage / lib["sha256"], work)
+        got = add_library(self.store, work)
+        fs.delete(stage)
+        self._library_grew()
+        log.say("transfer", f"got {len(new)} files from {host}")
+        p["stop"] = False
+        self._pull_say(p, state="done", step="", progress=1.0, songs=got["songs"], placed=True)
+
+    @staticmethod
+    def _put_files(files):
+        """The songs' files, each from the staging folder to its own (a file listed twice came once: copied)."""
+        stage, known = stage_dir(), targets()
+        uses = {}
+        for f in files:
+            uses[f["sha256"]] = uses.get(f["sha256"], 0) + 1
+        for f in files:
+            src = stage / f["sha256"]
+            folder, _, base = f["name"].partition("/")
+            dest = known[folder] / base
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            uses[f["sha256"]] -= 1
+            if uses[f["sha256"]]:
+                shutil.copyfile(src, dest)
+            else:
+                fs.move(src, dest)
 
     def _pull_place(self, p, songs):
         """The library that came takes the place of this one, without closing the app (V, 22 Dec). While a song is being
@@ -392,25 +453,10 @@ class PullApi:
         from features.backup.api import VERIFIED, _library_ok
         stage = stage_dir()
         _library_ok(stage / _sha_of(files, "library.db"))
-        known = targets()
-        uses = {}
-        for f in files:
-            uses[f["sha256"]] = uses.get(f["sha256"], 0) + 1
         fs.delete(RESTORE)
         RESTORE.mkdir(parents=True)
-        for f in files:
-            src = stage / f["sha256"]
-            if f["name"] == "library.db":
-                dest = RESTORE / "library.db"
-            else:
-                folder, _, base = f["name"].partition("/")
-                dest = known[folder] / base
-                dest.parent.mkdir(parents=True, exist_ok=True)
-            uses[f["sha256"]] -= 1
-            if uses[f["sha256"]]:
-                shutil.copyfile(src, dest)
-            else:
-                fs.move(src, dest)
+        self._put_files([f for f in files if f["name"] != "library.db"])
+        fs.move(stage / _sha_of(files, "library.db"), RESTORE / "library.db")
         if (DATA / "settings.json").exists():  # this phone's settings stay (the computer's never come)
             shutil.copyfile(DATA / "settings.json", RESTORE / "settings.json")
         import sqlite3
