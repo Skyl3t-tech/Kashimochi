@@ -124,7 +124,7 @@ class KaraokeApi:
                 if not made:  # the voice came out but not the music without it (review, 22 Dec)
                     raise RuntimeError("the music without the singer wasn't made")
                 self.kara.pop(id, None)
-                self.store.save_song(id, view="karaoke", auto_kara=0)
+                self.store.save_song(id, auto_kara=0)  # (the view stays: V, 23 Dec, it switched to Karaoke by itself)
                 self.events.emit("kara", id=id, done=True)
                 self._keys_after_karaoke(id)
                 threading.Thread(target=lambda: (self.pitch(id), self._analyze_quietly(id), self._retime_after_karaoke(id),
@@ -189,6 +189,25 @@ class KaraokeApi:
                 fs.delete(f)
             raise errs[0]
 
+    _key_rate = 0.12  # seconds of work for a second of song, learnt from each key made [assumption at first]
+
+    def _make_key_told(self, sid, semi):
+        """_make_key, saying how far it is while the singer waits for this key (V, 23 Dec). The pitch shift itself says
+        nothing on its way, so this goes by how long the last ones took."""
+        dur = float((self.store.song(sid) or {}).get("duration") or 0) or 240.0
+        t0, done = time.time(), threading.Event()
+
+        def tell():
+            while not done.wait(0.5):
+                if self.key_want.get(sid) == semi:
+                    self.events.emit("key", id=sid, key=semi, progress=round(min(0.97, (time.time() - t0) / (dur * self._key_rate)), 2))
+        threading.Thread(target=tell, daemon=True, name="key-progress").start()
+        try:
+            self._make_key(sid, semi)
+            KaraokeApi._key_rate = max(0.005, (time.time() - t0) / dur)
+        finally:
+            done.set()
+
     def _queue_keys(self, sid, keys, first=False):
         """Keys made in the background, one song at a time: the one asked for comes first, then those around it."""
         with self.key_lock:
@@ -214,7 +233,7 @@ class KaraokeApi:
                 semi = q.pop(0)
             try:
                 if not self._key_ready(sid, semi):
-                    self._make_key(sid, semi)
+                    self._make_key_told(sid, semi)
                 err = None
             except Exception as e:
                 err = f"Couldn't change the key: {e}"

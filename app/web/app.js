@@ -425,6 +425,7 @@ function applyTheme() {
   if (st.accent_custom) { document.documentElement.dataset.custom = '1'; document.documentElement.style.setProperty('--custom', st.accent_custom); }
   else delete document.documentElement.dataset.custom;
   customAccent(st.accent_custom, dark);
+  window.AndroidShell?.bars?.(dark, getComputedStyle(document.body).backgroundColor);  // the clock and the battery readable on it (V, 23 Dec: white on white)
   document.documentElement.style.setProperty('--round', st.roundness ?? 1.2);
   document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
   // the Study look's fonts, for the song page's lines too (one per script)
@@ -510,6 +511,7 @@ function connectEvents() {
 function onSongEvent(m) {
   if (m.step) (S.stepAt ||= {})[m.id] = { step: m.step, at: Date.now() };  // (loadSongs: newer than a list asked before it)
   if (m.status === 'working' && m.started) S.live[m.id] = m; else if (m.status !== 'working') delete S.live[m.id];
+  if (m.no_lyrics && !(S.page === 'song' && S.params.id === m.id)) toast(tr('No lyrics were found for a song.'), '', { label: tr('Open'), run: () => go('song', { id: m.id }) });
   const row = $(`.proc-row[data-id="${CSS.escape(m.id)}"]`);
   if (row) {
     const bar = $('.progress', row), step = $('.step', row);

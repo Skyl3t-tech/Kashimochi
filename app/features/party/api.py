@@ -49,7 +49,7 @@ class PartyApi:
         if not p or not self._lan:
             return {"on": False}
         port = self._lan.server_address[1]
-        urls = [f"http://{a}:{port}/party.html" for a in lan_addresses()]
+        urls = [f"http://{a}:{port}/party.html" for a in lan_addresses(refresh=True)]  # (asked often)
         return {"on": True, "code": p["code"], "urls": urls, "join": [f"{u}?code={p['code']}" for u in urls],
                 "guests": sorted((g["name"] for g in p["guests"].values()), key=str.lower)}
 
@@ -213,7 +213,10 @@ class PartyApi:
         return self._guest_state(new or name)
 
     def _guest_search(self, name, q=None, key=None):
-        """YouTube results for a search (yt-dlp, about 8): title, channel, length, picture, link."""
+        return self.queue_search(q)
+
+    def queue_search(self, q=None):
+        """The queue's search (a guest's phone, and the queue panel beside the song being sung): YouTube results for a search (yt-dlp, about 8): title, channel, length, picture, link."""
         q = re.sub(r"\s+", " ", str(q or "")).strip()[:120]
         if len(q) < 2:
             return []
@@ -236,6 +239,14 @@ class PartyApi:
         return found
 
     def _guest_add_link(self, name, url=None, title=None, key=None):
+        self._queue_link(url, name)
+        return self._guest_state(name)
+
+    def queue_add_link(self, url):
+        """The same from the computer's own queue panel."""
+        return self._queue_link(url)
+
+    def _queue_link(self, url, name=None):
         """A YouTube song not in the library: downloaded and made into a karaoke version in the background, and in the
         queue at once (it's sung once it's ready)."""
         url = str(url or "")
@@ -246,9 +257,10 @@ class PartyApi:
         q, by = self._queue()
         if sid not in q:
             q.append(sid)
-        by[sid] = name
+        if name:
+            by[sid] = name
         self._queue_save(q, by)
-        return self._guest_state(name)
+        return {"id": sid}
 
     # the app's queue menu (Karaoke › the queue's ⋯): play next, sing now, the key, a playlist
     def _guest_next(self, name, id=None, key=None):

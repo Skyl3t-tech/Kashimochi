@@ -7,6 +7,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- the phone's voices (Hear the word in Review): Android 11+ only shows an app the ones it asks for -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- allowBackup off: the library is local first (and far over the cloud backup's size); the app's own backup is
          in Settings › Data (spec §4). -->
     <application

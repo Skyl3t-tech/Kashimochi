@@ -293,6 +293,40 @@ class LanguagesWithoutNativeTest(unittest.TestCase):
         self.assertIn("{}", p.stdout)
 
 
+class PhoneTranslatorTest(unittest.TestCase):
+    """(V, 23 Dec) the built-in translator on a phone: llama.cpp's program from the APK's native-library folder."""
+    def test_engine_from_the_apk(self):
+        import builtin_mt as mt
+        import plat
+        from plat import android
+        folder = Path(tempfile.mkdtemp())
+        saved = plat.NAME, plat.P, mt.SERVER_CMD
+        mt.SERVER_CMD = None
+
+        class Tools:
+            @staticmethod
+            def tool(name):
+                f = folder / android.AndroidTools.NATIVE[name]
+                if not f.exists():
+                    raise RuntimeError("not in this build")
+                return str(f)
+        plat.NAME, plat.P = "android", type("P", (), {"tools": Tools})
+        try:
+            self.assertFalse(mt.supported(), "a build without it doesn't offer it")
+            server = folder / "libllama-server.so"
+            server.touch()
+            self.assertTrue(mt.supported())
+            self.assertEqual(mt.server_path(), server)
+            rt = mt.Runtime(None)
+            argv = rt.argv()
+            self.assertEqual(argv[0], str(server))
+            self.assertIn("-t", argv)
+            self.assertLessEqual(int(argv[argv.index("-t") + 1]), 6)
+            self.assertEqual(mt.phone_env(server)["LD_LIBRARY_PATH"], str(folder))
+        finally:
+            plat.NAME, plat.P, mt.SERVER_CMD = saved
+
+
 class AndroidStartTest(unittest.TestCase):
     """main_android.start as the shell calls it, on Linux, in its own process."""
     def test_server_starts_and_computer_only_calls_say_so(self):

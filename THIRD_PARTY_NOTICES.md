@@ -12,7 +12,7 @@ Kashimochi bundles or downloads the following. Each keeps its own licence; thank
 | [FFmpeg](https://ffmpeg.org/) 9.1, builds by [Martin Riedl](https://ffmpeg.martin-riedl.de/) for Apple Silicon and Intel (Mac) | Cuts and converts audio and video, as a separate program | LGPL-2.1+ or GPL, depending on the components the build includes (see the build's information page); its source is at [ffmpeg.org](https://ffmpeg.org/download.html) |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) 2026.12.12, its ready-made program | Downloads songs and videos from links | yt-dlp itself is under the Unlicense; the ready-made program includes GPL-3.0+ parts, so as a whole it is GPL-3.0+ (its THIRD_PARTY_LICENSES.txt lists them) |
 | [Deno](https://github.com/denoland/deno) 2.9.9 | Lets yt-dlp read YouTube pages | MIT |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp)'s llama-server (the ggml authors), in the Windows app and the main Apple Silicon Mac app (not the Intel or macOS 12–13 ones) | Runs the built-in translator | MIT (app/engines/llama, with its licence) |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp)'s llama-server (the ggml authors), in the Windows app and the main Apple Silicon Mac app (not the Intel or macOS 12–13 ones), and llama.cpp's own Android build in the Android app | Runs the built-in translator | MIT (app/engines/llama, with its licence) |
 | [NSIS](https://github.com/kichik/nsis) (Windows) | The installer | zlib/libpng licence |
 
 ## Python packages

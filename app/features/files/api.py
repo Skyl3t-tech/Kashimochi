@@ -158,13 +158,10 @@ class FilesApi:
                 return
             self.store.save_song(sid, lyrics_given=given)
             return self._queue_transcription(sid, None)
-        found, how = self._lrclib_first(sid)
-        self._check(ctx)
-        if how == "synced":
-            return self._use_found(sid, found)
         if is_video and self._file_subtitles(sid, src):
             return
-        self._transcribe_with(sid, found)
+        self._check(ctx)
+        self._lyrics_elsewhere(sid, ctx)
 
     def _check_space(self, need):
         DATA.mkdir(parents=True, exist_ok=True)

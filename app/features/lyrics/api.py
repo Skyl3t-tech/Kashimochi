@@ -15,7 +15,7 @@ from infra import fs
 from infra.errors import UserError
 from paths import KARAOKE_DIR
 
-from .first import LrclibFirstApi
+from .first import NO_TIMING, LrclibFirstApi
 
 
 class LyricsApi(LrclibFirstApi):
@@ -218,7 +218,7 @@ class LyricsApi(LrclibFirstApi):
         elif not timed:
             s = self.store.song(id)
             lyr.fill_gaps(lines, s.get("duration"))
-            source += " (no timing)"
+            source += NO_TIMING
         self.store.save_lines(id, lines)
         self.store.save_song(id, lyrics_source=source, lyrics_page=page, status="ready", error="", step="")
         s = self.store.song(id)
@@ -228,6 +228,8 @@ class LyricsApi(LrclibFirstApi):
                 self.store.save_song(id, lang=guess)
         self.analyze(id)
         self.events.emit("songs")
+        if not words:  # never listened to (the lyrics were looked up or pasted first): the times come from the singing
+            self._queue_timing(id)
         return self.song(id)
 
     def edit_line(self, id, idx, text):

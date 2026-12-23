@@ -9,7 +9,9 @@ Why a separate program and not llama-cpp-python: PyPI ships llama-cpp-python as 
 user's computer), and its wheels are tied to one Python version (the [dev] copy runs on 1.10's Python). llama.cpp
 publishes ready-made llama-server builds for Windows (x64, arm64) and macOS (arm64, Intel) with a SHA-256 for each file,
 so nothing is added to the installer and nothing is compiled. It runs in its own process: the window stays responsive,
-and a Stop ends it. Android will get its own engine through the platform layer (not supported yet).
+and a Stop ends it. On Android (V, 23 Dec: the backup when there's no online service) it's llama.cpp's own Android build,
+packed in the APK's native-library folder by android/tools/prepare.py: the only place a phone lets an app run a program
+from. Only the model is downloaded there.
 """
 import json
 import os
@@ -52,6 +54,7 @@ SERVER = "llama-server.exe" if sys.platform == "win32" else "llama-server"
 # the model card's settings (huggingface.co/tencent/Hy-MT2-1.8B, "Inference and Deployment"); no system prompt
 DECODING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05}
 CTX = 4096
+PHONE_CTX = 2048  # (a line at a time: a smaller window, less memory)
 # the card's language names: English names in English prompts, Chinese names in Chinese prompts
 NAMES_EN = {"en": "English", "fr": "French", "es": "Spanish", "ja": "Japanese", "ko": "Korean", "zh": "Chinese",
             "zh-Hans": "Chinese", "zh-Hant": "Traditional Chinese"}
@@ -70,8 +73,10 @@ def machine():
 
 
 def supported():
-    """Windows and macOS (the platform layer's desktop); Android gets its own engine later."""
+    """Windows and macOS with a llama.cpp build for them, and an Android app that has it inside."""
     from plat import NAME
+    if NAME == "android":
+        return phone_server() is not None
     return NAME == "desktop" and (sys.platform, machine()) in ASSETS
 
 
@@ -83,8 +88,28 @@ def model_path():
 SHIPPED_ENGINE = Path(__file__).resolve().parent / "engines" / "llama"
 
 
+def phone_server():
+    """Android: the program among the app's native libraries (plat/android.py). None on a computer, or in a build of
+    the app without it."""
+    from plat import NAME, P
+    if NAME != "android":
+        return None
+    try:
+        return Path(P.tools.tool("llama-server"))
+    except Exception:  # NotAvailable
+        return None
+
+
+def phone_env(server):
+    """Its libraries are beside it, under their own names; Android's loader has to be told."""
+    return {**os.environ, "LD_LIBRARY_PATH": str(server.parent)}
+
+
 def server_path():
     """The engine's program, wherever the release put it in its archive: the app's own copy first."""
+    phone = phone_server()
+    if phone:
+        return phone
     for d in (SHIPPED_ENGINE, ENGINE_DIR):
         if d.exists():
             for p in sorted(d.rglob(SERVER)):
@@ -254,16 +279,21 @@ class Runtime:
 
     def argv(self):
         cmd = list(SERVER_CMD) if SERVER_CMD is not None else [str(server_path())]
-        cmd += ["-m", str(model_path()), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(CTX), "-np", "1"]
-        if self.threads:
-            cmd += ["-t", str(self.threads)]
+        cmd += ["-m", str(model_path()), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(PHONE_CTX if phone_server() else CTX), "-np", "1"]
+        threads = self.threads
+        if phone_server():  # two cores stay free for the window and its sound, and no more memory than a line needs
+            threads = threads or max(1, min(6, (os.cpu_count() or 4) - 2))
+            cmd += ["-b", "512", "--cache-ram", "0", "--no-webui"]
+        if threads:
+            cmd += ["-t", str(threads)]
         return cmd
 
     def start(self, wait=180, check=None):
         if not installed():
             raise MTError("The built-in translator isn't downloaded yet.")
         self.port = _free_port()
-        self.proc = self.spawn(self.argv(), on_line=self._line)
+        phone = phone_server()
+        self.proc = self.spawn(self.argv(), on_line=self._line, **({"env": phone_env(phone)} if phone else {}))
         if self.track:
             self.track(self.proc)
         threading.Thread(target=self._drain, daemon=True).start()

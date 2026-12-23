@@ -22,6 +22,7 @@ function pageVideo(data) {
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span><button class="btn small" id="retry">Try again</button></div></div>` : ''}
+    ${isSong && s.no_lyrics ? noLyricsCard(s) + '<div style="height:var(--sp-4)"></div>' : ''}
     ${data.video ? `<div class="video-body">
       <div id="vstage">
         <div class="vbox" id="vbox">
@@ -63,6 +64,7 @@ function pageVideo(data) {
   bindViewSwitch(id); bindKara();
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); setTimeout(() => pageSong({ id }), 300); };
+  bindNoLyrics(s);
   if (!data.video) return;
   data.wordMap = Object.fromEntries(data.words.map(w => [w.lemma, w]));
   setupVideo(data);
@@ -160,7 +162,7 @@ function highlightVideoLine(force) {
     S.vid.cur = idx;
     $$('#vlines .vline').forEach(el => el.classList.toggle('now', +el.dataset.idx === idx));
     const el = $(`#vlines .vline[data-idx="${idx}"]`);
-    if (el && !v.paused) lineInView(el, 'nearest');
+    if (el && !v.paused) isPhone() ? followLine(el, el.closest('.vlines')) : lineInView(el, 'nearest');
   }
 }
 function playLine(idx) {
@@ -169,6 +171,16 @@ function playLine(idx) {
   S.vid.stopAt = S.vid.autoPause ? l.end + 0.15 : null;
   v.currentTime = Math.max(0, l.start - 0.05);
   v.play();
+}
+// The lyrics follow the song: every new line glides to the middle of its list (V, 23 Dec: on a phone the list stayed
+// still, then jumped a whole page). Your own scrolling wins: it waits 4 s after your finger or the wheel.
+let followOff = 0;
+for (const t of ['touchmove', 'wheel']) document.addEventListener(t, () => { followOff = performance.now(); }, { passive: true });
+function followLine(el, box) {
+  if (!box || performance.now() - followOff < 4000) return;
+  const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  const top = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, box.scrollTop + a.top - b.top - (box.clientHeight - a.height) / 2));
+  if (Math.abs(top - box.scrollTop) > 1) box.scrollTo({ top, behavior: 'smooth' });
 }
 // a line brought into view in the list of lines; on a phone only the list moves, the page stays on the player
 function lineInView(el, block) {

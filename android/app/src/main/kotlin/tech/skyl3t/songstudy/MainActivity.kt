@@ -3,11 +3,15 @@ package tech.skyl3t.songstudy
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.view.View
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -17,15 +21,20 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * The window: the app's own page from the local server, in a WebView (spec §7). Only the app's page is shown here;
  * any other address opens in the browser. The page gets a small fixed bridge (window.AndroidShell): open a link,
- * share text, keep the screen on, and the link shared to the app. Insets go on a frame around the WebView (proof).
+ * share text, keep the screen on, the bars' colours, the phone's voices, and the link shared to the app. Insets go on a frame around the WebView (proof).
  */
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private lateinit var frame: FrameLayout
+    private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
+    @Volatile private var ttsFailed = false
     private val handler = Handler(Looper.getMainLooper())
     private var loaded = false
     @Volatile private var shared: String? = null
@@ -44,6 +53,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this) { ok ->
+            ttsReady = ok == TextToSpeech.SUCCESS
+            ttsFailed = !ttsReady
+        }
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -75,7 +88,7 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(Shell(), "AndroidShell")
-        val frame = FrameLayout(this)
+        frame = FrameLayout(this)
         frame.addView(web)
         setContentView(frame)
         frame.setOnApplyWindowInsetsListener { v, insets ->
@@ -162,7 +175,50 @@ class MainActivity : Activity() {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
     }
 
-    /** window.AndroidShell: about eight fixed calls, only for the app's own page (spec §5). */
+    private fun paintBars(dark: Boolean, color: String) {
+        // the page's colour comes as "rgb(r, g, b)"
+        val c = Regex("\\d+").findAll(color).take(3).map { it.value.toInt().coerceIn(0, 255) }.toList()
+        if (c.size == 3) frame.setBackgroundColor(Color.rgb(c[0], c[1], c[2]))
+        if (Build.VERSION.SDK_INT >= 30) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        } else {
+            @Suppress("DEPRECATION")
+            val light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                if (dark) window.decorView.systemUiVisibility and light.inv()
+                else window.decorView.systemUiVisibility or light
+        }
+    }
+
+    /** Only voices that are on the phone: never one that sends the words to a server. */
+    private fun speak(text: String, lang: String, rate: Float): String {
+        val t = tts
+        if (t == null || !ttsReady) return if (ttsFailed) "none" else "wait"
+        val want = Locale.forLanguageTag(lang)
+        val voice = runCatching { t.voices }.getOrNull().orEmpty()
+            .filter {
+                it.locale.isO3() == want.isO3() && !it.isNetworkConnectionRequired &&
+                    !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+            }
+            .maxWithOrNull(compareBy({ it.locale.country == want.country }, { it.quality })) ?: return "none"
+        t.voice = voice
+        t.setSpeechRate(rate.coerceIn(0.3f, 2f))
+        return if (t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word") == TextToSpeech.SUCCESS) "ok" else "none"
+    }
+
+    /** The language's three letters ("jpn"), however the voice writes it (ja, jpn). */
+    private fun Locale.isO3(): String = runCatching { isO3Language }.getOrDefault(language)
+
+    override fun onDestroy() {
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
+    /** window.AndroidShell: about ten fixed calls, only for the app's own page (spec §5). */
     inner class Shell {
         @JavascriptInterface
         fun openLink(u: String) = this@MainActivity.openLink(u)
@@ -177,6 +233,21 @@ class MainActivity : Activity() {
         fun keepScreenOn(on: Boolean) = handler.post {
             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+
+        /** The page's background behind the clock and the gesture bar, and dark or light icons on it. */
+        @JavascriptInterface
+        fun bars(dark: Boolean, color: String) = handler.post { paintBars(dark, color) }
+
+        /** Says a word or a line with the phone's own voices, offline. -> "ok", "wait" (still starting) or "none"
+         *  (no voice for this language on the phone). */
+        @JavascriptInterface
+        fun speak(text: String, lang: String, rate: Float): String = this@MainActivity.speak(text, lang, rate)
+
+        /** Android's settings for its voices, to add a language. */
+        @JavascriptInterface
+        fun voiceSettings() = handler.post {
+            runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
 
         @JavascriptInterface

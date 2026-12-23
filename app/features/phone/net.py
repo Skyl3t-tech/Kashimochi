@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
 
 # words in an adapter's name or description that mean it isn't the home network
@@ -104,11 +105,22 @@ def _linux():
 
 
 _cache = {"t": 0, "v": []}
+_asking = threading.Lock()
 
 
-def interfaces(max_age=20):
-    """The adapters with an IPv4 address (cached for max_age seconds: PowerShell takes about a second)."""
+def interfaces(max_age=20, refresh=False):
+    """The adapters with an IPv4 address (cached for max_age seconds: PowerShell takes about a second, more while the
+    computer is busy). refresh: the last answer is given at once, and an old one is asked again in the background."""
     if time.time() - _cache["t"] < max_age:
+        return _cache["v"]
+    if refresh and _cache["v"]:
+        if _asking.acquire(blocking=False):
+            def again():
+                try:
+                    interfaces(0)
+                finally:
+                    _asking.release()
+            threading.Thread(target=again, daemon=True, name="lan-addresses").start()
         return _cache["v"]
     try:
         v = _windows() if sys.platform == "win32" else _mac() if sys.platform == "darwin" else _linux()

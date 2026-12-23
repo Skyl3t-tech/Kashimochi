@@ -37,7 +37,9 @@ async function drawMt() {
   if (!m.id) return;
   if (m.error) { toast(m.step, 'bad'); }
   const b = $('#tr-btn');
-  if (b && S.page === 'song' && S.params.id === m.id && !m.done && !m.error) {
+  if (b && S.page === 'song' && S.params.id === m.id && (m.done || m.error)) {  // (V, 23 Dec: it stayed on "Translating…" after a translation that didn't work)
+    b.disabled = false; b.title = ''; b.innerHTML = `${icon('translate', 15)} ${tr('Translate')}`;
+  } else if (b && S.page === 'song' && S.params.id === m.id) {
     b.disabled = true;
     // (V, 19 Dec) short on the chip, whatever the language's name: the full step is its tooltip and in Processing
     b.textContent = `${tr('Translating…')} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}${left}`;

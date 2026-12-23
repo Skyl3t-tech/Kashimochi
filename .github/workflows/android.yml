@@ -186,6 +186,7 @@ jobs:
           mkdir -p "$OUT"
           cp ~/km-natives/lib*.so "$OUT/"
           cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$OUT/"
+          python android/tools/prepare.py llama "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           cat ~/km-natives/VERSIONS.txt; ls -l "$OUT"
 
       - name: The owner's key (a release only)
@@ -218,7 +219,9 @@ jobs:
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 1
           "$BT/apksigner" verify --print-certs "$APK" | head -n 3
           "$BT/aapt2" dump badging "$APK" | head -n 2
-          unzip -l "$APK" | grep -E 'lib/arm64-v8a/lib(ffmpeg|ffprobe|qjs|onnxruntime|KiwiJava|c\+\+_shared)\.so'
+          for l in ffmpeg ffprobe qjs onnxruntime KiwiJava c++_shared llama-server llama-server-impl llama ggml ggml-base; do
+            unzip -l "$APK" | grep -F "lib/arm64-v8a/lib$l.so" || { echo "::error::lib$l.so isn't in the APK"; exit 1; }
+          done
           ls -l "$APK"
           if [ "${{ inputs.release }}" = "true" ] && "$BT/aapt2" dump badging "$APK" | head -n 1 | grep -q "\.test'"; then
             echo "::error::the release APK was built as a test app"; exit 1

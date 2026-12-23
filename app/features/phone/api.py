@@ -27,12 +27,13 @@ def key_hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def lan_addresses():
+def lan_addresses(max_age=20, refresh=False):
     """This computer's addresses on the local network, the most likely home-network one first (net.py: Wi-Fi and
     Ethernet before VPN and virtual adapters, task #64). If the adapters can't be listed: the address with the
-    default route first, as before."""
+    default route first, as before.
+    max_age, refresh: net.interfaces()'s, for a caller that asks again and again."""
     from . import net
-    ranked = net.rank(net.interfaces())
+    ranked = net.rank(net.interfaces(max_age, refresh))
     found = []
     try:  # no packet is sent: this only asks which address would be used
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

@@ -14,7 +14,7 @@ Paste a link, and Kashimochi downloads the song, finds its lyrics or writes them
 
 - **Songs from your own files** (computers): add music or video files or whole folders, or watch a folder.
 - **Songs from a link**: YouTube, YouTube Music, SoundCloud, Bilibili, Niconico and most video sites. You can paste several links or a whole playlist at once, and a playlist is kept together as a collection.
-- **Lyrics**: synced lyrics from LRCLIB first. When it doesn't have the song, the video's people-made subtitles are used, or Whisper writes the lyrics down on your own device (on a PC, on the processor or an NVIDIA graphics card). English subtitles become the line-by-line translation.
+- **Lyrics**: the video's people-made subtitles first, then LRCLIB. When neither has them, look them up on lyrics sites, paste them, or let Whisper write them down on your own device (on a PC, on the processor or an NVIDIA graphics card). English subtitles become the line-by-line translation.
 - **Other lyrics sources**: lyrics sites you choose, a page you link, or pasted text. Lyrics without timing are timed to the song automatically.
 - **Video or audio**: watch the music video with subtitles (full screen too), or focus on the lyrics.
 - **Karaoke**: a Karaoke section with the singer's voice taken out, karaoke lyrics that fill as they're sung, key change, guide vocal, a queue, playlists, your microphone with echo, takes, and a small Studio to layer them. Save the instrumental or a karaoke video.

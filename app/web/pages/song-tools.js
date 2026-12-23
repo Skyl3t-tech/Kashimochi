@@ -2,12 +2,12 @@
 // ---------- lyrics sources ----------
 function lyricsSheet(tab = 'paste') {
   const s = S.song.song, id = s.id;
-  const sh = sheet(`<h2>Lyrics</h2><p class="muted">If the transcription isn&#39;t right, search lyrics sites, use a page you found, synced lyrics from LRCLIB, or paste them. They're timed to the song automatically.</p>
+  const sh = sheet(`<h2>Lyrics</h2><p class="muted">${S.song.lines.length ? 'If the transcription isn&#39;t right, search lyrics sites, use a page you found, synced lyrics from LRCLIB, or paste them. They\'re timed to the song automatically.' : tr('Search the lyrics sites, use a page you found, or paste them. They’re timed to the song for you.')}</p>
     <div class="seg" style="margin-top:14px" id="ltabs">
       <button data-t="paste">${'Paste or edit'}</button><button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button><button data-t="lrclib">LRCLIB</button>${s.video ? `<button data-t="video">${tr("From the video's text")}</button>` : ''}</div>
     <div id="lbody" style="margin-top:16px"></div>
     <div class="field" style="margin-top:16px"><label>Lyrics (one line per line; [mm:ss] time tags are kept)</label><textarea class="input" id="ltext" lang="${s.lang}" placeholder="Lyrics…"></textarea></div>
-    <div class="actions"><span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true, canClose: async () => !lyricsUnsaved() ||
+    <div class="actions">${s.lang === 'ja' && S.song.lines.length ? `<button class="btn tonal" id="lfuri">${icon('edit', 18)} ${tr('Edit furigana')}</button>` : ''}<span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true, canClose: async () => !lyricsUnsaved() ||
     confirmSheet(tr('Leave without saving?'), tr('Your changes to the lyrics will be lost.'), tr('Leave'), true) });  // (F30: Escape or a press outside)
   let source = 'Pasted', page = '', retime = false, cur = tab, loaded = '';
   const lyricsUnsaved = () => ($('#ltext', sh.el)?.value || '').trim() !== loaded.trim();
@@ -59,6 +59,10 @@ function lyricsSheet(tab = 'paste') {
   };
   $$('#ltabs button', sh.el).forEach(b => b.onclick = () => showTab(b.dataset.t));
   showTab(tab);
+  if ($('#lfuri', sh.el)) $('#lfuri', sh.el).onclick = async () => {  // (V, 23 Dec: it was only in the song's menu)
+    if (lyricsUnsaved() && !(await confirmSheet(tr('Leave without saving?'), tr('Your changes to the lyrics will be lost.'), tr('Leave'), true))) return;
+    loaded = $('#ltext', sh.el).value; sh.close(); furiganaSheet(id, () => S.page === 'sing' ? pageSing({ id }) : pageSong({ id }));
+  };
   $('#lsave', sh.el).onclick = async () => {
     const text = $('#ltext', sh.el).value.trim(); if (!text) return;
     $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing…';

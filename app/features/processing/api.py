@@ -33,9 +33,15 @@ class ProcessingApi:
             self.jobs.submit(id, "clip")
         elif s and s.get("kind") == "video":
             self._queue_transcription(id, None)
+        elif s and s.get("audio") and not self.store.lines(id) and self._last_step(id) == "transcribe":
+            self._queue_transcription(id, None)  # writing the lyrics down was asked for: again (where it stopped)
         else:
             self.jobs.submit(id, "song")
         return True
+
+    def _last_step(self, id):
+        r = self.store.one("SELECT step FROM jobs WHERE song = ? ORDER BY id DESC LIMIT 1", (id,))
+        return r["step"] if r else ""
 
     def retranscribe(self, id, model=None):
         self.stopped.discard(id)
@@ -138,18 +144,25 @@ class ProcessingApi:
         J.register("source", lambda ctx, sid, a: self._job_source(sid), "net", on_fail=self._fail)
         J.register("proxy", lambda ctx, sid, a: self._job_proxy(sid), "net", on_fail=self._fail)
         J.register("transcribe", self._step_transcribe, "heavy", on_fail=self._fail, memory="whisper")
-        J.register("timing", lambda ctx, sid, a: self._job_timing(sid, ctx=ctx), "heavy", on_fail=self._timing_failed,
+        J.register("timing", lambda ctx, sid, a: self._job_timing(sid, ctx=ctx, **self._lighter(a)), "heavy", on_fail=self._timing_failed,
                    memory="whisper")
-        J.register("retime", lambda ctx, sid, a: self._job_timing(sid, clean=True, ctx=ctx), "heavy",
+        J.register("retime", lambda ctx, sid, a: self._job_timing(sid, clean=True, ctx=ctx, **self._lighter(a)), "heavy",
                    on_fail=self._timing_failed, memory="whisper")
-        J.register("translate", self._job_translate, "heavy", on_fail=self._mt_failed)  # the built-in translator
-        J.register("relisten", lambda ctx, sid, a: self._relisten(sid, ctx=ctx), "heavy", on_fail=self._timing_failed,
+        J.register("translate", self._job_translate, "heavy", on_fail=self._mt_failed, memory="translator")  # the built-in one
+        J.register("relisten", lambda ctx, sid, a: self._relisten(sid, ctx=ctx, **self._lighter(a)), "heavy", on_fail=self._timing_failed,
                    memory="whisper")
 
     def _step_transcribe(self, ctx, sid, args):
         if sid in self.stopped:
             return
         self._job_transcribe(sid, args.get("model"), ctx=ctx)
+        if args.get("smaller"):
+            self.events.emit("lighter_model", id=sid, model=args["model"])
+
+    @staticmethod
+    def _lighter(args):
+        """The model a phone short of memory stepped down to (infra/jobsignals._admit), for the steps that listen."""
+        return {"model": args["model"], "smaller": True} if args.get("smaller") else {}
 
     @staticmethod
     def _timing_failed(sid, msg):
@@ -331,63 +344,10 @@ class ProcessingApi:
             self.store.save_song(sid, audio=audio, thumb=thumb)
             self.events.emit("songs")
         self._check(ctx)
-        found, how = self._lrclib_first(sid)
-        self._check(ctx)
-        if info and self._song_subtitles(sid, info, translation_only=how == "synced"):
+        if info and self._song_subtitles(sid, info):
             return
-        if how == "synced":
-            return self._use_found(sid, found)
-        self._transcribe_with(sid, found)
-
-    def _song_subtitles(self, sid, info, translation_only=False):
-        """Lyrics from the video's own subtitles when it has people-made ones in the language being
-        studied (timed already, usually more accurate than a transcription); English subtitles become
-        the line-by-line translation. False when there are none: the song is then transcribed.
-        translation_only: the lyrics are already found (LRCLIB)."""
-        choices = vid.link_sub_choices(info)
-        if not choices:
-            return False
-        s = self.store.song(sid)
-        lang = s.get("lang")
-        human = [c for c in choices if not c["auto"] and c["lang"] in languages.LANGUAGES]
-        if lang not in languages.LANGUAGES and len({c["lang"] for c in human}) == 1:
-            lang = human[0]["lang"]
-            self.store.save_song(sid, lang=lang)
-        src = {"id": sid, "kind": "link", "ref": info["url"], "extra": {"url": info["url"]}}
-        try:
-            # English subtitles are a translation only for a song in another language, known by now: for an English
-            # song (or one whose language isn't known yet) they're the same words, not a translation
-            en = self._choose_sub(choices, lang, "auto", english=True) if lang in languages.LANGUAGES and lang != "en" else None
-            if en:
-                self.progress(sid, "Getting the English subtitles...", 0.2)
-                cues = self._sub_cues(src, en)
-                if cues:
-                    label = "English subtitles" + (" (machine translation)" if en.get("auto") else "")
-                    self.store.x("INSERT OR REPLACE INTO translations VALUES(?,?,?)",
-                                 (sid, json.dumps(cues, ensure_ascii=False), label))
-            target = self._choose_sub(choices, lang, "auto") if self.settings.get("prefer_subs") and \
-                lang in languages.LANGUAGES else None
-            if not target or translation_only:
-                return False
-            self.progress(sid, "Reading the subtitles...", 0.22)
-            cues = self._sub_cues(src, target)
-            if len(cues) < 3:
-                return False
-            self.store.save_lines(sid, [{"start": round(c["start"], 2), "end": round(c["end"], 2), "text": c["text"]} for c in cues])
-            self.store.save_song(sid, lyrics_source=f"Subtitles ({target['label']})")
-            self.analyze(sid)
-            self.store.save_song(sid, status="ready", step="", error="")
-            self._done(sid)
-            threading.Thread(target=self._auto_translate, args=(sid,), daemon=True).start()
-            self.events.emit("song", id=sid, status="ready")
-            self.events.emit("songs")
-            return True
-        except Exception:
-            traceback.print_exc()
-            return False
-        finally:
-            for f in vid.SOURCES.glob(f"{sid}.*"):
-                fs.delete(f)
+        self._check(ctx)
+        self._lyrics_elsewhere(sid, ctx)
 
     def _job_transcribe(self, sid, model=None, ctx=None):
         s = self.store.song(sid)
@@ -435,7 +395,7 @@ class ProcessingApi:
         self.events.emit("song", id=sid, status="ready")
         self.events.emit("songs")
 
-    def _job_timing(self, sid, clean=False, ctx=None):
+    def _job_timing(self, sid, clean=False, ctx=None, model=None, smaller=False):
         """Listens to a song only to learn when each word is sung: lyrics that came from elsewhere, or (clean) the
         song again on its separated voice once it has a karaoke version, for more precise karaoke timing."""
         s = self.store.song(sid)
@@ -444,12 +404,13 @@ class ProcessingApi:
         voice = VOCALS_DIR / f"{sid}.flac"
         if clean and not voice.exists():
             return
-        model = self.settings.get("model") or "turbo"
+        model = model or self.settings.get("model") or "turbo"
         result = self._run_whisper(sid, s, model, quiet=True, voice=voice if clean else None, ctx=ctx)
         self._check(ctx)
         if result.get("words"):
             self.store.save_transcript(sid, result["words"], model)
-            self._check_found(sid, result["words"], model)
+            self._time_given(sid, result["words"])
+            self._check_found(sid, result["words"], model, sure=not smaller)
         if clean and (s.get("lyrics_source") or "").startswith("Transcription"):
             try:  # the separated voice is new: singing no line covers is listened to again
                 lines = self.fill_missed_singing(sid, ctx=ctx)  # (Stop: it raises, nothing is written)
@@ -466,7 +427,7 @@ class ProcessingApi:
         if clean:
             self._queue_align(sid, force=True)
 
-    def _relisten(self, sid, ctx=None):
+    def _relisten(self, sid, ctx=None, model=None, smaller=False):
         """Re-analyze song › Lyric timing: the words listened to again, then each line moved to where it's sung
         (only near where it is now, so a line can't jump to a repeat of it elsewhere)."""
         s = self.store.song(sid)
@@ -474,7 +435,7 @@ class ProcessingApi:
             return
         voice = VOCALS_DIR / f"{sid}.flac"
         try:
-            result = self._run_whisper(sid, s, self.settings.get("model") or "turbo", quiet=True,
+            result = self._run_whisper(sid, s, model or self.settings.get("model") or "turbo", quiet=True,
                                        voice=voice if voice.exists() else None, ctx=ctx)
             self._check(ctx)
             words = result.get("words")

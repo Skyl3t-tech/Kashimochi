@@ -5,8 +5,8 @@ Guests only reach the remote (party.html and its calls, through httpd.LanHandler
 are signed out when the party ends. Started and ended on the computer (Karaoke › Queue)."""
 FEATURE = dict(
     name="party",
-    routes=["party_start", "party_stop", "party_status", "party_now", "party_player"],
-    phone=["party_start", "party_stop", "party_status", "party_now", "party_player"],
+    routes=["party_start", "party_stop", "party_status", "party_now", "party_player", "queue_search", "queue_add_link"],
+    phone=["party_start", "party_stop", "party_status", "party_now", "party_player", "queue_search", "queue_add_link"],
     guest=["state", "library", "add", "remove", "move", "search", "add_link", "rename", "next", "sing", "key", "playlists",
            "playlist_add", "playlist_new", "skip", "control"],  # /party/api/<call>, KM remote's page (web/party/)
     emits=["party", "queue", "party_sing", "party_skip", "party_ctl"],

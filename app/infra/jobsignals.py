@@ -56,7 +56,16 @@ class JobSignals:
         what = self.memory.get(job.step)
         if not what:
             return None
-        return budget.admit(facts, what, model=job.args.get("model") or t["whisper"])
+        model = job.args.get("model") or (self.settings or {}).get("model") or t["whisper"]
+        refused = budget.admit(facts, what, model=model)
+        if refused and what == "whisper":  # short of memory just now: a lighter speech model rather than no lyrics
+            free = facts.ram_available()
+            for m in budget.smaller(model):
+                if free >= budget.needed(facts, what, m):
+                    log.say("jobs", f"{job.step} for {job.song}: not enough memory for {model}, done with {m}")
+                    job.args = {**job.args, "model": m, "smaller": True}
+                    return None
+        return refused
 
     @staticmethod
     def _title(job, text=""):

@@ -19,7 +19,7 @@ async function pageSettings() {
   $('#main').innerHTML = `<div class="page"><div class="hero" style="justify-content:flex-start;gap:var(--sp-4)"><button class="icon-btn" id="set-back" title="Back">${icon('back')}</button><div><h1>Settings</h1></div></div>
     <div class="section-title" data-sec="look">Look</div>
     <div class="card">
-      <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px"><option value="" ${!st.ui_lang ? 'selected' : ''}>${esc(tr('Same as this computer'))}</option>${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+      <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px"><option value="" ${!st.ui_lang ? 'selected' : ''}>${esc(sameAsDevice())}</option>${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: 'Follow Windows', light: 'Light', dark: 'Kurogoma (dark)' }[t]}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Flavour</div><div class="d">The app's colours, each like a kind of mochi</div></div><div class="c"><div class="pal-row" id="palette">${PALETTES.map(([k, l, c, , m]) => `<button class="pal ${(st.palette || 'sakura') === k && !st.accent_custom ? 'on' : ''}" data-v="${k}" title="${l}"><i style="background:linear-gradient(180deg, ${m} 0 62%, ${c} 62%)"></i>${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Your own colour</div><div class="d">Instead of the flavour's colour, for buttons and highlights</div></div><div class="c" style="gap:var(--sp-3)"><input type="color" id="acc-custom" value="${st.accent_custom || '#e2587a'}" style="width:46px;height:34px;border:0;background:none;cursor:pointer">${st.accent_custom ? `<button class="btn small" id="acc-reset">Use the flavour's colour</button>` : ''}</div></div>
@@ -40,7 +40,8 @@ async function pageSettings() {
       ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} ${(LANG_NAME[l.code] || l.name) !== LANG_LABEL[l.code] ? `<span class="faint">${LANG_NAME[l.code] || l.name}</span>` : ''}</div><div class="d">${tr('The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.')}</div></div>
         <div class="c"><label class="row faint" style="gap:var(--sp-2);margin-left:var(--sp-4)" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
       <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
-      <div class="setting"><div><div class="t">${tr('Get the lyrics from LRCLIB first')}</div><div class="d">${tr('New songs use the lyrics LRCLIB has. The song is transcribed only when LRCLIB doesn’t have it.')}</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
+      <div class="setting"><div><div class="t">${tr('Get the lyrics from LRCLIB')}</div><div class="d">${tr('A free lyrics library, used for new songs whose video has no subtitles in the song’s language.')}</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
+      <div class="setting"><div><div class="t">${tr('When no lyrics are found')}</div><div class="d">${tr('Ask me: the song’s page offers to look them up, paste them or write them down from the singing. Songs added to be sung are always written down.')}</div></div><div class="c"><div class="seg" id="no-lyr">${[['ask', 'Ask me'], ['write', 'Write them down']].map(([k, l]) => `<button data-v="${k}" class="${(st.no_lyrics || 'ask') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
     </div>
     <div class="section-title" data-sec="lyricslook">${tr('Lyrics look')}</div>
     <div class="card" id="look-set"></div>
@@ -71,12 +72,12 @@ async function pageSettings() {
     <div class="section-title" data-sec="translations">Translations</div>
     <div class="card">
       <div class="muted" style="font-size:13.5px;margin-bottom:var(--sp-2)">${TR_NOTE}</div>
-      <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['builtin', 'Built-in (works offline)'], ['deepl', 'DeepL'], ['ms', 'Microsoft'], ['llm', 'Local AI']].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Translate with</div><div class="d">The service used by default; each song can switch with its Translation button</div></div><div class="c"><div class="seg" id="tr-def">${[['builtin', 'Built-in (works offline)'], ['deepl', 'DeepL'], ['ms', 'Microsoft'], ...(androidOn() ? [] : [['llm', 'Local AI']])].map(([k, l]) => `<button data-v="${k}" class="${(st.tr_default || 'deepl') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">${tr('Translate into')}</div><div class="d">${tr('The language you learn from (Settings › Your languages). Each song can also switch to English with its Translation button.')}</div></div><div class="c">${baseLang() === 'en' ? `<div class="seg" id="dl-target">${[['EN-US', 'English (US)'], ['EN-GB', 'English (UK)']].map(([k, l]) => `<button data-v="${k}" class="${(st.deepl_target === 'EN-GB' ? 'EN-GB' : 'EN-US') === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : `<span class="notr">${UI_LANGS.find(([c]) => c === baseLang())[1]}</span>`}</div></div>
       <div class="setting"><div><div class="t">Translate new songs and clips automatically</div><div class="d">Off: translate a song when you pick a service on its Translation button</div></div><div class="c">${sw('deepl_auto', st.deepl_auto)}</div></div>
     </div>
     ${MT_CARD()}
-    <div class="card">
+    <div class="card" ${androidOn() ? 'hidden' : ''}>
       <h2>Local AI (Ollama)</h2><div class="muted" style="font-size:13.5px">${TR_INFO.llm.what}</div>${trInfoHtml('llm')}
       <div class="setting"><div><div class="t">Ollama</div><div class="d" id="llm-state">${busy('Checking…')}</div><div class="d" id="llm-step"></div></div><div class="c" id="llm-actions"></div></div>
       <div class="setting"><div><div class="t">Model</div><div class="d">${LLM_CHOICES.map(([id, l, d]) => `<b>${l}</b> <span>${d}</span>`).join('<br>')}</div></div>
@@ -118,6 +119,7 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="dicts">Dictionaries</div>
     <div class="card">
+      <div class="muted" style="font-size:13.5px;margin:var(--sp-1) var(--sp-1) var(--sp-3)">${tr('Yomitan .zip is optional: it adds a dictionary of your own. Yomitan is a browser extension for looking up words, and dictionaries made for it come as .zip files. If you don’t have one, you don’t need it.')}</div>
       ${Object.entries(S.boot.dicts).map(([c, d]) => `<div class="setting"><div style="min-width:0"><div class="t"><span lang="${c}">${LANG_LABEL[c]}</span> <span class="faint" style="font-weight:500">${LANG_NAME[c]}</span></div>
         <div class="d">Built in: ${d.installed ? `${esc(d.source)} · ${(d.entries || 0).toLocaleString()} entries` : 'missing'}</div>
         <div class="d">${d.extra ? `Looked up first: ${esc(d.extra.source)} · ${(d.extra.entries || 0).toLocaleString()} entries` : 'Add the Wiktionary dictionary for fuller meanings' + (c === 'ko' ? ' (recommended for Korean)' : '') + '.'}</div>
@@ -232,6 +234,7 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
   $$('#defkinds .chip').forEach(c => c.onclick = () => { c.classList.toggle('on'); save({ kinds: $$('#defkinds .chip.on').map(x => x.dataset.k) }); });
   drawVocals();
   $('#gpu-install') && ($('#gpu-install').onclick = async () => { await call('install_gpu'); $('#gpu-install').disabled = true; $('#gpu-step').textContent = 'Starting…'; });
+  $$('#no-lyr button').forEach(b => b.onclick = () => { $$('#no-lyr button').forEach(x => x.classList.toggle('on', x === b)); save({ no_lyrics: b.dataset.v }); });
   $$('#gpu button').forEach(b => b.onclick = () => { $$('#gpu button').forEach(x => x.classList.toggle('on', x === b)); save({ gpu: b.dataset.v }); });
   $('#aurl').onchange = e => save({ anki_url: e.target.value.trim() });
   $('#akd').onchange = e => save({ anki_known_days: +e.target.value });
@@ -244,10 +247,16 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
     $('#aprof').hidden = false;
     $('#aprof-s').onchange = e => save({ anki_profile: e.target.value });
   }).catch(() => { });
-  $$('[data-dict-dl]').forEach(b => b.onclick = async () => { await call('dict_download', { lang: b.dataset.dictDl }); b.disabled = true; $('#dict-step-' + b.dataset.dictDl).textContent = 'Starting…'; });
+  $$('[data-dict-dl]').forEach(b => b.onclick = async () => { b.disabled = true; $('#dict-step-' + b.dataset.dictDl).textContent = 'Starting…'; try { await call('dict_download', { lang: b.dataset.dictDl }); } catch (e) { b.disabled = false; } });
+  api('dict_queue').then(q => q.forEach((c, i) => {  // the page drawn again meanwhile: what's downloading, and what waits
+    const b = c === 'ja-kanji' ? $('#kj-dl') : $(`[data-dict-dl="${c}"]`), el = $('#dict-step-' + c);
+    if (!b) return;
+    b.disabled = true;
+    if (el && !el.textContent) el.textContent = tr(i ? 'Waiting: it downloads after the dictionary before it.' : 'Downloading…');
+  })).catch(() => { });
   $$('[data-dict-rm]').forEach(b => b.onclick = async () => { await call('dict_remove', { lang: b.dataset.dictRm }); await reloadBoot(); pageSettings(); });
   if ($('#dict-check')) $('#dict-check').onclick = () => dictCheck();
-  if ($('#kj-dl')) $('#kj-dl').onclick = async () => { await call('kanji_download'); $('#kj-dl').disabled = true; $('#dict-step-ja-kanji').textContent = tr('Starting…'); };
+  if ($('#kj-dl')) $('#kj-dl').onclick = async () => { $('#kj-dl').disabled = true; $('#dict-step-ja-kanji').textContent = tr('Starting…'); try { await call('kanji_download'); } catch (e) { if ($('#kj-dl')) $('#kj-dl').disabled = false; } };
   if ($('#kj-rm')) $('#kj-rm').onclick = async () => { await call('kanji_remove'); await reloadBoot(); pageSettings(); };
   $$('[data-dict-imp]').forEach(b => b.onclick = () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip';

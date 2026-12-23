@@ -15,14 +15,47 @@ from . import manifest
 
 
 class DictionariesApi:
+    _dict_lock = threading.Lock()
+
+    def _dict_run(self, what, work):
+        """One dictionary at a time: another one asked for meanwhile waits its turn (V, 23 Dec: it was refused).
+        what: the language, or "ja-kanji"; the same one twice counts once."""
+        with self._dict_lock:
+            q = self.__dict__.setdefault("_dict_q", [])
+            if any(w == what for w, _ in q):
+                return True
+            q.append((what, work))
+            first = len(q) == 1
+            self._dict_busy = True
+        if not first:
+            self.events.emit("dict", lang=what, progress=0, step="Waiting: it downloads after the dictionary before it.")
+            return True
+
+        def run():
+            while True:
+                what, work = q[0]
+                try:
+                    work()
+                except Exception as e:
+                    self.events.emit("dict", lang=what, error=True, step=f"Couldn't set up the dictionary: {e}")
+                with self._dict_lock:
+                    q.pop(0)
+                    if not q:
+                        self._dict_busy = False
+                        return
+        threading.Thread(target=run, daemon=True, name="dictionaries").start()
+        return True
+
+    def dict_queue(self):
+        """The dictionaries being set up, in order: the first one now, the others waiting."""
+        with self._dict_lock:
+            return [w for w, _ in self.__dict__.get("_dict_q", [])]
+
     def dict_download(self, lang):
         """Downloads the Wiktionary dictionary for a language (kaikki-to-yomitan) and builds it."""
         import yomitan
         if lang not in languages.LANGUAGES:
             raise UserError("Pick a language from the list.")
-        if getattr(self, "_dict_busy", False):
-            raise UserError("A dictionary is already being set up.")
-        self._dict_busy = True
 
         def work():
             zpath = Path(tempfile.gettempdir()) / f"lyricards-{lang}-dict.zip"
@@ -43,9 +76,7 @@ class DictionariesApi:
                 self.events.emit("dict", lang=lang, error=True, step=f"Couldn't set up the dictionary: {e}")
             finally:
                 fs.delete(zpath)
-                self._dict_busy = False
-        threading.Thread(target=work, daemon=True).start()
-        return True
+        return self._dict_run(lang, work)
 
     def dict_import(self, token, lang):
         import yomitan
@@ -93,9 +124,6 @@ class DictionariesApi:
         """Downloads Kanjium's pitch accent and kanji files (checked), builds data/dicts/ja-kanjium.db and lists it in
         the folder's manifest and NOTICES.md. Progress and the end come as "dict" events with lang "ja-kanji"."""
         from lang import kanjium
-        if getattr(self, "_dict_busy", False):
-            raise UserError("A dictionary is already being set up.")
-        self._dict_busy = True
 
         def work():
             rep = lambda **x: self.events.emit("dict", lang="ja-kanji", **x)  # noqa: E731
@@ -108,10 +136,7 @@ class DictionariesApi:
                 rep(done=True, step=f"Pitch accent and kanji details ready: {counts['words']:,} words, {counts['kanji']:,} kanji.")
             except Exception as e:
                 rep(error=True, step=f"Couldn't set up pitch accent and kanji details: {e}")
-            finally:
-                self._dict_busy = False
-        threading.Thread(target=work, daemon=True).start()
-        return True
+        return self._dict_run("ja-kanji", work)
 
     def kanji_remove(self):
         from lang import kanjium

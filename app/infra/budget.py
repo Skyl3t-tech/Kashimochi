@@ -18,7 +18,8 @@ import time
 GB, MB = 1 << 30, 1 << 20
 MARGIN = 400 * MB  # [assumption]
 PEAKS = {"turbo": int(2.9 * GB), "small": int(1.0 * GB), "base": int(0.5 * GB),  # small and base: [assumption]
-         "separation": int(2.8 * GB)}
+         "separation": int(2.8 * GB),
+         "translator": int(1.6 * GB)}  # Hy-MT2 1.8B Q4_K_M: a 1.06 GB file, its context and buffers [assumption]
 TIERS = (  # (lowest total RAM, name, default Whisper model, separation: True / "if_free" / False)
     (10 * GB, "large", "turbo", True),
     (6 * GB, "medium", "small", "if_free"),
@@ -28,6 +29,8 @@ SEP_FREE = 3 * GB
 BASE_RSS = 200 * MB  # the proof's own process before a step, inside the measured peaks [assumption]
 TOO_BIG = ("This phone doesn't have enough free memory for {what} right now. Close other apps, pick a smaller speech "
            "model in Settings, or do it on the computer.")
+NO_ROOM_TO_TRANSLATE = ("This phone doesn't have enough free memory for the built-in translator right now. Close other apps "
+                        "and try again, or translate with DeepL or Microsoft.")
 SEP_OFF = "Taking the voice out needs more memory than this phone has. Do it on the computer."
 
 
@@ -41,28 +44,44 @@ def tier(ram_total):
     return {"name": "small", "whisper": "base", "separation": False}
 
 
+def smaller(model):
+    """The speech models lighter than this one, the best first (a phone short of memory steps down to one that fits)."""
+    order = ["turbo", "small", "base"]
+    return order[order.index(model) + 1:] if model in order else order[1:]
+
+
 def peak(what, model=None):
-    if what == "separation":
-        return PEAKS["separation"]
+    if what in ("separation", "translator"):
+        return PEAKS[what]
     return PEAKS.get(model or "", PEAKS["turbo"])
 
 
-def admit(facts, what, model=None, sleep=time.sleep, collect=gc.collect):
-    """Before a heavy step: None when it may start, else the plain message to fail it with.
-    what: "whisper" or "separation"; model: the Whisper model the step will load."""
+def needed(facts, what, model=None):
+    """The free memory (bytes) a step needs to start now."""
     t = tier(facts.device().ram_total)
-    if what == "separation" and t["separation"] is False:
-        return SEP_OFF
     need = peak(what, model) + MARGIN
+    if what == "translator":  # a program of its own: what the app holds already isn't part of it
+        return need
     # On a phone the step runs inside the app: what the app already holds beyond the proof's own start counts as paid.
     own = getattr(facts, "ram_own", None)
     need -= max(0, (own() if own else 0) - BASE_RSS)
     if what == "separation" and t["separation"] == "if_free":
         need = max(need, SEP_FREE)
+    return need
+
+
+def admit(facts, what, model=None, sleep=time.sleep, collect=gc.collect):
+    """Before a heavy step: None when it may start, else the plain message to fail it with.
+    what: "whisper", "separation" or "translator"; model: the Whisper model the step will load."""
+    if what == "separation" and tier(facts.device().ram_total)["separation"] is False:
+        return SEP_OFF
+    need = needed(facts, what, model)
     if facts.ram_available() >= need:
         return None
     collect()
     sleep(5)
     if facts.ram_available() >= need:
         return None
+    if what == "translator":
+        return NO_ROOM_TO_TRANSLATE
     return TOO_BIG.format(what="taking the voice out" if what == "separation" else "writing down the lyrics")

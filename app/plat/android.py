@@ -75,8 +75,10 @@ class AndroidPaths(Paths):
 
 
 class AndroidTools:
-    """Programs in the native-library folder: libffmpeg.so, libffprobe.so, libqjs.so (built by the Android workflow)."""
-    NATIVE = {"ffmpeg": "libffmpeg.so", "ffprobe": "libffprobe.so", "qjs": "libqjs.so", "quickjs": "libqjs.so"}
+    """Programs in the native-library folder: libffmpeg.so, libffprobe.so, libqjs.so (built by the Android workflow), and llama.cpp's
+    libllama-server.so, the built-in translator's engine (android/tools/prepare.py llama)."""
+    NATIVE = {"ffmpeg": "libffmpeg.so", "ffprobe": "libffprobe.so", "qjs": "libqjs.so", "quickjs": "libqjs.so",
+              "llama-server": "libllama-server.so"}
 
     def _native(self, name):
         folder = _CONFIG.get("native")

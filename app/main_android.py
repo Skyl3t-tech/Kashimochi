@@ -29,8 +29,8 @@ _STATE = {}
 ON_A_COMPUTER = {
     "Decks with review progress and Anki on this device: on a computer for now. Plain .apkg export works here.":
         ("anki_status", "anki_sync", "anki_deck_fields", "anki_import", "import_preview", "import_commit"),
-    "Local AI runs on a computer for now. DeepL or Microsoft keys work here.":
-        ("llm_install", "llm_pull", "mt_install"),
+    "Local AI (Ollama) runs on a computer. On a phone: the built-in translator, or a DeepL or Microsoft key.":
+        ("llm_install", "llm_pull"),
     "Singing with the microphone needs a computer for now.":
         ("mic_start", "mic_record_start", "mic_latency", "mic_sync", "mic_devices", "studio_export", "studio_tune",
          "redetect_melody", "import_take"),
@@ -164,6 +164,12 @@ def _defaults(api, P):
         exports = P.paths.exports()
         s.update({"model": t["whisper"], "android_setup": True, **({"export_folder": str(exports)} if exports else {})})
         print(f"phone memory tier {t['name']}: speech model {t['whisper']}, separation {t['separation']}")
+    if not s.get("android_mt"):  # (V, 23 Dec) the built-in translator came to phones: it takes the place of a service never set up
+        import builtin_mt
+        first = s.get("tr_default") or "deepl"
+        if builtin_mt.supported():
+            unused = first == "llm" or (first == "deepl" and not s.get("deepl_key")) or (first == "ms" and not s.get("ms_key"))
+            s.update({"android_mt": True, **({"tr_default": "builtin"} if unused else {})})
 
 
 def quit_app():

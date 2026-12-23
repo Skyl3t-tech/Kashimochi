@@ -2,12 +2,14 @@
    media query, so the computer layout doesn't change. Below 760 px wide:
    - a bar at the top: the logo and Study / Karaoke;
    - the pages' buttons in a bar at the bottom (icons, short labels), Settings last;
-   - pages full width, headers that wrap, one column, sheets that rise from the bottom, buttons big enough to tap. */
+   - pages full width, headers that wrap, one column, buttons big enough to tap. */
 /* The phone's own bars (the notch, the gesture bar). In the Android app the window already sits between them (its
    frame is padded, MainActivity.kt), so they count as 0 there: counted twice, they left an empty band at the top and
    cut the bottom bar's labels (V, 22 Dec). */
 :root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px); }
+/* the top bar plain, not blurred: the blur made scrolling lyrics stutter on a phone (V, 23 Dec) */
+html.android-shell #rail .brand { backdrop-filter: none !important; background: var(--bg) !important; }
 html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --safe-right: 0px; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse), (pointer: coarse) and (max-width: 1100px) {
   :root { --phone-top: calc(56px + var(--safe-top)); --phone-bottom: 64px; }  /* (the notch, opened from the home screen) */
@@ -49,9 +51,10 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   .btn, .chip, .seg button, .icon-btn { min-height: 40px; }
   .input { font-size: 16px; }  /* no zooming in when a field is tapped */
 
-  /* sheets rise from the bottom, full width */
-  .scrim { place-items: end center; }
-  .sheet, .sheet.wide { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; padding: 20px 16px calc(20px + var(--safe-bottom)); }
+  /* windows in the middle of the screen, rounded all round, over the bars (V, 23 Dec: at the bottom with square
+     corners they looked cut off) */
+  .scrim { padding: calc(16px + var(--safe-top)) 12px calc(16px + var(--safe-bottom)); }
+  .sheet, .sheet.wide { max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom)); border-radius: calc(24px * var(--round)); padding: 20px 16px; }
   .sheet .actions { flex-wrap: wrap; }
 
   #toasts { bottom: calc(var(--phone-bottom) + 14px); width: calc(100% - 24px); }

@@ -5,6 +5,6 @@ FEATURE = dict(
             "cancel"],
     phone=["retry_song", "retranscribe", "reanalyze_song", "reanalyze", "retime_check", "cancel"],
     data=["audio/", "partial/", "models/aligner/"],
-    emits=["align", "reanalyze", "song", "songs", "timing"],
+    emits=["align", "lighter_model", "reanalyze", "song", "songs", "timing"],
     tier="core",
 )

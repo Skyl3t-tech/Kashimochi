@@ -106,6 +106,8 @@ body.vfull-on { overflow: hidden; }
 .vdl-t { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--fw-bold); font-size: 14px; }
 .vdl .mono { font-size: var(--fs-xs); }
 .vdl-track { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 8px; overflow: hidden; }
+.key-note { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; width: min(420px, calc(100% - 24px)); padding: 12px 18px;
+  background: var(--surface); color: var(--text); border-radius: calc(18px * var(--round)); box-shadow: var(--shadow); font-size: var(--fs-s); }
 .vdl-track span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s; }
 .vdl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .vdl #vdl-eta { margin-top: 6px; }

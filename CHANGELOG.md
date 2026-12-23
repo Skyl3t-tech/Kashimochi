@@ -20,7 +20,13 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - A whole folder shows how many songs it holds, their size and the free space before anything is added, then its progress, with a Stop that keeps or removes what was added. Your own files are never deleted.
 - Watched folders: music and videos saved into them are added by themselves.
 - Drop files or folders on the window to add them.
-- New songs take their lyrics from LRCLIB first. When it doesn't have the song, the video's own subtitles or writing them down from the singing are used.
+- New songs take their lyrics from the video's own subtitles, then from LRCLIB. When neither has them, the song's page offers to look on lyrics sites, to paste them, or to write them down from the singing. Settings › Lyrics & languages › Lyrics can write them down without asking.
+- Android: the built-in translator works on the phone too, offline, and is the default there. DeepL and Microsoft stay available. Its model (about 1.1 GB) downloads the first time.
+- Android: spoken words in Review, with the phone's own voices.
+- Android: when memory is short, a smaller speech model is used instead of giving up.
+- The queue panel on the singing screen can look a song up on YouTube and add it, without leaving the song.
+- Picking a key that isn't ready yet shows its progress, and dictionaries wait their turn instead of being refused.
+- Edit furigana is in the Lyrics window too.
 - Built-in translator that works offline, the default on new installs. It comes with the Windows app and the Apple Silicon Mac app (macOS 14 or later), and downloads its model (about 1.1 GB) the first time.
 - Korean: words are shown as they are sung, with their helper verbs, as for Japanese.
 - Japanese: pitch accent and kanji details in the word sheet (a small download in Settings › Dictionaries).
@@ -59,6 +65,13 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Downloads of speech models, the timing model, OCR models and meaning dictionaries are checked before use, over a secure connection, and cut-off downloads carry on.
 - A song deleted while it was being worked on stays deleted.
 - Finding the music video never deletes your own video file, and an exported deck never overwrites an earlier one.
+
+- The tutorial moves on when you use what it shows, and no longer says a song failed when it didn't.
+- Karaoke: a song no longer switches to its karaoke version by itself, and its tab shows the progress while it's being made.
+- The guide vocal is no longer late after being turned off and on again.
+- The Translate button no longer stays on "Translating…" after an error.
+- Android: windows are centred and rounded all around, the status bar's icons can be read, and the lyrics scroll more smoothly.
+- A microphone without a name no longer fails to open.
 
 **Internal**
 - Computer → phone transfer (R8): app/features/transfer (api.py: the 30-minute window, a library copy made with SQLite's backup call, numbered files with SHA-256, served on the phones' server by number with Range; pull.py: the phone's pairing, checked manifest names, staging by SHA-256 with resume, install through the restore folder). tests/test_transfer.py runs a real Android-mode app in its own process against the test computer.

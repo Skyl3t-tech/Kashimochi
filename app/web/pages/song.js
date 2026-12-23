@@ -84,6 +84,15 @@ async function refreshStems(id) {
     showKey(d.karaoke?.key || 0); loadSong(S.song);
   } catch (e) { toast(e.message, 'bad'); }
 }
+// a key that isn't made yet: what's happening and how far it is, until it plays (V, 23 Dec)
+function keyNote(k, frac) {
+  let el = $('#key-note');
+  if (k == null) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'key-note'; el.className = 'key-note'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const pct = Math.round((frac || 0) * 100);
+  el.innerHTML = `<div>${tr('Getting key {k} ready. The song switches to it by itself.').replace('{k}', keyText(k))} <span class="mono">${pct}%</span></div><div class="vdl-track"><span style="width:${pct}%"></span></div>`;
+}
+window.addEventListener('lyricards:page', () => { if (!playingPage()) keyNote(null); });
 let keyT;
 function bindKey() {
   const step = n => () => {
@@ -94,12 +103,15 @@ function bindKey() {
   const sendKey = async (id, k) => {
     try {
       const r = await api('set_key', { id, semi: k });
-      if (r.ready) refreshStems(id);
-    } catch (e) { toast(e.message, 'bad'); showKey(k); }
+      if (S.song?.song?.id !== id) return;
+      if (r.ready) { keyNote(null); refreshStems(id); } else if (!r.later) keyNote(k, 0);
+    } catch (e) { keyNote(null); toast(e.message, 'bad'); showKey(k); }
   };
   $$('.key-dn').forEach(b => b.onclick = step(-1)); $$('.key-up').forEach(b => b.onclick = step(1));
 }
 S.listeners.key = [m => {
+  if (m.progress != null) { if (S.song?.song?.id === m.id && playingPage()) keyNote(m.key, m.progress); return; }
+  if (S.song?.song?.id === m.id) keyNote(null);
   if (m.error) toast(m.error, 'bad');
   if (S.song?.song?.id === m.id) refreshStems(m.id);
 }];
@@ -126,7 +138,12 @@ function applyMix() {
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
   mediaVolume(player(), music);  // (parts/media-mix.js: iPhones set it through Web Audio)
   // the guide vocal follows the music's volume, so the Music slider is the song's overall level
-  mediaVolume(vo, kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1);
+  // never quite 0 (-80 dB, not heard): at 0 the browser stops sending the voice to the speakers, and once turned up again
+  // it came late until the next jump or pause (V, 23 Dec)
+  const v = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
+  if (vo && v > 0.001 && vo._low && !vo.paused && !player().seeking) { vo._seekAt = performance.now(); vo.currentTime = player().currentTime; }
+  if (vo) vo._low = v <= 0.001;
+  mediaVolume(vo, Math.max(0.0001, v));
 }
 // remembers where you were in a song or clip (saved every few seconds, on pause and when leaving)
 function savePosition(now) {
@@ -155,6 +172,18 @@ function resumeAt(el, d, scrollFn) {
   if (el.readyState >= 1) apply(); else el.addEventListener('loadedmetadata', apply, { once: true });
 }
 window.addEventListener('beforeunload', () => savePosition(true));
+// no lyrics yet (V, 23 Dec): neither the video's subtitles nor LRCLIB had them. Looked up or pasted first; written down
+// from the singing when nobody has them
+const noLyricsCard = s => `<div class="card empty" id="no-lyrics"><b>${tr('No lyrics yet')}</b>
+  <div class="muted" style="margin-top:var(--sp-2)">${tr('Neither the video nor LRCLIB has them. Look for them on the lyrics sites, or paste them from a site you know: they’re timed to the song for you.')}</div>
+  <div class="row" style="margin-top:var(--sp-4);justify-content:center;flex-wrap:wrap"><button class="btn primary" id="nl-sites">${icon('search', 18)} ${tr('Look on lyrics sites')}</button><button class="btn tonal" id="nl-paste">${icon('edit', 18)} ${tr('Paste lyrics')}</button></div>
+  ${s.audio ? `<div class="faint" style="margin-top:var(--sp-5)">${tr('Nowhere to be found? They can be written down from the singing, with some mistakes.')}</div><button class="btn small" id="nl-write" style="margin-top:var(--sp-2)">${tr('Write them down from the singing')}</button>` : ''}</div>`;
+function bindNoLyrics(s) {
+  if (!$('#no-lyrics')) return;
+  $('#nl-sites').onclick = () => lyricsSheet('sites');
+  $('#nl-paste').onclick = () => lyricsSheet('paste');
+  if ($('#nl-write')) $('#nl-write').onclick = async () => { await call('retranscribe', { id: s.id }); pageSong({ id: s.id }); };
+}
 async function pageSong({ id, preload }) {
   const navAt = S.nav;
   let data = preload && preload.song?.id === id ? preload : S.backFrom?.song?.id === id ? S.backFrom : null;
@@ -211,7 +240,7 @@ async function pageSong({ id, preload }) {
         </div></div>` : ''}
       </div>
       <div class="side"><div class="card" id="words-card"></div></div>
-    </div>` : (!busy && !['failed', 'stopped'].includes(s.status) ? `<div class="card empty"><div class="big">📝</div>No lyrics yet.<div style="margin-top:16px"><button class="btn primary" id="add-lyrics">Add lyrics</button></div></div>` : '')}
+    </div>` : (!busy && !['failed', 'stopped'].includes(s.status) ? noLyricsCard(s) : '')}
   </div>`;
   $('#back').onclick = () => history.length && S.prevPage ? go(S.prevPage) : go('library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
@@ -222,7 +251,7 @@ async function pageSong({ id, preload }) {
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
   $('#fail-set') && ($('#fail-set').onclick = () => mochiOpenSettings(mochiSection(s.error).sec));
   if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
-  if ($('#add-lyrics')) $('#add-lyrics').onclick = () => lyricsSheet('paste');
+  bindNoLyrics(s);
   bindTrChip(data);
   bindViewSwitch(id);
   if (!data.lines.length) return;
@@ -397,7 +426,7 @@ function highlightNow(force) {
   const prev = $('#lyrics .line.now');
   if (prev !== cur || force) {
     prev?.classList.remove('now');
-    if (cur) { cur.classList.add('now'); if (!p.paused) cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (cur) { cur.classList.add('now'); if (!p.paused) followLine(cur, $('#main')); }
   }
 }
 document.addEventListener('keydown', e => {

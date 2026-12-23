@@ -10,7 +10,7 @@ assert kmtest.ROOT
 
 from infra import budget  # noqa: E402
 from infra.events import Events  # noqa: E402
-from infra.jobs import Jobs, MemoryRows  # noqa: E402
+from infra.jobs import Job, Jobs, MemoryRows  # noqa: E402
 from plat import fake  # noqa: E402
 
 from test_jobs import Settings, until  # noqa: E402
@@ -130,6 +130,31 @@ class BudgetTest(unittest.TestCase):
         self.assertIsNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
         f.ram_own = lambda: 100 * MB  # less than the proof's start: nothing taken off
         self.assertIsNotNone(budget.admit(f, "whisper", "turbo", sleep=lambda s: None, collect=lambda: None))
+
+    def test_a_lighter_speech_model_when_memory_is_short(self):
+        """(V, 23 Dec: a Fold refused to write the lyrics down with turbo) small, then base; the refusal comes last."""
+        for free, want in ((4, {"model": "turbo"}), (2, {"model": "small", "smaller": True}),
+                           (1, {"model": "base", "smaller": True}), (0.5, None)):
+            P = fake.make(ram_total=12 * GB, ram_free=int(free * GB))
+            P.procs.in_process = True
+            jobs = Jobs(MemoryRows(), None, P, Settings(parallel=1))
+            job = Job("s", "transcribe", "heavy", {"model": "turbo"}, 1, 1)
+            jobs.memory["transcribe"] = "whisper"
+            real, budget.admit = budget.admit, lambda *a, **k: real(*a, **{**k, "sleep": lambda s: None})
+            try:
+                refused = jobs._admit(job)
+            finally:
+                budget.admit = real
+            self.assertEqual(refused is None, want is not None, free)
+            if want:
+                self.assertEqual(job.args, want)
+
+    def test_translator_counts_only_free_memory(self):
+        f = fake.FakeFacts(ram_total=12 * GB, ram_free=int(1.9 * GB))
+        f.ram_own = lambda: 1 * GB  # its engine is another program: what the app holds doesn't help
+        self.assertEqual(budget.admit(f, "translator", sleep=lambda s: None, collect=lambda: None), budget.NO_ROOM_TO_TRANSLATE)
+        f.free = int(2.1 * GB)
+        self.assertIsNone(budget.admit(f, "translator", sleep=lambda s: None, collect=lambda: None))
 
     def test_runner_uses_it_on_a_phone_only(self):
         for android, want in ((True, "failed"), (False, "done")):

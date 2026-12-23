@@ -20,7 +20,8 @@ async function setupWizard() {
     if (k === 'welcome') box.innerHTML = `<img class="wz-logo" src="logo.svg" alt=""><h2 style="text-align:center">Welcome to かしもち</h2>
       <div class="tagline">${tr('Lyrics that stick. Learn the words, sing the song.')}</div>
       <p class="muted">Learn Korean, Japanese, Chinese and English from songs and videos you love: paste a link, read the lyrics as they play, and keep the words you want in review decks.</p>
-      <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px"><option value="" ${!st.ui_lang ? 'selected' : ''}>${esc(tr('Same as this computer'))}</option>${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>${nav()}`;
+      <div class="field" style="margin-top:18px"><label>App language</label><select class="input notr" id="wl" style="width:260px"><option value="" ${!st.ui_lang ? 'selected' : ''}>${esc(sameAsDevice())}</option>${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <div class="hint" style="margin-top:12px">${tr('The app is made in English. The other languages are machine translated for now, so they may sound unnatural. We recommend English for the best experience.')}</div></div>${nav()}`;
     if (k === 'levels') {
       box.innerHTML = `<h2>${tr('Your languages')}</h2><p class="muted">${tr('Pick the languages you\'re learning and your level in each: stand-out words are picked for that level. You can change all of this any time in Settings.')}</p>
       <div class="setting" style="margin-top:14px"><div><div class="t">${tr('Learning from')}</div><div class="d">${tr('Meanings, translations and cards are written in this language.')}</div></div>
@@ -51,7 +52,7 @@ async function setupWizard() {
     if (k === 'translate') {
       const llm = await api('llm_status').catch(() => ({})), mt = await api('mt_status').catch(() => ({}));
       box.innerHTML = `<h2>Translations</h2><p class="muted">Pick how lines are translated. You can change it any time in Settings, and each song can switch.</p>
-        <div class="stack" style="margin-top:12px;gap:8px">${[...(mt.supported ? ['builtin'] : []), 'llm', 'deepl', 'ms'].map(k => `<label class="setting tr-pick" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${TR_INFO[k].name}${k === 'llm' && llm.running ? ' <span class="tag good">Running on this computer</span>' : ''}</div><div class="d">${TR_INFO[k].what}</div>${trInfoHtml(k)}</div><div class="c"><input type="radio" name="wt" value="${k}" ${st.tr_default === k ? 'checked' : ''}></div></label>`).join('')}</div>
+        <div class="stack" style="margin-top:12px;gap:8px">${[...(mt.supported ? ['builtin'] : []), ...(androidOn() ? [] : ['llm']), 'deepl', 'ms'].map(k => `<label class="setting tr-pick" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${TR_INFO[k].name}${k === 'llm' && llm.running ? ' <span class="tag good">Running on this computer</span>' : ''}</div><div class="d">${TR_INFO[k].what}</div>${trInfoHtml(k)}</div><div class="c"><input type="radio" name="wt" value="${k}" ${st.tr_default === k ? 'checked' : ''}></div></label>`).join('')}</div>
         <div class="faint" style="margin-top:10px;font-size:13px"><div>${TR_NOTE}</div><div style="margin-top:4px">Songs whose videos have English subtitles use those, whatever you pick here.</div></div>${nav()}`;
       $$('[name=wt]', box).forEach(r => r.onchange = () => save({ tr_default: r.value }));
     }

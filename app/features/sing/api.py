@@ -46,6 +46,8 @@ class SingApi:
 
     def mic_start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
         eng = self._engine()
+        if device in ("", -1):  # none chosen yet: the computer's own default (V, 23 Dec: "Multiple input devices found for ''")
+            device = None
         try:  # the microphone by its name (its number moves when ASIO is turned on or off)
             key = self.settings.get("mic_dev_key")
             if key and device is not None:

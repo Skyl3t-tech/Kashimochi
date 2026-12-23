@@ -220,6 +220,7 @@ async function pagePractice() {
 // the queue's count on the side bar, from the start
 setTimeout(() => { try { const q = queue(); const b = $('#badge-queue'); if (b) { b.textContent = q.length; b.classList.toggle('show', q.length > 0); } } catch (e) { } }, 1500);
 
+S.listeners.lighter_model = [() => toast(tr('This phone was short of memory, so a smaller speech model wrote the lyrics down. They may have more mistakes.'))];
 S.listeners.genres = [m => { if (m.done) toast(tr('Found the genre of {n} of {m} songs.').replace('{n}', m.found).replace('{m}', m.total)); }];
 
 // ---------------------------------------------------------------- playlists
@@ -339,7 +340,8 @@ function sqPanel() {
   $('#s-q')?.classList.add('on');
   ['keydown', 'keyup', 'keypress'].forEach(t => $('#sq-q', el).addEventListener(t, e => e.stopPropagation()));
   $('#sq-q', el).oninput = () => sqDraw();
-  $('#sq-q', el).onkeydown = e => { if (e.key === 'Escape') { e.target.value ? (e.target.value = '', sqDraw()) : e.target.blur(); } };
+  $('#sq-q', el).onkeydown = e => { if (e.key === 'Escape') { e.target.value ? (e.target.value = '', sqDraw()) : e.target.blur(); }
+    if (e.key === 'Enter' && $('.sq-empty', el)) $('#sq-yt', el)?.click(); };  // not in the library: Enter looks on YouTube
   $('#sq-x', el).onclick = () => sqToggle(false);
   $('#sq-skip', el).onclick = () => queue().length ? queueNext() : toast(tr('The queue is empty.'));
   el.addEventListener('mousedown', e => e.stopPropagation());
@@ -368,7 +370,7 @@ function sqDraw() {
   let html = '';
   if (text) {
     const hits = all.filter(x => (x.kind || 'song') === 'song' && x.status === 'ready' && `${nmAll(x)} ${(x.tags || []).join(' ')}`.toLowerCase().includes(text)).slice(0, 30);
-    html = hits.length ? hits.map(x => sqRow(x, 'add')).join('') : `<div class="faint sq-empty">${tr('No song matches.')}</div>`;
+    html = (hits.length ? hits.map(x => sqRow(x, 'add')).join('') : `<div class="faint sq-empty">${tr('No song matches.')}</div>`) + sqYtHtml(text);
   } else {
     const open = S.sqAll || q.length <= SQ_SHOW + 1, shown = open ? q : q.slice(0, SQ_SHOW);
     html = `<div class="sq-sec">${tr('Up next')}</div>` + (q.length ? `<div class="sq-list" id="sq-list">${shown.map((id, i) => sqRow(find(id), 'q', i)).join('')}</div>`
@@ -378,6 +380,7 @@ function sqDraw() {
     if (sug.length) html += `<div class="sq-sec">${tr('Suggested')}</div>` + sug.map(x => sqRow(x, 'add')).join('');
   }
   box.innerHTML = html;
+  sqYtBind(box);
   $('#sq-all', box)?.addEventListener('click', () => { S.sqAll = !S.sqAll; sqDraw(); });
   $$('.sq-row', box).forEach(r => {
     const id = r.dataset.id;
@@ -388,6 +391,33 @@ function sqDraw() {
     if (r.classList.contains('add')) r.addEventListener('dblclick', () => sqAdd(id, false));
   });
   sqDrag($('#sq-list', box));
+}
+// a song the library doesn't have, looked up on YouTube without leaving the song being sung (as KM remote does on a
+// guest's phone): it's downloaded and made into a karaoke version in the background, in the queue meanwhile
+function sqYtHtml(text) {
+  if (text.length < 2) return '';
+  const y = S.sqYt || {}, mine = y.q === text;
+  if (mine && y.rows) return `<div class="sq-sec">YouTube</div>` + (y.rows.map((x, i) => `<div class="sq-row yt"><div class="q-cover" style="background-image:url('${esc(x.thumb)}')"></div>
+    <div class="sq-t"><b class="notr ellipsis">${esc(x.title)}</b><div class="faint notr ellipsis">${esc(x.channel)}${x.duration ? ` · ${fmtTime(x.duration)}` : ''}</div></div>
+    <button class="icon-btn" data-yt="${i}" ${x.added ? 'disabled' : ''} title="${tr('Add to the queue')}">${icon(x.added ? 'check' : 'plus', 17)}</button></div>`).join('') || `<div class="faint sq-empty">${tr('No results.')}</div>`);
+  const busy = mine && y.busy;
+  return `<button class="btn small tonal sq-more" id="sq-yt" ${busy ? 'disabled' : ''}>${busy ? tr('Searching YouTube…') : tr('Search YouTube')}</button>`;
+}
+function sqYtBind(box) {
+  const b = $('#sq-yt', box);
+  if (b) b.onclick = async () => {
+    const q = $('#sq-q').value.trim().toLowerCase(), y = S.sqYt = { q, busy: true };
+    sqDraw();
+    try { y.rows = await api('queue_search', { q }); } catch (e) { toast(e.message, 'bad'); }
+    y.busy = false; sqDraw();
+  };
+  $$('[data-yt]', box).forEach(a => a.onclick = async () => {
+    const x = S.sqYt.rows[+a.dataset.yt]; a.disabled = true;
+    try {
+      await api('queue_add_link', { url: x.url });  // (the 'queue' event draws it in the queue)
+      x.added = true; toast(tr('Added: it’s being downloaded and made into a karaoke version.')); sqDraw();
+    } catch (e) { a.disabled = false; toast(e.message, 'bad'); }
+  });
 }
 function sqAdd(id, next) {
   const q = queue().filter(x => x !== id);

@@ -153,7 +153,7 @@ class ApiQueueTest(unittest.TestCase):
         self.assertEqual(self.status(sid), "ready")  # the stopped run wrote nothing after
         rows = self.api.store.q("SELECT step, state FROM jobs WHERE song = ? ORDER BY id", (sid,))
         self.assertEqual([(r["step"], r["state"]) for r in rows],
-                         [("transcribe", "stopped"), ("song", "done"), ("transcribe", "done")])
+                         [("transcribe", "stopped"), ("transcribe", "done")])
 
     def test_stop_a_waiting_song(self):
         a, b = self.song("qw1"), self.song("qw2")

@@ -260,7 +260,8 @@ class BridgeSession(OnnxSession):
                 shape = [int(x) for x in t.getInfo().getShape()]
                 kind = str(t.getInfo().type.toString())
                 raw = bytes(self.help.bytesOf(t))
-                dt = np.int64 if "INT64" in kind else np.float32
+                # (SwiftF0's pitch comes in float64: read as float32 it was twice as long, V's log 23 Dec)
+                dt = np.int64 if "INT64" in kind else np.float64 if "DOUBLE" in kind else np.float32
                 got.append(np.frombuffer(raw, dtype=dt).reshape(shape).copy())
             return got
         finally:

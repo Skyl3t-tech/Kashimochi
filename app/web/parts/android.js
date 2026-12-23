@@ -9,10 +9,13 @@ const ANDROID_PC = {
   anki: 'Decks with review progress and AnkiConnect: on a computer for now. Plain .apkg export works here.',
   files: 'Adding your own music files and watched folders: on a computer for now. Add songs from a link here.',
   phone: 'Pairing a phone and hosting a party work from a computer. This phone can join a computer\'s party in its browser.',
-  llm: 'Local AI runs on a computer for now. DeepL or Microsoft keys work here.',
 };
 const ANDROID_UP = { song: 'library', sreview: 'library', deck: 'decks', sing: 'karaoke', kplaylist: 'kplaylists', ktakes: 'karaoke', clipper: 'library', stats: 'home', settings: 'home' };
 if (window.AndroidShell) document.documentElement.classList.add('android-shell');  // (phone.css: the bars are outside the window)
+const sameAsDevice = () => window.AndroidShell ? tr('Same as this phone') : tr('Same as this computer');
+if (window.AndroidShell) Object.assign(TR_INFO.builtin, {  // the same model as on a computer, run by the phone itself
+  what: 'A translation model that runs inside the app, on this phone.',
+  mind: 'Downloads about 1.1 GB the first time you translate. Slower than the online services, and it needs a phone with plenty of memory.' });
 const androidOn = () => !!(window.AndroidShell && S.boot?.android);
 function androidCard(text) {
   return `<div class="card android-pc" data-pc><div class="setting"><div><div class="t">${esc(tr('On a computer for now'))}</div><div class="d">${esc(tr(text))}</div></div></div></div>`;
@@ -48,9 +51,6 @@ function androidCards(root) {
   $$('.section-title[data-sec]', root).forEach(t => {
     const text = ANDROID_PC[t.dataset.sec], card = t.nextElementSibling;
     if (text && card && !card.hasAttribute('data-pc') && t.dataset.sec !== 'phone') card.outerHTML = androidCard(text);  // (Your phone: parts/transfer.js)
-  });
-  $$('.card h2', root).forEach(h => {
-    if (/^Local AI/.test(h.textContent.trim()) && !h.closest('[data-pc]')) h.closest('.card').outerHTML = androidCard(ANDROID_PC.llm);
   });
   // Add a song: no own files (yet)
   $$('.own-row', root).forEach(r => { r.outerHTML = `<div class="faint android-pc" data-pc style="font-size:var(--fs-s)">${esc(tr(ANDROID_PC.files))}</div>`; });

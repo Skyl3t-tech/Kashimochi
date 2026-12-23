@@ -14,6 +14,13 @@ async function say(text, lang) {
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
   if (!text) return;
   const rate = +(S.boot?.settings?.speak_rate) || 0.9;
+  if (window.AndroidShell?.speak) {  // the Android app: the phone's voices (its web view has none; V, 23 Dec)
+    const tag = SPEAK_TAGS[lang] || lang;
+    let r = window.AndroidShell.speak(text, tag, rate);
+    for (let i = 0; r === 'wait' && i < 10; i++) { await new Promise(ok => setTimeout(ok, 300)); r = window.AndroidShell.speak(text, tag, rate); }
+    if (r !== 'ok') toast(tr('This phone has no voice for this language yet. Add it in Android’s text-to-speech settings.'), '', { label: tr('Open Settings'), run: () => window.AndroidShell.voiceSettings() }, 8000);
+    return;
+  }
   const v = speakVoice(lang);
   if (v) {
     speechSynthesis.cancel();
