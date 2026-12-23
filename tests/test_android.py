@@ -317,6 +317,10 @@ class PhoneTranslatorTest(unittest.TestCase):
             server.touch()
             self.assertTrue(mt.supported())
             self.assertEqual(mt.server_path(), server)
+            sys.getandroidapilevel = lambda: 27
+            self.assertFalse(mt.supported(), "llama.cpp's program needs Android 9")
+            sys.getandroidapilevel = lambda: 28
+            self.assertTrue(mt.supported())
             rt = mt.Runtime(None)
             argv = rt.argv()
             self.assertEqual(argv[0], str(server))
@@ -325,6 +329,26 @@ class PhoneTranslatorTest(unittest.TestCase):
             self.assertEqual(mt.phone_env(server)["LD_LIBRARY_PATH"], str(folder))
         finally:
             plat.NAME, plat.P, mt.SERVER_CMD = saved
+            if hasattr(sys, "getandroidapilevel"):
+                del sys.getandroidapilevel
+
+    def test_the_default_is_switched_once(self):
+        """(Fable, 23 Dec) android_mt wasn't among the known settings, so every start put DeepL back to Built-in."""
+        import builtin_mt as mt
+        import main_android
+        _, api, _ = kmtest.app()
+        saved = {k: api.settings.get(k) for k in ("tr_default", "deepl_key", "android_mt", "android_setup")}
+        real, mt.supported = mt.supported, lambda: True
+        try:
+            api.settings.update({"tr_default": "deepl", "deepl_key": "", "android_mt": False, "android_setup": True})
+            main_android._defaults(api, None)
+            self.assertEqual(api.settings.get("tr_default"), "builtin")
+            api.settings.update({"tr_default": "deepl"})  # picked by hand, its key not typed yet
+            main_android._defaults(api, None)
+            self.assertEqual(api.settings.get("tr_default"), "deepl")
+        finally:
+            mt.supported = real
+            api.settings.update(saved)
 
 
 class AndroidStartTest(unittest.TestCase):

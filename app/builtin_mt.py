@@ -54,6 +54,7 @@ SERVER = "llama-server.exe" if sys.platform == "win32" else "llama-server"
 # the model card's settings (huggingface.co/tencent/Hy-MT2-1.8B, "Inference and Deployment"); no system prompt
 DECODING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05}
 CTX = 4096
+PHONE_API = 28  # Android 9: what llama.cpp builds its Android programs for (the app itself runs from 8)
 PHONE_CTX = 2048  # (a line at a time: a smaller window, less memory)
 # the card's language names: English names in English prompts, Chinese names in Chinese prompts
 NAMES_EN = {"en": "English", "fr": "French", "es": "Spanish", "ja": "Japanese", "ko": "Korean", "zh": "Chinese",
@@ -92,7 +93,7 @@ def phone_server():
     """Android: the program among the app's native libraries (plat/android.py). None on a computer, or in a build of
     the app without it."""
     from plat import NAME, P
-    if NAME != "android":
+    if NAME != "android" or getattr(sys, "getandroidapilevel", lambda: PHONE_API)() < PHONE_API:
         return None
     try:
         return Path(P.tools.tool("llama-server"))

@@ -99,7 +99,7 @@ addEventListener('DOMContentLoaded', () => (S.listeners.song ||= []).push(m => {
 // about twice a second: outlines what the step is about (pages are redrawn), keeps the card off it, sees what was done
 async function tutoLook() {
   const g = S.tuto; if (!g) return;
-  if (g.used && !$('.scrim .sheet:not(:has(.af))') && !$('.menu')) return tutoGo(g.i + 1);
+  if (g.used && !$$('.scrim .sheet').some(x => !$('.af', x)) && !$('.menu')) return tutoGo(g.i + 1);
   tutoDraw();
   const el = tutoHere() && !g.failed && !$('.scrim') ? $(g.nolyr ? '#no-lyrics' : TUTO[g.i].at) : null, card = $('#tuto');
   $$('.tuto-at').forEach(x => x !== el && x.classList.remove('tuto-at'));
