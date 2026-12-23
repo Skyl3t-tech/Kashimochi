@@ -50,6 +50,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Texts added since version 1.10 are translated into all seven languages (a few messages are still in English).
 
 **Fixed**
+- The lyrics glide from line to line while a song plays, instead of jerking at each new line.
 - Review: Hard no longer brings the same cards back without end. A card being learned comes back once more, then moves on to days.
 - The window remembers its choices after the app is closed: Studio's view, your practice results, the small player's place and where you were in the tutorial.
 - Windows installer: in a folder that already holds other files, the app goes into its own folder there, so nothing of yours can be replaced or removed.

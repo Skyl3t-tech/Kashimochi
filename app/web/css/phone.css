@@ -18,6 +18,8 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   /* the tutorial's outlined button is scrolled to below the top bar, not under it (deep work 22 Dec: step 9's switch was hidden) */
   /* no keyboard on a phone: the Sing page's ? (its keys) is left out, so Save, Study this song and ⋯ fit on one row */
   #s-help { display: none; }
+  /* the line being sung lights up at once: its fade redrew the page while the lyrics were gliding (V, 23 Dec) */
+  .lyrics .line { transition: none; }
   .tuto-at { scroll-margin: calc(var(--phone-top) + 12px) 0 calc(var(--phone-bottom) + var(--safe-bottom) + 12px); }
 
   /* the top bar */

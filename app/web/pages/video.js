@@ -180,7 +180,22 @@ function followLine(el, box) {
   if (!box || performance.now() - followOff < 4000) return;
   const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
   const top = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, box.scrollTop + a.top - b.top - (box.clientHeight - a.height) / 2));
-  if (Math.abs(top - box.scrollTop) > 1) box.scrollTo({ top, behavior: 'smooth' });
+  if (Math.abs(top - box.scrollTop) > 1) glideTo(box, top);
+}
+// The browser's own smooth scroll takes 0.1 s for a line's height, which looked like a jerk at each line (V, 23 Dec):
+// this one takes half a second, slow at both ends. A new line turns it towards the new place; your finger stops it.
+const GLIDE_MS = 600;
+let glide = null;
+function glideTo(box, top) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return box.scrollTo({ top, behavior: 'instant' });
+  const g = glide = { from: box.scrollTop, t0: null, off: followOff };
+  requestAnimationFrame(function step(now) {
+    if (glide !== g || followOff !== g.off || !box.isConnected) return;
+    g.t0 ??= now;
+    const x = Math.min(1, (now - g.t0) / GLIDE_MS), e = (1 - Math.cos(Math.PI * x)) / 2;
+    box.scrollTo({ top: g.from + (top - g.from) * e, behavior: 'instant' });  // (#main scrolls smoothly by its style)
+    if (x < 1) requestAnimationFrame(step); else glide = null;
+  });
 }
 // a line brought into view in the list of lines; on a phone only the list moves, the page stays on the player
 function lineInView(el, block) {
