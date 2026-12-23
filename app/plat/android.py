@@ -133,13 +133,7 @@ class AndroidProcs(DesktopProcs):
     in_process = True  # heavy steps run as threads in the app's one process
 
     def _ytdlp_argv(self, argv):
-        rest, skip = [], False
-        for a in argv[1:]:  # no browser sign-in to borrow on a phone
-            if skip or a == "--cookies-from-browser":
-                skip = not skip
-                continue
-            rest.append(a)
-        return self.tools.ytdlp_args() + rest
+        return self.tools.ytdlp_args() + list(argv[1:])
 
     def run(self, argv, *, timeout=None, input=None, binary=False, cwd=None, env=None):
         if argv and argv[0] == YTDLP:

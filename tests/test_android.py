@@ -147,15 +147,13 @@ class AndroidPlatformTest(unittest.TestCase):
             sys.exit(0)
         fake.main = main
         sys.modules["yt_dlp"] = fake
-        r = self.p.procs.run(["yt-dlp", "--cookies-from-browser", "firefox", "-J", "https://example.com/v"], timeout=10)
+        r = self.p.procs.run(["yt-dlp", "-J", "https://example.com/v"], timeout=10)
         self.assertEqual(r.code, 0)
         self.assertEqual(json.loads(r.out)["id"], "x1")
         self.assertIn("WARNING", r.err)
         a = seen["argv"]
         self.assertIn("--ffmpeg-location", a)
         self.assertIn("quickjs:" + str(self.d / "native" / "libqjs.so"), a)
-        self.assertNotIn("--cookies-from-browser", a)
-        self.assertNotIn("firefox", a)
         self.assertEqual(a[-2:], ["-J", "https://example.com/v"])
 
     def test_ytdlp_spawn_gives_progress_lines(self):
