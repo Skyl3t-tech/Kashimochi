@@ -300,7 +300,7 @@ class PhoneTranslatorTest(unittest.TestCase):
         import plat
         from plat import android
         folder = Path(tempfile.mkdtemp())
-        saved = plat.NAME, plat.P, mt.SERVER_CMD
+        saved, api_level = (plat.NAME, plat.P, mt.SERVER_CMD), mt.android_api
         mt.SERVER_CMD = None
 
         class Tools:
@@ -317,10 +317,11 @@ class PhoneTranslatorTest(unittest.TestCase):
             server.touch()
             self.assertTrue(mt.supported())
             self.assertEqual(mt.server_path(), server)
-            sys.getandroidapilevel = lambda: 27
+            mt.android_api = lambda: 27
             self.assertFalse(mt.supported(), "llama.cpp's program needs Android 9")
-            sys.getandroidapilevel = lambda: 28
-            self.assertTrue(mt.supported())
+            for level in (28, 36, 0):  # (0: not known)
+                mt.android_api = lambda level=level: level
+                self.assertTrue(mt.supported())
             rt = mt.Runtime(None)
             argv = rt.argv()
             self.assertEqual(argv[0], str(server))
@@ -329,8 +330,24 @@ class PhoneTranslatorTest(unittest.TestCase):
             self.assertEqual(mt.phone_env(server)["LD_LIBRARY_PATH"], str(folder))
         finally:
             plat.NAME, plat.P, mt.SERVER_CMD = saved
-            if hasattr(sys, "getandroidapilevel"):
-                del sys.getandroidapilevel
+            mt.android_api = api_level
+
+    def test_the_phones_own_version_is_asked(self):
+        """(Fable, 23 Dec) sys.getandroidapilevel() says what Python was built for (24): the translator was off everywhere."""
+        import platform
+
+        import builtin_mt as mt
+        had = getattr(platform, "android_ver", None)
+        platform.android_ver = lambda: types.SimpleNamespace(release="16", api_level=36)
+        sys.getandroidapilevel = lambda: 24
+        try:
+            self.assertEqual(mt.android_api(), 36)
+        finally:
+            del sys.getandroidapilevel
+            if had:
+                platform.android_ver = had
+            else:
+                del platform.android_ver
 
     def test_the_default_is_switched_once(self):
         """(Fable, 23 Dec) android_mt wasn't among the known settings, so every start put DeepL back to Built-in."""

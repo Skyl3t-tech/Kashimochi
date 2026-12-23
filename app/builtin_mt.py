@@ -89,11 +89,18 @@ def model_path():
 SHIPPED_ENGINE = Path(__file__).resolve().parent / "engines" / "llama"
 
 
+def android_api():
+    """The Android version this phone runs, as its API level; 0 when it isn't known. (sys.getandroidapilevel() is
+    the oldest one this Python was built for, the same on every phone.)"""
+    ver = getattr(_pf, "android_ver", None)
+    return ver().api_level if ver else 0
+
+
 def phone_server():
     """Android: the program among the app's native libraries (plat/android.py). None on a computer, or in a build of
     the app without it."""
     from plat import NAME, P
-    if NAME != "android" or getattr(sys, "getandroidapilevel", lambda: PHONE_API)() < PHONE_API:
+    if NAME != "android" or 0 < android_api() < PHONE_API:
         return None
     try:
         return Path(P.tools.tool("llama-server"))
