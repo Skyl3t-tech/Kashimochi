@@ -160,5 +160,10 @@ fi
 tail -20 "$HOME/Library/Application Support/$KM_MAC_DATA_FOLDER/data/log.txt" 2>/dev/null || true
 pkill -f "$KM_MAC_NAME.app/Contents/MacOS/python3" || true
 sleep 2
-hdiutil create -volname "$KM_MAC_NAME" -srcfolder build/dmg -ov -format UDZO "build/$DMG"
+# (GitHub's Macs sometimes answer "Resource busy" while the disk is still being scanned: tried again after a while)
+for try in 1 2 3 4; do
+  hdiutil create -volname "$KM_MAC_NAME" -srcfolder build/dmg -ov -format UDZO "build/$DMG" && break
+  [ "$try" = 4 ] && exit 1
+  sleep $((try * 15))
+done
 echo "Built build/$DMG"
