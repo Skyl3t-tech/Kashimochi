@@ -65,9 +65,17 @@ function savedFile(note, path, ms = 4200) {
 }
 window.__saved = (how, path) => {
   const note = unsavedFiles[path] || tr('Saved.');
-  if (how === 'ok') { delete unsavedFiles[path]; return toast(note.includes(path) ? tr('Saved.') : note); }
+  if (how === 'ok') { delete unsavedFiles[path]; backupLeft(); return toast(note.includes(path) ? tr('Saved.') : note); }
+  backupLeft();
   toast(how === 'no' ? tr('Not saved to a folder yet.') : tr("It couldn't be saved there. Try another folder."), '', { label: tr('Choose a folder'), run: () => savedFile(note, path) }, 12000);
 };
+// Settings › Backup: a backup still without a folder is offered there until it has one
+function backupLeft() {
+  const path = Object.keys(unsavedFiles).filter(p => p.endsWith('.zip')).pop(), el = $('#bk-step'); if (!el) return;
+  $('.bk-left', el)?.remove(); if (!path) return;
+  el.insertAdjacentHTML('beforeend', `<div class="bk-left row" style="gap:var(--sp-2);margin-top:var(--sp-2)"><span>${tr('Not saved to a folder yet.')}</span><button class="btn small">${tr('Choose a folder')}</button></div>`);
+  $('.bk-left button', el).onclick = () => savedFile(unsavedFiles[path], path);
+}
 function androidCards(root) {
   // Settings: the sections a phone can't use yet
   $$('.section-title[data-sec]', root).forEach(t => {

@@ -25,7 +25,7 @@ function moveSeg(el) {
   if (had && $(':scope > .tu-tabs-pill', el)) return segFollow(el);
   had?.destroy();
   el.setAttribute('role', 'tablist');
-  const key = segKey(el), was = segWas.get(key), from = was && performance.now() - was.at < 600 ? btns[was.i] : null, start = from || on;
+  const key = segKey(el), was = key && segWas.get(key), from = was && performance.now() - was.at < 600 ? btns[was.i] : null, start = from || on;
   btns.forEach(b => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b === start)); });
   const t = TobiUI.tabs(el);
   el.classList.toggle('none', !on); el.classList.add('moved');
@@ -42,7 +42,7 @@ function segFollow(el) {
   const btns = $$(':scope > button', el), on = btns.find(b => b.classList.contains('on')), t = TobiUI.get(el, 'tabs');
   el.classList.toggle('none', !on);
   if (!t || !on) return;
-  segWas.set(segKey(el), { i: btns.indexOf(on), at: performance.now() });
+  if (segKey(el)) segWas.set(segKey(el), { i: btns.indexOf(on), at: performance.now() });
   t.select(on, { silent: true });
 }
 const segWraps = el => { const b = $$(':scope > button', el); el.classList.toggle('wraps', b.some(x => Math.abs(x.offsetTop - b[0].offsetTop) > 4)); };  // on two lines: no pill, the one that's on is filled as before
