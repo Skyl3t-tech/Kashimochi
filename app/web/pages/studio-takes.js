@@ -69,7 +69,11 @@ function studioTakesSheet() {
     const list = chosen(); if (!list.length) return;
     snapshot();
     let ln = one ? newLane(list.length > 1 ? tr('Takes') : null) : null;
-    for (const t of list) {
+    if (one) {  // sung takes: each a take of the track, where they overlap the last recorded is used
+      const c = takesFor(ln.key);
+      for (const t of list.filter(x => x.kind !== 'import').sort((a, b) => a.created - b.created)) { const tk = takeRow(c, t); takePlace(ln.key, tk, tk.lo, tk.hi); }
+    }
+    for (const t of one ? list.filter(x => x.kind === 'import') : list) {
       const l = await api('studio_layer', { id: ST.id, take: t.name, name: tr('Layer') });
       if (t.kind === 'import') l.stereo = true;
       const lane = one ? ln : newLane(t.label || null);
@@ -94,7 +98,7 @@ function studioTakesSheet() {
         await api('delete_take', { name: t.name });
         ST.d.takes = ST.d.takes.filter(x => x.name !== t.name);
         ST.proj.layers = ST.proj.layers.filter(l => l.take !== t.name);
-        ST.proj.comps = (ST.proj.comps || []).filter(c => c.take !== t.name);
+        (ST.proj.comps || []).forEach(c => { c.takes = c.takes.filter(x => x.take !== t.name); });
         sel.delete(t.name);
       } catch (e) { toast(e.message, 'bad'); }
     }

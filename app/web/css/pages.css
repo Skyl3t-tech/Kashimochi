@@ -301,7 +301,7 @@ body.vfull-on { overflow: hidden; }
 .st-clip.muted { opacity: .4; }
 .st-clip:active { cursor: grabbing; }
 .st-clip canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-.st-cname { position: absolute; left: 8px; top: 2px; font-size: 11px; font-weight: var(--fw-bold); z-index: 1; pointer-events: none; }
+.st-cname { white-space: nowrap; position: absolute; left: 8px; top: 2px; font-size: 11px; font-weight: var(--fw-bold); z-index: 1; pointer-events: none; }
 .st-ctune { font-weight: var(--fw-bold); opacity: .75; margin-left: 4px; }
 .st-clip .edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
 .st-clip .edge.l { left: 0; } .st-clip .edge.r { right: 0; }
@@ -533,3 +533,24 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .card.tuto.other { right: auto; left: 260px; }
 .tuto-at { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-m); }
 .add-card .tuto-at { outline-color: var(--on-accent); }
+/* the Studio's mixing table, and wider buttons in the takes' rows */
+.st-take-h .st-btn.wide { width: auto; padding: 0 7px; }
+.st-take-h .st-take-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.st-take-h.on .st-take-n { color: var(--text); }
+.st-mix { padding: 12px 16px; margin-bottom: 14px; }
+.st-mix[hidden] { display: none; }
+.mx-top { gap: 10px; margin-bottom: 6px; }
+.mx-scroll { overflow: auto; max-height: 38vh; }
+.mx { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.mx th, .mx td { padding: 4px 8px; text-align: left; white-space: nowrap; }
+.mx thead th { font-size: var(--fs-xs); color: var(--text-2); font-weight: var(--fw-bold); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.mx tbody tr { border-top: 1px solid var(--line); }
+.mx tbody th { max-width: 180px; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-bold); }
+.mx tr.off th, .mx tr.off canvas { opacity: .45; }
+.mx-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--accent)); margin-right: 8px; }
+.mx input[type=range] { width: 72px; margin: 0; vertical-align: middle; }
+.mx .mx-vol input[type=range] { width: 130px; }
+.mx-vol .mono { display: inline-block; min-width: 44px; margin-left: 8px; text-align: right; }
+.mx-meter { background: var(--line); width: 120px; height: 10px; border-radius: 5px; vertical-align: middle; }
+.mx-ms .st-btn + .st-btn { margin-left: 4px; }
+.mx-master th, .mx-master td { padding-top: 8px; }

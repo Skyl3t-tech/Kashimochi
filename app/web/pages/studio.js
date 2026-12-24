@@ -44,7 +44,8 @@ async function pageStudio({ id }) {
   ensureMelodyLane();
   ST.proj.singer ||= { vol: 1, pan: 0, mute: true, solo: false };
   ST.proj.master ||= { vol: 1, limiter: true };
-  ST.proj.comps = (ST.proj.comps || []).filter(c => ST.d.takes.some(t => t.name === c.take));  // takes deleted since
+  ST.mixer = !!stPref('mixer'); ST.mixLufs = null; ST.strips = {};
+  takesOpen();
   document.body.classList.add('studio-full');
   const s = song.song;
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
@@ -70,6 +71,7 @@ async function pageStudio({ id }) {
       <button class="icon-btn" id="st-split" title="${tr('Split the clip at the playhead')} (S)">${icon('scissors', 20)}</button>
       <span class="st-sep"></span>
       <button class="st-tog ${ST.preview ? 'on' : ''}" id="st-prev" title="${tr('Watch the video with the lyrics, to check their timing (V)')}">${icon('film', 16)} ${tr('Preview')}</button>
+      <button class="st-tog ${ST.mixer ? 'on' : ''}" id="st-mixer" title="${tr('Mixing table: the volume, balance and tone of every source side by side')}">${icon('sliders', 16)} ${tr('Mixer')}</button>
       <span class="spacer"></span>
       <span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="400" step="5" value="${ST.pps}" style="width:110px">
       <span class="st-sep"></span>
@@ -95,6 +97,7 @@ async function pageStudio({ id }) {
       <button class="btn small tonal" id="st-sec-add">${icon('plus', 15)} ${tr('Section')}</button>
       <button class="btn small" id="st-outro" title="${tr('Where the song ends: the lyrics fade and the next song is announced from there')}">${tr('Outro here')}</button>
     </div>
+    <div class="st-mix card" id="st-mix" hidden></div>
     <div class="st-body card">
       <div class="st-heads" id="st-heads"></div>
       <div class="st-scroll" id="st-scroll"><div class="st-canvas" id="st-canvas"></div></div>
@@ -127,12 +130,13 @@ async function pageStudio({ id }) {
       ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString(uiLocale())} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
   };
   $('#st-fs').onclick = () => studioFull();
+  $('#st-mixer').onclick = mixToggle;
   $('#st-takes').onclick = studioTakesSheet;
   $('#st-vers').onclick = versionsSheet;
   fillRange($('#st-mvol'));
   $('#st-mvol').addEventListener('pointerdown', snapshot);
-  $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; saveProject(); };
-  $('#st-limit').onclick = () => { snapshot(); ST.proj.master.limiter = !ST.proj.master.limiter; $('#st-limit').classList.toggle('on', ST.proj.master.limiter); masterWire(); saveProject(); };
+  $('#st-mvol').oninput = e => { fillRange(e.target); ST.proj.master.vol = +e.target.value / 100; if (ST.bus) ST.bus.gain.value = ST.proj.master.vol; mixDraw(); saveProject(); };
+  $('#st-limit').onclick = () => { snapshot(); ST.proj.master.limiter = !ST.proj.master.limiter; $('#st-limit').classList.toggle('on', ST.proj.master.limiter); masterWire(); mixDraw(); saveProject(); };
   $('#st-export').onclick = () => exportSheet(id);
   $('#st-bpm').onchange = e => { ST.meta.bpm = Math.max(0, +e.target.value || 0); saveMeta({ bpm: ST.meta.bpm }); gridChanged(); };
   $('#st-meter').onchange = e => { ST.meta.meter = e.target.value; saveMeta({ meter: ST.meta.meter }); gridChanged(); };
@@ -174,6 +178,7 @@ async function pageStudio({ id }) {
   loadNotes();
   if (!ST.meta.bpm) detectGrid(false);
   await loadBuffers();
+  for (const c of ST.proj.comps) await compScore(c.lane);
 }
 function zoomTo(pps, at = ST.t, px = null) {
   ST.pps = Math.max(10, Math.min(400, Math.round(pps)));
@@ -206,6 +211,7 @@ function restore(json) {
   if (JSON.stringify(melodyNotes()) !== notesBefore) saveMelody();
   ST.selClip = null; ST.selNotes = new Set();
   if (x.lines) restoreLines(x.lines);
+  masterShow(); masterWire();
   drawStudio(); studioRefresh(); loadBuffers();
 }
 // lines whose words, times or hand-timed words differ from the saved state are put back as they were
@@ -333,15 +339,32 @@ async function loadBuffers() {
   }
   const jobs = [['music', ST.d.music_url], ...(ST.d.singer_url ? [['singer', ST.d.singer_url]] : []), ...ST.proj.layers.map(l => [l.voice, `/media/takes/${l.voice}`]),
     ...ST.proj.layers.filter(l => l.tune?.file).map(l => [l.tune.file, `/media/takes/${l.tune.file}`])];
-  await Promise.all(jobs.map(async ([k, url]) => {
-    if (ST.bufs[k]) return;
-    try { ST.bufs[k] = await decode(url); ST.peaks[k] = peaksOf(ST.bufs[k], PEAK); }
+  const id = ST.id, bufs = ST.bufs, peaks = ST.peaks;
+  await Promise.all([...new Map(jobs)].map(async ([k, url]) => {
+    if (bufs[k]) return;
+    try { const b = await decode(url); peaks[k] = peaksOf(b, PEAK); bufs[k] = b; }
     catch (e) { console.log('decode', k, e); }
+    if (ST.id !== id) return;
     if (k === 'music' && ST.bufs.music) { ST.dur = ST.bufs.music.duration; buildBeats(); }
     if (S.page === 'studio') drawStudio();
   }));
   tuneCheck();
+  // the takes waiting under the tracks: one at a time, their waveform kept; their sound too (so a switch is instant),
+  // up to TAKES_KEPT seconds in all: past that it's read again when the take is used
+  let kept = 0;
+  for (const v of new Set((ST.proj.comps || []).flatMap(c => c.takes.map(t => t.voice)))) {
+    if (bufs[v]) { kept += bufs[v].duration; continue; }
+    if (peaks[v] && kept > TAKES_KEPT) continue;
+    try {
+      const b = await decode(`/media/takes/${v}`);
+      if (ST.id !== id || ST.bufs !== bufs) return;
+      peaks[v] = peaksOf(b, PEAK);
+      if (kept + b.duration <= TAKES_KEPT) { bufs[v] = b; kept += b.duration; }
+    } catch (e) { console.log('decode', v, e); }
+    $$('#st-canvas .st-take-row').forEach(r => compWave(r));
+  }
 }
+const TAKES_KEPT = 1200;
 function peaksOf(buf, per = 0.02) {
   const ch = buf.getChannelData(0), step = Math.max(1, Math.round(buf.sampleRate * per)), out = new Float32Array(Math.ceil(ch.length / step));
   for (let i = 0; i < out.length; i++) { let m = 0; const e = Math.min(ch.length, (i + 1) * step); for (let j = i * step; j < e; j++) { const v = Math.abs(ch[j]); if (v > m) m = v; } out[i] = m; }
@@ -416,52 +439,26 @@ function studioPlay(from = ST.t, countIn = 0, at = null) {  // countIn: seconds 
   else { (ST.oldSrcs || []).forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.oldSrcs = ST.srcs || []; ST.oldSrcs.forEach(x => { try { x.src.stop(at); } catch (e) { } }); }
   const heard = heardTracks(), t0 = at ?? ctx.currentTime + STUDIO_LEAD;
   ST.srcs = [];
-  const m = ST.proj.music;
-  if (heard(m) && ST.bufs.music && from < ST.bufs.music.duration) {
-    const src = ctx.createBufferSource(); src.buffer = ST.bufs.music;
-    const g = ctx.createGain(); g.gain.value = m.vol; src.connect(g); const ag = autoNode(ctx, m, from, t0); g.connect(ag); ag.connect(masterIn());
-    src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
-  }
-  // the singer's own voice (taken out of the song), with its pan and effects
-  const sg = ST.proj.singer;
-  if (sg && heard(sg) && ST.bufs.singer && from < ST.bufs.singer.duration) {
-    const src = ctx.createBufferSource(); src.buffer = ST.bufs.singer;
-    const g = ctx.createGain(); g.gain.value = sg.vol; src.connect(g); const ag = autoNode(ctx, sg, from, t0); g.connect(ag);
-    const out = ctx.createStereoPanner(); out.pan.value = sg.pan || 0; const ch = toneChain(ctx, ag, sg); ch.connect(out); out.connect(masterIn());
-    fxTaps(ctx, ch, out, sg);
+  if (at == null) stripsFresh();
+  // the music, and the singer's own voice (taken out of the song): the song's own files, with their volume, pan and effects
+  for (const [k, x] of [['music', ST.proj.music], ['singer', ST.proj.singer]]) {
+    if (!x || !heard(x) || !ST.bufs[k] || from >= ST.bufs[k].duration) continue;
+    const src = ctx.createBufferSource(); src.buffer = ST.bufs[k];
+    const g = stripVol(ctx, k, x.vol); src.connect(g);
+    trackOut(ctx, g, x, k, from, t0);
     src.start(t0 + Math.max(0, -from), Math.max(0, from)); ST.srcs.push({ src });
   }
   for (const l of ST.proj.layers) {
-    const b = ST.bufs[voiceOf(l)]; if (!b || !heard(l)) continue;
-    const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
-    const late = Math.max(0, from - l.at); if (late >= len) continue;
-    const when = t0 + Math.max(0, l.at - from), v = l.vol * (l.stereo ? 1 : 1.6) * Math.pow(10, (l.cgain || 0) / 20);
-    const src = ctx.createBufferSource(); src.buffer = b;
-    const g = ctx.createGain();
-    if (!l.stereo) { g.channelCount = 1; g.channelCountMode = 'explicit'; g.channelInterpretation = 'speakers'; }
-    // fades: the gain's shape over the clip, from where it starts playing
-    const fi = Math.min(len, l.fade_in || 0), fo = Math.min(len, l.fade_out || 0);
-    const at = x => when + Math.max(0, x - late), val = x => v * Math.min(fi > 0.01 && x < fi ? x / fi : 1, fo > 0.01 && x > len - fo ? Math.max(0, (len - x) / fo) : 1);
-    g.gain.setValueAtTime(val(late), when);
-    if (fi > 0.01 && late < fi) g.gain.linearRampToValueAtTime(val(fi), at(fi));
-    if (fo > 0.01) { const s = Math.max(late, len - fo); g.gain.setValueAtTime(val(s), at(s)); g.gain.linearRampToValueAtTime(0, at(len)); }
-    src.connect(g);
-    const out = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
-    if (out.pan) out.pan.value = l.pan || 0;
-    const ag = autoNode(ctx, l, from, t0); g.connect(ag);  // the track's volume line
-    const ch = toneChain(ctx, ag, l); ch.connect(out); out.connect(masterIn());
-    fxTaps(ctx, ch, out, l);
-    src.start(when, ts + late, len - late);
+    if (!heard(l)) continue;
+    const g = stripVol(ctx, l.lane, l.vol), src = clipPlay(ctx, l, from, t0, g); if (!src) continue;
+    trackOut(ctx, g, l, l.lane, from, t0);
     ST.srcs.push({ src });
   }
   // instrument tracks: their notes on their sound, through the track's volume, line, effects and pan
   for (const ln of ST.proj.lanes || []) {
     if (!ln.inst || !laneNotes(ln).length || !heard(ln)) continue;
-    const g = ctx.createGain(); g.gain.value = ln.vol ?? 1;
-    const ag = autoNode(ctx, ln, from, t0); g.connect(ag);
-    const out = ctx.createStereoPanner(); out.pan.value = ln.pan || 0;
-    const ch = toneChain(ctx, ag, ln); ch.connect(out); out.connect(masterIn());
-    fxTaps(ctx, ch, out, ln);
+    const g = stripVol(ctx, ln.key, ln.vol ?? 1);
+    trackOut(ctx, g, ln, ln.key, from, t0);
     instPlay(ctx, ln, g, from, t0).forEach(o => ST.srcs.push({ src: o }));
   }
   // the click: every beat from here (and the bar before, for a count-in)
@@ -477,8 +474,34 @@ function studioPlay(from = ST.t, countIn = 0, at = null) {  // countIn: seconds 
   $('#st-pp').innerHTML = icon('pause', 26);
   studioTick();
 }
+// a clip's sound into `to`, with its own volume and fades, from song time `from` heard at audio time t0
+function clipPlay(ctx, l, from, t0, to) {
+  const b = ST.bufs[voiceOf(l)]; if (!b) return null;
+  const ts = l.trim_start || 0, te = l.trim_end ?? b.duration, len = te - ts;
+  const late = Math.max(0, from - l.at); if (late >= len) return null;
+  const when = t0 + Math.max(0, l.at - from), v = (l.stereo ? 1 : 1.6) * Math.pow(10, (l.cgain || 0) / 20);
+  const src = ctx.createBufferSource(); src.buffer = b;
+  const g = ctx.createGain();
+  if (!l.stereo) { g.channelCount = 1; g.channelCountMode = 'explicit'; g.channelInterpretation = 'speakers'; }
+  // fades: the gain's shape over the clip, from where it starts playing
+  const fi = Math.min(len, l.fade_in || 0), fo = Math.min(len, l.fade_out || 0);
+  const at = x => when + Math.max(0, x - late), val = x => v * Math.min(fi > 0.01 && x < fi ? x / fi : 1, fo > 0.01 && x > len - fo ? Math.max(0, (len - x) / fo) : 1);
+  g.gain.setValueAtTime(val(late), when);
+  if (fi > 0.01 && late < fi) g.gain.linearRampToValueAtTime(val(fi), at(fi));
+  if (fo > 0.01) { const s = Math.max(late, len - fo); g.gain.setValueAtTime(val(s), at(s)); g.gain.linearRampToValueAtTime(0, at(len)); }
+  src.connect(g); g.connect(to);
+  src.start(when, ts + late, len - late);
+  return src;
+}
+// from a track's volume on: its volume line, tone, pan, echo and reverb, into its strip
+function trackOut(ctx, g, x, key, from, t0) {
+  const ag = autoNode(ctx, x, from, t0); g.connect(ag);
+  const out = stripPan(ctx, key, x.pan), ch = toneChain(ctx, ag, x);
+  ch.connect(out); out.connect(stripIn(key));
+  fxTaps(ctx, ch, out, x, stripIn(key));
+}
 // echo (delayed copies, from the voice chain into the track's output) and reverb (the output, panned, played in its room)
-function fxTaps(ctx, from, to, l) {
+function fxTaps(ctx, from, to, l, end) {
   const taps = [];
   if (l.echo > 0.01) { const d = ST.meta.bpm > 0 ? 60 / ST.meta.bpm : 0.375; taps.push([d, 0.5 * l.echo], [2 * d, 0.25 * l.echo]); }
   for (const [t, k] of taps) { const dl = ctx.createDelay(1.5); dl.delayTime.value = t; const tg = ctx.createGain(); tg.gain.value = k; from.connect(dl); dl.connect(tg); tg.connect(to); }
@@ -486,7 +509,7 @@ function fxTaps(ctx, from, to, l) {
   if (l.reverb > 0.01 && ir && ir.sampleRate === ctx.sampleRate) {
     const cv = ctx.createConvolver(); cv.normalize = false; cv.buffer = ir;
     const g = ctx.createGain(); g.gain.value = l.reverb * ROOM_WET * ROOM_GAIN[room];
-    to.connect(cv); cv.connect(g); g.connect(masterIn());
+    to.connect(cv); cv.connect(g); g.connect(end);
   }
 }
 function studioStopSources() { [...(ST.srcs || []), ...(ST.oldSrcs || [])].forEach(x => { try { x.src.stop(); } catch (e) { } }); ST.srcs = []; ST.oldSrcs = []; ST.next = null; }

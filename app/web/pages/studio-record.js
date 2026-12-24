@@ -57,6 +57,13 @@ async function studioRecStop() {
   if (!r.started) return;
   const dur = (performance.now() - r.t0) / 1000;
   // the take starts at recFrom; what's before `from` (the count-in) is trimmed off
+  // recorded again into a track: a new take of it, on top; else a track of its own, where the next ones go
+  const keep = async t => {
+    if (into && !laneObj(into).inst) return takeRecorded(t, r.from, into);
+    const l = await addLayer(t.name, name, place, into);
+    ST.arm = l.lane; drawStudio();
+    toast(tr('New track added. Record again for another take of it; its ● button ends that.'));
+  };
   const place = l => { const skip = Math.max(0, r.from - r.recFrom); return { at: r.from, trim_start: (l.trim_start || 0) + skip }; };
   const name = tr('Layer') + ' ' + (ST.proj.lanes.length + 1), into = ST.arm && laneObj(ST.arm) ? ST.arm : null;
   if (r.native) {
@@ -68,8 +75,7 @@ async function studioRecStop() {
       takeReport(t);
       ST.d.takes.unshift(t);
       if (r.loop && await compFromTake(t, r, into)) return;
-      await addLayer(t.name, name, place, into);
-      toast('New layer added.');
+      await keep(t);
     } catch (e) { toast(e.message, 'bad'); }
     return;
   }
@@ -83,8 +89,7 @@ async function studioRecStop() {
     if (t.bleed > 0.25) bleedWarn();
     ST.d.takes.unshift(t);
     if (r.loop && await compFromTake(t, r, into)) return;
-    await addLayer(t.name, name, place, into);
-    toast('New layer added.');
+    await keep(t);
   } catch (e) { toast(e.message, 'bad'); }
 }
 document.addEventListener('keydown', e => {

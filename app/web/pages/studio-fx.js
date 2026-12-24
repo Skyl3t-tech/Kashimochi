@@ -61,7 +61,7 @@ function fxPop(anchor, x, set) {
   let snapped = false;
   const snap = () => { if (!snapped) { snapshot(); snapped = true; } };
   const changed = v => { snap(); set(v); saveProject(); };
-  const done = () => { studioRefresh(); $$(`#st-heads [data-fx]`).forEach(b => { const h = b.closest('.st-head'); const k = h?.dataset.lane, t = k ? laneObj(k) : h?.hasAttribute('data-singer') ? ST.proj.singer : null; if (t) b.classList.toggle('on', fxOn(t)); }); };
+  const done = () => { studioRefresh(); $$(`#st-heads [data-fx]`).forEach(b => { const h = b.closest('.st-head'); const k = h?.dataset.lane, t = k ? laneObj(k) : h?.hasAttribute('data-singer') ? ST.proj.singer : ST.proj.music; if (t) b.classList.toggle('on', fxOn(t)); }); mixDraw(); };
   const bind = () => {
     $$('[data-pre]', pop).forEach(b => b.onclick = () => { const v = TONE_PRESETS.find(([n]) => n === b.dataset.pre)[1]; changed({ ...v }); draw(); done(); });
     $('#fx-lc', pop).onchange = e => { changed({ lowcut: e.target.checked }); draw(); done(); };
