@@ -23,6 +23,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - New songs take their lyrics from the video's own subtitles, then from LRCLIB. When neither has them, the song's page offers to look on lyrics sites, to paste them, or to write them down from the singing. Settings › Lyrics & languages › Lyrics can write them down without asking.
 - Android: the built-in translator works on the phone too, offline, and is the default there. DeepL and Microsoft stay available. Its model (about 1.1 GB) downloads the first time.
 - Android: spoken words in Review, with the phone's own voices.
+- Android: words light up whole while their timing is only estimated; once a song has its karaoke version, they fill as they're sung, as on a computer.
 - Android: when memory is short, a smaller speech model is used instead of giving up.
 - Studio: every take of a song shows as a small waveform under the track in use. Click a part of a take to use it there, or drag across it for just that stretch: the pieces are joined at a quiet moment, without a gap or a click. Recording again into a track adds a take to it.
 - Studio: a mixing table with every source side by side: level, volume, left/right, tone, evening out and effects, the music included. "Suggest levels" measures them and sets a starting point.

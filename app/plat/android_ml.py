@@ -5,8 +5,8 @@
   size the build wrote into whisper_models.json (GitHub's own digests, read by the Android workflow). sherpa decodes
   one 30-second window per call, so the windows are walked here, OpenAI-style: the next window starts where the last
   complete sentence ended (the proof's decode_seek, which fixed whisper-base stopping at 18 s).
-  Word times: these models have no attention outputs, so each segment's words share its time by their length; the
-  timing step afterwards places the lines (as on a computer).
+  Word times: these models have no attention outputs, so each segment's words share its time by their length
+  (core/timing.py spread); once the song has a karaoke version, the timing model times them on the voice (as on a computer).
 - ONNX: onnxruntime-android 1.32.0 through Chaquopy's Java bridge, arrays crossing as direct buffers (the proof's
   Separate job: CPU, 4 threads, graph optimisations off, same checksum as the computer).
 
@@ -20,6 +20,8 @@ import re
 import tarfile
 import threading
 from pathlib import Path
+
+from core.timing import SPREAD_P
 
 from .base import NotAvailable, OnnxSession, Segment, Transcriber, Transcript, Word
 
@@ -119,7 +121,7 @@ def spread_words(text, start, end, lang=""):
     span = max(0.0, float(end) - float(start))
     for i, p in enumerate(pieces):
         d = span * len(p) / total
-        out.append(Word((joiner if i else " " if joiner else "") + p, round(t, 2), round(t + d, 2), 0.9))
+        out.append(Word((joiner if i else " " if joiner else "") + p, round(t, 2), round(t + d, 2), SPREAD_P))
         t += d
     return out
 

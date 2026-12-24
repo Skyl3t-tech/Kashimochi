@@ -328,7 +328,7 @@ S.listeners.timing.push(m => {
   if (S.page !== 'sing' || S.song?.song?.id !== m.id) return;
   api('song', { id: m.id }).then(d => {
     if (S.song?.song?.id !== m.id) return;
-    d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, start: l.start, end: l.end }); });  // (F17: lines moved out of breaks)
+    d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, kt_guess: l.kt_guess, start: l.start, end: l.end }); });  // (F17: lines moved out of breaks)
     S.song.song.sync = d.song.sync; S.vid.ka = undefined; singLyrics(true);
   }).catch(() => { });
 });

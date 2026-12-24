@@ -68,7 +68,7 @@ function bindSync() {
     if (S.page === 'sing') { if (S.sing) S.sing.song = null; singLyrics(true); }
   });
 }
-S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, start: l.start, end: l.end }); }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];
+S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, kt_guess: l.kt_guess, start: l.start, end: l.end }); }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];
 
 // while an edit is being saved: says so, with a countdown based on how long the last one took
 function busyNote() {

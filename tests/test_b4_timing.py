@@ -102,6 +102,18 @@ class GivenLyrics(unittest.TestCase):
         self.assertNotIn("kt_fa", l)
         self.assertEqual(l["kt"][0][0][0], 1.2)
 
+    def test_a_phones_shared_out_times_give_way(self):
+        """A phone's speech model times phrases only: the timing on the voice wins over it, and a line without that is
+        marked as a guess (its words light up whole)."""
+        from core.timing import SPREAD_P
+        self.api.store.save_transcript(self.sid, [{"w": w, "s": s, "e": s + 0.6, "p": SPREAD_P} for w, s in
+                                                  (("hello", 1.2), ("there", 2.0), ("again", 12.2), ("now", 13.0))], "turbo")
+        a, b = self.api.song(self.sid)["lines"]
+        self.assertTrue(a.get("kt_fa"))
+        self.assertEqual(a["kt"][0][0][0], 1.5)
+        self.assertNotIn("kt_guess", a)
+        self.assertTrue(b.get("kt_guess"))
+
     def test_transcribed_takes_the_precise_timing(self):
         self.api.store.save_song(self.sid, lyrics_source="Transcription (turbo)")
         l = self.api.song(self.sid)["lines"][0]

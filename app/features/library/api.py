@@ -17,7 +17,7 @@ import lang as languages
 import media
 import scoring
 import video as vid
-from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables, snap_to_voice
+from core.timing import apply_word_times, karaoke_times, mark_guessed, melody_times, melody_times_syllables, snap_to_voice, spread
 from features.library import filetags
 from infra import fs, log, ops
 from plat import P
@@ -417,12 +417,14 @@ class LibraryApi:
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
-            keep = self._heard_kept(s, out["lines"])  # lyrics you gave keep what the transcription heard (F18)
+            keep = {} if spread(heard) else self._heard_kept(s, out["lines"])  # lyrics you gave keep what the transcription heard (F18)
             self._apply_alignment(id, out["lines"])
             (melody_times_syllables if s.get("lang") == "en" else melody_times)(out["lines"], self._melody_notes(id))
             self._keep_heard(out["lines"], keep)
             snap_to_voice(out["lines"], self._voice_gaps(id))  # nothing starts where nobody sings (F17)
             apply_word_times(out["lines"], self.store.word_times(id))
+            if spread(heard) or (not heard and self.settings.get("android_setup")):
+                mark_guessed(out["lines"])
             if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
                 self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
         except Exception:

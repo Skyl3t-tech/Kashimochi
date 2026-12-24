@@ -83,6 +83,23 @@ def karaoke_times(lines, words):
         l["kt"], l["kx"] = per, round(found / len(chars), 2)
 
 
+SPREAD_P = 0.9  # the probability plat/android_ml.py spread_words gives each word
+
+
+def spread(words):
+    """True for a transcription made on a phone: its speech model times whole phrases, and each phrase's time was shared
+    out over its words by their length (a computer's model times every word, each with its own probability)."""
+    return bool(words) and all(w.get("p") == SPREAD_P for w in words)
+
+
+def mark_guessed(lines):
+    """Lines whose words were only given a share of the phrase (not lined up with the voice, nor timed by hand): the
+    window lights each word whole, as an even fill along the line looked wrong (V, 24 Dec)."""
+    for l in lines:
+        if l.get("kt") and not l.get("kt_fa") and not l.get("kt_hand"):
+            l["kt_guess"] = True
+
+
 def melody_times(lines, notes, reach=0.18):
     """The karaoke fill fitted to the melody: a sung syllable starts on a note (the singer's voice, taken out of the
     song), so each character's start moves to the nearest note start within `reach` seconds (in order, never past

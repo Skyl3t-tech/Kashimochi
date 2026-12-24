@@ -97,7 +97,7 @@ function segsHtml(l, lang) {
     const cs = kt[i] || [];
     if (cs.length) last = cs[cs.length - 1][1];
     const k = cs.length ? cs.map(c => c.join('-')).join(',') : `${last}-${last}`;
-    return `<span class="ks" data-k="${k}">${segHtml(sg, lang)}</span>`;
+    return `<span class="ks" data-k="${k}"${l.kt_guess ? ' data-whole' : ''}>${segHtml(sg, lang)}</span>`;
   }).join('');
 }
 function roLine(l, lang) { return l.segs.map(sg => sg.ro || (sg.t.trim() ? sg.t : ' ')).join(lang === 'ko' ? '' : ' ').replace(/\s+/g, ' ').trim(); }
@@ -115,7 +115,9 @@ function karaokeLoop() {
 function ksFill(k, t) {
   if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
   let p = 0;
-  for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
+  // (its time is a guess, on a phone before the karaoke version: the whole word lights when it starts)
+  if ('whole' in k.dataset) p = t >= k._k[0][0] ? k._k.length : 0;
+  else for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
   const v = (p / k._k.length * 100).toFixed(1) + '%';
   if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
   if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
