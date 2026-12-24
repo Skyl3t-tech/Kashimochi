@@ -297,10 +297,14 @@ function askText(title, value = '', choices = []) {
 }
 function confirmSheet(title, text, okLabel = 'OK', danger = false) {
   return new Promise(res => {
-    const s = sheet(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
-      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="ok">${esc(okLabel)}</button></div>`,
+    const s = sheet(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>${danger ? `<p class="faint hold-note">${tr('Press and hold the button to go ahead.')}</p>` : ''}
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? 'danger tu-hold' : 'primary'}" id="ok" type="button">${esc(tr(okLabel))}</button></div>`,
       { onClose: () => res(false) });
-    $('#ok', s.el).onclick = () => { res(true); s.close(); };
+    const ok = $('#ok', s.el), go = () => { res(true); s.close(); };
+    if (!danger) { ok.onclick = go; return; }
+    TobiUI.hold(ok, { hint: tr('Keep holding to go ahead'), again: tr('Press again to go ahead') });  // what can't be undone is held, not clicked
+    ok.addEventListener('tu:confirm', go);
+    ok.addEventListener('tu:hint', () => { const n = $('.hold-note', s.el); n.classList.remove('faint'); n.classList.add('on'); });
   });
 }
 // A menu (⋯ or right-click): arrow keys, Home/End and the first letter move between items; Enter runs one; Escape or
@@ -311,7 +315,8 @@ function menu(anchor, items) {
   const m = document.createElement('div');
   m.className = 'menu'; m.setAttribute('role', 'menu');
   const close = (back = true) => {
-    m.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', onKey, true);
+    if (m.isConnected) menuCloses(m);
+    document.removeEventListener('mousedown', off); document.removeEventListener('keydown', onKey, true);
     if (back && opener && opener.isConnected) opener.focus?.({ preventScroll: true });
   };
   for (const it of items) {
@@ -344,6 +349,7 @@ function menu(anchor, items) {
     }
   };
   const off = e => { if (!m.contains(e.target)) close(false); };
+  menuOpens(m, anchor);
   setTimeout(() => document.addEventListener('mousedown', off), 0);
   document.addEventListener('keydown', onKey, true);
   btns[0]?.focus({ preventScroll: true });

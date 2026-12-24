@@ -3,8 +3,10 @@
 async function pageDecks() {
   const navAt = S.nav;
   // loading: the page's own shape right away (ui-ux §8), so the previous page never stays on screen
-  $('#main').innerHTML = `<div class="page" aria-busy="true"><div class="hero"><div><h1>Decks</h1></div></div>
-    <div class="grid cols-3" aria-label="${tr('Loading decks')}">${'<div class="card skel"><i></i><i></i><i></i></div>'.repeat(3)}</div></div>`;
+  // and when it takes a moment, the decks glide in from where the shapes were
+  $('#main').innerHTML = `<div class="page"><div id="dk-hero"><div class="hero"><div><h1>Decks</h1></div></div></div>
+    <div class="tu-handoff" id="dk-hand"><div class="tu-skeleton grid cols-3">${[0, 1, 2].map(i => `<div class="card skel" data-slot="${i}"><i></i><i></i><i></i></div>`).join('')}</div><div class="tu-content"></div></div><div id="dk-rest"></div></div>`;
+  const hand = TobiUI.handoff($('#dk-hand'));
   let decks;
   try {
     decks = (await api('decks')).filter(d => !S.decksHidden?.has(d.id));  // hidden: deleted, Undo still offered (deleteDeck)
@@ -20,22 +22,22 @@ async function pageDecks() {
   }
   S.decks = decks;
   if (navAt !== S.nav) return;
-  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
-    <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd">${icon('plus', 18)} New deck</button></div></div>
-    ${decks.length ? `<div class="grid cols-3">${decks.map(d => d.deleting != null ? `<div class="card deck-del" data-del="${d.id}">
+  $('#dk-hero').innerHTML = `<div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
+    <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd">${icon('plus', 18)} New deck</button></div></div>`;
+  $('#dk-hand .tu-content').innerHTML = `${decks.length ? `<div class="grid cols-3">${decks.map((d, i) => d.deleting != null ? `<div class="card deck-del" data-slot="${i}" data-del="${d.id}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span></div>
       <h2 class="notr" style="margin-top:var(--sp-4)">${esc(d.name)}</h2><div class="muted">${tr('Deleting…')} <span class="mono" data-delv>${Math.round(d.deleting * 100)}%</span></div>
-      <div class="meter" style="margin-top:var(--sp-4)"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}" role="link" tabindex="0" aria-label="${esc(d.name)}">
+      <div class="meter" style="margin-top:var(--sp-4)"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-slot="${i}" data-d="${d.id}" role="link" tabindex="0" aria-label="${esc(d.name)}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span><span class="spacer"></span>${d.anki_deck ? `<span class="tag accent">${icon('sync', 13)} Anki</span>` : ''}</div>
       <h2 class="notr" style="margin-top:var(--sp-4)">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
       <div class="row" style="margin-top:var(--sp-4)"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
       <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
       `<div class="card empty"><div>${tr('Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.')}</div>
-      <div class="row" style="margin-top:var(--sp-4);justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}
-    <div id="fmt-banner"></div>
+      <div class="row" style="margin-top:var(--sp-4);justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}`;
+  $('#dk-rest').innerHTML = `<div id="fmt-banner"></div>
     <div class="section-title">Anki</div>
-    <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>
-  </div>`;
+    <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>`;
+  hand.ready();
   $$('[data-d]').forEach(c => {
     c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); };
     c.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); go('deck', { id: +c.dataset.d }); } };
@@ -198,11 +200,11 @@ async function pageDeck({ id }) {
     <div class="card"><div class="row wrap"><div><h2>Card types</h2><div class="muted">Which cards each word gets.</div></div><span class="spacer"></span>
       <div class="chips" id="kinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${d.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
     <div class="card"><div class="row" style="margin-bottom:8px"><h2>Words</h2><span class="spacer"></span>
-      <div style="width:280px;position:relative"><input class="input" id="dq" placeholder="Search" value="${esc(S.deckQ)}" style="padding-left:46px"><span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span></div></div>
+      <form class="tu-search" role="search" data-tu="search" data-clear="${tr('Clear the search')}"><button type="button" aria-label="${tr('Search')}" title="${tr('Search')}">${icon('search', 20)}</button><input type="search" id="dq" aria-label="${tr('Search')}" placeholder="${tr('Search')}" value="${esc(S.deckQ)}"></form></div>
       <div class="chips" id="dgroups" style="margin:4px 0 12px">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.deckGroup || '') === k ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>
       <div id="ntable"></div></div></div>`;
   $('#rev').onclick = () => go('review', { deck: id });
-  $('#exp').onclick = async () => { const r = await call('export_deck', { id }); toast(`Saved ${plural(r.count, 'word')} to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); };
+  $('#exp').onclick = async () => { const r = await call('export_deck', { id }); savedFile(`Saved ${plural(r.count, 'word')} to ${r.path}`, r.path); };
   $('#sync').onclick = async () => {
     $('#sync').disabled = true; $('#sync').innerHTML = `${icon('sync', 18)} Syncing…`;
     try { const r = await call('anki_sync', { id }); toast(`Synced with "${r.deck}": ${r.sent} sent, ${r.updated} updated, ${r.pulled} brought back, ${r.known} known in Anki.`); pageDeck({ id }); }
@@ -215,7 +217,7 @@ async function pageDeck({ id }) {
     if (!kinds.length) { c.classList.add('on'); return toast('Keep at least one card type.'); }
     await call('update_deck', { id, kinds });
   });
-  $('#dq').oninput = e => { S.deckQ = e.target.value; drawNotes(d); };
+  $('#dq').closest('form').addEventListener('tu:search', e => { S.deckQ = e.detail.value; drawNotes(d); });
   bindChips($('#main'), '#dgroups .chip', b => { S.deckGroup = b.dataset.g || null; drawNotes(d); });
   drawNotes(d);
 }

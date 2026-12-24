@@ -24,7 +24,7 @@ function studySongMenu(anchor, s, where) {
     ...(isSong && s.url ? [{ icon: 'globe', label: 'Open the song page', run: () => api('open_url', { url: s.url }) }] : []),
     ...(isSong && s.url ? [{ icon: 'film', label: 'It\'s a video, not a song', run: () => notSongSheet(s) }] : []),
     ...(ready ? [{ icon: 'download', label: 'Copy lyrics (timed)', run: async () => { await navigator.clipboard.writeText(await api('lyrics_text', { id, timed: true })); toast('Lyrics copied.'); } }] : []),
-    ...(ready && !isSong ? [{ icon: 'download', label: 'Save subtitles as .srt', run: async () => { const r = await call('export_srt', { id }); toast(`Saved to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } }] : []),
+    ...(ready && !isSong ? [{ icon: 'download', label: 'Save subtitles as .srt', run: async () => { const r = await call('export_srt', { id }); savedFile(`Saved to ${r.path}`, r.path); } }] : []),
     '-',
     ...(isSong && (s.url || ready) && !busy ? [{ icon: 'undo', label: 'Re-analyze song', run: () => resetSong(s, again) }] : []),
     { icon: 'edit', label: 'Tags…', run: () => tagsSheet(id) },

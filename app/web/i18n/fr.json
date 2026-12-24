@@ -2297,5 +2297,14 @@
  "The new take is used. The others are under the track: click a part of one to use it there.": "La nouvelle prise est utilisée. Les autres sont sous la piste : clique sur une partie de l'une d'elles pour l'utiliser à cet endroit.",
  "There's nothing to balance yet: it takes the music and at least one other track that's heard.": "Il n'y a encore rien à équilibrer : il faut la musique et au moins une autre piste audible.",
  "Use this take everywhere it was sung": "Utiliser cette prise partout où elle a été chantée",
- "Volume": "Volume"
+ "Volume": "Volume",
+ "Press and hold the button to go ahead.": "Garde le bouton appuyé pour continuer.",
+ "Keep holding to go ahead": "Garde appuyé pour continuer",
+ "Press again to go ahead": "Appuie encore pour continuer",
+ "Exporting": "Export en cours",
+ "Clear the search": "Effacer la recherche",
+ "Not saved to a folder yet.": "Pas encore enregistré dans un dossier.",
+ "It couldn't be saved there. Try another folder.": "Impossible d'enregistrer ici. Essaie un autre dossier.",
+ "Choose a folder": "Choisir un dossier",
+ "One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes. You choose where it goes, such as Download.": "Un seul fichier avec ta liste de chansons, les paroles, les paquets et les cartes, les playlists, les réglages, les pochettes et les prises. Tu choisis où il va, par exemple dans Download."
 }

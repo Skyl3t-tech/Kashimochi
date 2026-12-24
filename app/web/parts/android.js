@@ -52,6 +52,22 @@ async function androidPair(q) {
   toast(tr('Linked with your computer.'));
   S.setTab = 'phone'; go('settings');  // (the tab Settings opens on: parts/settings-more.js)
 }
+// ---------- a file the app saved for you (a backup, a deck, subtitles) ----------
+// Android hides the app's own folder from the other apps, so the phone asks where the file goes, such as Download (V, 24
+// Dec). Picking nothing keeps it in the app, and the message offers it again. On a computer: Show opens its folder.
+const unsavedFiles = {};
+function savedFile(note, path, ms = 4200) {
+  if (!androidOn() || !window.AndroidShell.saveFile) return toast(note, '', { label: tr('Show'), run: () => api('show_in_folder', { path }) }, ms);
+  unsavedFiles[path] = note;
+  // (the app isn't on the screen: Android lets it open the window only once it's back)
+  if (document.hidden) return document.addEventListener('visibilitychange', () => savedFile(note, path, ms), { once: true });
+  if (!window.AndroidShell.saveFile(path, path.endsWith('.zip') ? 'application/zip' : 'application/octet-stream')) window.__saved('failed', path);
+}
+window.__saved = (how, path) => {
+  const note = unsavedFiles[path] || tr('Saved.');
+  if (how === 'ok') { delete unsavedFiles[path]; return toast(note.includes(path) ? tr('Saved.') : note); }
+  toast(how === 'no' ? tr('Not saved to a folder yet.') : tr("It couldn't be saved there. Try another folder."), '', { label: tr('Choose a folder'), run: () => savedFile(note, path) }, 12000);
+};
 function androidCards(root) {
   // Settings: the sections a phone can't use yet
   $$('.section-title[data-sec]', root).forEach(t => {

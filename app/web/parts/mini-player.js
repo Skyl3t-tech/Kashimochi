@@ -43,7 +43,9 @@ function miniDrag(el) {
     if (e.target === rs || e.button !== 0) return;
     const r = el.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, R = innerWidth - r.right, B = innerHeight - r.bottom;
     v.setPointerCapture(e.pointerId); el.classList.add('moving');
+    const lean = leans(el);
     v.onpointermove = m => {
+      lean(m);
       el.style.right = Math.max(0, Math.min(innerWidth - r.width, R - (m.clientX - x0))) + 'px';
       el.style.bottom = Math.max(0, Math.min(innerHeight - r.height, B - (m.clientY - y0))) + 'px';
     };

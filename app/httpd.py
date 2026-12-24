@@ -46,6 +46,13 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "media-src 'self' blob: data:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 
+# A player (<audio>, <video>) that asks for "the rest of the file" gets this much at a time. Given the whole file, it
+# reads what it needs and leaves the answer half read, which keeps one of the window's six connections busy: a song with
+# its video, music and voice and the one before it used them all, and every page waited (V, 24 Dec: "stuck on a song page").
+# Only for Chromium's players (Windows, Android), which this was tried with; a Mac's and an iPhone's name their own parts.
+PLAYER_PART = 2 << 20
+
+
 class Handler(BaseHTTPRequestHandler):
     api = None  # server.Api
     token = ""
@@ -235,6 +242,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     start = max(0, size - int(m.group(2) or 0))
                 end = min(end, size - 1)
+                if m.group(1) and not m.group(2) and self.headers.get("Sec-Fetch-Dest") in ("audio", "video") and "Chrome/" in self.headers.get("User-Agent", ""):
+                    end = min(end, start + PLAYER_PART - 1)  # a player asks for the next part when it needs it
         length = max(0, end - start + 1)
         try:  # opened before the answer starts: once its length is announced, a file that can't be read leaves the reader waiting
             f = open(p, "rb")

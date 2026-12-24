@@ -141,6 +141,7 @@ body.vfull-on { overflow: hidden; }
 .add-card .seg { background: rgba(255,255,255,.18); }
 .add-card .seg button { color: #fff; }
 .add-card .seg button.on { background: #fff; color: var(--accent-ink); }
+.add-card .seg > .tu-tabs-pill, :root[data-theme="dark"] .add-card .seg > .tu-tabs-pill { background: var(--on-status, white); }
 :root[data-theme="dark"] .add-card .seg button.on { color: color-mix(in srgb, var(--accent) 70%, #000); }
 .add-card .ask-box { background: rgba(255,255,255,.16); color: #fff; }
 .add-card .ask-box .muted, .add-card .ask-box .faint { color: rgba(255,255,255,.82); }

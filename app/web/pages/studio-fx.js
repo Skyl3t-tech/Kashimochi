@@ -96,7 +96,7 @@ function exportSheet(id) {
       <div class="field" id="ex-loud"><label>${tr('Loudness')}</label>${seg('loud', [['', 'As mixed'], ['stream', 'Streaming level'], ['loud', 'Louder']])}
         <div class="faint" style="font-size:13px;margin-top:4px">${tr('Streaming level is how loud music services play songs (-14 LUFS); the whole mix is measured and set to it, its peaks kept safe.')}</div></div>
     </div>
-    <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="ex-go">${icon('download', 18)} ${tr('Export')}</button></div>`);
+    <div class="actions"><span class="faint" id="ex-note" style="margin-right:auto;align-self:center"></span><button class="btn" data-close>${tr('Cancel')}</button><button class="tu-progress" id="ex-go" type="button" data-tu="progress" data-busy="${tr('Exporting')}" data-done="${tr('Saved')}" data-failed="${tr('Try again')}">${icon('download', 18)} ${tr('Export')}</button></div>`);
   const loudShown = () => { $('#ex-loud', sh.el).hidden = !!ex.stems; };
   $$('.seg', sh.el).forEach(g => $$('button', g).forEach(b => b.onclick = () => {
     const k = g.dataset.k; ex[k] = k === 'stems' ? b.dataset.v === 'true' : b.dataset.v;
@@ -104,13 +104,14 @@ function exportSheet(id) {
   }));
   loudShown();
   $('#ex-go', sh.el).onclick = async () => {
-    const b = $('#ex-go', sh.el); b.disabled = true; b.innerHTML = busy(ex.stems ? 'Making the tracks…' : 'Making the mix…');
+    const b = TobiUI.progress($('#ex-go', sh.el)), note = $('#ex-note', sh.el);
+    b.start(); note.innerHTML = busy(ex.stems ? 'Making the tracks…' : 'Making the mix…');
     try {
       const renders = await instRenders(heardTracks());  // instrument tracks, played into files first
       const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm, renders }, fmt: ex.fmt, loudness: ex.stems ? '' : ex.loud, stems: !!ex.stems });
-      sh.close();
-      toast(ex.stems ? tr('{n} tracks saved.').replace('{n}', r.stems) : tr('The mix is saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
-    } catch (e) { toast(e.message, 'bad'); b.disabled = false; b.innerHTML = `${icon('download', 18)} ${tr('Export')}`; }
+      b.done({ keep: true }); note.textContent = ''; setTimeout(sh.close, 1100);
+      savedFile(ex.stems ? tr('{n} tracks saved.').replace('{n}', r.stems) : tr('The mix is saved.'), r.path);
+    } catch (e) { toast(e.message, 'bad'); note.textContent = ''; b.fail(); }
   };
 }
 

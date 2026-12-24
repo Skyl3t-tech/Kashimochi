@@ -2297,5 +2297,14 @@
  "The new take is used. The others are under the track: click a part of one to use it there.": "새 테이크를 사용합니다. 다른 테이크는 트랙 아래에 있습니다. 쓰고 싶은 부분을 클릭하세요.",
  "There's nothing to balance yet: it takes the music and at least one other track that's heard.": "아직 맞출 것이 없습니다. 음악과 들리는 트랙이 하나 더 있어야 합니다.",
  "Use this take everywhere it was sung": "부른 구간 전체에 이 테이크 사용",
- "Volume": "음량"
+ "Volume": "음량",
+ "Press and hold the button to go ahead.": "계속하려면 버튼을 길게 누르세요.",
+ "Keep holding to go ahead": "계속 누르고 있으세요",
+ "Press again to go ahead": "다시 누르면 계속합니다",
+ "Exporting": "내보내는 중",
+ "Clear the search": "검색 지우기",
+ "Not saved to a folder yet.": "아직 폴더에 저장되지 않았습니다.",
+ "It couldn't be saved there. Try another folder.": "그곳에 저장할 수 없었습니다. 다른 폴더를 사용해 보세요.",
+ "Choose a folder": "폴더 선택",
+ "One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes. You choose where it goes, such as Download.": "곡 목록, 가사, 덱과 카드, 재생목록, 설정, 커버와 테이크를 파일 하나로 만듭니다. Download 등 저장할 곳을 직접 고릅니다."
 }

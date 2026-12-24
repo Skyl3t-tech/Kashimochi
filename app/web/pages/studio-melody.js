@@ -219,7 +219,7 @@ function saveMelody() { tuneCheck(); clearTimeout(notesT); notesT = setTimeout(a
 async function notesMidi(ln) {
   try {
     const r = await api('studio_midi', { id: ST.id, notes: laneNotes(ln), bpm: ST.meta.bpm, beat0: ST.meta.beat0 || 0, meter: ST.meta.meter || '4/4', name: ln.name });
-    toast(tr('The notes are saved as MIDI.') + (r.pad ? ' ' + tr('Bar 1 is the song\'s first downbeat; {n} bar(s) before it hold the pickup.').replace('{n}', r.pad) : ''), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
+    savedFile(tr('The notes are saved as MIDI.') + (r.pad ? ' ' + tr('Bar 1 is the song\'s first downbeat; {n} bar(s) before it hold the pickup.').replace('{n}', r.pad) : ''), r.path);
   } catch (e) { toast(e.message, 'bad'); }
 }
 async function melRedetect() {

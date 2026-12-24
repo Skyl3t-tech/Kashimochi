@@ -26,6 +26,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Android: when memory is short, a smaller speech model is used instead of giving up.
 - Studio: every take of a song shows as a small waveform under the track in use. Click a part of a take to use it there, or drag across it for just that stretch: the pieces are joined at a quiet moment, without a gap or a click. Recording again into a track adds a take to it.
 - Studio: a mixing table with every source side by side: level, volume, left/right, tone, evening out and effects, the music included. "Suggest levels" measures them and sets a starting point.
+- New movement across the app: switches, choices and menus glide, the main button leans to the mouse, a song window leans as you drag it, and long jobs fill their own button. Anything that can't be undone is now held for a moment instead of clicked. With "reduce motion" on in your device's settings, the app stays still.
+- Android: backups, decks and other files the app makes go where you choose, such as Download, so they stay when the app is removed.
 - The queue panel on the singing screen can look a song up on YouTube and add it, without leaving the song.
 - Picking a key that isn't ready yet shows its progress, and dictionaries wait their turn instead of being refused.
 - Edit furigana is in the Lyrics window too.
@@ -52,6 +54,8 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Texts added since version 1.10 are translated into all seven languages (a few messages are still in English).
 
 **Fixed**
+- Going quickly from song to song could leave the app waiting, with clicks that did nothing for a few seconds.
+- A mix saved from the Studio has the voices at the level you heard: they came out louder before.
 - Studio: an exported mix is balanced as you heard it. Voices used to come out 3 dB louder in the file than in the Studio.
 - The lyrics glide from line to line while a song plays, instead of jerking at each new line.
 - Android: the Turbo speech model is used when the phone has room for it; it was turned away with memory to spare.

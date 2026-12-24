@@ -26,7 +26,7 @@ import java.util.Locale
 /**
  * The window: the app's own page from the local server, in a WebView (spec §7). Only the app's page is shown here;
  * any other address opens in the browser. The page gets a small fixed bridge (window.AndroidShell): open a link,
- * share text, keep the screen on, the bars' colours, the phone's voices, and the link shared to the app. Insets go on a frame around the WebView (proof).
+ * share text, save a file where the person picks, keep the screen on, the bars' colours, the phone's voices, and the link shared to the app. Insets go on a frame around the WebView (proof).
  */
 class MainActivity : Activity() {
 
@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private var origin = ""
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private val PICK = 7
+    private val SAVE = 8
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -48,6 +49,23 @@ class MainActivity : Activity() {
         if (requestCode == PICK) {
             fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             fileCb = null
+        }
+        if (requestCode == SAVE) {
+            val f = saving ?: return
+            saving = null
+            val to = data?.data
+            if (resultCode != RESULT_OK || to == null) return saved("no", f.path)
+            val ctx = applicationContext
+            Thread { val ok = AppFiles.saveTo(ctx, f, to); handler.post { saved(if (ok) "ok" else "failed", f.path) } }.start()
+        }
+    }
+
+    /** Tells the page how saving a file ended ("ok", "no": nothing picked, "failed"). The window may have been made anew
+     *  meanwhile (a Fold opened or closed): asked again until its page is there. */
+    private fun saved(how: String, path: String, tries: Int = 60) {
+        val js = "window.__saved ? (window.__saved(${JSONObject.quote(how)}, ${JSONObject.quote(path)}), 'yes') : 'no'"
+        web.evaluateJavascript(js) { r ->
+            if (!r.contains("yes") && tries > 0) handler.postDelayed({ saved(how, path, tries - 1) }, 500)
         }
     }
 
@@ -229,6 +247,21 @@ class MainActivity : Activity() {
             runCatching { startActivity(Intent.createChooser(i, null)) }
         }
 
+        /** Android's own window to pick where a file goes (Download, a card, a cloud); the answer comes to
+         *  window.__saved. -> false when it isn't a file the app saved. */
+        @JavascriptInterface
+        fun saveFile(path: String, type: String): Boolean {
+            val f = AppFiles.exported(this@MainActivity, path) ?: return false
+            val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(type).putExtra(Intent.EXTRA_TITLE, f.name)
+            handler.post {
+                saving = f
+                @Suppress("DEPRECATION")
+                runCatching { startActivityForResult(i, SAVE) }.onFailure { saving = null; saved("failed", f.path) }
+            }
+            return true
+        }
+
         @JavascriptInterface
         fun keepScreenOn(on: Boolean) = handler.post {
             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -261,5 +294,10 @@ class MainActivity : Activity() {
         fun info(): String = JSONObject()
             .put("version", packageManager.getPackageInfo(packageName, 0).versionName)
             .put("model", Build.MODEL).put("android", Build.VERSION.RELEASE).toString()
+    }
+
+    companion object {
+        /** The file whose place is being picked: kept outside the window, which Android may make anew meanwhile. */
+        @Volatile private var saving: java.io.File? = null
     }
 }

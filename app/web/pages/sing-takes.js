@@ -335,11 +335,11 @@ S.listeners.timing.push(m => {
 
 // ---------------------------------------------------------------- saving files
 async function saveInstrumental(id) {
-  try { const r = await api('export_instrumental', { id }); toast('The instrumental is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); }
+  try { const r = await api('export_instrumental', { id }); savedFile('The instrumental is saved.', r.path); }
   catch (e) { toast(e.message, 'bad'); }
 }
 async function saveKaraokePack(id) {  // for other karaoke players: the music and its .lrc, side by side
-  try { const r = await api('export_karaoke_pack', { id }); toast(tr('The instrumental and its timed lyrics are saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) }); }
+  try { const r = await api('export_karaoke_pack', { id }); savedFile(tr('The instrumental and its timed lyrics are saved.'), r.path); }
   catch (e) { toast(e.message, 'bad'); }
 }
 async function saveKaraokeVideo(id) {
@@ -355,7 +355,7 @@ function kvidBar(p) {
     <div class="vdl-track"><span id="kv-fill" style="width:${pct}%"></span></div><div class="faint mono" id="kv-eta">${pct}%</div></div>`;
 }
 S.listeners.kvid = [m => {
-  if (m.done) toast('The karaoke video is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: m.path }) });
+  if (m.done) savedFile('The karaoke video is saved.', m.path);
   if (m.error) toast(m.error, 'bad');
   if (m.stopped) toast('Stopped.');
   const box = $('#kara-box');

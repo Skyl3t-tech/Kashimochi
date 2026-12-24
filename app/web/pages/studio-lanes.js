@@ -17,7 +17,8 @@ function previewOpen() {
     if (e.target.closest('button')) return;
     const r = box.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     bar.setPointerCapture(e.pointerId);
-    bar.onpointermove = ev => { box.style.left = Math.max(0, Math.min(innerWidth - 120, ev.clientX - dx)) + 'px'; box.style.top = Math.max(0, Math.min(innerHeight - 60, ev.clientY - dy)) + 'px'; };
+    const lean = leans(box);
+    bar.onpointermove = ev => { lean(ev); box.style.left = Math.max(0, Math.min(innerWidth - 120, ev.clientX - dx)) + 'px'; box.style.top = Math.max(0, Math.min(innerHeight - 60, ev.clientY - dy)) + 'px'; };
     bar.onpointerup = () => { bar.onpointermove = bar.onpointerup = null; previewKeep(); };
   };
   new ResizeObserver(() => previewKeep()).observe(box);

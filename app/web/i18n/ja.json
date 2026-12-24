@@ -2297,5 +2297,14 @@
  "The new take is used. The others are under the track: click a part of one to use it there.": "新しいテイクを使っています。ほかのテイクはトラックの下にあります。使いたい部分をクリックしてください。",
  "There's nothing to balance yet: it takes the music and at least one other track that's heard.": "まだ調整するものがありません。音楽と、聞こえるトラックがもう一つ必要です。",
  "Use this take everywhere it was sung": "歌った範囲すべてにこのテイクを使う",
- "Volume": "音量"
+ "Volume": "音量",
+ "Press and hold the button to go ahead.": "続けるにはボタンを長押ししてください。",
+ "Keep holding to go ahead": "そのまま押し続けてください",
+ "Press again to go ahead": "もう一度押すと続けます",
+ "Exporting": "書き出し中",
+ "Clear the search": "検索を消去",
+ "Not saved to a folder yet.": "まだフォルダに保存されていません。",
+ "It couldn't be saved there. Try another folder.": "そこには保存できませんでした。別のフォルダを試してください。",
+ "Choose a folder": "フォルダを選ぶ",
+ "One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes. You choose where it goes, such as Download.": "曲の一覧、歌詞、デッキとカード、プレイリスト、設定、ジャケット、テイクを1つのファイルにまとめます。保存先は Download などから選べます。"
 }

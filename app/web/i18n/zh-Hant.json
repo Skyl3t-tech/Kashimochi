@@ -2297,5 +2297,14 @@
  "The new take is used. The others are under the track: click a part of one to use it there.": "正在使用新錄音。其他錄音在音軌下方：點擊其中一段即可在那裡使用。",
  "There's nothing to balance yet: it takes the music and at least one other track that's heard.": "還沒有可平衡的內容：需要音樂和至少一條可聽到的音軌。",
  "Use this take everywhere it was sung": "在錄唱的整個範圍使用這次錄音",
- "Volume": "音量"
+ "Volume": "音量",
+ "Press and hold the button to go ahead.": "按住按鈕即可繼續。",
+ "Keep holding to go ahead": "繼續按住",
+ "Press again to go ahead": "再按一次以繼續",
+ "Exporting": "正在匯出",
+ "Clear the search": "清除搜尋",
+ "Not saved to a folder yet.": "尚未儲存到資料夾。",
+ "It couldn't be saved there. Try another folder.": "無法儲存到該位置。請換一個資料夾。",
+ "Choose a folder": "選擇資料夾",
+ "One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes. You choose where it goes, such as Download.": "一個檔案，包含歌曲清單、歌詞、牌組和卡片、播放清單、設定、封面和錄音。你可以選擇儲存位置，例如 Download。"
 }

@@ -14,7 +14,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 .input, select.input, textarea.input { border-radius: calc(14px * var(--round)); }
 .input:focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
 .sheet { border-radius: calc(30px * var(--round)); }
-.menu { border-radius: calc(16px * var(--round)); }
+.menu, .menu-out { border-radius: calc(16px * var(--round)); }
 .empty::before { content: ""; display: block; width: 92px; height: 78px; margin: 0 auto 14px; background: url(../mochi.svg) center / contain no-repeat;
   animation: mochi-bob 2.6s ease-in-out infinite; }
 @keyframes mochi-bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-5px) scale(.98, 1.03); } 55% { transform: translateY(-5px) scale(.98, 1.03); } 80% { transform: translateY(0) scale(1.04, .96); } }

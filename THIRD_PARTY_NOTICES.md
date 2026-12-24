@@ -93,6 +93,8 @@ The dictionary files shipped with the app (dicts/*.db) are adapted from the data
 
 The app's interface font and the icon's lettering (かしもち) are M PLUS Rounded 1c (Coji Morishita, M+ FONTS PROJECT), under the SIL Open Font License 1.1 (app/web/fonts/OFL.txt); the app ships a subset with Latin letters and kana.
 
+The app's transitions (switches, choices, menus and others: app/web/tobi-ui) are Tobi UI 1.3.0, by this app's own author, under the MIT licence (its text is in app/web/tobi-ui/LICENSE), so any project may use them.
+
 ## Downloaded when you use them
 
 | Component | Licence |

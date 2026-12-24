@@ -119,7 +119,7 @@ function renderTakes(box, list, id) {
   $$('.take', box).forEach(el => {
     const t = list.find(x => x.name === el.dataset.n), a = $('audio', el);
     a.onplay = () => { player().pause(); $$('.take audio').forEach(x => x !== a && x.pause()); };
-    $('[data-save]', el).onclick = async () => { try { const r = await api('export_take', { name: t.name }); toast('Saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); } catch (e) { toast(e.message, 'bad'); } };
+    $('[data-save]', el).onclick = async () => { try { const r = await api('export_take', { name: t.name }); savedFile('Saved.', r.path); } catch (e) { toast(e.message, 'bad'); } };
     $('[data-show]', el).onclick = () => api('show_in_folder', { path: t.path });
     $('[data-del]', el).onclick = async () => { if (await confirmSheet('Delete this take?', 'The recording is removed from your computer.', 'Delete', true)) { await call('delete_take', { name: t.name }); el.remove(); } };
   });

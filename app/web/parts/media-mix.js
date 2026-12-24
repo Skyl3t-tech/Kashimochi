@@ -135,3 +135,8 @@ if (IOS) {  // before a page is drawn again: the video page's sound goes on in #
 // the guide vocal control on an iPhone: a switch, on or off (Karaoke there has those two modes)
 const guideSwitch = (on, id = '') => `<label class="switch guide-sw-wrap"><input type="checkbox" class="guide-sw" ${id ? `id="${id}"` : ''} ${on ? 'checked' : ''}><span></span></label>`;
 function mediaVolume(el, v) { if (el) el.volume = v; }  // (an iPhone ignores it)
+
+// a page's video that's gone from the window lets go of its file at once (it would go on loading until the browser tidies up)
+if (!IOS) new MutationObserver(ms => {
+  for (const m of ms) for (const n of m.removedNodes) if (n.nodeType === 1) for (const v of n.matches('video') ? [n] : n.querySelectorAll('video')) if (!v.isConnected) { v.pause(); v.removeAttribute('src'); v.load(); }
+}).observe(document.body, { childList: true, subtree: true });

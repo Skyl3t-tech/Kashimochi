@@ -32,12 +32,12 @@ async function drawStorage() {
   drawOldLibrary();
 }
 S.listeners.backup = [m => {
-  const el = $('#bk-step');
+  const el = $('#bk-step'), b = $('#bk-make') && TobiUI.progress($('#bk-make'));
+  if (b && b.el.dataset.state !== 'busy' && !m.done && !m.error) b.start();  // the page was opened again meanwhile
   if (m.done) {
-    toast(tr('The backup is saved.') + (m.left ? ' ' + tr('{n} songs whose file stays in its own folder aren\'t in it: keep those files too.').replace('{n}', m.left) : ''), '',
-      { label: 'Show', run: () => api('show_in_folder', { path: m.path }) }, m.left ? 9000 : 4200); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
-  else if (m.error) { toast(m.error, 'bad'); if (el) el.textContent = ''; $('#bk-make') && ($('#bk-make').disabled = false); }
-  else if (el) el.textContent = `${tr('Making the backup…')} ${Math.round((m.progress || 0) * 100)}%`;
+    savedFile(tr('The backup is saved.') + (m.left ? ' ' + tr('{n} songs whose file stays in its own folder aren\'t in it: keep those files too.').replace('{n}', m.left) : ''), m.path, m.left ? 9000 : 4200); if (el) el.textContent = ''; b?.done(); }
+  else if (m.error) { toast(m.error, 'bad'); if (el) el.textContent = ''; b?.fail(); }
+  else if (el) { b.set(m.progress || 0); el.textContent = `${tr('Making the backup…')} ${Math.round((m.progress || 0) * 100)}%`; }
 }];
 // Re-analyze song: choose what to make again; "Everything" is the former Start over
 const REANALYZE = [

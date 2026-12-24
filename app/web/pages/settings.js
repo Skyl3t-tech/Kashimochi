@@ -115,7 +115,7 @@ async function pageSettings() {
       <div class="setting"><div><div class="t">AnkiConnect address</div><div class="d">When Anki is open, it needs the AnkiConnect add-on. When it's closed, かしもち writes to it directly.</div></div><div class="c"><input class="input" id="aurl" value="${esc(st.anki_url)}" style="width:260px"><button class="btn" id="atest">Test</button></div></div>
       <div class="setting" id="aprof" hidden><div><div class="t">Anki profile</div><div class="d">The one written to while Anki is closed</div></div><div class="c"><select class="input notr" id="aprof-s" style="width:220px"></select></div></div>
       <div class="setting"><div><div class="t">Count a word as known in Anki after</div><div class="d">Used when syncing and when bringing words from Anki</div></div><div class="c"><select class="input" id="akd" style="width:160px">${[7, 14, 21, 30, 60].map(n => `<option ${+st.anki_known_days === n ? 'selected' : ''} value="${n}">${n} days</option>`).join('')}</select></div></div>
-      <div class="setting"><div><div class="t">Save exported decks to</div><div class="d mono">${esc(st.export_folder || 'Downloads')}</div></div><div class="c"><button class="btn" id="expf">${icon('folder', 18)} Change</button></div></div>
+      ${androidOn() ? '' : `<div class="setting"><div><div class="t">Save exported decks to</div><div class="d mono">${esc(st.export_folder || 'Downloads')}</div></div><div class="c"><button class="btn" id="expf">${icon('folder', 18)} Change</button></div></div>`}
     </div>
     <div class="section-title" data-sec="dicts">Dictionaries</div>
     <div class="card">
@@ -137,9 +137,9 @@ async function pageSettings() {
     ${REMOTE ? '' : `<div class="section-title" data-sec="phone">${tr('Your phone')}</div><div class="card" id="phone-set"></div>`}
     <div class="section-title" data-sec="backup">Backup</div>
     <div class="card">
-      <div class="setting"><div><div class="t">Make a backup</div><div class="d">One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.</div>
+      <div class="setting"><div><div class="t">Make a backup</div><div class="d">${androidOn() ? tr('One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes. You choose where it goes, such as Download.') : tr('One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes, saved in the export folder.')}</div>
         <label class="row" style="gap:var(--sp-2);margin-top:var(--sp-2);cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
-        <div class="c"><button class="btn tonal" id="bk-make">${icon('download', 18)} Make a backup</button></div></div>
+        <div class="c"><button class="tu-progress" type="button" id="bk-make" data-tu="progress" data-busy="${tr('Making the backup…')}" data-done="${tr('The backup is saved.')}" data-failed="${tr('Try again')}">${icon('download', 18)} ${tr('Make a backup')}</button></div></div>
 ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time かしもち starts. The library you have now is kept aside, in a folder next to it.</div></div>
         <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>`}
     </div>
@@ -261,7 +261,7 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
     inp.onchange = async () => { const f = inp.files[0]; if (!f) return; $('#dict-step-' + b.dataset.dictImp).textContent = 'Building the dictionary…';
       const tok = await upload(f); try { const r = await call('dict_import', { token: tok, lang: b.dataset.dictImp }); toast(`Dictionary added: ${r.entries.toLocaleString()} entries.`); await reloadBoot(); pageSettings(); } catch (e) { $('#dict-step-' + b.dataset.dictImp).textContent = ''; } };
     inp.click(); });
-  $('#expf').onclick = async () => { const f = await api('pick_folder'); if (f) { await save({ export_folder: f }); pageSettings(); } };
+  if ($('#expf')) $('#expf').onclick = async () => { const f = await api('pick_folder'); if (f) { await save({ export_folder: f }); pageSettings(); } };
   // back to where you were in the section you came from
   $('#dev-open') && ($('#dev-open').onclick = () => go('dev'));
   $('#set-back').onclick = () => { const l = (S.lastPage || {})[S.sec]; go(l ? l.page : (S.sec === 'karaoke' ? 'karaoke' : 'home'), l ? l.params : {}); };
@@ -270,7 +270,7 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
   drawSameSet();
   drawOwnFiles();
   drawPhone();
-  $('#bk-make').onclick = async () => { $('#bk-make').disabled = true; $('#bk-step').textContent = tr('Making the backup…'); try { await api('export_backup', { media: $('#bk-media').checked }); } catch (e) { toast(e.message, 'bad'); $('#bk-make').disabled = false; } };
+  $('#bk-make').onclick = async () => { const b = TobiUI.progress($('#bk-make')); b.start(); $('#bk-step').textContent = tr('Making the backup…'); try { await api('export_backup', { media: $('#bk-media').checked }); } catch (e) { toast(e.message, 'bad'); $('#bk-step').textContent = ''; b.fail(); } };
   if (!REMOTE) $('#bk-restore').onclick = () => $('#bk-file').click();  // (restoring is the computer's own: not on a phone)
   if (!REMOTE) $('#bk-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
