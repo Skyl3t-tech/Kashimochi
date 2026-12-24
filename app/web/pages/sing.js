@@ -211,7 +211,7 @@ async function pageSing({ id, practice }) {
         <input type="range" id="v-seek" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
-          <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
+          <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${recTitle()}">${icon(S.take ? 'stop' : 'record')}</button></span></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: what's shown, style, sizes, position and sync">${icon('subtitles')}</button></span>
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
@@ -240,7 +240,7 @@ async function pageSing({ id, practice }) {
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
   p.onplay = p.onpause = () => { setIcon(); if (p.paused) { savePosition(true); takeStop(); } };
   p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); pitchRun(); };
-  const ready0 = ready; $('#s-recmenu').onclick = e => { e.stopPropagation(); recPop(id, ready0); };
+  const ready0 = ready; $('#s-recmenu').onclick = e => { e.stopPropagation(); if (!S.take) recPop(id, ready0); else if (!S.take.starting) takeStop(); };
   if (!PITCH_PARKED) pitchLoad(id);
   if (ready) api('retime_check', { id }).catch(() => { });
   $('#s-mic').onclick = () => S.mic ? micOff() : micOn();

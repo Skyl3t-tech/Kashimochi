@@ -6,7 +6,14 @@
 function outLatency() {
   try { if (!S.outCtx) S.outCtx = new (window.AudioContext || window.webkitAudioContext)(); return (S.outCtx.baseLatency || 0) + (S.outCtx.outputLatency || 0); } catch (e) { return 0.02; }
 }
-function recInd(on) { $('#s-rec')?.classList.toggle('on', on); $('#s-recmenu')?.classList.toggle('rec-on', on); const r = $('#rp-rec'); if (r) r.innerHTML = on ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`; }
+// the record button of the player: the recording menu, and Stop while a take is recorded (V, 24 Dec)
+const recTitle = () => S.take ? `${tr('Stop recording')} (R)` : tr('Recording: takes, pitch, Studio and the microphone');
+function recInd(on) {
+  $('#s-rec')?.classList.toggle('on', on);
+  const b = $('#s-recmenu');
+  if (b) { b.classList.toggle('rec-on', on); b.innerHTML = icon(on ? 'stop' : 'record'); b.title = recTitle(); if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', b.title); }
+  const r = $('#rp-rec'); if (r) r.innerHTML = on ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`;
+}
 // (V, 22 Dec) the pitch lane is parked until after the beta: it needs the least delay on any microphone first.
 // Recording stays, lined up with the measured delay. Set to false to bring the lane (and practice scores) back.
 const PITCH_PARKED = true;
