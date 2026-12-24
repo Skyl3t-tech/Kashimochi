@@ -52,6 +52,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Fixed**
 - The lyrics glide from line to line while a song plays, instead of jerking at each new line.
 - Android: the Turbo speech model is used when the phone has room for it; it was turned away with memory to spare.
+- A function that fails or doesn't answer now says "Currently unavailable" and why, instead of nothing. On Android, what isn't built yet (the microphone, your own music files, Anki, karaoke videos) says "Coming soon".
 - Android: the guide vocal stays in time after being turned off, then up.
 - Getting songs from the computer no longer replaces the phone's songs without asking: add to them, or replace them (asked twice). The songs an earlier import replaced can be brought back (Settings › Your phone).
 - Review: Hard no longer brings the same cards back without end. A card being learned comes back once more, then moves on to days.

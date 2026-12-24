@@ -15,6 +15,17 @@ in the same change as the code that raises them (`UserError(message, code)`, `ap
 | IN-LIBRARY | The file or folder is one of the app's own (karaoke versions, voices, takes) | Nothing: the song is already there | – |
 | DISK-FULL | Not enough room to copy the file into the library | Free some space, or add it without a copy | Settings › Storage |
 
+## Not there, or not answering (V, 24 Dec)
+
+The window shows a title above the message. HELPER-STOPPED and UNEXPECTED below have "Currently unavailable" too. When a press
+starts something that fails and nothing else says so, the window does (app/web/app.js `tellFailed`).
+
+| Code | Title | Cause | What you can do | Button |
+|---|---|---|---|---|
+| SOON | Coming soon | Planned, not on Android yet (app/main_android.py `COMING`) | Use a computer for now | – |
+| UNAVAILABLE | Currently unavailable | Doesn't run on a phone | What the message says | – |
+| NO-ANSWER | Currently unavailable | The app's own server didn't answer | Try again; close the app and open it again | – |
+
 ## Unexpected errors (infra/plain.py: `plain_code`)
 
 The message comes from `plain()`, in plain words; the technical text is under "Details" and in the log.

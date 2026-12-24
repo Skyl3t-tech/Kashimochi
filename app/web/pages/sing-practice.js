@@ -341,6 +341,7 @@ async function micAppLoad() { if (REMOTE) return S.micApp = { available: false, 
 setTimeout(micAppLoad, 1200);
 S.listeners.mic = [m => { if (S.mic?.native) { S.mic.level = m.level; S.mic.pitch = m.pitch; } }];
 async function micOn() {
+  if (androidOn()) { noMic(); return false; }
   await micFlush();
   if (!S.micApp) await micAppLoad();
   if (micNative()) {
@@ -366,7 +367,7 @@ async function micOn() {
       saveMic({ mic_device: '' }); toast("The chosen microphone isn't available: using the default one.");
       return micOn();
     }
-    toast('No microphone available (or it was not allowed).', 'bad'); return false;
+    noMic(); return false;
   }
   micOff(true);
   // hearing yourself: as little delay as the sound system allows (the smallest buffer, no resampling)

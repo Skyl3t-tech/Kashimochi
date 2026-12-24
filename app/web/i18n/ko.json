@@ -2070,10 +2070,8 @@
  "Not enough room on this phone: the songs need {x} GB more, and {y} GB is free. Free some space, then press Continue.": "이 휴대폰에 공간이 부족해요. 노래에 {x} GB가 더 필요하고 {y} GB가 비어 있어요. 공간을 비운 뒤 계속을 누르세요.",
  "The computer didn't accept this code. Show a new one there.": "컴퓨터가 이 코드를 받지 않았어요. 컴퓨터에서 새 코드를 띄우세요.",
  "The computer took too long to get the songs ready.": "컴퓨터가 노래를 준비하는 데 너무 오래 걸렸어요.",
- "On a computer for now": "지금은 컴퓨터에서",
  "Decks with review progress and Anki on this device: on a computer for now. Plain .apkg export works here.": "복습 진도가 담긴 덱과 이 기기의 Anki는 지금은 컴퓨터에서 돼요. 기본 .apkg 내보내기는 여기서도 돼요.",
  "Decks with review progress and AnkiConnect: on a computer for now. Plain .apkg export works here.": "복습 진도가 담긴 덱과 AnkiConnect는 지금은 컴퓨터에서 돼요. 기본 .apkg 내보내기는 여기서도 돼요.",
- "Singing with the microphone needs a computer for now.": "마이크로 노래하려면 지금은 컴퓨터가 필요해요.",
  "Made on a computer, plays here: karaoke videos, clips and reading lyrics from a video are on a computer for now.": "컴퓨터에서 만들고 여기서 재생해요. 노래방 영상, 클립, 영상에서 가사 읽기는 지금은 컴퓨터에서 돼요.",
  "Hosting a party or pairing a phone works from a computer. This phone can join a computer's party in its browser.": "파티 열기와 휴대폰 연결은 컴퓨터에서 해요. 이 휴대폰은 브라우저로 컴퓨터의 파티에 참여할 수 있어요.",
  "Pairing a phone and hosting a party work from a computer. This phone can join a computer's party in its browser.": "휴대폰 연결과 파티 열기는 컴퓨터에서 해요. 이 휴대폰은 브라우저로 컴퓨터의 파티에 참여할 수 있어요.",
@@ -2274,5 +2272,11 @@
  "Choose first: add the computer's songs to this phone's, or replace them.": "먼저 골라 주세요: 컴퓨터의 노래를 이 휴대폰의 노래에 추가할지, 대체할지.",
  "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "진행 상황은 위에 표시돼요. 이 페이지를 떠나도 계속 진행되고, 준비되면 여기에서 노래가 재생돼요.",
  "This phone already has cards": "이 휴대폰에 이미 카드가 있어요",
- "Songs whose sound file is gone: {n}.": "소리 파일이 없어진 노래: {n}."
+ "Songs whose sound file is gone: {n}.": "소리 파일이 없어진 노래: {n}.",
+ "Recording and hearing yourself with the microphone: not on Android yet, on a computer for now.": "마이크로 녹음하고 내 목소리를 듣는 기능은 아직 Android에 없어요. 지금은 컴퓨터에서 쓸 수 있어요.",
+ "Coming soon": "곧 제공돼요",
+ "Currently unavailable": "지금은 사용할 수 없어요",
+ "The app didn't answer. Try again; if it stays like this, close the app and open it again.": "앱이 응답하지 않았어요. 다시 시도해 보고, 계속 그러면 앱을 닫았다가 다시 여세요.",
+ "The app didn't answer.": "앱이 응답하지 않았어요.",
+ "This didn't work. Try again.": "잘 안 됐어요. 다시 시도해 보세요."
 }

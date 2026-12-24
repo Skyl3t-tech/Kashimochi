@@ -2070,10 +2070,8 @@
  "Not enough room on this phone: the songs need {x} GB more, and {y} GB is free. Free some space, then press Continue.": "このスマホの空き容量が足りません。曲にはあと {x} GB 必要で、空きは {y} GB です。空きを作ってから「続ける」を押してください。",
  "The computer didn't accept this code. Show a new one there.": "パソコンがこのコードを受け付けませんでした。パソコンで新しいコードを表示してください。",
  "The computer took too long to get the songs ready.": "パソコンが曲の準備に時間がかかりすぎました。",
- "On a computer for now": "今はパソコンで",
  "Decks with review progress and Anki on this device: on a computer for now. Plain .apkg export works here.": "復習の進み具合つきのデッキとこの端末での Anki は、今はパソコンで。シンプルな .apkg 書き出しはここでもできます。",
  "Decks with review progress and AnkiConnect: on a computer for now. Plain .apkg export works here.": "復習の進み具合つきのデッキと AnkiConnect は、今はパソコンで。シンプルな .apkg 書き出しはここでもできます。",
- "Singing with the microphone needs a computer for now.": "マイクで歌うには、今はパソコンが必要です。",
  "Made on a computer, plays here: karaoke videos, clips and reading lyrics from a video are on a computer for now.": "パソコンで作ってここで再生: カラオケ動画、クリップ、動画からの歌詞の読み取りは今はパソコンで。",
  "Hosting a party or pairing a phone works from a computer. This phone can join a computer's party in its browser.": "パーティーの開催やスマホのペアリングはパソコンから行います。このスマホはブラウザでパソコンのパーティーに参加できます。",
  "Pairing a phone and hosting a party work from a computer. This phone can join a computer's party in its browser.": "スマホのペアリングとパーティーの開催はパソコンから行います。このスマホはブラウザでパソコンのパーティーに参加できます。",
@@ -2274,5 +2272,11 @@
  "Choose first: add the computer's songs to this phone's, or replace them.": "先に選んでください：パソコンの曲をこのスマホの曲に追加するか、置き換えるか。",
  "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "進み具合は上に表示されます。このページを離れても作業は続き、できあがるとここで曲が流れます。",
  "This phone already has cards": "このスマホにはすでにカードがあります",
- "Songs whose sound file is gone: {n}.": "音声ファイルがなくなった曲：{n}。"
+ "Songs whose sound file is gone: {n}.": "音声ファイルがなくなった曲：{n}。",
+ "Recording and hearing yourself with the microphone: not on Android yet, on a computer for now.": "マイクでの録音と自分の声の確認は、Android ではまだ使えません。今はパソコンでどうぞ。",
+ "Coming soon": "近日対応",
+ "Currently unavailable": "現在利用できません",
+ "The app didn't answer. Try again; if it stays like this, close the app and open it again.": "アプリから応答がありません。もう一度お試しください。変わらない場合は、アプリを閉じて開き直してください。",
+ "The app didn't answer.": "アプリから応答がありません。",
+ "This didn't work. Try again.": "うまくいきませんでした。もう一度お試しください。"
 }

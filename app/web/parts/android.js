@@ -3,11 +3,12 @@
 //   app to the background (it keeps working).
 // - Share › this app: the shared link opens the Add a song sheet, filled in.
 // - The screen stays on while singing.
-// - "On a computer for now" (D3): a small card in place of what a phone can't do yet, so no button is dead. The calls
-//   behind them also answer that line (app/main_android.py).
+// - "Coming soon" (V, 24 Dec; "On a computer for now", D3): a small card in place of what a phone can't do yet, so no
+//   button is dead. The calls behind them also answer that line (app/main_android.py).
 const ANDROID_PC = {
   anki: 'Decks with review progress and AnkiConnect: on a computer for now. Plain .apkg export works here.',
   files: 'Adding your own music files and watched folders: on a computer for now. Add songs from a link here.',
+  mic: "Recording and hearing yourself with the microphone: not on Android yet, on a computer for now.",
   phone: 'Pairing a phone and hosting a party work from a computer. This phone can join a computer\'s party in its browser.',
 };
 const ANDROID_UP = { song: 'library', sreview: 'library', deck: 'decks', sing: 'karaoke', kplaylist: 'kplaylists', ktakes: 'karaoke', clipper: 'library', stats: 'home', settings: 'home' };
@@ -18,7 +19,12 @@ if (window.AndroidShell) Object.assign(TR_INFO.builtin, {  // the same model as 
   mind: 'Downloads about 1.1 GB the first time you translate. Slower than the online services, and it needs a phone with plenty of memory.' });
 const androidOn = () => !!(window.AndroidShell && S.boot?.android);
 function androidCard(text) {
-  return `<div class="card android-pc" data-pc><div class="setting"><div><div class="t">${esc(tr('On a computer for now'))}</div><div class="d">${esc(tr(text))}</div></div></div></div>`;
+  return `<div class="card android-pc" data-pc><div class="setting"><div><div class="t">${esc(tr('Coming soon'))}</div><div class="d">${esc(tr(text))}</div></div></div></div>`;
+}
+// the microphone couldn't be opened: on Android the app can't ask for it yet, elsewhere it's missing or refused
+function noMic() {
+  if (androidOn()) return mochiHelp(ANDROID_PC.mic, { code: 'SOON' });
+  toast('No microphone available (or it was not allowed).', 'bad');
 }
 function androidBack() {
   const top = $$('#sheet-root .scrim').pop();
@@ -53,7 +59,7 @@ function androidCards(root) {
     if (text && card && !card.hasAttribute('data-pc') && t.dataset.sec !== 'phone') card.outerHTML = androidCard(text);  // (Your phone: parts/transfer.js)
   });
   // Add a song: no own files (yet)
-  $$('.own-row', root).forEach(r => { r.outerHTML = `<div class="faint android-pc" data-pc style="font-size:var(--fs-s)">${esc(tr(ANDROID_PC.files))}</div>`; });
+  $$('.own-row', root).forEach(r => { r.outerHTML = `<div class="faint android-pc" data-pc style="font-size:var(--fs-s)"><b>${esc(tr('Coming soon'))}</b> · ${esc(tr(ANDROID_PC.files))}</div>`; });
 }
 function androidStart() {
   if (!androidOn()) return;

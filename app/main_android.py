@@ -25,13 +25,14 @@ if str(HERE) not in sys.path:
 
 _STATE = {}
 
-# spec §7 "On a computer for now" (D3 as recommended): the calls a phone answers with one plain line
+# spec §7 "On a computer for now" (D3 as recommended): the calls a phone answers with one plain line. The window puts
+# "Coming soon" above the ones planned for Android (COMING), "Currently unavailable" above the others (V, 24 Dec)
 ON_A_COMPUTER = {
     "Decks with review progress and Anki on this device: on a computer for now. Plain .apkg export works here.":
         ("anki_status", "anki_sync", "anki_deck_fields", "anki_import", "import_preview", "import_commit"),
     "Local AI (Ollama) runs on a computer. On a phone: the built-in translator, or a DeepL or Microsoft key.":
         ("llm_install", "llm_pull"),
-    "Singing with the microphone needs a computer for now.":
+    "Recording and hearing yourself with the microphone: not on Android yet, on a computer for now.":
         ("mic_start", "mic_record_start", "mic_latency", "mic_sync", "mic_devices", "studio_export", "studio_tune",
          "redetect_melody", "import_take"),
     "Made on a computer, plays here: karaoke videos, clips and reading lyrics from a video are on a computer for now.":
@@ -49,7 +50,7 @@ ON_A_COMPUTER = {
     "Opening a folder works on a computer. On the phone, Settings › About › Copy a report gives the log.":
         ("show_in_folder", "open_logs", "song_show_file"),
 }
-PHONE_PREFIX = "On a computer for now"
+COMING = ("anki_status", "mic_start", "export_karaoke_video", "add_files")  # the first call of each planned line
 
 
 def computer_only(api):
@@ -57,10 +58,11 @@ def computer_only(api):
     from infra.errors import UserError
     done = []
     for text, names in ON_A_COMPUTER.items():
+        code = "SOON" if names[0] in COMING else "UNAVAILABLE"
         for name in names:
             if hasattr(api, name):
-                def refuse(*a, _t=text, **k):
-                    raise UserError(_t)
+                def refuse(*a, _t=text, _c=code, **k):
+                    raise UserError(_t, code=_c)
                 setattr(api, name, refuse)
                 done.append(name)
     return done

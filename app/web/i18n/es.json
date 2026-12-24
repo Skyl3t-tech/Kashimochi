@@ -2070,10 +2070,8 @@
  "Not enough room on this phone: the songs need {x} GB more, and {y} GB is free. Free some space, then press Continue.": "No hay espacio suficiente en este teléfono: las canciones necesitan {x} GB más y hay {y} GB libres. Libera espacio y pulsa Continuar.",
  "The computer didn't accept this code. Show a new one there.": "El ordenador no aceptó este código. Muestra uno nuevo allí.",
  "The computer took too long to get the songs ready.": "El ordenador tardó demasiado en preparar las canciones.",
- "On a computer for now": "En el ordenador por ahora",
  "Decks with review progress and Anki on this device: on a computer for now. Plain .apkg export works here.": "Mazos con progreso de repaso y Anki en este dispositivo: en el ordenador por ahora. Aquí funciona la exportación .apkg simple.",
  "Decks with review progress and AnkiConnect: on a computer for now. Plain .apkg export works here.": "Mazos con progreso de repaso y AnkiConnect: en el ordenador por ahora. Aquí funciona la exportación .apkg simple.",
- "Singing with the microphone needs a computer for now.": "Cantar con el micrófono necesita un ordenador por ahora.",
  "Made on a computer, plays here: karaoke videos, clips and reading lyrics from a video are on a computer for now.": "Se hace en el ordenador y se reproduce aquí: los vídeos de karaoke, los clips y la lectura de letras de un vídeo están en el ordenador por ahora.",
  "Hosting a party or pairing a phone works from a computer. This phone can join a computer's party in its browser.": "Organizar una fiesta o emparejar un teléfono se hace desde un ordenador. Este teléfono puede unirse a la fiesta de un ordenador en su navegador.",
  "Pairing a phone and hosting a party work from a computer. This phone can join a computer's party in its browser.": "Emparejar un teléfono y organizar una fiesta se hace desde un ordenador. Este teléfono puede unirse a la fiesta de un ordenador en su navegador.",
@@ -2273,5 +2271,11 @@
  "Choose first: add the computer's songs to this phone's, or replace them.": "Elige primero: añadir las canciones del ordenador a las de este teléfono o reemplazarlas.",
  "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "El progreso se ve arriba. Puedes salir de esta página: sigue en marcha y la canción sonará aquí cuando esté lista.",
  "This phone already has cards": "Este teléfono ya tiene tarjetas",
- "Songs whose sound file is gone: {n}.": "Canciones cuyo archivo de audio ya no está: {n}."
+ "Songs whose sound file is gone: {n}.": "Canciones cuyo archivo de audio ya no está: {n}.",
+ "Recording and hearing yourself with the microphone: not on Android yet, on a computer for now.": "Grabarte y oírte con el micrófono: todavía no en Android, por ahora en el ordenador.",
+ "Coming soon": "Próximamente",
+ "Currently unavailable": "No disponible por ahora",
+ "The app didn't answer. Try again; if it stays like this, close the app and open it again.": "La app no respondió. Inténtalo de nuevo; si sigue así, ciérrala y vuelve a abrirla.",
+ "The app didn't answer.": "La app no respondió.",
+ "This didn't work. Try again.": "No ha funcionado. Inténtalo de nuevo."
 }

@@ -186,10 +186,16 @@ async function drawMicSettings() {
     <div class="setting"><div><div class="t">${tr('Microphone and speakers apart')}</div><div class="d">${tr('Less delay when hearing yourself through Windows. Turn it off if you hear crackles.')}</div></div><div class="c">${sw('ms-split', st.mic_split !== false)}</div></div>` : ''}`;
   hydrate(box);
   $$('input[type=range]', box).forEach(fillRange);
+  if (androidOn()) {  // (the rows about the microphone: not on a phone yet)
+    $$('.setting', box).slice(1).forEach(x => x.remove());
+    box.insertAdjacentHTML('beforeend', `<div class="setting"><div><div class="t">${tr('Microphone')} · ${tr('Coming soon')}</div><div class="d">${esc(tr(ANDROID_PC.mic))}</div></div></div>`);
+    $$('#ms-next button').forEach(b => b.onclick = () => { saveMic({ next_offset: +b.dataset.n }); $$('#ms-next button').forEach(x => x.classList.toggle('on', x === b)); });
+    return;
+  }
   const restart = () => { if (S.mic) micOn().then(() => drawMicSettings()); };
   if ($('#ms-eng')) $$('#ms-eng button').forEach(b => b.onclick = () => { const was = !!S.mic; micOff(); saveMic({ mic_engine: b.dataset.e }); setTimeout(async () => { if (was) await micOn(); drawMicSettings(); }, 150); });
   if ($('#ms-allow')) $('#ms-allow').onclick = async () => {
-    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return toast('No microphone available (or it was not allowed).', 'bad'); }
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return noMic(); }
     drawMicSettings();
   };
   if ($('#ms-dev')) $('#ms-dev').onchange = e => { native ? saveMic((() => { const d = (S.micApp.devices || []).find(x => x.id === +e.target.value); return { mic_dev_app: e.target.value === '' ? null : +e.target.value, mic_dev_key: e.target.value === '' || !d ? '' : d.name + '|' + d.api, mic_chans: [0] }; })()) : saveMic({ mic_device: e.target.value }); native ? (S.mic ? restart() : drawMicSettings()) : restart(); };

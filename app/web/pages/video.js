@@ -289,7 +289,7 @@ async function shadowLine() {
   if (!l) return;
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { return toast('No microphone available (or it was not allowed).', 'bad'); }
+  catch (e) { return noMic(); }
   const len = Math.max(1.2, l.end - l.start + 0.8);
   const sh = sheet(`<h2>Shadowing</h2><div class="hint" lang="${S.song.song.lang}" style="font-size:20px">${esc(l.text)}</div>
     <div class="row" style="margin-top:18px"><b id="sh-step">Listen…</b><span class="spacer"></span></div>

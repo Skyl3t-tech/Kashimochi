@@ -147,15 +147,34 @@ function kdot(t, line = document.querySelector('[data-kstyle="dot"] #vsub.kara .
 requestAnimationFrame(karaokeLoop);
 const S = { live: {}, boot: null, page: 'home', params: {}, songs: [], decks: [], song: null, review: null, listeners: {} };
 
+// (V, 24 Dec) No button that does nothing: when what a press started fails and no code says so, the window does
+// ("Currently unavailable", "Coming soon"). What the app does by itself in the background stays quiet.
+let pressedAt = -1e9;
+const justPressed = () => performance.now() - pressedAt < 1000;
+for (const ev of ['click', 'change', 'keydown']) document.addEventListener(ev, () => { pressedAt = performance.now(); }, true);
+function tellFailed(e) {
+  if (!(e instanceof Error) || e instanceof DOMException || e.told) return;  // (DOMException: a sound's play() cut short…)
+  if (!('asked' in e ? e.asked : justPressed())) return;
+  e.told = true;
+  const msg = 'asked' in e ? e.message : "This didn't work. Try again.";
+  if ($$('#toasts .mochi-help .mh-say').some(x => x.textContent === tr(msg))) return;
+  mochiHelp(msg, { detail: 'asked' in e ? e.detail : String(e.message), code: e.code || ('asked' in e ? '' : 'UNEXPECTED') });
+}
+window.addEventListener('unhandledrejection', ev => tellFailed(ev.reason));
+window.addEventListener('error', ev => tellFailed(ev.error));
 async function api(name, args = {}) {
-  const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
-  const j = await r.json();
-  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '', code: j.code || '' });
+  const asked = justPressed();
+  let j;
+  try {
+    const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
+    j = await r.json();
+  } catch (e) { throw Object.assign(new Error("The app didn't answer."), { detail: `${name}: ${e.message}`, code: 'NO-ANSWER', asked }); }
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '', code: j.code || '', asked });
   return j.result;
 }
 async function call(name, args, okMsg) {
   try { const r = await api(name, args); if (okMsg) toast(okMsg); return r; }
-  catch (e) { mochiHelp(e.message, { detail: e.detail, code: e.code }); throw e; }
+  catch (e) { mochiHelp(e.message, { detail: e.detail, code: e.code }); e.told = true; throw e; }
 }
 async function upload(file) {
   const r = await fetch('/upload', { method: 'POST', headers: { 'X-Token': TOKEN, 'X-Name': encodeURIComponent(file.name) }, body: file });

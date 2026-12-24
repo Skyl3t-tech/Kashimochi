@@ -2070,10 +2070,8 @@
  "Not enough room on this phone: the songs need {x} GB more, and {y} GB is free. Free some space, then press Continue.": "这部手机空间不足：歌曲还需要 {x} GB，目前可用 {y} GB。请腾出空间后点“继续”。",
  "The computer didn't accept this code. Show a new one there.": "电脑没有接受这个代码。请在电脑上显示新代码。",
  "The computer took too long to get the songs ready.": "电脑准备歌曲的时间太长了。",
- "On a computer for now": "目前请在电脑上",
  "Decks with review progress and Anki on this device: on a computer for now. Plain .apkg export works here.": "带复习进度的卡组和本设备上的 Anki：目前请在电脑上使用。这里可以导出普通 .apkg。",
  "Decks with review progress and AnkiConnect: on a computer for now. Plain .apkg export works here.": "带复习进度的卡组和 AnkiConnect：目前请在电脑上使用。这里可以导出普通 .apkg。",
- "Singing with the microphone needs a computer for now.": "用麦克风唱歌目前需要电脑。",
  "Made on a computer, plays here: karaoke videos, clips and reading lyrics from a video are on a computer for now.": "在电脑上制作、在这里播放：卡拉 OK 视频、片段和从视频读取歌词目前请在电脑上进行。",
  "Hosting a party or pairing a phone works from a computer. This phone can join a computer's party in its browser.": "举办派对或配对手机需在电脑上进行。这部手机可以在浏览器中加入电脑的派对。",
  "Pairing a phone and hosting a party work from a computer. This phone can join a computer's party in its browser.": "配对手机和举办派对需在电脑上进行。这部手机可以在浏览器中加入电脑的派对。",
@@ -2274,5 +2272,11 @@
  "Choose first: add the computer's songs to this phone's, or replace them.": "请先选择：把电脑的歌曲加入这部手机，或替换现有的歌曲。",
  "Its progress is at the top. You can leave this page: it carries on, and the song plays here once it’s ready.": "进度显示在上方。你可以离开此页面：制作会继续，完成后歌曲会在这里播放。",
  "This phone already has cards": "这部手机已有卡片",
- "Songs whose sound file is gone: {n}.": "音频文件已不存在的歌曲：{n}。"
+ "Songs whose sound file is gone: {n}.": "音频文件已不存在的歌曲：{n}。",
+ "Recording and hearing yourself with the microphone: not on Android yet, on a computer for now.": "用麦克风录音和听到自己的声音：安卓版尚未支持，目前请在电脑上使用。",
+ "Coming soon": "即将推出",
+ "Currently unavailable": "暂不可用",
+ "The app didn't answer. Try again; if it stays like this, close the app and open it again.": "应用没有响应。请重试；如果仍然如此，请关闭应用后重新打开。",
+ "The app didn't answer.": "应用没有响应。",
+ "This didn't work. Try again.": "没有成功。请重试。"
 }

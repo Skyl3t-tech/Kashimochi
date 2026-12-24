@@ -380,7 +380,7 @@ def call(n, **a):
                                headers={{'X-Token': 'tok123', 'Content-Type': 'application/json'}})
     return json.loads(urllib.request.urlopen(r, timeout=30).read())
 b = call('boot')
-out = {{'boot': b['ok'], 'android': b['result']['android'], 'party': call('party_start'),
+out = {{'boot': b['ok'], 'android': b['result']['android'], 'party': call('party_start'), 'mic': call('mic_start'),
        'page': urllib.request.urlopen(f'http://127.0.0.1:{{port}}/?t=tok123', timeout=30).status,
        'link': main_android.shared_link('Listen: https://youtu.be/abc?si=1 shared'),
        'models': [m['id'] for m in b['result']['models']], 'logs': call('open_logs'),
@@ -397,6 +397,7 @@ sys.__stdout__.write(json.dumps(out) + chr(10))
         self.assertTrue(out["android"])
         self.assertFalse(out["party"]["ok"])
         self.assertIn("computer", out["party"]["error"])
+        self.assertEqual((out["party"]["code"], out["mic"]["code"]), ("UNAVAILABLE", "SOON"), "(V, 24 Dec) coming, or not")
         self.assertEqual(out["page"], 200)
         self.assertEqual(out["link"], "https://youtu.be/abc?si=1")
         self.assertEqual(out["models"], ["turbo", "small", "base", "tiny"], "only the phone's speech models are offered")
