@@ -2305,5 +2305,6 @@
  "Not saved to a folder yet.": "Todavía no se ha guardado en una carpeta.",
  "It couldn't be saved there. Try another folder.": "No se ha podido guardar ahí. Prueba otra carpeta.",
  "Choose a folder": "Elegir una carpeta",
- "One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes. You choose where it goes, such as Download.": "Un solo archivo con tu lista de canciones, letras, mazos y tarjetas, listas, ajustes, portadas y tomas. Tú eliges dónde guardarlo, por ejemplo en Download."
+ "One file with your songs list, lyrics, decks and cards, playlists, settings, covers and takes. You choose where it goes, such as Download.": "Un solo archivo con tu lista de canciones, letras, mazos y tarjetas, listas, ajustes, portadas y tomas. Tú eliges dónde guardarlo, por ejemplo en Download.",
+ "{n} songs whose file stays in its own folder aren't in it: keep those files too.": "No incluye {n} canciones cuyo archivo sigue en su propia carpeta: guarda también esos archivos."
 }

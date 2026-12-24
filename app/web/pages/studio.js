@@ -73,7 +73,7 @@ async function pageStudio({ id }) {
       <button class="st-tog ${ST.preview ? 'on' : ''}" id="st-prev" title="${tr('Watch the video with the lyrics, to check their timing (V)')}">${icon('film', 16)} ${tr('Preview')}</button>
       <button class="st-tog ${ST.mixer ? 'on' : ''}" id="st-mixer" title="${tr('Mixing table: the volume, balance and tone of every source side by side')}">${icon('sliders', 16)} ${tr('Mixer')}</button>
       <span class="spacer"></span>
-      <span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="400" step="5" value="${ST.pps}" style="width:110px">
+      <label style="display:inline-flex;align-items:center;gap:var(--sp-2);white-space:nowrap"><span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="400" step="5" value="${ST.pps}" style="width:110px"></label>
       <span class="st-sep"></span>
       <div class="st-master" title="${tr('Master: the whole mix, as heard and as exported')}"><b>${tr('Master')}</b>
         <input type="range" id="st-mvol" min="0" max="150" step="5" value="${Math.round(ST.proj.master.vol * 100)}" style="width:100px">
