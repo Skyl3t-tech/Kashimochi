@@ -6,9 +6,11 @@ h2, h3 { font-weight: var(--fw-bold); }
 .btn, .chip, .icon-btn, .nav, .seg button, .tile, .k-tile, .song-tile { transition: transform .16s cubic-bezier(.3, 1.6, .5, 1), background .15s, box-shadow .2s, filter .15s; }
 .btn:hover { transform: translateY(-1px); filter: none; }
 .btn:active, .chip:active, .icon-btn:active, .nav:active, .seg button:active { transform: scale(.93); }
+@media (hover: none) { .menu button:active { background: var(--surface-2); } }
 .btn.primary { box-shadow: 0 6px 16px -8px var(--accent), inset 0 1px 0 rgba(255, 255, 255, .25); }
 .card { border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .tile:hover, .k-tile:hover, .song-tile:hover { transform: translateY(-3px); }
+.tile:active, .k-tile:active, .song-tile:active { transform: scale(.98); }
 .nav { border-radius: calc(16px * var(--round)); font-weight: var(--fw-bold); }
 .nav.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .input, select.input, textarea.input { border-radius: calc(14px * var(--round)); }

@@ -9,6 +9,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-weight: var(--fw-regular);
   font-size: calc(15px * var(--scale)); -webkit-font-smoothing: antialiased; }
+html { -webkit-tap-highlight-color: transparent; }  /* no blue flash on a tap (Android): the app's own press shows it; the keyboard's outline stays (:focus-visible) */
 body { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
@@ -134,7 +135,8 @@ select.input { appearance: none; padding-right: 40px; cursor: pointer;
 .seg.moved:not(.wraps) > button.on { background: transparent !important; box-shadow: none; }
 :root[data-theme="dark"] .seg > .tu-tabs-pill { background: var(--surface-3); }
 .seg.wraps > .tu-tabs-pill, .seg.none > .tu-tabs-pill { display: none; }
-.switch.tu-toggle { display: block; width: 52px; height: 30px; min-height: 0; }
+.switch.tu-toggle { display: inline-flex; width: 52px; height: 30px; min-height: 0; vertical-align: middle; }
+.switch > .tu-toggle-track { display: block; }  /* its width holds wherever the switch sits */
 .hold-note { margin: 10px 0 0; font-size: var(--fs-s); }
 .hold-note.on { color: var(--bad); font-weight: var(--fw-bold); }
 :root[data-theme="dark"] .seg button.on { background: var(--surface-3); }
