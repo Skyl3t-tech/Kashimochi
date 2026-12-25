@@ -128,6 +128,7 @@ def main():
     tmp = Path(tempfile.mkdtemp())
     os.environ.update(LYRICARDS_DATA=str(tmp / "data"), LYRICARDS_MODELS=str(tmp / "models"), KM_TESTS="1")
     sys.path.insert(0, str(ROOT / "app"))
+    sys.argv = [str(ROOT / "app" / "lyricards.pyw")]  # (pywebview looks for files beside the program)
     data = tmp / "data"
     data.mkdir(parents=True)
     (data / "settings.json").write_text(json.dumps({"setup_done": True, "section_asked": True, "tour_done": True, "news_seen": "99",
