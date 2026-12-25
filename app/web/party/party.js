@@ -16,7 +16,8 @@ async function loadWords() {
 }
 const tr = (s, x = {}) => Object.entries(x).reduce((t, [k, v]) => t.replace(`{${k}}`, v), T.dict[s] || s);
 
-function toast(msg, bad) { mochiSay(msg, { mood: bad ? 'sorry' : 'joy' }); }
+// short news stack up (Tobi UI's toasts, as in the app); when something fails, Mochi says it
+function toast(msg, bad) { if (bad) mochiSay(msg, { mood: 'sorry' }); else TobiUI.toast(msg); }
 async function call(name, args = {}) {
   const r = await fetch(`party/api/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Party': P.key }, body: JSON.stringify(args) })
     .catch(() => { throw new Error(tr('The computer didn’t answer. Is かしもち still open?')); });
@@ -106,18 +107,41 @@ const status = s => {
 };
 const cover = (url, wide) => `<div class="pt-cover ${wide ? 'wide' : ''}" style="${url ? `background-image:url('${esc(url)}')` : ''}"></div>`;
 
+// The page is drawn in four parts, each only when it changed: the state comes every 2 seconds, and drawing it all again
+// would stop what is moving (the pill, a swiped song, a song on its way out) and take the button from under a finger.
+const drawn = {};
+function part(id, html, bind, sig = html) {
+  const el = $('#' + id); if (drawn[id] === sig && el.firstChild) return;
+  drawn[id] = sig; el.innerHTML = html; bind?.(el);
+}
+function frame() {
+  if ($('#p-tabs')) return;
+  Object.keys(drawn).forEach(k => delete drawn[k]);
+  $('#pt').innerHTML = `<div class="pt-top"><div class="pt-logo">${LOGO}</div><button class="pt-tag" id="p-tag" title="${tr('Change')}"></button></div>
+    <div class="seg moved pt-tabs" id="p-tabs" role="tablist">${['queue', 'add'].map(t => `<button role="tab" data-value="${t}" aria-selected="${P.tab === t}"></button>`).join('')}</div>
+    <div id="p-now"></div><div id="p-body"></div>`;
+  TobiUI.tabs($('#p-tabs')); $('#p-tabs').addEventListener('tu:change', e => openTab(e.detail.value));
+  $('#p-tag').onclick = async () => {
+    const n = (prompt(tr('Your name tag'), P.state.name) || '').trim();
+    if (n && n !== P.state.name) { P.state = await call('rename', { tag: n }).catch(e => (toast(e.message, true), P.state)); draw(); }
+  };
+}
+function openTab(tab) {
+  P.tab = tab; TobiUI.get($('#p-tabs'), 'tabs').select(tab, { silent: true }); draw();
+  if (tab === 'add') { loadLib(); setTimeout(() => $('#p-q')?.focus(), 50); }
+}
 function draw() {
   const s = P.state; if (!s) return;
-  const top = `<div class="pt-top"><div class="pt-logo">${LOGO}</div>
-    <button class="pt-tag" id="p-tag" title="${tr('Change')}">🏷️ ${esc(s.name)}</button></div>
-    <div class="pt-tabs"><button data-tab="queue" class="${P.tab === 'queue' ? 'on' : ''}">${tr('Queue')} (${s.queue.length})</button><button data-tab="add" class="${P.tab === 'add' ? 'on' : ''}">${tr('Add songs')}</button></div>`;
-  $('#pt').innerHTML = top + (P.tab === 'queue' ? drawQueue(s) : drawAdd(s));
-  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { P.tab = b.dataset.tab; draw(); if (P.tab === 'add') { loadLib(); setTimeout(() => $('#p-q')?.focus(), 50); } });
-  $('#p-tag').onclick = async () => {
-    const n = (prompt(tr('Your name tag'), s.name) || '').trim();
-    if (n && n !== s.name) { P.state = await call('rename', { tag: n }).catch(e => (toast(e.message, true), P.state)); draw(); }
-  };
-  bindRows();
+  frame();
+  $('#p-tag').textContent = `🏷️ ${s.name}`;
+  const names = { queue: `${tr('Queue')} (${s.queue.length})`, add: tr('Add songs') };
+  $$('#p-tabs button').forEach(b => { if (b.textContent !== names[b.dataset.value]) b.textContent = names[b.dataset.value]; b.classList.toggle('on', b.dataset.value === P.tab); });
+  const pl = s.player;  // (its time moves by itself, below: not a reason to draw the buttons again)
+  part('p-now', P.tab === 'queue' ? drawNow(s) : '', bindNow, P.tab === 'queue' ? JSON.stringify([s.now && [s.now.id, s.now.title, s.now.artist, s.now.cover], s.skip, pl && { ...pl, t: 0, age: 0, at: 0 }]) : '');
+  if (P.tab === 'queue') drawQueue(s);
+  else part('p-body', drawAdd(s), bindRows);
+}
+function bindNow() {
   document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => control(b.dataset.c, b.dataset.v != null ? +b.dataset.v : null));
   $('#pc-sound')?.addEventListener('click', soundSheet);
   document.querySelectorAll('[data-step]').forEach(b => {  // a tap jumps; holding picks how far (the computer keeps it)
@@ -135,15 +159,66 @@ function draw() {
   }
   $('#p-skip')?.addEventListener('click', async () => { try { P.state = await call('skip'); P.state.skip = null; draw(); } catch (e) { toast(e.message, true); } });
 }
-function drawQueue(s) {
+function drawNow(s) {
   const skip = s.skip ? `<button class="btn primary pt-skip" id="p-skip">⏭ ${tr(s.skip === 'intro' ? 'Skip the intro' : 'Skip to the next line')}</button>` : '';
-  const now = s.now ? `<div class="pt-now"><div class="pt-now-h">${cover(s.now.cover)}<div class="pt-t"><div class="k">${tr('Now singing')}</div><b>${esc(s.now.title)}</b><span class="a">${esc(s.now.artist)}</span></div></div>${controls(s.player)}</div>${skip}` : '';
-  if (!s.queue.length) return now + `<div class="pt-card"><div class="pt-empty">${tr('Nothing in the queue yet. Add a song!')}<br><br><button class="btn primary" data-tab="add">${tr('Add songs')}</button></div></div>`;
-  return now + `<div class="pt-card">${s.queue.map((x, i) => `<div class="pt-row" data-id="${esc(x.id)}">${cover(x.cover)}
+  return s.now ? `<div class="pt-now"><div class="pt-now-h">${cover(s.now.cover)}<div class="pt-t"><div class="k">${tr('Now singing')}</div><b>${esc(s.now.title)}</b><span class="a">${esc(s.now.artist)}</span></div></div>${controls(s.player)}</div>${skip}` : '';
+}
+const act = async (name, args, msg) => {
+  try { P.state = await call(name, args); if (msg) toast(msg); } catch (e) { toast(e.message, true); }
+  draw();
+};
+// The queue: each song keeps its own row from one state to the next. A song that left goes off to the horizon while the
+// others close up; one is moved by its handle, or swiped to the left to take it out (its ✕ and its ⋯ do it too).
+const queueRow = (x, i) => `${cover(x.cover)}
     <div class="pt-t"><b>${i + 1}. ${esc(x.title)}</b><span class="a">${esc(x.artist)}</span>${x.by ? `<span class="pt-by">${esc(tr('added by {x}', { x: x.by }))}</span>` : ''}${status(x)}</div>
     <button class="pt-btn" data-more title="${tr('More')}">⋯</button>
-    <button class="pt-btn" data-rm title="${tr('Remove')}">✕</button>
-    <span class="pt-grip" data-grip title="${tr('Drag to change the order')}">⠿</span></div>`).join('')}</div>`;
+    <button class="pt-btn" data-rm title="${tr('Remove')}">✕</button>`;
+async function songGoes(el) {
+  el.dataset.gone = '';
+  if (el.contains(document.activeElement)) document.activeElement.blur();
+  await TobiUI.collapse(el, { look: 'horizon' }).play();
+  el.remove();
+  if (P.tab === 'queue' && P.state) draw();
+}
+function drawQueue(s) {
+  let list = $('#p-list');
+  if (!list) {
+    if (!s.queue.length) return part('p-body', `<div class="pt-card"><div class="pt-empty">${tr('Nothing in the queue yet. Add a song!')}<br><br><button class="btn primary" id="p-first">${tr('Add songs')}</button></div></div>`, () => { $('#p-first').onclick = () => openTab('add'); });
+    drawn['p-body'] = 'queue'; $('#p-body').innerHTML = '<div class="pt-card" id="p-list"></div>'; list = $('#p-list');
+    TobiUI.lift(list);
+    list.addEventListener('tu:move', e => act('move', { id: e.detail.item.dataset.id, to: e.detail.to }));
+    list.onclick = e => {
+      const id = e.target.closest('.pt-song')?.dataset.id; if (!id) return;
+      if (e.target.closest('[data-more]')) songMenu(id);
+      if (e.target.closest('[data-rm]')) act('remove', { id });
+    };
+  }
+  if ('lifting' in list.dataset) return;  // a song is in the hand
+  const rows = $$('.pt-song:not([data-gone])', list), ids = s.queue.map(x => x.id);
+  rows.filter(r => !ids.includes(r.dataset.id)).forEach(songGoes);
+  const kept = rows.filter(r => ids.includes(r.dataset.id)), was = new Map(kept.map(r => [r, r.getBoundingClientRect().top]));
+  let after = null;
+  s.queue.forEach((x, i) => {
+    let r = kept.find(k => k.dataset.id === x.id);
+    if (!r) {
+      r = document.createElement('div'); r.className = 'pt-song tu-swipe'; r.dataset.id = x.id;
+      r.innerHTML = `<div class="pt-row tu-swipe-row"></div><span class="pt-grip" data-grip tabindex="0" role="button" title="${tr('Drag to change the order')}">⠿</span>
+        <div class="tu-swipe-actions"><button class="tu-danger" data-rm>${tr('Remove')}</button></div>`;
+      list.append(r); TobiUI.swipe(r);
+      if (kept.length) r.animate([{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], { duration: TobiUI.reduced() ? 0 : 260, easing: 'ease-out' });
+    }
+    const html = queueRow(x, i);
+    if (r._html !== html) { r._html = html; $('.pt-row', r).innerHTML = html; }
+    let next = after ? after.nextElementSibling : list.firstElementChild;
+    while (next && 'gone' in next.dataset) next = next.nextElementSibling;
+    if (next !== r) list.insertBefore(r, next);
+    after = r;
+  });
+  if (rows.length === kept.length && !TobiUI.reduced()) kept.forEach(r => {  // moved by someone else: it glides to its place
+    const by = was.get(r) - r.getBoundingClientRect().top;
+    if (Math.abs(by) > 2) r.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+  });
+  if (!s.queue.length && !$('.pt-song', list)) { list.remove(); drawn['p-body'] = null; drawQueue(s); }
 }
 const SVG = {
   play: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
@@ -220,18 +295,13 @@ function drawAdd(s) {
   return `<div class="pt-search"><input class="input" id="p-q" type="search" placeholder="${tr('Search the library')}" value="${esc(P.q)}"></div>
     ${P.lib == null ? `<div class="pt-empty">…</div>` : hits.length ? `<div class="pt-card">${hits.map(row).join('')}</div>`
       : `<div class="pm-inline">${mochiFigure(P.busy ? 'idle' : 'surprised')}<div class="pm-bubble"><div class="pm-t">${q.length >= 2 ? tr('“{x}” isn’t in the library. Let’s look for it on YouTube!', { x: esc(P.q.trim()) }) : tr('No song matches.')}</div>
-          ${q.length >= 2 ? `<div class="pm-a"><button class="btn primary small" id="p-yt" ${P.busy ? 'disabled' : ''}>${P.busy ? tr('Searching YouTube…') : tr('Search YouTube')}</button></div>` : ''}</div></div>`}
-    ${q.length >= 2 && hits.length ? `<button class="btn tonal pt-yt" id="p-yt" ${P.busy ? 'disabled' : ''}>${P.busy ? tr('Searching YouTube…') : tr('Not here? Search YouTube for “{x}”', { x: esc(P.q.trim()) })}</button>` : ''}${yt}`;
+          ${q.length >= 2 ? `<div class="pm-a"><button class="btn primary small" id="p-yt" ${P.busy ? 'disabled' : ''}>${P.busy ? tr('Searching YouTube') : tr('Search YouTube')}</button></div>` : ''}</div></div>`}
+    ${q.length >= 2 && hits.length ? `<button class="btn tonal pt-yt" id="p-yt" ${P.busy ? 'disabled' : ''}>${P.busy ? tr('Searching YouTube') : tr('Not here? Search YouTube for “{x}”', { x: esc(P.q.trim()) })}</button>` : ''}${yt}`;
 }
 function bindRows() {
-  const act = async (name, args, msg) => {
-    try { P.state = await call(name, args); if (msg) toast(msg); draw(); } catch (e) { toast(e.message, true); }
-  };
   document.querySelectorAll('.pt-row').forEach(r => {
     const id = r.dataset.id;
     r.querySelector('[data-more]')?.addEventListener('click', () => songMenu(id));
-    const grip = r.querySelector('[data-grip]'); if (grip) grip.onpointerdown = e => dragRow(e, r, act);
-    r.querySelector('[data-rm]')?.addEventListener('click', () => act('remove', { id }));
     r.querySelector('[data-add]')?.addEventListener('click', () => act('add', { id }, tr('Added to the queue.')));
   });
   document.querySelectorAll('[data-yt]').forEach(b => b.onclick = () => {
@@ -281,7 +351,6 @@ function songMenu(id) {
       return;
     }
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-    const act = async (name, args, msg) => { try { const r = await call(name, args); if (r && r.queue) P.state = r; if (msg) toast(msg); draw(); } catch (err) { toast(err.message, true); } };
     if (a === 'x') return close();
     if (a === 'next') { close(); return act('next', { id }, tr('It plays next.')); }
     if (a === 'add') { close(); return act('add', { id }, tr('Added to the queue.')); }
@@ -305,31 +374,6 @@ function songMenu(id) {
   };
 }
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
-// the queue's order by dragging a song by its handle: it follows the finger, the others make room
-function dragRow(e, row, act) {
-  e.preventDefault();
-  const rows = [...row.parentElement.querySelectorAll('.pt-row')], from = rows.indexOf(row);
-  const tops = rows.map(r => r.getBoundingClientRect()), h = tops[from].height, y0 = e.clientY;
-  let to = from;
-  P.dragging = true; row.classList.add('drag'); row.setPointerCapture(e.pointerId);
-  const move = ev => {
-    const dy = ev.clientY - y0, mid = tops[from].top + h / 2 + dy;
-    row.style.transform = `translateY(${dy}px)`;
-    to = rows.filter((r, i) => i !== from && tops[i].top + tops[i].height / 2 < mid).length;
-    rows.forEach((r, i) => {
-      if (r === row) return;
-      const shift = from < to && i > from && i <= to ? -h : from > to && i >= to && i < from ? h : 0;
-      r.style.transform = shift ? `translateY(${shift}px)` : '';
-    });
-  };
-  const end = () => {
-    row.removeEventListener('pointermove', move); row.removeEventListener('pointerup', end); row.removeEventListener('pointercancel', end);
-    P.dragging = false;
-    if (to !== from) act('move', { id: row.dataset.id, to });
-    else { row.classList.remove('drag'); rows.forEach(r => { r.style.transform = ''; }); }
-  };
-  row.addEventListener('pointermove', move); row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
-}
 async function loadLib() {
   try { P.lib = await call('library'); } catch (e) { toast(e.message, true); P.lib = []; }
   if (P.tab === 'add') { const pos = $('#p-q')?.selectionStart; draw(); if (pos != null) { $('#p-q').focus(); $('#p-q').setSelectionRange(pos, pos); } }
@@ -340,7 +384,7 @@ async function refresh() {
   try {
     const s = await call('state');
     look(s); P.state = s; P.fails = 0; P.plAt = performance.now();
-    if (!P.dragging && !P.seeking && (P.tab === 'queue' || !document.activeElement || document.activeElement.id !== 'p-q')) draw();
+    if (!P.seeking && (P.tab === 'queue' || !document.activeElement || document.activeElement.id !== 'p-q')) draw();
   } catch (e) {
     if (/ended|isn’t in it|isn't in it/.test(e.message)) { clearInterval(P.timer); localStorage.removeItem('km_party'); P.key = ''; drawJoin(tr('The party has ended.')); }
     else if (++P.fails === 3) toast(tr('The computer didn’t answer. Is かしもち still open?'), true);  // (it keeps trying)

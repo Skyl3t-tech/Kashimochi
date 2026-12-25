@@ -27,7 +27,7 @@ function recPop(id, ready) {
   pop.innerHTML = `<button class="btn ${S.take ? 'danger' : 'primary'} rp-big" id="rp-rec" ${ready ? '' : 'disabled'}>${S.take ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`}</button>
     ${S.player_speed && S.player_speed !== 1 ? `<div class="faint" style="margin:6px 2px 0">${tr('Takes are recorded at normal speed.')}</div>` : ''}
     ${PITCH_PARKED ? '' : `<label class="row rp-row"><span>${icon('chart', 18)}</span><span style="flex:1">${tr('Pitch lane')} <span class="kbd">P</span></span><label class="switch"><input type="checkbox" id="rp-pt" ${S.boot.settings.sing_pitch !== false ? 'checked' : ''}><span></span></label></label>`}
-    <button class="rp-row" id="rp-mic"><span>${icon('headphones', 18)}</span><span style="flex:1">${tr('Hear yourself, echo, microphone…')}</span></button>
+    <button class="rp-row" id="rp-mic"><span>${icon('headphones', 18)}</span><span style="flex:1">${tr('Hear yourself, echo, microphone')}</span></button>
     <button class="rp-row" id="rp-takes"><span>${icon('music', 18)}</span><span style="flex:1">${tr('Takes of this song')}</span></button>
     <button class="rp-row" id="rp-studio"><span>${icon('sliders', 18)}</span><span style="flex:1">${tr('Studio')}</span><span class="faint" style="font-size:12px">${tr('layers, grid, lyrics timing')}</span></button>`;
   $('.rec-wrap').appendChild(pop); hydrate(pop);

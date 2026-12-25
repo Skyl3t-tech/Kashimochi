@@ -381,7 +381,7 @@ function sqYtHtml(text) {
     <div class="sq-t"><b class="notr ellipsis">${esc(x.title)}</b><div class="faint notr ellipsis">${esc(x.channel)}${x.duration ? ` · ${fmtTime(x.duration)}` : ''}</div></div>
     <button class="icon-btn" data-yt="${i}" ${x.added ? 'disabled' : ''} title="${tr('Add to the queue')}">${icon(x.added ? 'check' : 'plus', 17)}</button></div>`).join('') || `<div class="faint sq-empty">${tr('No results.')}</div>`);
   const busy = mine && y.busy;
-  return `<button class="btn small tonal sq-more" id="sq-yt" ${busy ? 'disabled' : ''}>${busy ? tr('Searching YouTube…') : tr('Search YouTube')}</button>`;
+  return `<button class="btn small tonal sq-more" id="sq-yt" ${busy ? 'disabled' : ''}>${busy ? tr('Searching YouTube') : tr('Search YouTube')}</button>`;
 }
 function sqYtBind(box) {
   const b = $('#sq-yt', box);

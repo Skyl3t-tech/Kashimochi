@@ -598,3 +598,4 @@ body:has(#toasts > *) .tu-toasts { bottom: 130px; }
 .q-first .btn.big { font-size: var(--fs-m); }
 .vbox:has(.sing-make) { min-height: 230px; }
 .nt-row .cell-edit { display: block; resize: none; overflow: hidden; field-sizing: content; line-height: 1.4; font: inherit; }
+.tu-swipe > .tu-swipe-actions { inset-block: 1px; }  /* (or a hair of red showed under a closed row) */

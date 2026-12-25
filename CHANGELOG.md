@@ -30,6 +30,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - New movement across the app: switches, choices and menus glide, the main button leans to the mouse, a song window leans as you drag it, and long jobs fill their own button. Anything that can't be undone is now held for a moment instead of clicked. With "reduce motion" on in your device's settings, the app stays still.
 - More movement where it helps: a deleted song, word, playlist or take goes off to the horizon while the others close up; dark and light spread out from the button you press; messages stack up instead of covering each other; the numbers in Review and Progress roll; a finished review gets its check mark.
 - Queue and playlists: drag a song by its handle to move it. On a touch screen, swipe a song to the left (or press ⋯) to move or remove it, and a word in a deck to edit or delete it.
+- KM remote, the page your friends open at a karaoke party, moves like the app: the pill glides, a song is swiped or dragged, and one that leaves the queue goes to the horizon.
 - A small ? at the top right of Home, Library, Review, Decks, Progress, Sing, Playlists, Queue, Practice and Studio says what you can do there.
 - Android: Settings is a list; each entry opens its own page.
 - The Lyrics button is on the singing page too.

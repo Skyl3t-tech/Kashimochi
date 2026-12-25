@@ -38,7 +38,7 @@ class ThirdRound(unittest.TestCase):
 
     def test_no_button_ends_in_dots(self):
         web = kmtest.ROOT / "app" / "web"
-        bad = [f"{f.name}: {m[-60:]}" for d in ("pages", "parts") for f in (web / d).glob("*.js")
+        bad = [f"{f.name}: {m[-60:]}" for d in ("pages", "parts", "party") for f in (web / d).glob("*.js")
                for m in re.findall(r"<button[^>]*>[^<]*(?:…|\.\.\.)(?:'\)\})?\s*</button>", f.read_text(encoding="utf-8"))]
         self.assertEqual(bad, [])
 
