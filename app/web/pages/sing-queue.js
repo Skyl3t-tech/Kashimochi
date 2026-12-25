@@ -228,10 +228,11 @@ const singAll = (ids, shuffle) => {
   if (shuffle) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
   saveQueue(list); queueNext();
 };
-async function pagePlaylists({ gone } = {}) {
-  const navAt = S.nav;
+async function pagePlaylists() {
+  const navAt = S.nav, gone = S.plGone; S.plGone = null;  // {p, at}: just deleted from its own page, drawn once more to be seen going
   const [pls] = await Promise.all([api('playlists'), loadSongs()]);
   if (navAt !== S.nav) return;
+  if (gone) pls.splice(gone.at, 0, gone.p);
   const cover = id => S.songs.find(s => s.id === id)?.cover;
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Playlists</h1><div class="sub">Your songs grouped for a night of singing. Sing a whole playlist in order, or shuffled.</div></div>
@@ -243,10 +244,8 @@ async function pagePlaylists({ gone } = {}) {
   </div>`;
   $('#pl-new').onclick = () => playlistNew([], id => go('kplaylist', { id }));
   $$('.pl-tile').forEach(t => t.onclick = () => go('kplaylist', { id: +t.dataset.id }));
-  if (gone == null) return;
-  S.params = {};  // deleted from its own page: it goes from here, where it's seen going
-  await call('playlist_delete', { id: gone });
-  await tileGoes(gone);
+  if (!gone) return;
+  await tileGoes(gone.p.id);
   if (navAt === S.nav && !$('.pl-tile')) pagePlaylists();
 }
 async function pagePlaylist({ id }) {
@@ -272,7 +271,7 @@ async function pagePlaylist({ id }) {
       $('#ok', sh.el).onclick = async () => { p.name = $('#pl-n', sh.el).value.trim() || p.name; sh.close(); await save(ids); }; } },
     { icon: 'next', label: 'Add all to the queue', run: () => { saveQueue([...queue(), ...ids.filter(x => !queue().includes(x))]); toast('Added to the queue.'); } },
     '-',
-    { icon: 'trash', label: 'Delete the playlist', danger: true, run: async () => { if (await confirmSheet('Delete this playlist?', 'Its songs stay in your library.', 'Delete', true)) go('kplaylists', { gone: id }); } },
+    { icon: 'trash', label: 'Delete the playlist', danger: true, run: async () => { if (await confirmSheet('Delete this playlist?', 'Its songs stay in your library.', 'Delete', true)) { await call('playlist_delete', { id }); S.plGone = { p, at: pls.indexOf(p) }; go('kplaylists'); } } },
   ]);
   $('#pl-add').onclick = () => {
     const cand = S.songs.filter(s => singable(s) && !songFailed(s));
