@@ -186,7 +186,8 @@ function drawQueue(s) {
     if (!s.queue.length) return part('p-body', `<div class="pt-card"><div class="pt-empty">${tr('Nothing in the queue yet. Add a song!')}<br><br><button class="btn primary" id="p-first">${tr('Add songs')}</button></div></div>`, () => { $('#p-first').onclick = () => openTab('add'); });
     drawn['p-body'] = 'queue'; $('#p-body').innerHTML = '<div class="pt-card" id="p-list"></div>'; list = $('#p-list');
     TobiUI.lift(list);
-    list.addEventListener('tu:move', e => act('move', { id: e.detail.item.dataset.id, to: e.detail.to }));
+    // (counted without a song that is still on its way out)
+    list.addEventListener('tu:move', e => act('move', { id: e.detail.item.dataset.id, to: $$('.pt-song:not([data-gone])', list).indexOf(e.detail.item) }));
     list.onclick = e => {
       const id = e.target.closest('.pt-song')?.dataset.id; if (!id) return;
       if (e.target.closest('[data-more]')) songMenu(id);
