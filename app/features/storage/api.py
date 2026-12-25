@@ -3,7 +3,7 @@ import re
 import time
 
 import video as vid
-from infra import fs
+from infra import fs, log
 from paths import AUDIO, DATA, DICTS, KARAOKE_DIR, MODELS, TAKES_DIR, VOCALS_DIR
 
 
@@ -66,3 +66,48 @@ class StorageApi:
                 (VOCALS_DIR / f"{r['id']}.flac").exists() and rm(VOCALS_DIR / f"{r['id']}.flac")
         self.events.emit("songs")
         return {"freed": freed}
+
+    # ------------------------------------------------ a 1.10 library on this computer (spec §4; libmove.py). Window only.
+    def oldlib_find(self):
+        """1.10 libraries found on this computer, by number (the window never sends a path back), and where this
+        library came from if it was moved (Settings › Data: "Your 1.10 library is still on this computer")."""
+        import libmove
+        self._oldlibs = libmove.find(DATA)
+        found = [{"n": i, "where": str(f["data"]), "size": f["size"], "songs": f["songs"], "cards": f["cards"],
+                  "running": f["running"], "models": libmove.size_of(f["models"]) if f["models"] else 0}
+                 for i, f in enumerate(self._oldlibs)]
+        return {"found": found, "free": libmove._free(DATA.parent), "moved": libmove.moved_from(DATA),
+                "waiting": (libmove.pending(DATA) or {}).get("rows", {}).get("songs"),
+                "busy": bool(getattr(self, "_oldbusy", False)), "songs_here": self.store.one("SELECT COUNT(*) n FROM songs")["n"]}
+
+    def oldlib_move(self, n, models=True):
+        """Copies library n (from oldlib_find) and checks the copy, in the background ("oldlib" events). The copy takes
+        this library's place at the next start; the old folder is only read, never changed."""
+        import threading
+
+        import libmove
+        from infra.errors import UserError
+        found = getattr(self, "_oldlibs", None) or []
+        if not isinstance(n, int) or not 0 <= n < len(found):
+            raise UserError("Look for the old library again.")
+        if self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
+            raise UserError("This library already has songs: the old one can only be copied into an empty library.")
+        if getattr(self, "_oldbusy", False):
+            return True
+        f = found[n]
+        self._oldbusy = True
+
+        def work():
+            try:
+                s = libmove.prepare(f["data"], DATA, f["models"] if models else None, MODELS,
+                                    progress=lambda x, rel: self.events.emit("oldlib", progress=x))
+                self.events.emit("oldlib", done=True, songs=s["rows"].get("songs", 0), restart=True)
+            except libmove.MoveRefused as e:
+                self.events.emit("oldlib", error=str(e))
+            except Exception as e:
+                log.error("library", "the 1.10 library couldn't be copied")
+                self.events.emit("oldlib", error=f"The old library couldn't be copied: {e}")
+            finally:
+                self._oldbusy = False
+        threading.Thread(target=work, daemon=True, name="oldlib").start()
+        return True

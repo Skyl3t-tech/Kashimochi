@@ -6,7 +6,7 @@ async function pageClipper(params = {}) {
   const recent = await api('recent_sources').catch(() => []);
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page">
-    <div class="hero"><button class="icon-btn" onclick="go('library')" style="align-self:center">${icon('back')}</button>
+    <div class="hero"><button class="icon-btn" data-goto="library" style="align-self:center">${icon('back')}</button>
       <div><h1>Make video clips</h1><div class="sub">Pick a video, mark the parts you want, and each part becomes a clip to study.</div></div></div>
     <div id="clip-body"></div></div>`;
   S.clip.recent = recent;
@@ -31,7 +31,7 @@ function drawSourcePicker() {
     $('#src-url').focus();
   }
   if (tab === 'file') {
-    pane.innerHTML = `<div class="row"><button class="btn primary" id="src-pick">${icon('folder', 18)} Choose a video file…</button><span class="faint">or paste its full path:</span></div>
+    pane.innerHTML = `<div class="row"><button class="btn primary" id="src-pick">${icon('folder', 18)} Choose a video file</button><span class="faint">or paste its full path:</span></div>
       <div class="row" style="margin-top:12px"><input class="input" id="src-path" placeholder="D:\\Videos\\Episode 01.mkv"><button class="btn" id="src-path-go">Open</button></div>
       <div class="faint" style="font-size:13px;margin:10px 6px 0">Subtitle files next to the video (same name, .srt/.ass) and subtitles built into the file are found automatically.</div>`;
     const goFile = async ref => { if (!ref) return; const r = await call('source_open', { kind: 'file', ref }); openSource(r.id); };
@@ -117,7 +117,7 @@ function drawClipEditor() {
       ${subs.length ? '' : '<div class="faint" style="font-size:12.5px;margin-top:10px">No subtitles came with this video: the words will be written down from the sound.</div>'}
     </div></div></div>`;
   hydrate($('#clip-body'));
-  bindChips($('#clip-body'), '.cl .chip', b => S.clip.lang = b.dataset.lang);
+  bindChips($('#clip-body'), '.cl button', b => S.clip.lang = b.dataset.lang);
   $('#src-change').onclick = () => { S.clip.clips = []; drawSourcePicker(); };
   if ($('#mk-preview')) $('#mk-preview').onclick = async () => { await call('source_proxy', { id: src.id }); openSource(src.id); };
   const v = $('#cv');

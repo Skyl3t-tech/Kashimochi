@@ -1,0 +1,332 @@
+/* Copyright (c) 2026 Skyl3t-tech. MIT License, see LICENSE. */
+/* Tobi UI: twenty-six shared transitions for the Tobiume apps. See README.md.
+   Colours come from the app's own tokens (--accent, --surface...) when it has them, else from the fallbacks here.
+   Every class starts with tu-. An app restyles a part by setting --tu-* variables, never by editing this file. */
+:root {
+  --tu-accent: var(--accent, #6846ab);
+  --tu-accent-soft: var(--accent-2, #ede7fb);
+  --tu-on-accent: var(--on-accent, #ffffff);
+  --tu-surface: var(--surface, #ffffff);
+  --tu-surface-2: var(--surface-2, #f1eff5);
+  --tu-surface-3: var(--surface-3, #e2dfe9);
+  --tu-line: var(--line, #d5d0de);
+  --tu-control-line: var(--text-3, #6e6a78);
+  --tu-text: var(--text, #221f29);
+  --tu-text-2: var(--text-2, #595463);
+  --tu-good: var(--good, #217a53);
+  --tu-bad: var(--bad, #be3144);
+  --tu-bad-soft: var(--bad-2, #fde6e9);
+  --tu-on-status: var(--on-status, #ffffff);
+  --tu-heart: #e5304b;
+  --tu-radius: var(--radius-m, 14px);
+  --tu-radius-s: var(--radius-s, 9px);
+  --tu-shadow: 0 1px 3px rgba(20, 14, 24, .1), 0 14px 34px -12px rgba(20, 14, 24, .32);
+  --tu-z-menu: 60;
+  --tu-z-toast: 80;
+  --tu-z-flight: 90;
+  /* motion: the same numbers as motion.json (the tests compare them) */
+  --tu-fast: 120ms;
+  --tu-base: 220ms;
+  --tu-slow: 380ms;
+  /* how much slower than the shared durations these parts run */
+  --tu-toggle-pace: 2.03;
+  --tu-progress-pace: 2.03;
+  --tu-search-pace: 2;
+  --tu-icons-pace: 1.42;
+  --tu-icons-blur: 4px;
+  --tu-icons-scale: 0.7;
+  --tu-stage-pace: 1;
+  --tu-stage-dim: 0.4;
+  --tu-stage-blur: 1.5px;
+  --tu-stage-scale: 0.97;
+  --tu-lift-pace: 1.42;
+  --tu-lift-scale: 1.04;
+  --tu-lift-turn: 1.5deg;
+  --tu-fan-pace: 2.03;
+  --tu-fan-gap: 24px;
+  --tu-fan-turn: 5deg;
+  --tu-toast-pace: 1.42;
+  --tu-check-pace: 1.01;
+  --tu-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --tu-ease-in: cubic-bezier(.5, 0, .75, 0);
+  --tu-ease-spring: cubic-bezier(.28, 1.35, .5, 1);
+}
+:root[data-theme="dark"] {
+  --tu-accent: var(--accent, #b496f2);
+  --tu-accent-soft: var(--accent-2, #392f4e);
+  --tu-on-accent: var(--on-accent, #17131d);
+  --tu-surface: var(--surface, #1f1b25);
+  --tu-surface-2: var(--surface-2, #28232f);
+  --tu-surface-3: var(--surface-3, #3a3344);
+  --tu-line: var(--line, #453d50);
+  --tu-control-line: var(--text-3, #9b92a7);
+  --tu-text: var(--text, #f3eff7);
+  --tu-text-2: var(--text-2, #bdb4c8);
+  --tu-good: var(--good, #56c993);
+  --tu-bad: var(--bad, #f57685);
+  --tu-bad-soft: var(--bad-2, #36151a);
+  --tu-on-status: var(--on-status, #141215);
+  --tu-heart: #ff5a72;
+  --tu-shadow: 0 14px 34px -12px rgba(0, 0, 0, .75);
+}
+/* reduced motion: the system setting, or the app's own (<html data-tu-motion="reduce">); "full" overrides the system */
+:root[data-tu-motion="reduce"] { --tu-fast: .01ms; --tu-base: .01ms; --tu-slow: .01ms; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-tu-motion="full"]) { --tu-fast: .01ms; --tu-base: .01ms; --tu-slow: .01ms; }
+}
+
+.tu-btn, .tu-hold, .tu-progress {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 22px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 700; color: var(--tu-on-accent); background: var(--tu-accent);
+  -webkit-tap-highlight-color: transparent;
+}
+.tu-btn:focus-visible, .tu-hold:focus-visible, .tu-progress:focus-visible, .tu-tabs [role="tab"]:focus-visible,
+.tu-search button:focus-visible, .tu-heart:focus-visible, .tu-icons:focus-visible, .tu-rubber:focus-visible, .tu-toggle input:focus-visible + .tu-toggle-track {
+  outline: 2px solid var(--tu-accent); outline-offset: 2px;
+}
+.tu-btn:disabled, .tu-hold:disabled, .tu-progress:disabled { opacity: .45; cursor: default; }
+.tu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 1. toggle squash */
+.tu-toggle { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; position: relative;
+  -webkit-tap-highlight-color: transparent; }
+.tu-toggle input { position: absolute; opacity: 0; width: 52px; height: 30px; margin: 0; cursor: inherit; }
+.tu-toggle-track { position: relative; display: inline-block; flex: none; box-sizing: border-box; width: 52px; height: 30px; border-radius: 999px;
+  background: var(--tu-surface-3); border: 1.5px solid var(--tu-control-line); pointer-events: none;
+  transition: background calc(var(--tu-base) * var(--tu-toggle-pace)) ease, border-color calc(var(--tu-base) * var(--tu-toggle-pace)) ease; }
+.tu-toggle-thumb { position: absolute; top: 2.5px; left: 2.5px; width: 22px; height: 22px; border-radius: 999px;
+  background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  transition: translate calc(var(--tu-base) * var(--tu-toggle-pace)) var(--tu-ease-out), width calc(var(--tu-fast) * var(--tu-toggle-pace)) var(--tu-ease-out); }
+.tu-toggle input:checked + .tu-toggle-track { background: var(--tu-accent); border-color: var(--tu-accent); }
+.tu-toggle input:checked + .tu-toggle-track .tu-toggle-thumb { translate: 22px 0; background: var(--tu-on-accent); }
+.tu-toggle:active input:enabled + .tu-toggle-track .tu-toggle-thumb { width: 28px; }
+.tu-toggle:active input:enabled:checked + .tu-toggle-track .tu-toggle-thumb { translate: 16px 0; }
+.tu-toggle input:disabled + .tu-toggle-track { opacity: .45; }
+
+/* 2. hold to confirm */
+.tu-hold { overflow: hidden; background: var(--tu-bad-soft); color: var(--tu-bad); user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; touch-action: manipulation; transition: scale var(--tu-base) var(--tu-ease-out); }
+.tu-hold[data-state="holding"] { scale: .97; }
+.tu-hold-fill { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: inherit; background: var(--tu-bad); color: var(--tu-on-status); clip-path: inset(0 100% 0 0); pointer-events: none; }
+
+/* 3. magnetic button: moved by the script through "translate" */
+.tu-magnetic-label { display: inline-flex; align-items: center; gap: 8px; pointer-events: none; }
+
+/* 4. tab pill glide */
+.tu-tabs { position: relative; display: inline-flex; max-width: 100%; box-sizing: border-box; padding: 4px; border-radius: 999px;
+  background: var(--tu-surface-2); box-shadow: inset 0 0 0 1px var(--tu-line); overflow-x: auto; scrollbar-width: none; }
+.tu-tabs::-webkit-scrollbar { display: none; }
+.tu-tabs [role="tab"] { position: relative; z-index: 1; flex: none; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 999px;
+  background: none; font: inherit; font-weight: 700; color: var(--tu-text-2); cursor: pointer; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent; transition: color var(--tu-base) ease; }
+.tu-tabs [role="tab"]:hover { color: var(--tu-text); }
+.tu-tabs [role="tab"][aria-selected="true"] { color: var(--tu-on-accent); }
+.tu-tabs [role="tab"]:focus-visible { outline-offset: -4px; outline-color: currentColor; }
+.tu-tabs-pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--tu-accent);
+  pointer-events: none; }
+
+/* 5. skeleton handoff */
+.tu-handoff { position: relative; }
+.tu-handoff > [hidden] { display: none; }
+.tu-handoff[data-state="loading"] > .tu-skeleton { animation: tu-appear var(--tu-base) ease 120ms backwards; }
+.tu-bone { display: block; border-radius: var(--tu-radius-s); background-color: var(--tu-surface-3);
+  background-image: linear-gradient(100deg, transparent 30%, var(--tu-surface-2) 50%, transparent 70%);
+  background-size: 250% 100%; animation: tu-shimmer 1.4s linear infinite; }
+@keyframes tu-appear { from { opacity: 0; } }
+@keyframes tu-shimmer { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+
+/* 6. button to progress */
+.tu-progress { background: none; isolation: isolate; }
+.tu-progress-face { position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: 999px; background: var(--tu-accent);
+  transition: inset calc(var(--tu-slow) * var(--tu-progress-pace)) var(--tu-ease-out), background calc(var(--tu-base) * var(--tu-progress-pace)) ease; }
+.tu-progress-label { display: inline-flex; align-items: center; gap: 8px; transition: opacity calc(var(--tu-fast) * var(--tu-progress-pace)) ease; }
+.tu-progress-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--tu-accent); opacity: 0;
+  translate: calc((var(--tu-value, 0) - 1) * 100%) 0; transition: translate calc(var(--tu-base) * var(--tu-progress-pace)) linear; }
+.tu-progress-check { position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; fill: none; stroke: var(--tu-on-status);
+  stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; pointer-events: none; }
+.tu-progress[data-state="busy"], .tu-progress[data-state="done"] { cursor: default; }
+.tu-progress[data-state="busy"] .tu-progress-label, .tu-progress[data-state="done"] .tu-progress-label { opacity: 0; }
+.tu-progress[data-state="busy"] .tu-progress-face { inset: calc(50% - 5px) 0; background: var(--tu-surface-3);
+  box-shadow: inset 0 0 0 1px var(--tu-control-line); }
+.tu-progress[data-state="busy"] .tu-progress-fill { opacity: 1; }
+.tu-progress[data-state="busy"]:not([data-known]) .tu-progress-fill { width: 35%; translate: none; animation: tu-slide 1.1s ease-in-out infinite alternate; }
+.tu-progress[data-state="done"] .tu-progress-face { inset: 0 calc(50% - var(--tu-h, 44px) / 2); background: var(--tu-good); }
+.tu-progress[data-state="done"] .tu-progress-check { opacity: 1; stroke-dashoffset: 0;
+  transition: stroke-dashoffset calc(var(--tu-slow) * var(--tu-progress-pace)) var(--tu-ease-out) calc(var(--tu-fast) * var(--tu-progress-pace)); }
+.tu-progress[data-state="failed"] { color: var(--tu-on-status); }
+.tu-progress[data-state="failed"] .tu-progress-face { background: var(--tu-bad); }
+@keyframes tu-slide { from { left: 0; } to { left: 65%; } }
+
+/* 7. origin aware menu */
+.tu-menu { position: fixed; z-index: var(--tu-z-menu); box-sizing: border-box; min-width: 200px; max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px); overflow-y: auto; margin: 0; padding: 6px; border-radius: var(--tu-radius);
+  background: var(--tu-surface); color: var(--tu-text); box-shadow: var(--tu-shadow), 0 0 0 1px var(--tu-line); }
+.tu-menu[hidden] { display: none; }
+.tu-menu [role="menuitem"] { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 44px;
+  padding: 8px 14px; border: 0; border-radius: var(--tu-radius-s); background: none; font: inherit; color: inherit; text-align: start;
+  text-decoration: none; cursor: pointer; outline: none; }
+.tu-menu [role="menuitem"]:hover, .tu-menu [role="menuitem"]:focus { background: var(--tu-surface-2); }
+.tu-menu [role="menuitem"]:focus-visible { box-shadow: inset 0 0 0 2px var(--tu-accent); }
+.tu-menu [role="menuitem"].tu-danger { color: var(--tu-bad); }
+.tu-menu [role="menuitem"]:disabled { opacity: .45; cursor: default; }
+
+/* 8. search expand */
+.tu-search { position: relative; display: inline-flex; align-items: center; box-sizing: border-box; width: 44px; height: 44px; max-width: 100%;
+  margin: 0; border-radius: 999px; overflow: hidden; background: var(--tu-surface-2); color: var(--tu-text);
+  box-shadow: inset 0 0 0 1px var(--tu-line); transition: width calc(var(--tu-slow) * var(--tu-search-pace)) var(--tu-ease-out), box-shadow calc(var(--tu-fast) * var(--tu-search-pace)) ease; }
+.tu-search[data-state="open"] { width: var(--tu-search-width, 280px); }
+.tu-search[data-state="open"]:focus-within { box-shadow: inset 0 0 0 2px var(--tu-accent); }
+.tu-search button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
+  background: none; color: var(--tu-text-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tu-search button:focus-visible { outline-offset: -4px; }
+.tu-search svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.tu-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: inherit;
+  font: inherit; font-size: max(16px, 1em); opacity: 0; visibility: hidden; translate: -8px 0;
+  transition: opacity calc(var(--tu-base) * var(--tu-search-pace)) ease, translate calc(var(--tu-slow) * var(--tu-search-pace)) var(--tu-ease-out), visibility 0s calc(var(--tu-base) * var(--tu-search-pace)); }
+.tu-search input::-webkit-search-cancel-button { display: none; }
+.tu-search[data-state="open"] input { opacity: 1; visibility: visible; translate: 0 0;
+  transition: opacity calc(var(--tu-base) * var(--tu-search-pace)) ease, translate calc(var(--tu-slow) * var(--tu-search-pace)) var(--tu-ease-out), visibility 0s; }
+.tu-search-clear { scale: 0; visibility: hidden; transition: scale calc(var(--tu-base) * var(--tu-search-pace)) var(--tu-ease-out), visibility 0s calc(var(--tu-base) * var(--tu-search-pace)); }
+.tu-search[data-state="open"][data-filled] .tu-search-clear { scale: 1; visibility: visible;
+  transition: scale calc(var(--tu-base) * var(--tu-search-pace)) var(--tu-ease-spring), visibility 0s; }
+
+/* 9. velocity tilt */
+.tu-tilt { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.tu-tilt[data-axis="x"] { touch-action: pan-y; }
+.tu-tilt[data-state="dragging"] { cursor: grabbing; z-index: 1; }
+
+/* 10. liquid heart */
+.tu-heart { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--tu-text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tu-heart svg { width: 64%; height: 64%; overflow: visible; }
+.tu-heart-line { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
+.tu-heart-liquid { fill: var(--tu-heart); }
+
+/* 12. expand the same element (11, pulse, needs no styles) */
+.tu-expand { box-sizing: border-box; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 20px;
+  border: 0; border-radius: var(--radius, 24px); background: var(--tu-surface); color: var(--tu-text); }
+.tu-expand::backdrop { background: rgba(16, 13, 18, .5); animation: tu-appear var(--tu-slow) ease; }
+.tu-expand[data-state="closing"]::backdrop { background: transparent; transition: background var(--tu-slow) ease; }
+
+/* 13. icon crossfade with blur */
+.tu-icons { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--tu-text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tu-icons > [data-icon] { grid-area: 1 / 1; width: 24px; height: 24px; opacity: 0; scale: var(--tu-icons-scale); filter: blur(var(--tu-icons-blur));
+  transition-property: opacity, scale, filter; transition-duration: calc(var(--tu-base) * var(--tu-icons-pace)); transition-timing-function: var(--tu-ease-out); }
+.tu-icons > [data-icon][data-shown] { opacity: 1; scale: 1; filter: blur(0); }
+
+/* 14. rubber band past the edge */
+.tu-rubber { overflow: hidden auto; overscroll-behavior: none; }
+.tu-rubber[data-axis="x"] { overflow: auto hidden; }
+
+/* 16. stage the focus (15, reveal, needs no styles) */
+.tu-stage > * { transition-property: opacity, scale, filter; transition-duration: calc(var(--tu-slow) * var(--tu-stage-pace));
+  transition-timing-function: var(--tu-ease-out); -webkit-tap-highlight-color: transparent; }
+.tu-stage[data-staged] > :not([data-lit]) { opacity: var(--tu-stage-dim); scale: var(--tu-stage-scale); filter: blur(var(--tu-stage-blur)); }
+
+/* 17. dark mode wipe */
+:root[data-tu-wipe]::view-transition-old(root), :root[data-tu-wipe]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* 18. number odometer */
+.tu-odometer { display: inline-flex; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: pre; }
+.tu-odometer-digit { display: inline-block; height: 1.2em; overflow: hidden; overflow: clip; }
+.tu-odometer-digit > span { display: block; }
+.tu-odometer-digit > span > span { display: block; height: 1.2em; }
+
+/* 20. drag lift (19, decode, needs no styles) */
+.tu-lift > * { position: relative; }
+.tu-lift[data-lifting] > * { transition: translate calc(var(--tu-base) * var(--tu-lift-pace)) var(--tu-ease-out),
+  scale calc(var(--tu-base) * var(--tu-lift-pace)) var(--tu-ease-out), rotate calc(var(--tu-base) * var(--tu-lift-pace)) var(--tu-ease-out),
+  box-shadow calc(var(--tu-base) * var(--tu-lift-pace)) ease; }
+.tu-lift > [data-state="lifted"] { z-index: 2; scale: var(--tu-lift-scale); rotate: var(--tu-lift-turn); box-shadow: var(--tu-shadow);
+  transition-property: scale, rotate, box-shadow; user-select: none; -webkit-user-select: none; }
+.tu-lift > [data-state="landing"] { z-index: 2; }
+.tu-lift[data-still] > * { transition: none !important; }
+.tu-lift [data-grip] { touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
+.tu-lift [data-state="lifted"] [data-grip] { cursor: grabbing; }
+
+/* 21. avatar fan-out */
+.tu-fan { display: inline-flex; box-sizing: content-box; padding-inline-end: calc((var(--tu-fan-count, 1) - 1) * var(--tu-fan-gap)); -webkit-tap-highlight-color: transparent; }
+.tu-fan > * { flex: none; transform-origin: 50% 160%; transition: translate calc(var(--tu-slow) * var(--tu-fan-pace)) var(--tu-ease-out),
+  rotate calc(var(--tu-slow) * var(--tu-fan-pace)) var(--tu-ease-out); transition-delay: calc(var(--tu-fan-i, 0) * var(--tu-fast) / 5); }
+.tu-fan > * + * { margin-inline-start: calc(var(--tu-fan-gap) * -.75); }
+.tu-fan[data-state="open"] > * { translate: calc(var(--tu-fan-i) * var(--tu-fan-gap)) 0; rotate: calc(var(--tu-fan-side) * var(--tu-fan-turn)); }
+.tu-fan:dir(rtl)[data-state="open"] > * { translate: calc(var(--tu-fan-i) * var(--tu-fan-gap) * -1) 0; rotate: calc(var(--tu-fan-side) * var(--tu-fan-turn) * -1); }
+
+/* 22. toast stack */
+.tu-toasts { position: fixed; z-index: var(--tu-z-toast); inset: auto 0 max(20px, env(safe-area-inset-bottom)) 0; width: min(420px, calc(100vw - 32px));
+  margin: 0 auto; }
+.tu-toast { position: absolute; inset: auto 0 0 0; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 56px; padding: 6px 8px 6px 20px; border-radius: var(--tu-radius); background: var(--tu-text); color: var(--tu-surface);
+  box-shadow: var(--tu-shadow), 0 0 0 1px var(--tu-line); transform-origin: 50% 0; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  transition-property: translate, scale, opacity; transition-duration: calc(var(--tu-slow) * var(--tu-toast-pace)); transition-timing-function: var(--tu-ease-out); }
+.tu-toast button { flex: none; min-height: 44px; min-width: 44px; padding: 8px 14px; border: 0; border-radius: var(--tu-radius-s); background: none; color: inherit;
+  font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.tu-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+/* 23. swipe actions */
+.tu-swipe { position: relative; overflow: hidden; }
+.tu-swipe-row { position: relative; z-index: 1; background: var(--tu-surface); touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent; box-shadow: 0 0 0 40px var(--tu-surface); clip-path: inset(0 0 0 -40px); }  /* covers the edge when it springs past */
+.tu-swipe-row:dir(rtl) { clip-path: inset(0 -40px 0 0); }
+.tu-swipe-actions { position: absolute; inset-block: 0; inset-inline-end: 0; display: flex; }
+.tu-swipe-actions > * { min-width: 76px; min-height: 44px; padding: 0 14px; border: 0; background: var(--tu-surface-3); color: var(--tu-text); font: inherit;
+  font-weight: 700; cursor: pointer; }
+.tu-swipe-actions > .tu-danger { background: var(--tu-bad); color: var(--tu-on-status); }
+.tu-swipe-actions > :first-child { box-shadow: 0 0 0 40px var(--tu-surface-3); clip-path: inset(0 0 0 -40px); }
+.tu-swipe-actions > .tu-danger:first-child { box-shadow: 0 0 0 40px var(--tu-bad); }
+.tu-swipe-actions > :first-child:dir(rtl) { clip-path: inset(0 -40px 0 0); }
+.tu-swipe-actions > :focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+
+/* 24. checkmark draw */
+.tu-check { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tu-check input { position: absolute; opacity: 0; width: 28px; height: 28px; margin: 0; cursor: inherit; }
+.tu-check svg { flex: none; width: 28px; height: 28px; overflow: visible; border-radius: 9px; }
+.tu-check rect { fill: transparent; stroke: var(--tu-control-line); stroke-width: 2; transition: fill calc(var(--tu-base) * var(--tu-check-pace)) ease,
+  stroke calc(var(--tu-base) * var(--tu-check-pace)) ease; }
+.tu-check path { fill: none; stroke: var(--tu-on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  opacity: 0; transition: stroke-dashoffset calc(var(--tu-fast) * var(--tu-check-pace)) ease, opacity 0s calc(var(--tu-fast) * var(--tu-check-pace)); }
+.tu-check input:checked + svg rect { fill: var(--tu-accent); stroke: var(--tu-accent); }
+.tu-check input:checked + svg path { stroke-dashoffset: 0; opacity: 1;
+  transition: stroke-dashoffset calc(var(--tu-slow) * var(--tu-check-pace)) var(--tu-ease-out) calc(var(--tu-fast) * var(--tu-check-pace)), opacity 0s calc(var(--tu-fast) * var(--tu-check-pace)); }
+.tu-check input:focus-visible + svg { outline: 2px solid var(--tu-accent); outline-offset: 2px; }
+.tu-check input:disabled + svg { opacity: .45; }
+
+/* 25. carousel depth */
+.tu-carousel { position: relative; display: flex; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+  padding-inline: var(--tu-carousel-side, 0); }
+.tu-carousel::-webkit-scrollbar { display: none; }
+.tu-carousel > * { position: relative; flex: none; scroll-snap-align: center; }
+.tu-carousel:focus-visible { outline: 2px solid var(--tu-accent); outline-offset: -2px; }
+
+/* 26. delete collapse */
+.tu-fold > div { position: relative; overflow: hidden; }
+.tu-fold i { position: absolute; inset: 0; opacity: 0; background: var(--tu-bad); }
+.tu-fold > :first-child i { background: #2a0a10; }
+.tu-fold > :first-child { transform-origin: 50% 0; }
+.tu-fold > :last-child { position: absolute; inset: auto 0 0 0; transform-origin: 50% 100%; }
+.tu-within { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; }
+.tu-flight { position: fixed; inset: 0; z-index: var(--tu-z-flight); overflow: hidden; overflow: clip; pointer-events: none; }
+.tu-flight > div { position: absolute; left: 0; top: 0; will-change: transform; }
+.tu-flight i { position: absolute; inset: 0; background: var(--tu-text); }
+
+:root[data-tu-motion="reduce"] { --tu-icons-scale: 1; --tu-icons-blur: 0px; --tu-stage-scale: 1; --tu-stage-blur: 0px;
+  --tu-lift-scale: 1; --tu-lift-turn: 0deg; --tu-fan-turn: 0deg; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-tu-motion="full"]) { --tu-icons-scale: 1; --tu-icons-blur: 0px; --tu-stage-scale: 1; --tu-stage-blur: 0px;
+  --tu-lift-scale: 1; --tu-lift-turn: 0deg; --tu-fan-turn: 0deg; }
+}
+
+:root[data-tu-motion="reduce"] :is(.tu-bone, .tu-progress-fill) { animation: none !important; }
+:root[data-tu-motion="reduce"] .tu-hold[data-state="holding"] { scale: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-tu-motion="full"]) :is(.tu-bone, .tu-progress-fill) { animation: none !important; }
+  :root:not([data-tu-motion="full"]) .tu-hold[data-state="holding"] { scale: none; }
+}
+@media (forced-colors: active) {
+  .tu-toggle-thumb, .tu-tabs-pill, .tu-progress-fill { background: Highlight; forced-color-adjust: none; }
+  .tu-tabs [role="tab"][aria-selected="true"] { color: HighlightText; forced-color-adjust: none; }
+  .tu-heart-liquid { fill: Highlight; }
+}

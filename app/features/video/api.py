@@ -16,8 +16,18 @@ from core.fmt import fmt_clock
 from infra import fs
 from infra.plain import plain
 from infra.errors import UserError
+from infra.routes import caller
 from paths import AUDIO, COVERS, NO_WINDOW
 
+
+
+def drop_old_video(old):
+    """A song's previous video, once a new one replaced it: deleted only when it's the library's own copy. A song added
+    from your own video left where it is names that file by its full path: it is never deleted (review, 22 Dec)."""
+    if old and fs.is_inside(vid.VIDEOS / old, vid.VIDEOS):
+        fs.delete_soon([vid.VIDEOS / old])
+        return True
+    return False
 
 class VideoApi:
     def _download_song_video(self, sid, url, report=None):
@@ -93,7 +103,7 @@ class VideoApi:
         if not s:
             raise UserError("This song isn't in the library any more.")
         title, artist = s.get("title") or "", s.get("artist") or ""
-        code, out, err = media.run([media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings", f"ytsearch10:{artist} {title} MV"], timeout=90)
+        code, out, err = media.run([*media.yt(), "-J", "--flat-playlist", "--no-warnings", f"ytsearch10:{artist} {title} MV"], timeout=90)
         if code != 0:
             raise UserError(media.friendly(err))
         try:
@@ -134,6 +144,8 @@ class VideoApi:
     def mv_use(self, id, url):
         """Downloads this music video for the song and lines it up with the song's sound (in the background; the
         song page shows the download like Download the video)."""
+        if not re.match(r"^https?://", url or "", re.I):
+            raise UserError("Paste a link that starts with http:// or https://")
         s = self.store.song(id)
         if not s or not s.get("audio"):
             raise UserError("This song has no sound yet.")
@@ -160,7 +172,7 @@ class VideoApi:
             note = ""
             try:
                 vid.download_video(url, tmp, int(self.settings.get("video_quality") or 720), report,
-                                   lambda p: self.active.__setitem__(id, p))
+                                   lambda p: self.active.__setitem__("mv:" + id, p))  # (its own key: not the song's steps)
                 if self.vdl.get(id, {}).get("stopped"):
                     raise media.MediaError("stopped")
                 self.events.emit("vdl", id=id, progress=0.92, eta=None, step="Lining the video up with the song…")
@@ -173,18 +185,17 @@ class VideoApi:
                 old, name = s.get("video"), f"{id}-mv{int(time.time())}.mp4"  # a new name: the window may still hold the old one
                 fs.move(tmp, vid.VIDEOS / name)
                 self.store.save_song(id, video=name, view="video", video_map=json.dumps(m["map"]))
-                if old:
-                    fs.delete_soon([vid.VIDEOS / old])
+                drop_old_video(old)
                 if len(m["map"]) > 1:
                     note = "The video adds scenes the song doesn't have; the picture skips them to stay with the music."
                 self.events.emit("song", id=id, status="video-ready", message=note)
-            except media.MediaError:
+            except Exception:  # (any failure: the window is told, not only a download's)
                 traceback.print_exc()
                 fs.delete(tmp)
                 if not self.vdl.get(id, {}).get("stopped"):
                     self.events.emit("song", id=id, status="video-failed")
             finally:
-                self.active.pop(id, None)
+                self.active.pop("mv:" + id, None)
                 if self.vdl.pop(id, {}).get("stopped"):
                     self.events.emit("vdl", id=id, stopped=True)
         threading.Thread(target=work, daemon=True).start()
@@ -193,7 +204,7 @@ class VideoApi:
     def stop_video(self, id):
         if id in self.vdl:
             self.vdl[id]["stopped"] = True
-            p = self.active.get(id)
+            p = self.active.get("mv:" + id) or self.active.get(id)
             if p:
                 try:
                     p.kill()
@@ -234,7 +245,7 @@ class VideoApi:
         sid = "src-" + secrets.token_hex(5)
         self._save_source(sid, kind=kind, ref=ref, title=Path(ref).stem if kind == "file" else ref, status="working",
                           step="Starting...", subs=[], audio=[], extra={})
-        self.jobs.put(("source", sid, {}))
+        self.jobs.submit(sid, "source")
         return {"id": sid}
 
     def source(self, id):
@@ -297,7 +308,7 @@ class VideoApi:
     def source_proxy(self, id):
         """The window can't play this file as it is: make a light copy to pick the parts from."""
         self._save_source(id, status="working", step="Making a preview...")
-        self.jobs.put(("proxy", id, {}))
+        self.jobs.submit(id, "proxy")
         return True
 
     def _job_proxy(self, sid):
@@ -338,7 +349,7 @@ class VideoApi:
             self.store.save_song(cid, url=r["ref"] if r["kind"] != "file" else "", title=title, artist=r["title"],
                                  lang=lang, duration=b - a, status="queued", step="Waiting to be cut...", kind="video",
                                  source_id=source_id, clip_start=a, clip_end=b, source_title=r["title"])
-            self.jobs.put(("clip", cid, {"target_sub": target_sub, "english_sub": english_sub, "audio_track": audio_track}))
+            self.jobs.submit(cid, "clip", {"target_sub": target_sub, "english_sub": english_sub, "audio_track": audio_track})
             ids.append(cid)
         self.events.emit("songs")
         return {"ids": ids}
@@ -450,6 +461,8 @@ class VideoApi:
     def recent_sources(self):
         rows = self.store.q("SELECT id, kind, ref, title, duration, status FROM sources WHERE status = 'ready' "
                             "ORDER BY created DESC LIMIT 12")
+        if caller()[0] != "window":  # a paired phone isn't told where the computer's files are (review, 22 Dec)
+            rows = [{**r, "ref": "" if r.get("kind") == "file" else r.get("ref")} for r in rows]
         return rows
 
     def pick_file(self):

@@ -1,0 +1,40 @@
+# The beat model (report C item 5): Beat This! (CPJKU, code and weights MIT), its small checkpoint, exported to ONNX
+# with the spectrogram inside, and checked three ways (build/models/export_beat_this.py). On a push to rebuild that
+# changes the export script or the app's reading of it (app/beats.py): export and check only, the file kept as an
+# artifact. Run by hand with "attach" = yes: also attached to the release tagged "models" (not an app release),
+# where the app downloads it from.
+name: Beat model
+on:
+  push:
+    branches: [rebuild]
+    paths: ["build/models/export_beat_this.py", "app/beats.py", ".github/workflows/beat-model.yml", ".github/workflows/beat-model-export.yml"]
+  workflow_dispatch:
+    inputs:
+      attach:
+        description: 'Attach to the "models" release (yes/no)'
+        default: "no"
+permissions:
+  contents: read
+jobs:
+  export:
+    uses: ./.github/workflows/beat-model-export.yml
+  attach:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.attach == 'yes'
+    needs: export
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: beat-model-${{ github.sha }}
+          path: out
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: models
+          name: Models
+          body: "Models the app downloads when they're first needed (not an app release)."
+          prerelease: true
+          make_latest: false
+          files: |
+            out/beat_this_small.onnx

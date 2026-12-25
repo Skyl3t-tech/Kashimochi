@@ -39,7 +39,10 @@
 .vcontrols input[type=range] { flex: 1 1 100%; order: -1; margin: 4px 10px 6px; }
 
 .lyrics .line .ltr { display: block; font-family: var(--font); font-size: calc(14.5px * var(--scale)); color: var(--text-2); line-height: 1.35; margin-top: -2px; }
-.seg button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.seg button { display: inline-flex; align-items: center; gap: 6px; }
+.seg.long button { white-space: nowrap; }
+.af .seg { display: flex; }
+.q-first { display: grid; justify-items: center; gap: var(--sp-3); margin-top: var(--sp-5); }
 .chip, .tag { white-space: nowrap; flex: none; }
 .song-head .row { flex-wrap: wrap; }
 .heat { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 4px; margin-top: 16px; overflow-x: auto; }
@@ -54,7 +57,6 @@
 .vsub-line .ks { --fill: var(--k-fill, #ffd84d); --rest: color-mix(in srgb, var(--k-rest, #fff) 60%, transparent); }
 .vro { font-size: var(--fs-s); color: var(--text-3); margin-top: 2px; }
 .vsub-ro { font-size: var(--fs-m); opacity: .8; margin-top: 2px; }
-#words-card .seg, .side .seg { flex-wrap: wrap; }
 .md h2{margin:6px 0 10px}.md h3{margin:22px 0 8px;font-size:16px}.md p{color:var(--text-2);margin:8px 0}.md table.tbl{width:100%;border-collapse:collapse;font-size:13px}.md .tbl th,.md .tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}.md a{color:var(--accent)}
 .two-line { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .two-line small { font-size: var(--fs-s); font-weight: var(--fw-regular); opacity: .75; }
@@ -106,9 +108,13 @@ body.vfull-on { overflow: hidden; }
 .vdl-t { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--fw-bold); font-size: 14px; }
 .vdl .mono { font-size: var(--fs-xs); }
 .vdl-track { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 8px; overflow: hidden; }
+.key-note { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; width: min(420px, calc(100% - 24px)); padding: 12px 18px;
+  background: var(--surface); color: var(--text); border-radius: calc(18px * var(--round)); box-shadow: var(--shadow); font-size: var(--fs-s); }
 .vdl-track span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s; }
 .vdl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .vdl #vdl-eta { margin-top: 6px; }
+/* a song's step under its progress bar: up to two lines, never cut to "..." in the middle of what it's doing */
+.step.ellipsis { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 #vsub { zoom: var(--sub-scale, 1); }
 .sync-ctl [data-subsz] { font-size: var(--fs-s); font-weight: var(--fw-bold); width: 34px; }
 
@@ -118,6 +124,7 @@ body.vfull-on { overflow: hidden; }
 :is(#vbox, .look-prev) #vsub.pos-top { top: 4%; bottom: auto; }
 :is(#vbox, .look-prev) #vsub.pos-custom { right: auto; bottom: auto; width: 88%; padding: 0; transform: translate(-50%, -50%); }
 #vsub.dragging, #vsub.dragging * { cursor: grabbing !important; user-select: none; }
+.look-prev #vsub * { user-select: none; }
 .vlook-wrap { position: relative; display: inline-flex; }
 .vlook-pop { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); z-index: 30; width: 250px;
   background: var(--surface); color: var(--text); border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, .28); border: 1px solid var(--surface-3); font-size: var(--fs-s); }
@@ -136,6 +143,7 @@ body.vfull-on { overflow: hidden; }
 .add-card .seg { background: rgba(255,255,255,.18); }
 .add-card .seg button { color: #fff; }
 .add-card .seg button.on { background: #fff; color: var(--accent-ink); }
+.add-card .seg > .tu-tabs-pill, :root[data-theme="dark"] .add-card .seg > .tu-tabs-pill { background: var(--on-status, white); }
 :root[data-theme="dark"] .add-card .seg button.on { color: color-mix(in srgb, var(--accent) 70%, #000); }
 .add-card .ask-box { background: rgba(255,255,255,.16); color: #fff; }
 .add-card .ask-box .muted, .add-card .ask-box .faint { color: rgba(255,255,255,.82); }
@@ -210,6 +218,8 @@ body.vfull-on { overflow: hidden; }
 .k-tile .k-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(0,0,0,.35); opacity: 0; transition: opacity .15s; }
 .k-tile:hover .k-play { opacity: 1; }
 .vbox.novideo { aspect-ratio: 16 / 9; max-height: 70vh; width: 100%; }
+/* Karaoke: the stage fits above the player (sticky at the bottom), so both lyric lines show without full screen */
+.sing .vbox.novideo, .sing .vbox video { max-height: max(240px, calc(100vh - 330px)); }
 .sing-bg { position: absolute; inset: -40px; background: #15161c center / cover no-repeat; filter: blur(28px) brightness(.45); }
 .sing-make { position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; }
 .sing .vsub .seg-w { cursor: default; }
@@ -265,7 +275,9 @@ body.vfull-on { overflow: hidden; }
 .sing .vcontrols .guide-ctl input[type=range] { width: 84px; }
 .sing .vcontrols .guide-ctl, .sing .vcontrols .key-ctl { padding: 0 4px; }
 /* studio */
-.st-transport { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 10px; border-radius: 999px; margin-bottom: 14px; }
+/* wraps on a narrower window (deep work 22 Dec: at 1280 px the master and limiter ran off the bar, Count-in broke in two) */
+.st-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 10px 10px; border-radius: 32px; margin-bottom: 14px; }
+.st-transport .st-tog { white-space: nowrap; }
 .st-transport #st-time { min-width: 70px; font-size: var(--fs-m); }
 .st-body { display: flex; padding: 0; overflow: hidden; }
 .st-heads { flex: none; width: 320px; border-right: 1px solid var(--line, rgba(127,127,127,.18)); }
@@ -292,7 +304,7 @@ body.vfull-on { overflow: hidden; }
 .st-clip.muted { opacity: .4; }
 .st-clip:active { cursor: grabbing; }
 .st-clip canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-.st-cname { position: absolute; left: 8px; top: 2px; font-size: 11px; font-weight: var(--fw-bold); z-index: 1; pointer-events: none; }
+.st-cname { white-space: nowrap; position: absolute; left: 8px; top: 2px; font-size: 11px; font-weight: var(--fw-bold); z-index: 1; pointer-events: none; }
 .st-ctune { font-weight: var(--fw-bold); opacity: .75; margin-left: 4px; }
 .st-clip .edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
 .st-clip .edge.l { left: 0; } .st-clip .edge.r { right: 0; }
@@ -317,14 +329,21 @@ body.vfull-on { overflow: hidden; }
 .sing .vcontrols .icon-btn:not(.filled) { width: 38px; height: 38px; }
 /* queue */
 .q-list { padding: 8px; }
-.q-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; }
+.q-item { position: relative; }
+.q-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 46px; border-radius: 12px; }
+.q-grip { position: absolute; left: 2px; top: 50%; translate: 0 -50%; z-index: 2; color: var(--text-3); }
+.q-n { width: 24px; }
+.q-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.q-t[data-sing] { cursor: pointer; }
+.tu-lift > [data-state="lifted"] { background: var(--surface); border-radius: 12px; }
 .q-row:hover { background: var(--surface-2); }
 .q-cover { width: 48px; height: 48px; border-radius: 10px; background: var(--surface-3) center / cover; flex: none; }
 .up-next { position: absolute; right: 18px; bottom: 18px; z-index: 3; display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--text); padding: 12px 14px; border-radius: 16px; box-shadow: var(--shadow); }
 .up-next .up-n { font-size: 22px; font-weight: var(--fw-bold); color: var(--accent-ink); width: 28px; text-align: center; }
 #s-next { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* filters, playlists */
-.k-filters select.input { width: auto; max-width: 200px; }
+.k-filters select.input { width: auto; max-width: 100%; }
+.setting .c > select.input { min-width: min(260px, 100%); width: auto !important; }
 .k-filters select.input.on { background: var(--accent-2); color: var(--accent-ink); }
 .pl-cover { display: grid; place-items: center; }
 .pl-cover > i { display: block; width: 100%; height: 100%; background: center / cover; }
@@ -487,3 +506,62 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .q-prog.indet i { animation: q-indet 1.4s ease-in-out infinite; }
 @keyframes q-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .q-pt { font-size: 11.5px; margin-top: 2px; }
+
+/* Songs from your own files (parts/own-files.js) */
+.own-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }
+.own-import { position: fixed; right: var(--sp-5); bottom: var(--sp-5); width: 340px; z-index: 40; box-shadow: var(--shadow); }
+.own-import .t { font-weight: var(--fw-bold); }
+.own-import .d { font-size: var(--fs-s); color: var(--text-2); margin: var(--sp-1) 0 var(--sp-2); }
+.own-import .d.bad { color: var(--bad); }
+.own-import .bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin-bottom: var(--sp-2); }
+.own-import .bar i { display: block; height: 100%; background: var(--accent); }
+.own-watch { gap: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-s); }
+.drop-card { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--scrim); pointer-events: none; }
+.drop-card .card { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-6) calc(var(--sp-6) * 2); }
+
+/* Edit furigana (parts/song-edit.js) */
+.furi-lines { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); max-height: 60vh; overflow: auto; font-size: var(--fs-l); }
+.furi-line { line-height: 2.4; }
+.furi-w { border: 0; background: var(--surface-2); border-radius: var(--radius); padding: 0 4px; font: inherit; cursor: pointer; color: inherit; }
+.furi-w:hover { background: var(--accent-2); }
+.furi-w.fixed { box-shadow: inset 0 -2px 0 var(--accent); }
+/* an iPhone waiting for its copy of the video (parts/media-mix.js iosNote, F26) */
+.ios-note { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 12px;
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: var(--radius-m); background: var(--surface); color: var(--text);
+  box-shadow: var(--shadow); font-size: var(--fs-s); cursor: default; }
+.ios-note.free { position: fixed; bottom: calc(16px + var(--safe-bottom)); }
+.ios-note .bar { margin-top: 6px; width: min(240px, 50vw); height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.ios-note .bar i { display: block; height: 100%; background: var(--accent); }
+.ios-note .ic { vertical-align: -4px; }
+
+/* The tutorial (parts/tutorial.js): its card, and the outline of what a step is about */
+.card.tuto { position: fixed; right: var(--sp-5); bottom: var(--sp-5); width: 340px; z-index: 45; box-shadow: var(--shadow); border: 2px solid var(--accent); }
+.tuto .t { font-weight: var(--fw-bold); font-size: var(--fs-l); }
+.tuto .d { color: var(--text-2); margin: var(--sp-1) 0 var(--sp-4); }
+.tuto-n { font-size: var(--fs-s); }
+.tuto-go { gap: var(--sp-2); }
+.card.tuto.other { right: auto; left: 260px; }
+.tuto-at { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-m); }
+.add-card .tuto-at { outline-color: var(--on-accent); }
+/* the Studio's mixing table, and wider buttons in the takes' rows */
+.st-take-h .st-btn.wide { width: auto; padding: 0 7px; }
+.st-take-h .st-take-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.st-take-h.on .st-take-n { color: var(--text); }
+.st-mix { padding: 12px 16px; margin-bottom: 14px; }
+.st-mix[hidden] { display: none; }
+.mx-top { gap: 10px; margin-bottom: 6px; }
+.mx-scroll { overflow: auto; max-height: 38vh; }
+.mx { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.mx th, .mx td { padding: 4px 8px; text-align: left; white-space: nowrap; }
+.mx thead th { font-size: var(--fs-xs); color: var(--text-2); font-weight: var(--fw-bold); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.mx tbody tr { border-top: 1px solid var(--line); }
+.mx tbody th { max-width: 180px; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-bold); }
+.mx tr.off th, .mx tr.off canvas { opacity: .45; }
+.mx-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--accent)); margin-right: 8px; }
+.mx input[type=range] { width: 72px; margin: 0; vertical-align: middle; }
+.mx .mx-vol input[type=range] { width: 130px; }
+.mx-vol .mono { display: inline-block; min-width: 44px; margin-left: 8px; text-align: right; }
+.mx-meter { background: var(--line); width: 120px; height: 10px; border-radius: 5px; vertical-align: middle; }
+.mx-ms .st-btn + .st-btn { margin-left: 4px; }
+.mx-master th, .mx-master td { padding-top: 8px; }
+

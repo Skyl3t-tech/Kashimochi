@@ -23,7 +23,7 @@ const SHORTCUTS = {
     ['S', 'Split the clip here'], ['Delete', 'Delete the selected clip'], ['V', 'Watch the video with the lyrics'], ['F', 'Full screen'],
     ['Ctrl Z', 'Undo'], ['Ctrl Y', 'Redo'], ['Ctrl C', 'Copy the clip'], ['Ctrl V', 'Paste'], ['Ctrl D', 'Duplicate the clip']],
 };
-const SEARCH_BOX = { library: '#lib-q', karaoke: '#k-q', deck: '#dq' };
+const SEARCH_BOX = { library: '#lib-q', karaoke: '#k-q', deck: '#dq', kstudio: '#sh-q', kpractice: '#pr-q' };
 const modKey = k => k.replace(/^Ctrl /, isMac() ? '⌘ ' : 'Ctrl ');
 
 function shortcutsSheet() {
@@ -42,7 +42,7 @@ document.addEventListener('keydown', e => {
     if ($('.scrim')) return;
     const sel = SEARCH_BOX[S.page];
     const box = sel && $(sel);
-    if (box) { box.focus(); box.select(); }
+    if (box) { TobiUI.get(box.closest('form'), 'search')?.open(); box.focus(); box.select(); }
     else { S.libFocus = true; go('library'); }
     return;
   }

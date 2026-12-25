@@ -1,5 +1,5 @@
 """KM remote, the karaoke party (see __init__.py): the window's API methods (/api/party_*), mixed into server.Api, and
-the guests' own calls (party_call), which only the phones' server (server.LanHandler) makes, for a guest it knows.
+the guests' own calls (party_call), which only the phones' server (httpd.LanHandler) makes, for a guest it knows.
 """
 import json
 import re
@@ -9,8 +9,9 @@ import time
 
 import media
 from infra.errors import UserError
-from paths import tool
+from infra.routes import check_args
 
+from . import FEATURE
 from ..phone.api import lan_addresses, new_code, same_code
 
 MAX_GUESTS = 40
@@ -30,6 +31,7 @@ class PartyApi:
             raise UserError(f"Couldn't open the connection for phones: {e}")
         with self._party_lock:
             if not self._party:
+                self._queue_untag()  # (names left by an earlier party)
                 self._party = {"code": new_code(), "started": time.time(), "guests": {}, "now": None}
         self.events.emit("party")
         return self.party_status()
@@ -38,6 +40,7 @@ class PartyApi:
         """Ends the party: every guest is signed out. The phones' server stays only if Settings › Your phone is on."""
         with self._party_lock:
             self._party = None
+        self._queue_untag()
         if not self.settings.get("phone_on"):
             self._lan_up(False)
         self.events.emit("party")
@@ -48,7 +51,7 @@ class PartyApi:
         if not p or not self._lan:
             return {"on": False}
         port = self._lan.server_address[1]
-        urls = [f"http://{a}:{port}/party.html" for a in lan_addresses()]
+        urls = [f"http://{a}:{port}/party.html" for a in lan_addresses(refresh=True)]  # (asked often)
         return {"on": True, "code": p["code"], "urls": urls, "join": [f"{u}?code={p['code']}" for u in urls],
                 "guests": sorted((g["name"] for g in p["guests"].values()), key=str.lower)}
 
@@ -79,7 +82,7 @@ class PartyApi:
     def _party_on(self):
         return bool(self._party)
 
-    # ------------------------------------------------------------------ guests (server.LanHandler)
+    # ------------------------------------------------------------------ guests (httpd.LanHandler)
     def _party_join(self, code, name):
         """A guest with the party's code and a name tag: a key of its own, good until the party ends. None if not."""
         p = self._party
@@ -103,8 +106,7 @@ class PartyApi:
         g["seen"] = time.time()
         return g["name"]
 
-    GUEST_CALLS = ("state", "library", "add", "remove", "move", "search", "add_link", "rename",
-                   "next", "sing", "key", "playlists", "playlist_add", "playlist_new", "skip", "control")  # (the app's queue menu too)
+    GUEST_CALLS = tuple(FEATURE["guest"])  # listed in the manifest (the app's queue menu uses them too)
 
     def party_call(self, key, call, args):
         """A guest's call: one of GUEST_CALLS, with the name tag the computer knows for its key (never one it sends)."""
@@ -114,11 +116,21 @@ class PartyApi:
         if call not in self.GUEST_CALLS:
             raise UserError("Not something a guest can do.")
         fn = getattr(self, f"_guest_{call}")
-        return fn(name, key=key, **{k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag", "semi", "pl", "plname", "what", "value")})
+        args = {k: v for k, v in (args or {}).items() if k in ("id", "to", "q", "url", "title", "tag", "semi", "pl", "plname", "what", "value")}
+        try:
+            check_args(args)
+        except ValueError as e:
+            raise UserError(f"Not something a guest can do ({e}).")
+        return fn(name, key=key, **args)
 
     # the queue: Settings' kara_queue (song ids, in order) and who added each (kara_queue_by: {id: name tag})
     def _queue(self):
         return list(self.settings.get("kara_queue") or []), dict(self.settings.get("kara_queue_by") or {})
+
+    def _queue_untag(self):
+        """The queue's guests are gone: its songs stay, without their names."""
+        if self.settings.get("kara_queue_by"):
+            self._queue_save(self._queue()[0], {})
 
     def _queue_save(self, q, by):
         by = {k: v for k, v in by.items() if k in q}
@@ -208,11 +220,14 @@ class PartyApi:
         return self._guest_state(new or name)
 
     def _guest_search(self, name, q=None, key=None):
-        """YouTube results for a search (yt-dlp, about 8): title, channel, length, picture, link."""
+        return self.queue_search(q)
+
+    def queue_search(self, q=None):
+        """The queue's search (a guest's phone, and the queue panel beside the song being sung): YouTube results for a search (yt-dlp, about 8): title, channel, length, picture, link."""
         q = re.sub(r"\s+", " ", str(q or "")).strip()[:120]
         if len(q) < 2:
             return []
-        code, out, err = media.run([tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings", f"ytsearch8:{q}"], timeout=SEARCH_SECS)
+        code, out, err = media.run([*media.yt(), "-J", "--flat-playlist", "--no-warnings", f"ytsearch8:{q}"], timeout=SEARCH_SECS)
         if code != 0:
             raise UserError(media.friendly(err))
         try:
@@ -231,6 +246,14 @@ class PartyApi:
         return found
 
     def _guest_add_link(self, name, url=None, title=None, key=None):
+        self._queue_link(url, name)
+        return self._guest_state(name)
+
+    def queue_add_link(self, url):
+        """The same from the computer's own queue panel."""
+        return self._queue_link(url)
+
+    def _queue_link(self, url, name=None):
         """A YouTube song not in the library: downloaded and made into a karaoke version in the background, and in the
         queue at once (it's sung once it's ready)."""
         url = str(url or "")
@@ -241,9 +264,10 @@ class PartyApi:
         q, by = self._queue()
         if sid not in q:
             q.append(sid)
-        by[sid] = name
+        if name:
+            by[sid] = name
         self._queue_save(q, by)
-        return self._guest_state(name)
+        return {"id": sid}
 
     # the app's queue menu (Karaoke › the queue's ⋯): play next, sing now, the key, a playlist
     def _guest_next(self, name, id=None, key=None):

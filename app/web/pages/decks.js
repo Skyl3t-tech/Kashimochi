@@ -3,8 +3,10 @@
 async function pageDecks() {
   const navAt = S.nav;
   // loading: the page's own shape right away (ui-ux §8), so the previous page never stays on screen
-  $('#main').innerHTML = `<div class="page" aria-busy="true"><div class="hero"><div><h1>Decks</h1></div></div>
-    <div class="grid cols-3" aria-label="${tr('Loading decks')}">${'<div class="card skel"><i></i><i></i><i></i></div>'.repeat(3)}</div></div>`;
+  // and when it takes a moment, the decks glide in from where the shapes were
+  $('#main').innerHTML = `<div class="page"><div id="dk-hero"><div class="hero"><div><h1>Decks</h1></div></div></div>
+    <div class="tu-handoff" id="dk-hand"><div class="tu-skeleton grid cols-3">${[0, 1, 2].map(i => `<div class="card skel" data-slot="${i}"><i></i><i></i><i></i></div>`).join('')}</div><div class="tu-content"></div></div><div id="dk-rest"></div></div>`;
+  const hand = TobiUI.handoff($('#dk-hand'));
   let decks;
   try {
     decks = (await api('decks')).filter(d => !S.decksHidden?.has(d.id));  // hidden: deleted, Undo still offered (deleteDeck)
@@ -20,22 +22,22 @@ async function pageDecks() {
   }
   S.decks = decks;
   if (navAt !== S.nav) return;
-  $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
-    <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd">${icon('plus', 18)} New deck</button></div></div>
-    ${decks.length ? `<div class="grid cols-3">${decks.map(d => d.deleting != null ? `<div class="card deck-del" data-del="${d.id}">
+  $('#dk-hero').innerHTML = `<div class="hero"><div><h1>Decks</h1><div class="sub">${plural(decks.length, 'deck')}</div></div>
+    <div class="end"><button class="btn" id="imp">${icon('upload', 18)} Import .apkg</button><button class="btn primary" id="nd" data-tu="magnetic">${icon('plus', 18)} New deck</button></div></div>`;
+  $('#dk-hand .tu-content').innerHTML = `${decks.length ? `<div class="grid cols-3">${decks.map((d, i) => d.deleting != null ? `<div class="card deck-del" data-slot="${i}" data-del="${d.id}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span></div>
       <h2 class="notr" style="margin-top:var(--sp-4)">${esc(d.name)}</h2><div class="muted">${tr('Deleting…')} <span class="mono" data-delv>${Math.round(d.deleting * 100)}%</span></div>
-      <div class="meter" style="margin-top:var(--sp-4)"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-d="${d.id}" role="link" tabindex="0" aria-label="${esc(d.name)}">
+      <div class="meter" style="margin-top:var(--sp-4)"><span data-delbar style="width:${d.deleting * 100}%"></span></div></div>` : `<div class="card" style="cursor:pointer" data-slot="${i}" data-d="${d.id}" role="link" tabindex="0" aria-label="${esc(d.name)}">
       <div class="row"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang] || d.lang}</span><span class="spacer"></span>${d.anki_deck ? `<span class="tag accent">${icon('sync', 13)} Anki</span>` : ''}</div>
       <h2 class="notr" style="margin-top:var(--sp-4)">${esc(d.name)}</h2><div class="muted">${plural(d.notes, 'word')}</div>
       <div class="row" style="margin-top:var(--sp-4)"><span class="tag accent">${d.new} new</span><span class="tag good">${d.due} due</span><span class="spacer"></span>
-      <button class="btn small primary" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
+      <button class="btn small primary" data-tu="magnetic" data-review="${d.id}" ${d.new + d.due ? '' : 'disabled'}>Review</button></div></div>`).join('')}</div>` :
       `<div class="card empty"><div>${tr('Your word decks will live here. Add words from a song, make a deck yourself, or import one from Anki.')}</div>
-      <div class="row" style="margin-top:var(--sp-4);justify-content:center;gap:8px"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}
-    <div id="fmt-banner"></div>
+      <div class="row" style="margin-top:var(--sp-4);justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn" data-imp>${icon('upload', 18)} Import .apkg</button><button class="btn primary" data-nd>${icon('plus', 18)} New deck</button></div></div>`}`;
+  $('#dk-rest').innerHTML = `<div id="fmt-banner"></div>
     <div class="section-title">Anki</div>
-    <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>
-  </div>`;
+    <div class="card" id="anki-card"><div class="row"><div><h2>${tr('Looking for Anki…')}</h2></div></div></div>`;
+  hand.ready();
   $$('[data-d]').forEach(c => {
     c.onclick = e => { if (!e.target.closest('[data-review]')) go('deck', { id: +c.dataset.d }); };
     c.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); go('deck', { id: +c.dataset.d }); } };
@@ -70,7 +72,7 @@ function newDeckSheet() {
     <div class="field-error" id="n-err" role="alert"></div></div>
     <div class="field"><label>Language</label>${langChips(lang, false, 'nl')}</div></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Create</button></div>`);
-  bindChips(sh.el, '.nl .chip', b => lang = b.dataset.lang);
+  bindChips(sh.el, '.nl button', b => lang = b.dataset.lang);
   const inp = $('#n', sh.el), err = $('#n-err', sh.el);
   const fail = msg => { err.textContent = tr(msg); inp.setAttribute('aria-invalid', 'true'); inp.focus(); };
   inp.oninput = () => { err.textContent = ''; inp.removeAttribute('aria-invalid'); };
@@ -137,7 +139,7 @@ function importApkg() {
       <div class="field"><label>Into</label><select class="input" id="tgt"><option value="">A new deck: ${esc(p.name.replace(/\.apkg$/i, ''))}</option>${decks.map(d => `<option class="notr" value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div></div>
       <div class="setting" style="margin-top:6px"><div><div class="t">Mark these words as known</div><div class="d">They won't be suggested as stand-out words in songs.</div></div><div class="c"><label class="switch"><input type="checkbox" id="mk" checked><span></span></label></div></div>
       <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Import</button></div>`, { wide: true });
-    bindChips(sh.el, '.il .chip', b => lang = b.dataset.lang);
+    bindChips(sh.el, '.il button', b => lang = b.dataset.lang);
     getMap = mappingForm(model, $('#map', sh.el));
     $('#mdl', sh.el) && ($('#mdl', sh.el).onchange = e => { model = p.models[+e.target.value]; getMap = mappingForm(model, $('#map', sh.el)); });
     $('#ok', sh.el).onclick = async () => {
@@ -151,7 +153,7 @@ function importApkg() {
 function fromAnkiSheet(ankiDecks) {
   let lang = 'ko', info = null, getMap, model;
   const sh = sheet(`<h2>Bring words from Anki</h2><p class="muted">Use a deck you already study in Anki, so the app knows which words you've learned.</p>
-    <div class="field" style="margin-top:var(--sp-4)"><label>Anki deck</label><select class="input" id="ad"><option value="">Pick a deck…</option>${ankiDecks.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+    <div class="field" style="margin-top:var(--sp-4)"><label>Anki deck</label><select class="input" id="ad"><option value="">Pick a deck</option>${ankiDecks.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
     <div id="ab"></div>`, { wide: true });
   $('#ad', sh.el).onchange = async e => {
     const deck = e.target.value; if (!deck) return;
@@ -166,7 +168,7 @@ function fromAnkiSheet(ankiDecks) {
       <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok" disabled>Go</button></div>`;
     hydrate($('#ab', sh.el));
     $$('[data-close]', sh.el).forEach(b => b.onclick = sh.close);
-    bindChips(sh.el, '.al .chip', b => lang = b.dataset.lang);
+    bindChips(sh.el, '.al button', b => lang = b.dataset.lang);
     $$('#mode button', sh.el).forEach(b => b.onclick = () => {
       $$('#mode button', sh.el).forEach(x => x.classList.toggle('on', x === b));
       $('#mode-d', sh.el).textContent = tr(b.dataset.m === 'cards' ? 'Makes a deck here with these words (and marks nothing as known).' : 'Only marks these words as known here: no deck is made.');
@@ -191,20 +193,20 @@ async function pageDeck({ id }) {
   S.deckNotes = notes; S.deckQ = S.deckQ || '';
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero">
-      <button class="icon-btn" onclick="go('decks')" style="align-self:center">${icon('back')}</button>
+      <button class="icon-btn" data-goto="decks" style="align-self:center">${icon('back')}</button>
       <div><h1 class="notr">${esc(d.name)}</h1><div class="sub"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang]}</span> ${plural(d.notes, 'word')} · ${d.new} new · ${d.due} due</div></div>
       <div class="end"><button class="btn" id="sync">${icon('sync', 18)} Sync with Anki</button><button class="btn" id="exp">${icon('download', 18)} Export .apkg</button>
-      <button class="btn primary" id="rev" ${d.new + d.due ? '' : 'disabled'}>Review</button><button class="icon-btn" id="dmore">${icon('more')}</button></div></div>
+      <button class="btn primary" id="rev" data-tu="magnetic" ${d.new + d.due ? '' : 'disabled'}>Review</button><button class="icon-btn" id="dmore">${icon('more')}</button></div></div>
     <div class="card"><div class="row wrap"><div><h2>Card types</h2><div class="muted">Which cards each word gets.</div></div><span class="spacer"></span>
       <div class="chips" id="kinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${d.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
     <div class="card"><div class="row" style="margin-bottom:8px"><h2>Words</h2><span class="spacer"></span>
-      <div style="width:280px;position:relative"><input class="input" id="dq" placeholder="Search" value="${esc(S.deckQ)}" style="padding-left:46px"><span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span></div></div>
-      <div class="chips" id="dgroups" style="margin:4px 0 12px">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.deckGroup || '') === k ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>
+      <form class="tu-search" role="search" data-tu="search" data-clear="${tr('Clear the search')}"><button type="button" aria-label="${tr('Search')}" title="${tr('Search')}">${icon('search', 20)}</button><input type="search" id="dq" aria-label="${tr('Search')}" placeholder="${tr('Search')}" value="${esc(S.deckQ)}"></form></div>
+      <div class="seg long" id="dgroups" style="margin:4px 0 12px">${REVIEW_GROUPS.map(([k, l]) => `<button class="${(S.deckGroup || '') === k ? 'on' : ''}" data-g="${k}">${l}</button>`).join('')}</div>
       <div id="ntable"></div></div></div>`;
   $('#rev').onclick = () => go('review', { deck: id });
-  $('#exp').onclick = async () => { const r = await call('export_deck', { id }); toast(`Saved ${plural(r.count, 'word')} to ${r.path}`, '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); };
+  $('#exp').onclick = async () => { const r = await call('export_deck', { id }); savedFile(`Saved ${plural(r.count, 'word')} to ${r.path}`, r.path); };
   $('#sync').onclick = async () => {
-    $('#sync').disabled = true; $('#sync').innerHTML = `${icon('sync', 18)} Syncing…`;
+    $('#sync').disabled = true; $('#sync').innerHTML = `${icon('sync', 18)} Syncing`;
     try { const r = await call('anki_sync', { id }); toast(`Synced with "${r.deck}": ${r.sent} sent, ${r.updated} updated, ${r.pulled} brought back, ${r.known} known in Anki.`); pageDeck({ id }); }
     catch (e) { $('#sync').disabled = false; $('#sync').innerHTML = `${icon('sync', 18)} Sync with Anki`; }
   };
@@ -215,8 +217,8 @@ async function pageDeck({ id }) {
     if (!kinds.length) { c.classList.add('on'); return toast('Keep at least one card type.'); }
     await call('update_deck', { id, kinds });
   });
-  $('#dq').oninput = e => { S.deckQ = e.target.value; drawNotes(d); };
-  bindChips($('#main'), '#dgroups .chip', b => { S.deckGroup = b.dataset.g || null; drawNotes(d); });
+  $('#dq').closest('form').addEventListener('tu:search', e => { S.deckQ = e.detail.value; drawNotes(d); });
+  bindChips($('#main'), '#dgroups button', b => { S.deckGroup = b.dataset.g || null; drawNotes(d); });
   drawNotes(d);
 }
 function strength(cards) {
@@ -256,14 +258,22 @@ async function formatSheet(box) {
 function drawNotes(d) {
   const q = (S.deckQ || '').toLowerCase();
   const list = S.deckNotes.filter(n => (!S.deckGroup || noteGroup(n) === S.deckGroup) && (!q || (n.lemma + (n.form || '') + n.meaning + (n.reading || '')).toLowerCase().includes(q)));
-  $('#ntable').innerHTML = list.length ? `<table class="table"><thead><tr><th>Word</th><th>Meaning</th><th>From</th><th>Strength</th><th></th></tr></thead><tbody>
-    ${list.map(n => `<tr data-n="${n.id}"><td style="width:22%"><div class="word" lang="${d.lang}">${esc(newFmt(n) ? n.form : n.lemma)}</div>${newFmt(n) && n.form !== n.lemma ? `<div class="faint" style="font-size:13px" lang="${d.lang}">${esc(n.lemma)}</div>` : ''}<div class="faint" style="font-size:13px">${esc(n.reading || '')}</div>${n.kind !== 'sentence' ? typeChips(n.pos, newFmt(n) ? n.form_how : '') : ''}</td>
-      <td><input class="cell-edit" data-f="meaning" value="${esc(n.meaning)}"></td>
-      <td style="width:22%" class="faint ellipsis">${esc(n.song_title || '')}</td>
-      <td style="width:90px">${strength(n.cards)}${n.cards.some(c => c.suspended === 1) ? ' <span class="tag">paused</span>' : ''}</td>
-      <td style="width:50px"><button class="icon-btn" data-more="${n.id}">${icon('more', 20)}</button></td></tr>`).join('')}</tbody></table>` :
+  const swipe = touchScreen();  // on a touch screen a word is swiped to the left: Edit, Delete
+  $('#ntable').innerHTML = list.length ? `<div class="nt-list" role="table"><div class="nt-row nt-head" role="row">${['Word', 'Meaning', 'From', 'Strength', ''].map(h => `<span role="columnheader">${h}</span>`).join('')}</div>
+    ${list.map(n => `<div class="nt-item ${swipe ? 'tu-swipe' : ''}" ${swipe ? 'data-tu="swipe"' : ''} data-n="${n.id}"><div class="nt-row ${swipe ? 'tu-swipe-row' : ''}" role="row">
+      <div role="cell"><div class="word" lang="${d.lang}">${esc(newFmt(n) ? n.form : n.lemma)}</div>${newFmt(n) && n.form !== n.lemma ? `<div class="faint small" lang="${d.lang}">${esc(n.lemma)}</div>` : ''}<div class="faint small">${esc(n.reading || '')}</div>${n.kind !== 'sentence' ? typeChips(n.pos, newFmt(n) ? n.form_how : '') : ''}</div>
+      <div role="cell"><textarea class="cell-edit" rows="1" data-f="meaning" aria-label="Meaning">${esc(n.meaning)}</textarea></div>
+      <div role="cell" class="faint nt-from notr">${esc(n.song_title || '')}</div>
+      <div role="cell">${strength(n.cards)}${n.cards.some(c => c.suspended === 1) ? ' <span class="tag">paused</span>' : ''}</div>
+      <div role="cell"><button class="icon-btn" data-more="${n.id}" title="More">${icon('more', 20)}</button></div></div>
+      ${swipe ? `<div class="tu-swipe-actions"><button data-ned="${n.id}">Edit</button><button class="tu-danger" data-ndel="${n.id}">Delete</button></div>` : ''}</div>`).join('')}</div>` :
     `<div class="empty">${S.deckNotes.length ? 'No words match.' : 'No words yet. Open a song and add some.'}</div>`;
-  $$('.cell-edit').forEach(inp => inp.onchange = async () => { const id = +inp.closest('tr').dataset.n; await call('update_note', { id, [inp.dataset.f]: inp.value }); toast('Saved.'); });
+  // a long meaning is shown whole, on as many lines as it needs; Enter saves it
+  $$('.cell-edit').forEach(t => {
+    const fit = () => { if (!CSS.supports('field-sizing', 'content')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } };
+    fit(); t.oninput = fit; t.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); t.blur(); } };
+  });
+  $$('.cell-edit').forEach(inp => inp.onchange = async () => { const id = +inp.closest('.nt-item').dataset.n; await call('update_note', { id, [inp.dataset.f]: inp.value }); toast('Saved.'); });
   $$('[data-more]').forEach(b => b.onclick = e => {
     const n = S.deckNotes.find(x => x.id === +b.dataset.more);
     const paused = n.cards.some(c => c.suspended === 1);
@@ -272,8 +282,15 @@ function drawNotes(d) {
       { icon: paused ? 'play' : 'pause', label: paused ? 'Resume' : 'Pause (skip in reviews)', run: async () => { await call('suspend_cards', { ids: n.cards.filter(c => c.suspended !== 2).map(c => c.id), on: !paused }); pageDeck({ id: d.id }); } },
       { icon: 'undo', label: 'Start over (forget progress)', run: async () => { await call('reset_cards', { note_ids: [n.id] }); pageDeck({ id: d.id }); } },
       ...(n.song_id ? [{ icon: 'music', label: 'Open the song', run: () => go('song', { id: n.song_id }) }] : []),
-      '-', { icon: 'trash', label: 'Delete', danger: true, run: async () => { await call('delete_notes', { ids: [n.id] }); pageDeck({ id: d.id }); } }]);
+      '-', { icon: 'trash', label: 'Delete', danger: true, run: () => noteGoes(n, d) }]);
   });
+  $$('[data-ned]').forEach(b => b.onclick = () => editNoteSheet(S.deckNotes.find(x => x.id === +b.dataset.ned), d));
+  $$('[data-ndel]').forEach(b => b.onclick = () => noteGoes(S.deckNotes.find(x => x.id === +b.dataset.ndel), d));
+}
+async function noteGoes(n, d) {
+  if (!(await confirmSheet('Delete this word?', 'Its cards and your progress on them are removed.', 'Delete', true))) return;
+  await call('delete_notes', { ids: [n.id] });
+  await rowGoes($(`.nt-item[data-n="${n.id}"]`)); if (S.page === 'deck') pageDeck({ id: d.id });
 }
 function editNoteSheet(n, d) {
   const f = [['lemma', 'Word'], ['reading', 'Reading'], ['meaning', 'Meaning'], ['pos', 'Part of speech'], ['example', 'Example (lyric line)'], ['example_reading', 'Example reading']];

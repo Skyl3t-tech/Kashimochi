@@ -1,0 +1,250 @@
+# 2.0 (branch rebuild): the Android beta APK (spec §9 build.yml's Android part, kept apart so a desktop change doesn't
+# rebuild it). A TEST build: signed with the committed test key, id "<app id>.test", version 0.5.0-beta.<run number>.
+# It NEVER publishes anything (read-only token): the APK is a workflow artifact.
+# release.yml calls it with release: true: then it's the real app, the version of app/version.py signed with the owner's
+# key (secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD, made with build/make_android_key.ps1). Once those
+# secrets exist, every beta build also checks that the key opens and signs.
+# Proven pieces and versions: the proof app (branch android-proof, proof-app notes).
+name: Android beta
+on:
+  push:
+    branches: [rebuild]
+    paths: ["android/**", "app/**", ".github/workflows/android.yml", ".github/workflows/shipped-assets.yml", "build/fetch_shipped.py"]
+  workflow_dispatch:
+  workflow_call:  # release.yml, after build.yml: the shipped models are that run's artifacts already
+    inputs:
+      release:
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_B64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+permissions:
+  contents: read
+concurrency:  # one at a time; a newer push waits (other work pushes to rebuild often: never cut a build off)
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  beatmodel:  # the beat model, shipped inside the app (V, 19 Dec)
+    if: ${{ !inputs.release }}
+    uses: ./.github/workflows/beat-model-export.yml
+  shipped:  # the voice separation model and the Latin lyrics fonts, shipped inside the app (V, 22 Dec)
+    if: ${{ !inputs.release }}
+    uses: ./.github/workflows/shipped-assets.yml
+  apk:
+    needs: [beatmodel, shipped]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # 3.12 for the English dictionary's tools (as the computer builds); set up first so 3.14 stays the default
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        id: py312
+        with:
+          python-version: "3.12"
+
+      # Chaquopy's buildPython must match the app's Python major.minor (3.14)
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.14"
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Names and version
+        id: n
+        run: |
+          python build/names.py github >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.release }}" = "true" ]; then
+            v=$(python build/names.py github | sed -n 's/^version=//p')
+            IFS=. read -r a b c <<< "$v"
+            echo "beta=$v" >> "$GITHUB_OUTPUT"
+            echo "code=$((a * 1000000 + b * 10000 + c * 100))" >> "$GITHUB_OUTPUT"  # 0.5.1 is 50100: always grows
+          else
+            echo "beta=0.5.0-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "code=$((2000000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
+          fi
+          echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "qjs=$(gh api repos/quickjs-ng/quickjs/releases/latest --jq .tag_name || echo v0.10.1)" >> "$GITHUB_OUTPUT"
+
+      # restore and save apart, so what was built is kept even when a later step fails
+      - name: Cached programs (ffmpeg, ffprobe, qjs)
+        id: natives
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/km-natives
+          key: natives-v1-${{ hashFiles('android/tools/build_natives.sh') }}-${{ steps.n.outputs.qjs }}
+
+      - name: Build ffmpeg, ffprobe (with LAME) and QuickJS-NG for arm64
+        if: steps.natives.outputs.cache-hit != 'true'
+        timeout-minutes: 40
+        run: QJS_TAG="${{ steps.n.outputs.qjs }}" bash android/tools/build_natives.sh ~/km-natives
+
+      - name: Keep the programs
+        if: steps.natives.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/km-natives
+          key: ${{ steps.natives.outputs.cache-primary-key }}
+
+      - name: Cached Whisper manifest
+        id: wm
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/km-wm
+          key: whisper-manifest-v1
+
+      - name: Whisper manifest (url, size, SHA-256 of sherpa-onnx's asr-models archives)
+        if: steps.wm.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          mkdir -p ~/km-wm
+          ID=$(gh api repos/k2-fsa/sherpa-onnx/releases/tags/asr-models --jq .id)
+          gh api --paginate "repos/k2-fsa/sherpa-onnx/releases/$ID/assets?per_page=100" --jq '.[]' | jq -s . > /tmp/asr.json
+          python android/tools/prepare.py models /tmp/asr.json ~/km-wm/whisper_models.json
+
+      - name: Keep the Whisper manifest
+        if: steps.wm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/km-wm
+          key: whisper-manifest-v1
+
+      - name: Cached dictionaries
+        id: dicts
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/km-dicts
+          key: dicts-v1-${{ hashFiles('build/build_dicts.py', 'build/build_freq.py') }}
+
+      - name: Dictionaries (ja, ko, zh from the "dicts" release, as the computer's; English built here)
+        if: steps.dicts.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        run: |
+          mkdir -p ~/km-dicts/en
+          gh release download dicts --repo "$GITHUB_REPOSITORY" --pattern lyricards-dicts.zip --dir ~/km-dicts
+          "${{ steps.py312.outputs.python-path }}" -m venv /tmp/dictenv && /tmp/dictenv/bin/pip install --quiet wordfreq
+          curl -fsSL -o /tmp/oewn.xml.gz https://github.com/globalwordnet/english-wordnet/releases/download/2024-edition/english-wordnet-2024.xml.gz
+          /tmp/dictenv/bin/python build/build_dicts.py --en ~/km-dicts/en /tmp/oewn.xml.gz
+          /tmp/dictenv/bin/python build/build_freq.py --en ~/km-dicts/en
+          (cd ~/km-dicts/en && zip -q ../dict-en.zip en.db)
+          ls -l ~/km-dicts
+
+      - name: Keep the dictionaries
+        if: steps.dicts.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/km-dicts
+          key: ${{ steps.dicts.outputs.cache-primary-key }}
+
+      - name: Dictionaries into the APK (unpacked at the first start, app/main_android.py)
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp ~/km-dicts/lyricards-dicts.zip android/app/src/main/assets/dicts.zip
+          cp ~/km-dicts/dict-en.zip android/app/src/main/assets/dict-en.zip
+
+      - name: The beat model, inside the app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: beat-model-${{ github.sha }}
+          path: app/models/beats
+      - name: The voice model and lyrics fonts, inside the app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: shipped-${{ github.sha }}
+          path: app
+
+      - name: The app's Python, label and version
+        run: |
+          python android/tools/prepare.py source --beta --version-name "${{ steps.n.outputs.beta }}" --manifest ~/km-wm/whisper_models.json
+          python android/tools/prepare.py wheels
+          python android/tools/prepare.py kiwi
+
+      - name: Patch sherpa-onnx 2.0.3 (its own onnxruntime gets a name of its own)
+        run: |
+          python -m pip download --quiet --no-deps --only-binary=:all: \
+            --platform android_24_arm64_v8a --python-version 3.14 --implementation cp --abi cp314 \
+            sherpa-onnx==2.0.3 sherpa-onnx-core==2.0.3 -d /tmp/sherpa-orig
+          python -I android/tools/patch_sherpa.py /tmp/sherpa-orig android/app/wheels
+
+      - name: Programs into jniLibs (+ libc++_shared for sherpa)
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          OUT=android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$OUT"
+          cp ~/km-natives/lib*.so "$OUT/"
+          cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$OUT/"
+          python android/tools/prepare.py llama "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          cat ~/km-natives/VERSIONS.txt; ls -l "$OUT"
+
+      - name: The owner's key (a release only)
+        if: inputs.release
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$B64" | base64 -di > "$RUNNER_TEMP/own.p12"
+          echo "KM_KEYSTORE=$RUNNER_TEMP/own.p12" >> "$GITHUB_ENV"
+          echo "KM_KEY_ALIAS=$(bash android/tools/key_alias.sh "$RUNNER_TEMP/own.p12")" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        working-directory: android
+        env:  # empty in a test build, which has its own key
+          KM_KEYSTORE_PASSWORD: ${{ inputs.release && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KM_KEY_PASSWORD: ${{ inputs.release && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: >
+          gradle --no-daemon --stacktrace assembleRelease
+          -PkmVersionName="${{ steps.n.outputs.beta }}" -PkmVersionCode="${{ steps.n.outputs.code }}"
+
+      - name: Check the APK (16 KB alignment, signature, contents)
+        id: apk
+        run: |
+          SRC=$(ls android/app/build/outputs/apk/release/*.apk)
+          APK="${{ steps.n.outputs.slug }}-${{ steps.n.outputs.beta }}-android-arm64.apk"
+          if [ "${{ inputs.release }}" = "true" ]; then APK="${{ steps.n.outputs.slug }}-${{ steps.n.outputs.beta }}-android-beta.apk"; fi
+          cp "$SRC" "$APK"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 1
+          "$BT/apksigner" verify --print-certs "$APK" | head -n 3
+          "$BT/aapt2" dump badging "$APK" | head -n 2
+          for l in ffmpeg ffprobe qjs onnxruntime KiwiJava c++_shared llama-server llama-server-impl llama ggml ggml-base; do
+            unzip -l "$APK" | grep -F "lib/arm64-v8a/lib$l.so" || { echo "::error::lib$l.so isn't in the APK"; exit 1; }
+          done
+          ls -l "$APK"
+          if [ "${{ inputs.release }}" = "true" ] && "$BT/aapt2" dump badging "$APK" | head -n 1 | grep -q "\.test'"; then
+            echo "::error::the release APK was built as a test app"; exit 1
+          fi
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Does the owner's key work? (signs a copy that is thrown away)
+        if: ${{ !inputs.release }}
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$B64" ] || [ -z "$KM_KEYSTORE_PASSWORD" ]; then echo "::notice::No release key yet"; exit 0; fi
+          K="$RUNNER_TEMP/own.p12"; BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          printf '%s' "$B64" | base64 -di > "$K"
+          A=$(bash android/tools/key_alias.sh "$K")
+          "$BT/apksigner" sign --ks "$K" --ks-key-alias "$A" --ks-pass env:KM_KEYSTORE_PASSWORD --out "$RUNNER_TEMP/try.apk" "${{ steps.apk.outputs.apk }}"
+          "$BT/apksigner" verify "$RUNNER_TEMP/try.apk"
+          rm -f "$K" "$RUNNER_TEMP/try.apk"
+          echo "::notice::The release key works"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.apk.outputs.apk }}${{ !inputs.release && format('-test-{0}', steps.n.outputs.short) || '' }}
+          path: ${{ steps.apk.outputs.apk }}
+          retention-days: 30

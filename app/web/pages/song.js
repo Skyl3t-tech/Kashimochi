@@ -23,12 +23,18 @@ function releaseSong(id) {
 // and follows #player too.
 const isClip = d => (d?.song?.kind || 'song') === 'video';
 const songClock = () => (S.song && !isClip(S.song) && playingPage()) ? player() : ($('#vv') || player());
+// (V, 22 Dec) "The first song takes longer" only while the speech model is being downloaded (its step, on a computer
+// or a phone: transcribe.py / plat/android_ml.py), not once it's there
+const speechModelStep = step => /speech model/i.test(step || '');
 function loadSong(d, scrollFn) {
   const p = player(), vo = voiceEl();
   const st = (d.karaoke_view && d.stems_key) || d.stems;
   let music = st ? st.music : d.audio, voice = st ? st.voice : '';
   const plain = music;
-  if (IOS) { music = iosSource(d, music, voice); voice = ''; }  // one sound on iPhones (parts/media-mix.js)
+  if (IOS) {  // one sound on iPhones (parts/media-mix.js); null: its video file is being made, the player waits (F26)
+    music = iosSource(d, music, voice); voice = '';
+    if (music === null) { iosHold(d); vo.pause(); vo.removeAttribute('src'); delete vo.dataset.src; return true; }
+  }
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) {  // same music: only the voice may have changed
     if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
@@ -40,12 +46,13 @@ function loadSong(d, scrollFn) {
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone
     if (p.dataset.key !== key) return;
+    iosLost(music);  // an iPhone file let go to keep within the size: asked for again next time
     const at = p.currentTime || 0; p.src = media(plain); p.dataset.key = `${d.song.id}|${plain}`;
     p.addEventListener('loadedmetadata', () => { p.currentTime = at; }, { once: true });
   }, { once: true });
   p._want = t == null ? null : { t, playing };
   if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
-  if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
+  if (t == null) { p.playbackRate = 1; p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
     p._want = null; p.currentTime = t; if (playing) p.play().catch(() => { });
@@ -77,6 +84,15 @@ async function refreshStems(id) {
     showKey(d.karaoke?.key || 0); loadSong(S.song);
   } catch (e) { toast(e.message, 'bad'); }
 }
+// a key that isn't made yet: what's happening and how far it is, until it plays (V, 23 Dec)
+function keyNote(k, frac) {
+  let el = $('#key-note');
+  if (k == null) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'key-note'; el.className = 'key-note'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const pct = Math.round((frac || 0) * 100);
+  el.innerHTML = `<div>${tr('Getting key {k} ready. The song switches to it by itself.').replace('{k}', keyText(k))} <span class="mono">${pct}%</span></div><div class="vdl-track"><span style="width:${pct}%"></span></div>`;
+}
+window.addEventListener('lyricards:page', () => { if (!playingPage()) keyNote(null); });
 let keyT;
 function bindKey() {
   const step = n => () => {
@@ -87,12 +103,15 @@ function bindKey() {
   const sendKey = async (id, k) => {
     try {
       const r = await api('set_key', { id, semi: k });
-      if (r.ready) refreshStems(id);
-    } catch (e) { toast(e.message, 'bad'); showKey(k); }
+      if (S.song?.song?.id !== id) return;
+      if (r.ready) { keyNote(null); refreshStems(id); } else if (!r.later) keyNote(k, 0);
+    } catch (e) { keyNote(null); toast(e.message, 'bad'); showKey(k); }
   };
   $$('.key-dn').forEach(b => b.onclick = step(-1)); $$('.key-up').forEach(b => b.onclick = step(1));
 }
 S.listeners.key = [m => {
+  if (m.progress != null) { if (S.song?.song?.id === m.id && playingPage()) keyNote(m.key, m.progress); return; }
+  if (S.song?.song?.id === m.id) keyNote(null);
   if (m.error) toast(m.error, 'bad');
   if (S.song?.song?.id === m.id) refreshStems(m.id);
 }];
@@ -119,7 +138,13 @@ function applyMix() {
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
   mediaVolume(player(), music);  // (parts/media-mix.js: iPhones set it through Web Audio)
   // the guide vocal follows the music's volume, so the Music slider is the song's overall level
-  mediaVolume(vo, kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1);
+  // never quite 0 (-80 dB, not heard): at 0 the browser stops sending the voice to the speakers, and once turned up again
+  // it came late until the next jump or pause (V, 23 Dec)
+  const v = kara ? Math.max(0, Math.min(1, +(S.guideOverride ?? st.guide_vocal ?? 0))) * music : 1;
+  if (VOICE_CUED) { if (vo && v > 0.001 && vo._low && !vo.paused && !player().paused) voiceCue(vo, player(), performance.now()); }
+  else if (vo && v > 0.001 && vo._low && !vo.paused && !player().seeking) { vo._seekAt = performance.now(); vo.currentTime = player().currentTime; }
+  if (vo) vo._low = v <= 0.001;
+  mediaVolume(vo, Math.max(0.0001, v));
 }
 // remembers where you were in a song or clip (saved every few seconds, on pause and when leaving)
 function savePosition(now) {
@@ -148,6 +173,18 @@ function resumeAt(el, d, scrollFn) {
   if (el.readyState >= 1) apply(); else el.addEventListener('loadedmetadata', apply, { once: true });
 }
 window.addEventListener('beforeunload', () => savePosition(true));
+// no lyrics yet (V, 23 Dec): neither the video's subtitles nor LRCLIB had them. Looked up or pasted first; written down
+// from the singing when nobody has them
+const noLyricsCard = s => `<div class="card empty" id="no-lyrics"><b>${tr('No lyrics yet')}</b>
+  <div class="muted" style="margin-top:var(--sp-2)">${tr('Neither the video nor LRCLIB has them. Paste them from a site you know: they’re timed to the song for you.')}</div>
+  <div class="row" style="margin-top:var(--sp-4);justify-content:center;flex-wrap:wrap">${LYRICS_SITES ? `<button class="btn tonal" id="nl-sites">${icon('search', 18)} ${tr('Look on lyrics sites')}</button>` : ''}<button class="btn primary" id="nl-paste">${icon('edit', 18)} ${tr('Paste lyrics')}</button></div>
+  ${s.audio ? `<div class="faint" style="margin-top:var(--sp-5)">${tr('Nowhere to be found? They can be written down from the singing, with some mistakes.')}</div><button class="btn small" id="nl-write" style="margin-top:var(--sp-2)">${tr('Write them down from the singing')}</button>` : ''}</div>`;
+function bindNoLyrics(s) {
+  if (!$('#no-lyrics')) return;
+  if ($('#nl-sites')) $('#nl-sites').onclick = () => lyricsSheet('sites');
+  $('#nl-paste').onclick = () => lyricsSheet('paste');
+  if ($('#nl-write')) $('#nl-write').onclick = async () => { await call('retranscribe', { id: s.id }); pageSong({ id: s.id }); };
+}
 async function pageSong({ id, preload }) {
   const navAt = S.nav;
   let data = preload && preload.song?.id === id ? preload : S.backFrom?.song?.id === id ? S.backFrom : null;
@@ -165,14 +202,14 @@ async function pageSong({ id, preload }) {
   $('#main').innerHTML = `<div class="page">
     <div class="song-head">
       <button class="icon-btn" id="back" style="align-self:flex-start;margin-top:-20px">${icon('back')}</button>
-      <div class="art" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}"></div>
+      <div class="art" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}</div>
       <div style="min-width:0;flex:1">
         <div class="row" style="margin-bottom:10px">
           <button class="chip" id="lang-btn" lang="${s.lang}">${langKnown ? LANG_LABEL[s.lang] : 'Pick the language'}</button>
           ${s.lyrics_source ? `<span class="tag">${esc(s.lyrics_source)}</span>` : ''}
           ${data.lines.length ? trChip(data) : ''}
           ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}
-        </div>
+        </div>${langAsk(s)}
         <h1 id="song-title" class="notr">${nmH(s)}</h1>
         <div class="artist notr" id="song-artist">${nmH(s, 'artist')}</div>
       </div>
@@ -186,7 +223,7 @@ async function pageSong({ id, preload }) {
       </div></div>
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(s.id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div>
-      <div class="hint" style="margin-top:16px">The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
+      <div class="hint" id="first-song-hint" style="margin-top:16px" ${speechModelStep(s.step) ? '' : 'hidden'}>The first song takes longer: the speech model (about 1.6 GB) downloads once. You can keep using the app meanwhile.</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span>
       ${mochiSection(s.error) ? `<button class="btn small tonal" id="fail-set">${esc(tr('Open Settings'))} › ${esc(tr(mochiSection(s.error).name))}</button>` : ''}<button class="btn small" id="retry">Try again</button><button class="btn small tonal" id="paste-instead">Paste lyrics</button></div></div>` : ''}
     ${data.lines.length ? `<div class="song-body">
@@ -204,18 +241,18 @@ async function pageSong({ id, preload }) {
         </div></div>` : ''}
       </div>
       <div class="side"><div class="card" id="words-card"></div></div>
-    </div>` : (!busy && !['failed', 'stopped'].includes(s.status) ? `<div class="card empty"><div class="big">📝</div>No lyrics yet.<div style="margin-top:16px"><button class="btn primary" id="add-lyrics">Add lyrics</button></div></div>` : '')}
+    </div>` : (!busy && !['failed', 'stopped'].includes(s.status) ? noLyricsCard(s) : '')}
   </div>`;
   $('#back').onclick = () => history.length && S.prevPage ? go(S.prevPage) : go('library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
-  $('#lyrics-btn').onclick = () => lyricsSheet();
+  $('#lyrics-btn').onclick = () => lyricsSheet(); bindLangAsk(s);
   bindVdl(); bindKara();
   $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
-  if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
+  if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping'; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
   $('#fail-set') && ($('#fail-set').onclick = () => mochiOpenSettings(mochiSection(s.error).sec));
   if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
-  if ($('#add-lyrics')) $('#add-lyrics').onclick = () => lyricsSheet('paste');
+  bindNoLyrics(s);
   bindTrChip(data);
   bindViewSwitch(id);
   if (!data.lines.length) return;
@@ -232,7 +269,7 @@ function segHtml(sg, lang) {
   const text = roOnTop(lang) && sg.ro && sg.t.trim() ? `<ruby>${esc(sg.t)}<rt>${esc(sg.ro)}</rt></ruby>` : sg.rb ? `<ruby>${sg.rb.map(([t, r]) => r ? `${esc(t)}<rt>${esc(r)}</rt>` : `${esc(t)}<rt></rt>`).join('')}</ruby>` : esc(sg.t);
   if (!sg.w || !sg.w.length) return text;
   const k = sg.w[0].k;
-  return `<span class="seg-w ${sg.w.map(w => wordClass(w.k)).join(' ')}" data-k="${esc(k)}" data-ks="${esc(JSON.stringify(sg.w.map(w => w.k)))}" data-rs="${esc(JSON.stringify(sg.w.map(w => w.r || '')))}">${text}</span>`;
+  return `<span class="seg-w ${sg.w.map(w => wordClass(w.k)).join(' ')}" data-k="${esc(k)}" data-ks="${esc(JSON.stringify(sg.w.map(w => w.k)))}" data-rs="${esc(JSON.stringify(sg.w.map(w => wordHint(w))))}">${text}</span>`;
 }
 function drawLyrics() {
   const d = S.song, el = $('#lyrics'), st = S.boot.settings;
@@ -273,6 +310,7 @@ function editLine(line) {
 }
 async function drawWords() {
   const d = S.song, card = $('#words-card');
+  if (!d || !card) return;  // the page was left, or shows the video (its words are in its own pane)
   const picked = d.words.filter(w => w.picked);
   const rest = d.words.filter(w => !w.picked && w.status === 'new' && !w.name);
   const tab = S.wordTab || 'picks';
@@ -300,13 +338,13 @@ async function drawWords() {
   $$('#wtabs button', card).forEach(b => b.onclick = () => { S.wordTab = b.dataset.t; drawWords(); });
   $('#lvl', card).onclick = e => menu(e.currentTarget, S.boot.levels.map(([k, label]) => ({ label: (S.boot.settings.level[d.song.lang] === k ? '✓ ' : '') + label, run: async () => {
     const level = { ...S.boot.settings.level, [d.song.lang]: k }; S.boot.settings = await api('settings_update', { values: { level } });
-    const fresh = await api('song', { id: d.song.id }); S.song.words = fresh.words; S.selectedSong = null; if (d.song.kind === 'video') { S.song.wordMap = Object.fromEntries(fresh.words.map(w => [w.lemma, w])); drawWords(); highlightVideoLine(true); } else { drawLyrics(); drawWords(); } } })));
+    const fresh = await api('song', { id: d.song.id }); S.song.words = fresh.words; S.selectedSong = null; if (!$('#lyrics')) { S.song.wordMap = Object.fromEntries(fresh.words.map(w => [w.lemma, w])); drawWords(); highlightVideoLine(true); } else { drawLyrics(); drawWords(); } } })));
   $$('.word-row', card).forEach(r => {
     const k = r.dataset.k;
     const chk = $('.check', r);
     if (chk) chk.onclick = e => { e.stopPropagation(); S.selected.has(k) ? S.selected.delete(k) : S.selected.add(k); chk.classList.toggle('on'); const b = $('#add-sel'); if (b) b.innerHTML = `${icon('plus', 18)} Add ${S.selected.size} to deck`; };
     // from the stand-out words: the sheet can step through the whole list (arrows, ← →), and moves on after I know it / Add card
-    r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: w.r || '' })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
+    r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: wordHint(w) })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
   });
   if ($('#add-sel', card)) {
     $('#add-sel', card).onclick = () => addCardsSheet([...S.selected]);
@@ -321,7 +359,7 @@ async function drawWords() {
   const need = list.slice(0, 60);
   for (const w of need) {
     if (w._gloss === undefined) {
-      api('word', { lang: d.song.lang, lemma: w.lemma, reading: w.r || null }).then(r => {
+      api('word', { lang: d.song.lang, lemma: w.lemma, reading: wordHint(w) || null }).then(r => {
         w._gloss = r.entries[0] ? r.entries[0].glosses.slice(0, 2).join('; ') : '';
         w._reading = r.reading;
         const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = (w._reading && d.song.lang !== 'ko' ? w._reading + ' · ' : '') + w._gloss;
@@ -333,12 +371,16 @@ async function drawWords() {
 }
 function levelName(lang) { const k = S.boot.settings.level?.[lang] || 'beginner'; return (S.boot.levels.find(l => l[0] === k) || ['', 'Beginner'])[1].split(' — ')[0]; }
 async function refreshWords() {
-  const fresh = await api('song', { id: S.song.song.id });
+  const id = S.song?.song.id; if (!id) return;
+  const fresh = await api('song', { id });
+  if (S.song?.song.id !== id) return;  // another song by now
   const glosses = Object.fromEntries(S.song.words.map(w => [w.lemma, [w._gloss, w._reading]]));
   fresh.words.forEach(w => { if (glosses[w.lemma]) [w._gloss, w._reading] = glosses[w.lemma]; });
   S.song.words = fresh.words; S.song.song = fresh.song;
   S.selected = new Set([...(S.selected || [])].filter(k => fresh.words.find(w => w.lemma === k && w.status === 'new')));
-  if (S.song.song.kind === 'video') { S.song.wordMap = Object.fromEntries(S.song.words.map(w => [w.lemma, w])); drawVideoPane(); highlightVideoLine(true); return; }
+  // a clip, or a song shown with its video: the words are in the pane beside it (V, 25 Dec: this looked for the other page's list)
+  if ($('#vpane')) { S.song.wordMap = Object.fromEntries(S.song.words.map(w => [w.lemma, w])); drawVideoPane(); highlightVideoLine(true); return; }
+  if (!$('#lyrics')) return;
   drawLyrics(); drawWords(); highlightNow(true);
 }
 function setupPlayer(d) {
@@ -349,7 +391,9 @@ function setupPlayer(d) {
   const pp = $('#pp');
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
   pp.onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
-  p.onplay = p.onpause = () => { setIcon(); $('#lyrics')?.classList.toggle('playing', !p.paused || p.currentTime > 0); if (p.paused) savePosition(true); };
+  const markPlaying = () => $('#lyrics')?.classList.toggle('playing', !p.paused || p.currentTime > 0);
+  p.onplay = p.onpause = () => { setIcon(); markPlaying(); if (p.paused) savePosition(true); };
+  markPlaying();  // a page drawn while the song plays (Video › Audio, Karaoke › Audio) gets no play event: the lit line needs it now
   p.ontimeupdate = () => {
     const dur = p.duration || d.song.duration || 1;
     if (!seek.matches(':active')) { seek.value = (p.currentTime / dur) * 1000; fillRange(seek); }
@@ -388,7 +432,7 @@ function highlightNow(force) {
   const prev = $('#lyrics .line.now');
   if (prev !== cur || force) {
     prev?.classList.remove('now');
-    if (cur) { cur.classList.add('now'); if (!p.paused) cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (cur) { cur.classList.add('now'); if (!p.paused) followLine(cur, $('#main')); }
   }
 }
 document.addEventListener('keydown', e => {
@@ -439,58 +483,6 @@ S.listeners.llm = [m => {
   el.textContent = m.step + left;
   if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); drawLlm(); }
 }];
-// Translations: "Translate" makes them (one or several languages at once, with a service set up here);
-// the chip next to it picks the ones shown under the lyrics, two at most
-const trLangName = (d, id) => { const a = (d.tr_available || []).find(x => x.id === id); return !a ? '' : a.id === 'subs' ? tr('Subtitles') : (UI_LANGS.find(([c]) => c === a.lang) || [, a.lang])[1]; };
-function trChip(data) {
-  const shown = (data.tr_shown || []).map(c => trLangName(data, c)).filter(Boolean);
-  return `<button class="chip" id="tr-btn">${icon('translate', 15)} ${tr('Translate')}</button>` +
-    ((data.tr_available || []).length ? `<button class="chip ${shown.length ? 'on' : ''}" id="tr-show" title="${tr('Translations shown under the lyrics (two at most)')}">${icon('eye', 15)} <span class="notr">${esc(shown.join(' · ') || tr('Hidden'))}</span></button>` : '');
-}
-function bindTrChip(data) {
-  const b = $('#tr-btn'); if (!b) return;
-  b.onclick = () => translateSheet(data);
-  const sh = $('#tr-show');
-  if (sh) sh.onclick = e => {
-    const cur = data.tr_shown || [];
-    const set = async list => {
-      const fresh = await call('set_shown', { id: data.song.id, choices: list });
-      if (list.length && !lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
-      pageSong({ id: fresh.song.id });
-    };
-    menu(e.currentTarget, [
-      ...data.tr_available.map(a => ({ label: (cur.includes(a.id) ? '✓ ' : '') + `${trLangName(data, a.id)} (${a.id === 'subs' ? a.label : a.label.split(' → ')[0]})`,
-        run: () => set(cur.includes(a.id) ? cur.filter(x => x !== a.id) : [...cur, a.id].slice(-2)) })),
-      '-',
-      { label: tr('Hide the translations'), run: () => set([]) },
-    ]);
-  };
-}
-function translateSheet(data) {
-  const provs = data.tr_providers || [], have = new Set((data.tr_available || []).map(a => a.lang));
-  const langs = data.tr_langs || [];
-  const pick = new Set([langs.some(l => l.code === data.tr_base) ? data.tr_base : (langs[0] || {}).code].filter(Boolean));
-  let prov = provs[0]?.id;
-  const sh = sheet(`<h2>${tr('Translate')}</h2>
-    ${provs.length ? `<p class="muted">${tr('Into the languages you pick: each line is translated once and kept.')}</p>
-      ${provs.length > 1 ? `<div class="seg" id="tr-prov" style="margin-top:12px">${provs.map((p, i) => `<button data-p="${p.id}" class="${i ? '' : 'on'}">${tr(p.label)}</button>`).join('')}</div>` : `<div class="faint" style="margin-top:8px">${tr('With')} ${tr(provs[0].label)}</div>`}
-      <div class="tr-langs" id="tr-langs">${langs.map(l => `<button class="tr-lang ${pick.has(l.code) ? 'on' : ''}" data-l="${l.code}"><span class="check">${icon('check', 14)}</span><span class="notr">${esc(l.native)}</span>${have.has(l.code) ? `<span class="tag good">${tr('Translated')}</span>` : ''}</button>`).join('')}</div>
-      <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="tr-go">${icon('translate', 18)} ${tr('Translate')}</button></div>` :
-      `<p class="muted">${tr('No translation service is set up yet: the local AI, DeepL or Microsoft.')}</p>
-      <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="tr-set">${icon('settings', 18)} ${tr('Settings › Translations')}</button></div>`}`);
-  $$('[data-close]', sh.el).forEach(x => x.onclick = sh.close);
-  if (!provs.length) { $('#tr-set', sh.el).onclick = () => { sh.close(); go('settings'); }; return; }
-  $$('#tr-prov button', sh.el).forEach(x => x.onclick = () => { prov = x.dataset.p; $$('#tr-prov button', sh.el).forEach(y => y.classList.toggle('on', y === x)); });
-  $$('.tr-lang', sh.el).forEach(x => x.onclick = () => { const c = x.dataset.l; pick.has(c) ? pick.delete(c) : pick.add(c); x.classList.toggle('on', pick.has(c)); $('#tr-go', sh.el).disabled = !pick.size; });
-  $('#tr-go', sh.el).onclick = async () => {
-    const list = langs.map(l => l.code).filter(c => pick.has(c));
-    sh.close();
-    toast(prov === 'llm' ? tr('The local AI is translating. This can take a minute…') : tr('Translating…'), '', null, 9000);
-    const fresh = await call('translate_song', { id: data.song.id, langs: list, provider: prov });
-    if (!lk('show_translation', 'study')) S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: true }, 'study') });
-    pageSong({ id: fresh.song.id });
-  };
-}
 async function reanalyze(id) {
   toast('Analyzing the words again…');
   const fresh = await call('reanalyze', { id });
@@ -508,7 +500,7 @@ function editSongInfo(song, after) {
   const hasNative = t => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(t || '');
   // a title still in the native script (as most sites give it) starts the native fields
   const tn = s.title_native || (hasNative(s.title) ? s.title : ''), an = s.artist_native || (hasNative(s.artist) ? s.artist : '');
-  const sh = sheet(`<h2>Song details</h2><div class="stack" style="margin-top:14px">
+  const sh = sheet(`<div class="row" style="justify-content:space-between;align-items:center"><h2>Song details</h2><button class="btn small tonal" id="mb-find">${icon('search', 16)} ${tr('Find the details')}</button></div><div class="stack" style="margin-top:14px">
     <div class="field"><label>${tr('Title')} <span class="faint">${tr('(alphabet)')}</span></label><input class="input notr" id="t" value="${esc(s.title)}"></div>
     <div class="field"><label>${tr('Artist')} <span class="faint">${tr('(alphabet)')}</span></label><input class="input notr" id="a" value="${esc(s.artist || '')}"></div>
     ${native ? `<div class="section-title" style="margin:6px 0 -4px">${tr('Native script (optional)')}</div>
@@ -547,6 +539,7 @@ function editSongInfo(song, after) {
   $('#tgn', sh.el).onkeydown = e => { if ((e.key === 'Enter' && !$('.tag-sug .on')) || e.key === ',') { e.preventDefault(); addTag(); } };
   tagSuggest($('#tgn', sh.el), v => addTag(v), () => tags, gone => { tags = tags.filter(t => t !== gone); drawTags(); });
   drawTags();
+  $('#mb-find', sh.el).onclick = () => mbFind(s, sh, addTag);  // MusicBrainz, covers, Wikidata (parts/song-mb.js)
   $('#g-find', sh.el).onclick = async () => {
     const b = $('#g-find', sh.el); b.disabled = true;
     try { const g = await api('find_genre', { id: s.id, title: $('#t', sh.el).value, artist: $('#a', sh.el).value }); if (g) addTag(g); else toast("No genre found for this song. You can type one."); }
@@ -584,5 +577,5 @@ function retranscribeSheet(id) {
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Start</button></div>`);
   $('#ok', sh.el).onclick = async () => { await call('retranscribe', { id, model: $('#m', sh.el).value }); sh.close(); pageSong({ id }); };
 }
-function modelLabel(m) { return ({ turbo: 'Turbo — accurate and fast (recommended)', small: 'Small — quickest, less accurate', medium: 'Medium', 'large-v3': 'Large — most accurate, slowest' }[m.id] || m.id) + ` · ${m.size}`; }
+function modelLabel(m) { return ({ turbo: tr('Turbo (recommended)'), small: tr('Small — quicker'), medium: 'Medium', 'large-v3': tr('Large — slowest'), base: tr('Base — small phones'), tiny: tr('Tiny — quickest') }[m.id] || m.id) + (m.size ? ` · ${m.size}` : ''); }
 

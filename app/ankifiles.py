@@ -52,6 +52,12 @@ def cloze_html(example, surface):
     return esc(example)
 
 
+def note_key(note):
+    """The id Anki knows a word by: its permanent id (notes.uid, format 8), else its number (words made before it
+    keep that number as their id)."""
+    return str(note.get("uid") or note["id"])
+
+
 def note_fields(note, kinds, audio_name="", song="", image_name=""):
     surface = note.get("surface") or note["lemma"]
     return {
@@ -59,7 +65,7 @@ def note_fields(note, kinds, audio_name="", song="", image_name=""):
         "PartOfSpeech": esc(note.get("pos")),
         "Example": esc(note.get("example")).replace(esc(surface), f"<b>{esc(surface)}</b>", 1) if note.get("example") else "",
         "ExampleReading": esc(note.get("example_reading")), "Cloze": cloze_html(note.get("example"), surface),
-        "Audio": f"[sound:{audio_name}]" if audio_name else "", "Song": esc(song), "LyricardsId": str(note["id"]),
+        "Audio": f"[sound:{audio_name}]" if audio_name else "", "Song": esc(song), "LyricardsId": note_key(note),
         "Image": f'<img src="{image_name}">' if image_name else "", "Translation": esc(note.get("translation")),
         **{KIND_FIELD[k]: ("y" if k in kinds else "") for k in KIND_FIELD},
     }
@@ -88,7 +94,7 @@ def export_apkg(deck_name, deck_id, notes, path, media_dir, kinds_of, frames_dir
         else:
             image = ""
         f = note_fields(n, kinds_of(n), audio, n.get("song", ""), image)
-        deck.add_note(genanki.Note(model=model, fields=[f[k] for k in FIELDS], guid=genanki.guid_for("lyricards", n["id"]),
+        deck.add_note(genanki.Note(model=model, fields=[f[k] for k in FIELDS], guid=genanki.guid_for("lyricards", note_key(n)),
                                    tags=[t for t in (n.get("tags") or "").split() if t]))
     pkg = genanki.Package(deck)
     pkg.media_files = media

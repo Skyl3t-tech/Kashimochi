@@ -7,6 +7,16 @@ jumped late and stalled). So an iPhone gets one file with everything in it, made
 - without a video: the karaoke music with the singer's voice mixed in (guide vocal on; off is the music itself).
 They're only made for songs played on an iPhone, and kept up to a size (Settings › Your phone, iphone_cache_gb): past
 it the ones played longest ago go (made again in a few seconds when played).
+A video an iPhone can play as it is (H.264, at most 1080p, the song's timeline) is copied in a few seconds, inside the
+request. Any other is made again at most 1080p, which takes minutes for a big one (a 4K VP9 video): that's done in the
+background (Safari gives up waiting); the request answers 404 meanwhile, `iphone_prepare(name)` says whether it's ready
+and starts it, and the event "iphone.ready" (name, ok) says when it is, after "iphone.progress" (name, progress, eta)
+about once a second. The window opens the player at once and plays the sound alone if it can't be made (F26).
+
+Provenance: tobi-engine 0.72.0, tobi_engine/phone_media.py lines 1–295, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F26 "publish")
+Adapted: this app's paths, log and events; H.264 by libx264 (the engine's video.h264() picks an LGPL encoder); the
+progress read from ffmpeg's -progress lines here (the engine's infra/ffmpeg.progress isn't in this app); the half-made
+files of a stopped make cleared at once (one app owns this library, no day's wait).
 """
 import hashlib
 import json
@@ -16,10 +26,12 @@ import threading
 import time
 
 import video as vid
-from infra import fs
+from infra import fs, log
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, tool
 
 IOS_NAME = re.compile(r"([\w\-]+)((?:\.k[+-]\d+)?)~(full|on|off)\.mp4")
+IOS_HEIGHT = 1080  # an iPhone's copy at most this tall: quick to make, small enough for Wi-Fi
+H264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]
 
 
 def _ffmpeg(args, timeout):
@@ -52,10 +64,36 @@ def _ios_files():
     return [f for f in list(vid.VIDEOS.glob("*.ios-*.mp4")) + list(KARAOKE_DIR.glob("*.mix100.m4a")) if ".part." not in f.name]
 
 
+def _progress(lines, length):
+    """ffmpeg's -progress lines -> the share done (0–1), as they come."""
+    for line in lines:
+        if line.startswith("out_time_ms=") and length:
+            try:
+                yield min(1.0, int(line.split("=")[1]) / 1e6 / length)
+            except ValueError:
+                continue
+
+
+_parts_cleared = []
+
+
+def _clear_parts():
+    """Once per run: what a make stopped half-way left (the app closed: hundreds of MB for a big video)."""
+    if _parts_cleared:
+        return
+    _parts_cleared.append(True)
+    for f in list(vid.VIDEOS.glob("*.ios-*.part.mp4")) + list(KARAOKE_DIR.glob("*.mix100.part.m4a")):
+        try:
+            fs.delete(f)
+        except OSError:
+            pass
+
+
 class IosMediaApi:
     _ios_locks = {}
-
+    _ios_making = set()  # names being made in the background
     _ios_played = {}  # file name -> when an iPhone last asked for it (since かしもち started; else the file's date)
+    _ios_progress = {}  # name -> {"progress": 0–1, "eta": seconds left or None}, while it's made again
 
     def _ios_used(self, out):
         """Served to an iPhone: noted as just played (the copies played longest ago go first); the size checked at most
@@ -83,6 +121,7 @@ class IosMediaApi:
 
     def iphone_space(self):
         """How much the iPhone copies take (Settings › Your phone)."""
+        _clear_parts()
         return {"used": sum(f.stat().st_size for f in _ios_files() if f.is_file()), "gb": self.settings.get("iphone_cache_gb") or 2}
 
     def _ios_lock(self, out):
@@ -94,6 +133,7 @@ class IosMediaApi:
         m = re.fullmatch(r"([\w\-]+(?:\.k[+-]\d+)?)~100\.m4a", name or "")
         if not m:
             return None
+        _clear_parts()
         stem = m.group(1)
         music, voice = KARAOKE_DIR / f"{stem}.m4a", KARAOKE_DIR / f"{stem}.voice.m4a"
         out = KARAOKE_DIR / f"{stem}.mix100.m4a"
@@ -106,19 +146,16 @@ class IosMediaApi:
             r = _ffmpeg(["-i", str(music), "-i", str(voice), "-filter_complex", "[0:a][1:a]amix=inputs=2:normalize=0:duration=longest",
                          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)], 300)
             if r.returncode or not tmp.exists():
-                print("sound for iPhone:", name, (r.stderr or "")[-300:])
+                log.say("iphone", "sound for iPhone:", name, (r.stderr or "")[-300:])
                 fs.delete(tmp)
                 return None
             fs.move(tmp, out)
-            print(f"sound for iPhone: {out.name} made")
+            log.say("iphone", f"sound for iPhone: {out.name} made")
         self._ios_prune(out)
         return out
 
-    def _ios_video(self, name, other=True):
-        """With a video: the video with its sound in it. name: '<id>~full.mp4' (the song as downloaded) or
-        '<id>[.k+N]~on.mp4' / '~off.mp4' (the karaoke music in that key, the singer's voice on or off).
-        Made once and kept beside the video (a few seconds: the picture is copied as it is; about a minute when the
-        video's timeline differs from the song's, or it isn't H.264, and the picture is made again). None if it can't."""
+    def _ios_plan(self, name):
+        """What an iPhone file is made of: (out, video, sounds, video map, mode, sid, key), or None."""
         m = IOS_NAME.fullmatch(name or "")
         if not m:
             return None
@@ -135,15 +172,40 @@ class IosMediaApi:
             return None
         vmap = json.loads(s.get("video_map") or "[]") or []
         tag = hashlib.md5(json.dumps(vmap).encode()).hexdigest()[:6] if vmap else "0"
-        out = vid.VIDEOS / f"{sid}{key}.ios-{mode}-{tag}.mp4"
+        return vid.VIDEOS / f"{sid}{key}.ios-{mode}-{tag}.mp4", video, sounds, vmap, mode, sid, key
+
+    @staticmethod
+    def _ios_fresh(out, video, sounds):
+        return out.exists() and out.stat().st_mtime >= max(p.stat().st_mtime for p in [video, *sounds])
+
+    @staticmethod
+    def _ios_copyable(video, vmap):
+        """The picture can go in as it is: H.264, at most 1080p, on the song's timeline."""
+        v = next((x for x in vid.probe(video).get("video", []) if not x.get("cover")), {})
+        return not vmap and v.get("codec") == "h264" and (v.get("height") or 0) <= IOS_HEIGHT
+
+    def _ios_video(self, name, other=True, wait=False):
+        """With a video: the video with its sound in it. name: '<id>~full.mp4' (the song as downloaded) or
+        '<id>[.k+N]~on.mp4' / '~off.mp4' (the karaoke music in that key, the singer's voice on or off).
+        Made once and kept beside the video: copied in a few seconds; made again (another timeline, not H.264, over
+        1080p) in the background unless wait, None meanwhile (the event "iphone.ready" when it's there). None if it can't."""
+        _clear_parts()
+        plan = self._ios_plan(name)
+        if not plan:
+            return None
+        out, video, sounds, vmap, mode, sid, key = plan
+        if self._ios_fresh(out, video, sounds):
+            return self._ios_used(out)
+        if not wait and not self._ios_copyable(video, vmap):
+            self._ios_later(name)
+            return None
         with self._ios_lock(out):
-            newest = max(p.stat().st_mtime for p in [video, *sounds])
-            made = not (out.exists() and out.stat().st_mtime >= newest)
+            made = not self._ios_fresh(out, video, sounds)
             if made:
                 if not self._ios_make(video, sounds, vmap, out, name):
                     return None
                 for old in vid.VIDEOS.glob(f"{sid}{key}.ios-{mode}-*.mp4"):  # made for an earlier video timeline
-                    if old != out:
+                    if old != out and ".part." not in old.name:
                         fs.delete(old)
             else:
                 self._ios_used(out)
@@ -151,29 +213,84 @@ class IosMediaApi:
             self._ios_prune(out)
         if made and other and mode != "full":  # the other karaoke mode, ready for when the guide vocal is switched
             twin = f"{sid}{key}~{'off' if mode == 'on' else 'on'}.mp4"
-            threading.Thread(target=self._ios_video, args=(twin, False), daemon=True).start()
+            threading.Thread(target=self._ios_video, args=(twin, False, True), daemon=True).start()
         return out
+
+    def _ios_later(self, name):
+        """Makes it in the background (once at a time per file), then the event "iphone.ready" (name, ok)."""
+        if name in self._ios_making:
+            return
+        self._ios_making.add(name)
+
+        def run():
+            ok = False
+            try:
+                ok = bool(self._ios_video(name, wait=True))
+            except Exception as e:
+                log.say("iphone", "video for iPhone:", name, e)
+            finally:
+                self._ios_making.discard(name)
+            self.events.emit("iphone.ready", name=name, ok=ok)
+        threading.Thread(target=run, daemon=True, name="iphone-file").start()
+
+    def _ios_encode(self, args, length, name):
+        """ffmpeg making a picture again, with its progress: the event "iphone.progress" (name, progress, eta) about
+        once a second (the player shows it while the iPhone waits)."""
+        cmd = [tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", *args]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=NO_WINDOW,
+                                stdin=subprocess.DEVNULL)
+        err = []
+        threading.Thread(target=lambda: err.extend(proc.stderr), daemon=True).start()
+        t0, last = time.time(), 0.0
+        self._ios_progress[name] = {"progress": 0.0, "eta": None}
+        try:
+            for done in _progress(proc.stdout, length):
+                spent = time.time() - t0
+                eta = round(spent / done * (1 - done)) if done > 0.02 and spent > 2 else None
+                self._ios_progress[name] = {"progress": round(done, 3), "eta": eta}
+                if time.time() - last >= 1:
+                    last = time.time()
+                    self.events.emit("iphone.progress", name=name, **self._ios_progress[name])
+            proc.wait(timeout=1800)
+        finally:
+            self._ios_progress.pop(name, None)
+            if proc.poll() is None:
+                proc.kill()
+        return subprocess.CompletedProcess(cmd, proc.returncode, "", "".join(err))
+
+    def iphone_prepare(self, name):
+        """For an iPhone about to play name ('<id>[.k+N]~on|off|full.mp4'): {ready: True} if its file is there; else
+        it's made in the background ({making: True}; the event "iphone.ready" (name, ok) when done), or {error}."""
+        _clear_parts()
+        plan = self._ios_plan(name)
+        if not plan:
+            return {"ready": False, "error": "This song has no video for an iPhone (or its music isn't made yet)."}
+        out, video, sounds = plan[:3]
+        if self._ios_fresh(out, video, sounds):
+            return {"ready": True}
+        self._ios_later(name)
+        return {"ready": False, "making": True, **self._ios_progress.get(name, {"progress": None, "eta": None})}
 
     def _ios_make(self, video, sounds, vmap, out, name):
         info = vid.probe(sounds[0])
         length = info.get("duration") or 0
-        copy = not vmap and any(v.get("codec") == "h264" for v in vid.probe(video).get("video", []))
+        copy = self._ios_copyable(video, vmap)
         args = ["-i", str(video)] + [x for p in sounds for x in ("-i", str(p))]
         audio = "[1:a][2:a]amix=inputs=2:normalize=0:duration=longest[ao]" if len(sounds) == 2 else "[1:a]anull[ao]"
         if copy:
             args += ["-filter_complex", audio, "-map", "0:v:0", "-map", "[ao]", "-c:v", "copy"]
         else:
-            args += ["-filter_complex", f"{_video_part(vmap, length)};{audio}", "-map", "[vo]", "-map", "[ao]",
-                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "21"]
+            part = _video_part(vmap, length).replace("[vo]", f"[vf];[vf]scale=-2:'min({IOS_HEIGHT},ih)'[vo]")
+            args += ["-filter_complex", f"{part};{audio}", "-map", "[vo]", "-map", "[ao]", *H264]
         if length:
             args += ["-t", f"{length:.3f}"]  # the song's length (the video may be longer or shorter)
         tmp = out.with_name(out.stem + ".part.mp4")
         args += ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)]
-        r = _ffmpeg(args, 1800)
+        r = _ffmpeg(args, 1800) if copy else self._ios_encode(args, length, name)
         if r.returncode or not tmp.exists():
-            print("video for iPhone:", name, (r.stderr or "")[-300:])
+            log.say("iphone", "video for iPhone:", name, (r.stderr or "")[-300:])
             fs.delete(tmp)
             return False
         fs.move(tmp, out)
-        print(f"video for iPhone: {out.name} made ({'copied' if copy else 'made again'})")
+        log.say("iphone", f"video for iPhone: {out.name} made ({'copied' if copy else 'made again'})")
         return True

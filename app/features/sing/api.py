@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import media
-from infra import fs
+from infra import fs, log
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
@@ -46,6 +46,8 @@ class SingApi:
 
     def mic_start(self, device=None, channels=None, monitor=False, echo=0.3, vol=1.0):
         eng = self._engine()
+        if device in ("", -1):  # none chosen yet: the computer's own default (V, 23 Dec: "Multiple input devices found for ''")
+            device = None
         try:  # the microphone by its name (its number moves when ASIO is turned on or off)
             key = self.settings.get("mic_dev_key")
             if key and device is not None:
@@ -68,13 +70,14 @@ class SingApi:
     def mic_set(self, monitor=None, echo=None, vol=None):
         return self._engine().set(monitor, echo, vol)
 
-    def mic_latency(self, measure=False):
+    def mic_latency(self, measure=False, quiet=False):
         """How late you hear yourself: what the sound card reports, the callback's time and lost blocks; with measure,
-        the real round trip (a click out, heard back by the microphone)."""
+        the real round trip (a click out, heard back by the microphone). quiet: headphones held against the microphone.
+        Provenance: tobi-engine 0.72.0, tobi_engine/sing.py lines 105–116, 141–157 and 164–191 (mic_latency, mic_sync and mic_record_stop with quiet clicks and the take's report), written by V; published under this repo's GPL-3.0 on 2026-12-19 (F38 "publish")"""
         if not getattr(self, "_eng", None) or not self._eng.running:
             raise UserError("Turn the app's microphone on first.")
         try:
-            r = self._eng.measure() if measure else self._eng.latency_report()
+            r = self._eng.measure(quiet=bool(quiet)) if measure else self._eng.latency_report()
         except RuntimeError as e:
             raise UserError(str(e))
         if measure and r.get("ms"):  # kept per microphone: takes are lined up with it (mic_record_start)
@@ -104,16 +107,17 @@ class SingApi:
             self.mic_start(device, channels, monitor, echo, vol)
         return {"rows": rows}
 
-    def mic_sync(self, step, lead=0.0):
+    def mic_sync(self, step, lead=0.0, quiet=False):
         """Lining takes up: step "begin" just before the window plays its clicks, "end" once they've played. The
-        result is kept per microphone and used for every take (mic_record_start)."""
+        result is kept per microphone and used for every take (mic_record_start). quiet: headphones held against the
+        microphone (an earcup on it): it listens for much quieter clicks, as mic_latency(measure=True, quiet=True) does."""
         eng = getattr(self, "_eng", None)
         if not eng or not eng.running:
             raise UserError("Turn the app's microphone on first.")
         try:
             if step == "begin":
                 return eng.sync_begin()
-            r = eng.sync_end()
+            r = eng.sync_end(quiet=bool(quiet))
         except RuntimeError as e:
             raise UserError(str(e))
         if r["ms"] is not None:  # kept without the clicks' own scheduling lead: each take adds its own
@@ -150,18 +154,30 @@ class SingApi:
             fs.delete(Path(got["path"]))
             return None
         try:
-            return self.save_take(r["id"], start=r["start"], offset=r["offset"], duration=got["duration"], src_path=got["path"])
+            return self._save_take(r["id"], Path(got["path"]), start=r["start"], offset=r["offset"], duration=got["duration"],
+                                   stats={k: got[k] for k in ("dropouts", "clipped", "peak") if k in got})
         finally:
-            fs.delete(Path(got["path"]))
+            fs.delete(Path(got["path"]))  # the app's own recording (audio_engine made it)
 
-    def save_take(self, id, token=None, start=0.0, offset=0.0, duration=0.0, src_path=None):
-        """Your voice (recorded in the window from song time start) mixed with the music you sang over, in its key.
-        offset: how late the voice reached the recording (sound out + microphone in), cut from its start."""
-        up = self.uploads.pop(token, None) if token else None
-        s = self.store.song(id)
-        if not s or (not up and not src_path):
+    def save_take(self, id, token, start=0.0, offset=0.0, duration=0.0):
+        """Your voice (recorded in the window from song time start, sent by /upload: token) mixed with the music you
+        sang over, in its key. offset: how late the voice reached the recording (sound out + microphone in), cut from
+        its start. Takes only an upload token, never a path (F39): the file used and then removed is always one that
+        arrived in data/incoming/ from this caller."""
+        up = self.uploads.pop(token, None)
+        if not up or not self.uploads.is_incoming(up["path"]):
             raise UserError("The recording didn't arrive.")
-        src = Path(src_path) if src_path else Path(up["path"])
+        try:
+            return self._save_take(id, Path(up["path"]), start=start, offset=offset, duration=duration)
+        finally:
+            fs.delete(Path(up["path"]))
+
+    def _save_take(self, id, src, start=0.0, offset=0.0, duration=0.0, stats=None):
+        """The take from a voice file the app holds (an upload or its own recording); the caller removes src. stats
+        (the app's own recording): sound lost while recording (dropouts), times the voice hit the top (clipped), peak."""
+        s = self.store.song(id)
+        if not s or not src.is_file():
+            raise UserError("The recording didn't arrive.")
         key = int(s.get("kara_key") or 0) if self._karaoke_ready(id, s) else 0
         if self._karaoke_ready(id, s):
             music = KARAOKE_DIR / (f"{id}{self._key_tag(key)}.m4a" if key and self._key_ready(id, key) else f"{id}.m4a")
@@ -180,22 +196,24 @@ class SingApi:
                 shutil.copyfile(src, voice)
         else:
             shutil.copyfile(src, voice)
-        fs.delete(src)
         start, offset = max(0.0, float(start or 0)), max(0.0, min(1.0, float(offset or 0)))
         graph = (f"[0:a]aformat=channel_layouts=stereo,volume=0.85[m];[1:a]atrim=start={offset:.3f},asetpts=PTS-STARTPTS,"
                  "aformat=channel_layouts=mono,aformat=channel_layouts=stereo,volume=1.6[v];"
                  "[m][v]amix=inputs=2:duration=shortest:normalize=0,alimiter=limit=0.95[out]")
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-ss", f"{start:.3f}", "-i", str(music),
                                   "-i", str(voice), "-filter_complex", graph, "-map", "[out]", "-c:a", "aac", "-b:a", "192k",
-                                  str(out)], timeout=600)
-        if code != 0 or not out.exists():
-            print("take failed:", err[-300:])
+                                  str(fs.partial(out))], timeout=600)
+        if code != 0 or not fs.partial(out).exists():
+            log.say("sing", "take failed:", err[-300:])
+            fs.delete(fs.partial(out))
             raise UserError("Couldn't save the take.")
+        fs.finish(fs.partial(out), out)  # complete, then under its name (F08)
         dur = max(0.0, float(duration or 0) - offset)
         meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": start, "offset": round(offset, 4),
                 "duration": round(dur, 2), "key": key, "created": time.time(), "voice": voice.name}
         meta["bleed"] = self._bleed(voice, music, start)
-        (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        meta.update({k: v for k, v in (stats or {}).items() if k in ("dropouts", "clipped", "peak")})
+        fs.atomic_write(TAKES_DIR / f"{name}.json", json.dumps(meta, ensure_ascii=False))
         return self._take_out(meta)
 
     def _bleed(self, voice, music, start):
@@ -251,6 +269,8 @@ class SingApi:
         return True
 
     def _take_meta(self, name):
+        if not re.fullmatch(r"[\w\-][\w.\-]*", str(name or "")):
+            return {}
         try:
             return json.loads((TAKES_DIR / f"{name}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -259,7 +279,7 @@ class SingApi:
     def take_lock(self, name, on=True):
         """Locks a take (it can't be deleted until unlocked), or unlocks it."""
         m = self._take_meta(name)
-        if not re.fullmatch(r"[\w.\-]+", name or "") or not m:
+        if not m:
             raise UserError("Not a take.")
         if on:
             m["locked"] = True
@@ -271,7 +291,7 @@ class SingApi:
     def take_rename(self, name, label=""):
         """Gives a take a name of its own ("" = back to its date)."""
         m = self._take_meta(name)
-        if not re.fullmatch(r"[\w.\-]+", name or "") or not m:
+        if not m:
             raise UserError("Not a take.")
         label = " ".join(str(label or "").split())[:80]
         if label:
@@ -287,18 +307,20 @@ class SingApi:
         if not voice.exists():
             return None
         cache = KARAOKE_DIR / f"{id}.pitch.json"
+        import pitch as P
         if cache.exists() and cache.stat().st_mtime >= voice.stat().st_mtime:
             try:
-                return json.loads(cache.read_text(encoding="utf-8"))
+                got = json.loads(cache.read_text(encoding="utf-8"))
+                if got.get("engine", "yin") == P.engine():  # made by YIN before SwiftF0 was there: made again
+                    return got
             except ValueError:
                 pass
         import numpy as np
-        import pitch as P
         p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(voice), "-ac", "1", "-ar", str(P.SR),
                             "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
         m = P.track(np.frombuffer(p.stdout, np.float32))
-        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
-        cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m], "engine": P.engine()}
+        fs.atomic_write(cache, json.dumps(out, separators=(",", ":")))
         return out
 
     def _melody_notes(self, id):
@@ -343,7 +365,7 @@ class SingApi:
         clean = sorted([[round(max(0.0, float(a)), 3), round(max(float(a) + 0.03, float(b)), 3), int(round(float(m)))]
                         for a, b, m in notes if 20 <= float(m) <= 108], key=lambda n: n[0])
         KARAOKE_DIR.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(clean), encoding="utf-8")
+        fs.atomic_write(f, json.dumps(clean))
         return {"notes": clean, "edited": True}
 
     def take_pitch(self, id, take):
@@ -353,16 +375,18 @@ class SingApi:
             raise UserError("Not a take.")
         voice = TAKES_DIR / t["voice"]
         cache = voice.with_suffix(".pitch.json")
+        import pitch as P
         if cache.exists() and cache.stat().st_mtime >= voice.stat().st_mtime:
             try:
-                return json.loads(cache.read_text(encoding="utf-8"))
+                got = json.loads(cache.read_text(encoding="utf-8"))
+                if got.get("engine", "yin") == P.engine():  # made by YIN before SwiftF0 was there: made again
+                    return got
             except ValueError:
                 pass
         import numpy as np
-        import pitch as P
         p = subprocess.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(voice), "-ac", "1", "-ar", str(P.SR),
                             "-f", "f32le", "-"], capture_output=True, timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
         m = P.track(np.frombuffer(p.stdout, np.float32))
-        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m]}
-        cache.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        out = {"hop": P.HOP / P.SR, "frames": [int(round(v * 10)) for v in m], "engine": P.engine()}
+        fs.atomic_write(cache, json.dumps(out, separators=(",", ":")))
         return out

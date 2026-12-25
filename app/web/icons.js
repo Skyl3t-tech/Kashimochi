@@ -56,6 +56,10 @@ const ICONS = {
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.7 0-.9.7-1.6 1.7-1.6h2a4.1 4.1 0 0 0 4.1-4.1C20.5 6.5 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1.1"/><circle cx="10.5" cy="7.3" r="1.1"/><circle cx="15" cy="7.6" r="1.1"/>',
   chevron: '<path d="M9.5 6l6 6-6 6"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12.5" rx="2.5"/><path d="M6.2 9.6h.01M9.1 9.6h.01M12 9.6h.01M14.9 9.6h.01M17.8 9.6h.01M6.2 12.4h.01M9.1 12.4h.01M12 12.4h.01M14.9 12.4h.01M17.8 12.4h.01M8.5 15.4h7"/>',
+  grip: '<path d="M5 9h14M5 15h14"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M10.8 18h2.4"/>',
+  info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/>',
   music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
 };
 function icon(name, size = 22) {

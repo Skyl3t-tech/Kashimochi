@@ -4,6 +4,115 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 Each change adds its line under **Unreleased** in the same commit, in the words a user would use. At release, the heading becomes the version number. Lines under **Internal** stay out of the release notes.
 
+## 0.5.0
+
+Kashimochi Beta 0.5 is a fresh start of the free app: Windows, Mac and, new, Android. Add a song from a link or your own files, and the app finds or writes down its lyrics, translates them, and turns its words into cards to review; sing along in Karaoke. A short tutorial walks you through your first song.
+
+**Before you update**
+- This is a fresh start, numbered 0.5 until the full release. It installs beside the old 1.x app, as Kashimochi Beta, with its own library. The old app and its library stay as they are, and it won't offer you this version by itself.
+- Your songs, cards, review progress and settings can be copied over: the app offers it when it first opens, or later in Settings › App › Storage, while the new library is still empty.
+- Updating or uninstalling the beta never touches your library.
+- The pitch lane and the practice scores on the singing screen are not in this version. Recording takes stays.
+
+**New**
+- Android (beta): the app on an Android phone, on its own, without a computer. Add a song from a link (or Share it from YouTube to the app); the phone finds the lyrics or writes them down, and you study, make cards, review and sing along to the karaoke. Long jobs carry on with the screen off, show their progress in a notification with a Stop button, and pick up where they stopped. What a phone can't do yet says "On a computer for now".
+- Songs from the computer to the phone app: on the computer, Settings › App › Your phone › "Send my songs to the phone app" opens for 30 minutes and shows an address and a code. In the Android app, type them under "Get songs from my computer", over the same Wi-Fi. Songs come with their sound, lyrics, timings, translations, decks, cards and review progress. If the phone already has songs, you choose whether the computer's are added to them or replace them; replaced songs are kept on the phone and can be brought back. A cut transfer carries on where it stopped. After the first time, no code is needed. You can also link the app by scanning the QR code of Settings › App › Your phone › Add a phone.
+- A tutorial for the first song: it shows, step by step on the real pages, how to add a song from a link, then check its title, lyrics, translation and words, and sing it. You can skip it, and open it again in Settings › App › About.
+- Songs from your own files: in Add a song, pick music or video files, or a whole folder. Names, album and cover come from the files' tags (or are cleaned up from the file names), lyrics from a same-name .lrc or .txt, the tags, or a video's subtitles; otherwise they're written down as usual. Files are copied into the library, or left where they are (Settings › Your own files); a moved or renamed file is found again.
+- A whole folder shows how many songs it holds, their size and the free space before anything is added, then its progress, with a Stop that keeps or removes what was added. Your own files are never deleted.
+- Watched folders: music and videos saved into them are added by themselves.
+- Drop files or folders on the window to add them.
+- New songs take their lyrics from the video's own subtitles, then from LRCLIB. When neither has them, the song's page offers to paste them or to write them down from the singing. Settings › Lyrics & languages › Lyrics can write them down without asking.
+- Android: the built-in translator works on the phone too, offline, and is the default there. DeepL and Microsoft stay available. Its model (about 1.1 GB) downloads the first time.
+- Android: spoken words in Review, with the phone's own voices.
+- Android: words light up whole while their timing is only estimated; once a song has its karaoke version, they fill as they're sung, as on a computer.
+- Android: when memory is short, a smaller speech model is used instead of giving up.
+- Studio: every take of a song shows as a small waveform under the track in use. Click a part of a take to use it there, or drag across it for just that stretch: the pieces are joined at a quiet moment, without a gap or a click. Recording again into a track adds a take to it.
+- Studio: a mixing table with every source side by side: level, volume, left/right, tone, evening out and effects, the music included. "Suggest levels" measures them and sets a starting point.
+- New movement across the app: switches, choices and menus glide, the main button leans to the mouse, a song window leans as you drag it, and long jobs fill their own button. Anything that can't be undone is now held for a moment instead of clicked. With "reduce motion" on in your device's settings, the app stays still.
+- More movement where it helps: a deleted song, word, playlist or take goes off to the horizon while the others close up; dark and light spread out from the button you press; messages stack up instead of covering each other; the numbers in Review and Progress roll; a finished review gets its check mark.
+- Queue and playlists: drag a song by its handle to move it. On a touch screen, swipe a song to the left (or press ⋯) to move or remove it, and a word in a deck to edit or delete it.
+- KM remote, the page your friends open at a karaoke party, moves like the app: the pill glides, a song is swiped or dragged, and one that leaves the queue goes to the horizon.
+- A small ? at the top right of Home, Library, Review, Decks, Progress, Sing, Playlists, Queue, Practice and Studio says what you can do there.
+- Android: Settings is a list; each entry opens its own page.
+- The Lyrics button is on the singing page too.
+- Android: backups, decks and other files the app makes go where you choose, such as Download, so they stay when the app is removed.
+- The queue panel on the singing screen can look a song up on YouTube and add it, without leaving the song.
+- Picking a key that isn't ready yet shows its progress, and dictionaries wait their turn instead of being refused.
+- Edit furigana is in the Lyrics window too.
+- Built-in translator that works offline, the default on new installs. It comes with the Windows app and the Apple Silicon Mac app (macOS 14 or later), and downloads its model (about 1.1 GB) the first time.
+- Korean: words are shown as they are sung, with their helper verbs, as for Japanese.
+- Japanese: pitch accent and kanji details in the word sheet (a small download in Settings › Dictionaries).
+- Hear any word or line, offline, with your device's own voices.
+- The song's language is worked out from four parts of the song, not only its start. When they disagree, the song page asks which language it is, and lyrics written down from the singing are written down again in the one you pick.
+- Editing lyrics keeps the timing of the lines you didn't change or only reworded, understands [mm:ss] tags, and can give lyrics to a song that had none.
+- Edit furigana: on a Japanese song, press a word and write its reading. Your readings are kept when the song is analysed again.
+- A song that sounds or is named like one you have asks whether it is the same song. Settings › Storage can check the whole library.
+- Better timing: no lyrics where nobody sings, pasted lyrics keep the timing heard in the song, and each timed line is checked against where it was heard.
+- Practise a part: pick any lines, or a part of the song found from its sound and lyrics (you can rename and move the parts). Practice has its own panel and lyrics list, with a metronome and a bar of clicks between passes.
+- Song parts are found better: a chorus sung again with the same words is always a chorus, and a verse that sounds a bit like the chorus is no longer called one. Parts you renamed or moved yourself are kept as they are.
+- Key changes use Signalsmith Stretch, so the voice sounds clearer in other keys, and run in their own process. A key picked for a song that doesn't have its karaoke version yet is kept and made first once it has one.
+- Find the details uses MusicBrainz and the Cover Art Archive. Genres come from Wikidata. Apple's catalogue is no longer asked.
+- Errors are explained in plain words, with a button to what fixes them.
+- The app's language follows your computer's until you pick one.
+- DeepL and Microsoft keys are kept in your computer's password store.
+- The voice separation model, the beat model and the Latin lyrics fonts come inside the app, so they need no download.
+- Smaller changes: the Study and Karaoke switch opens the song that is playing; picking a translation no longer moves the page, and the menu says how many there are; lyrics can be dragged in the look preview; the Processing list is in the order songs joined it and shows work on finished songs; on iPhone, the video copy is made in the background with its progress and no longer plays two sounds; the microphone delay can be measured with headphones, and takes say when sound was lost or too loud.
+- Show the file: the song's menu opens the folder that holds its sound file.
+- Update checks read a small file published with each release that lists every download and its checksum.
+- Texts added since version 1.10 are translated into all seven languages (a few messages are still in English).
+
+**Fixed**
+- "Currently unavailable" no longer shows after adding a word, or when moving between pages, while everything works.
+- After a karaoke party, songs you add yourself no longer carry a guest's name.
+- Texts and buttons are no longer cut off, on a phone or in any language; a long meaning in a deck shows whole.
+- Going quickly from song to song could leave the app waiting, with clicks that did nothing for a few seconds.
+- A mix saved from the Studio has the voices at the level you heard: they came out louder before.
+- Studio: an exported mix is balanced as you heard it. Voices used to come out 3 dB louder in the file than in the Studio.
+- The lyrics glide from line to line while a song plays, instead of jerking at each new line.
+- Android: the Turbo speech model is used when the phone has room for it; it was turned away with memory to spare.
+- A function that fails or doesn't answer now says "Currently unavailable" and why, instead of nothing. On Android, what isn't built yet (the microphone, your own music files, Anki, karaoke videos) says "Coming soon".
+- Karaoke: while a take is recorded, the player's record button is a stop button that ends the take.
+- Android: the guide vocal stays in time after being turned off, then up.
+- Getting songs from the computer no longer replaces the phone's songs without asking: add to them, or replace them (asked twice). The songs an earlier import replaced can be brought back (Settings › App › Your phone).
+- Review: Hard no longer brings the same cards back without end. A card being learned comes back once more, then moves on to days.
+- The window remembers its choices after the app is closed: Studio's view, your practice results, the small player's place and where you were in the tutorial.
+- Windows installer: in a folder that already holds other files, the app goes into its own folder there, so nothing of yours can be replaced or removed.
+- Safety: a paired phone could ask the computer to copy and then delete any file, or to read a file through the lyrics-page box. Phones now reach only what their pages use.
+- Safety: the app's songs, covers and takes could be read by another program or web page on the computer without the window's key. Everything the window loads now needs it, and the app answers only to its own address.
+- Safety: phones no longer receive your DeepL and Microsoft keys or the list of paired phones, and can't restore a backup or change the computer's own settings (keys, export folder, service addresses, microphone, updates).
+- Restoring a backup only takes the library, settings, covers, takes and songs from the file, and nothing can land outside the app's folder. The computer keeps its own settings, and Restart reopens the app. Big backups no longer need their whole size in memory.
+- Backups are read back and checked before they get their name, and say how many songs left in their own folders they don't hold. A damaged backup or one from a newer version is refused, with the reason.
+- Updates are installed only when the downloaded file matches the checksum published with the release; otherwise the app says so and installs nothing. The local AI's download is checked the same way, and the vocals model and fonts pick up where a cut-off download stopped.
+- Songs whose sound file is missing are no longer started over and downloaded again by themselves: the app lists them and asks whether to download them again, remove them, or keep them as they are.
+- Your files are safer: results are only renamed into place when complete, half-written files are cleaned up, an unreadable settings file is kept aside, the library is copied before its format changes, and a library from a newer version is refused with a message.
+- Stop now ends a song's work and every program it started, and Try again right after starts cleanly.
+- A song no longer stays "working" after a crash or a close, a busy library is waited for, and asking for lyric timing again while it runs times it once more.
+- Downloads of speech models, the timing model, OCR models and meaning dictionaries are checked before use, over a secure connection, and cut-off downloads carry on.
+- A song deleted while it was being worked on stays deleted.
+- Finding the music video never deletes your own video file, and an exported deck never overwrites an earlier one.
+
+- The tutorial moves on when you use what it shows, and no longer says a song failed when it didn't.
+- Karaoke: a song no longer switches to its karaoke version by itself, and its tab shows the progress while it's being made.
+- The guide vocal is no longer late after being turned off and on again.
+- The Translate button no longer stays on "Translating…" after an error.
+- Android: windows are centred and rounded all around, the status bar's icons can be read, and the lyrics scroll more smoothly.
+- A microphone without a name no longer fails to open.
+
+**Internal**
+- Computer → phone transfer (R8): app/features/transfer (api.py: the 30-minute window, a library copy made with SQLite's backup call, numbered files with SHA-256, served on the phones' server by number with Range; pull.py: the phone's pairing, checked manifest names, staging by SHA-256 with resume, install through the restore folder). tests/test_transfer.py runs a real Android-mode app in its own process against the test computer.
+- Android: android/ (the shell: WebView, foreground service, notification, Share target), app/plat/android.py with steps and yt-dlp as threads (plat/inproc.py), sherpa-onnx and onnxruntime-android (plat/android_ml.py), app/main_android.py, the Android beta workflow (ffmpeg + LAME and QuickJS-NG built for arm64, test key, artifact only).
+- Rebuild branch (2.0): `app/appname.py` holds the name and ids; `tests/` (plain `python tests/run.py`) with attack tests; branch CI on Windows; `docs/functions.md` register and `build/checks/provenance.py`; `docs/security.md` with the path-parameter audit.
+- The window's and phones' servers moved to `app/httpd.py`; calls go through a route table built from the feature manifests (`infra/routes.py`), uploads through `infra/uploads.py`, downloads through `infra/net.py`, the log through `infra/log.py`.
+- Platform layer `app/plat/` (desktop, Android stubs, a fake for tests), picked once at start (`KM_PLATFORM` for tests); `paths.py` now reads its folders and tools from it, with the same names and values.
+- Job runner `infra/jobs.py` (F09, written new): slots per resource, run numbers so an older run's result is dropped, Stop that ends a step's processes, one final state for every job.
+- `infra/proc.py` published from the engine (F10: `alive`, `watch_parent`), used by `transcribe.py` and `separate.py`; their runs go through `plat` `start_worker` and `infra/workers.py`.
+- The Api's queues (`jobs` queue, `_worker`, `_transcriber`, `tq`/`tcond`/`running`, `sep_lock`) are replaced by the job runner; `cancel` calls `jobs.stop`; job rows live in a `jobs` table in library.db (R3 folds it into the migrations).
+- Job events (`job`: id, song, step, state, progress, eta_s, tier, run; at most 4 a second per job) beside the 1.10 `song` events; ETAs from each step's usual length (`job_rates` setting); a memory budget per RAM tier for phones (`infra/budget.py`, off on computers).
+- Library formats (`app/migrations/`, PRAGMA user_version; 0002 jobs table, 0003 file names relative to the data folder) with a checked copy first; 2.0's data folders (`plat/desktop.py` `home_folder`); `app/libmove.py` copies and checks a 1.10 library (window calls `oldlib_find`/`oldlib_move`, a command line for tests); `fs.writing` for results; `net.check_url`, `fetch_bytes`, `github_asset`, `hf_files` (R3).
+- Speech and ONNX models open through the platform layer (`plat/desktop_ml.py`: faster-whisper `Transcriber` in transcribe.py, onnxruntime `OnnxSession` in aligner.py, ocr.py and separate.py) with 1.10's settings unchanged.
+- R6: `app/appname.py` is the one place for the name and icon (`build/names.py` feeds NSIS, the Mac bundle and the workflows; `build/checks/name.py` keeps build files free of literal names). Windows installer: own folder and uninstall entry (`INSTALL_SLUG`), library in `%LOCALAPPDATA%\<DATA_ID>`, run by 1.x's updater with `/D=<1.x folder>` it installs beside it; `/MODEL=`. Update feed `update.json` (`app/updatefeed.py`, format 1; `build/release_feed.py`). `build.yml`: test builds as artifacts only; `release.yml`: gated, v2.* tags, draft release. VERSION 2.0.0-dev.
+
 ## 1.10.2
 
 **Changed**

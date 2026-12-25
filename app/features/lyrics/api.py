@@ -11,11 +11,14 @@ from pathlib import Path
 import lang as languages
 import lyrics as lyr
 import video as vid
+from infra import fs
 from infra.errors import UserError
 from paths import KARAOKE_DIR
 
+from .first import NO_TIMING, LrclibFirstApi
 
-class LyricsApi:
+
+class LyricsApi(LrclibFirstApi):
     def set_line_times(self, id, changes):
         """Lines moved or stretched in the Studio: [{idx, start, end}]. The karaoke fill follows (it's worked out
         from the line's time and what was heard in it)."""
@@ -58,7 +61,7 @@ class LyricsApi:
             g["t"] = [[round(x[0] + d, 3), round(x[1] + d, 3)] if x else x for x in g["t"]]
         else:
             data["lines"].pop(str(l["idx"]), None)
-        f.write_text(json.dumps(data), encoding="utf-8")
+        fs.atomic_write(f, json.dumps(data))
 
     def set_word_times(self, id, idx, words=None):
         """A line's words timed by hand in the Studio: [[start, end]] per word (seg), or None to go back to the
@@ -74,10 +77,11 @@ class LyricsApi:
 
     def _lrclib_names(self, s):
         """LRCLIB, with the song's native-script names first when it has them, then its names in the alphabet."""
-        tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist"))]
+        tries = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (s["title"], s.get("artist")),
+                 (lyr.bare_title(s["title"]), s.get("artist"))]
         found = []
         for title, artist in dict.fromkeys((t.strip(), (a or "").strip()) for t, a in tries if t and t.strip()):
-            found = lyr.lrclib_search(title, artist, s.get("duration"))
+            found = lyr.lrclib_search(title, artist, s.get("duration"), s.get("lang"))
             if found:
                 break
         return found
@@ -89,13 +93,15 @@ class LyricsApi:
         except Exception as e:
             raise UserError(f"Couldn't search LRCLIB ({e}).")
 
-    def search_lrclib(self, title, artist="", duration=None):
+    def search_lrclib(self, title, artist="", duration=None, lang=None):
         try:
-            return lyr.lrclib_search(title, artist, duration)
+            return lyr.lrclib_search(title, artist, duration, lang)
         except Exception as e:
             raise UserError(f"Couldn't search LRCLIB ({e}).")
 
     def page_lyrics(self, id, url):
+        if not re.match(r"^https?://", url or "", re.I):  # a web page, never a file on the computer
+            raise UserError("Paste a link that starts with http:// or https://")
         s = self.store.song(id)
         L = self.lang(s["lang"]) if s.get("lang") in languages.LANGUAGES else None
         script = L.script if L else re.compile(r"[\uac00-\ud7a3\u3040-\u30ff\u4e00-\u9fff]")
@@ -137,6 +143,8 @@ class LyricsApi:
         return {"search": t, "name": (urllib.parse.urlparse(t).hostname or "").removeprefix("www.")}
 
     def _get_html(self, url):
+        if not re.match(r"^https?://", url or "", re.I):  # a site's address, never a file (F39)
+            raise UserError("A lyrics site's address must start with http:// or https://")
         try:
             return lyr.fetch_page(url)
         except Exception as e:
@@ -210,7 +218,7 @@ class LyricsApi:
         elif not timed:
             s = self.store.song(id)
             lyr.fill_gaps(lines, s.get("duration"))
-            source += " (no timing)"
+            source += NO_TIMING
         self.store.save_lines(id, lines)
         self.store.save_song(id, lyrics_source=source, lyrics_page=page, status="ready", error="", step="")
         s = self.store.song(id)
@@ -220,6 +228,8 @@ class LyricsApi:
                 self.store.save_song(id, lang=guess)
         self.analyze(id)
         self.events.emit("songs")
+        if not words:  # never listened to (the lyrics were looked up or pasted first): the times come from the singing
+            self._queue_timing(id)
         return self.song(id)
 
     def edit_line(self, id, idx, text):
@@ -244,7 +254,7 @@ class LyricsApi:
         folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / (re.sub(r'[<>:"/\\|?*]', "_", s["title"])[:120] + f".{s.get('lang') or 'xx'}.srt")
-        path.write_text(body, encoding="utf-8")
+        fs.atomic_write(path, body)
         return {"path": str(path)}
 
     def _video_file(self, s):

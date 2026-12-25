@@ -4,6 +4,9 @@ const TOKEN = new URLSearchParams(location.search).get('t') || (() => { try { re
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// the app's name comes from the server (app/appname.py, in boot): the static one in index.html is only the first paint
+const appName = () => (S.boot && S.boot.app && S.boot.app.native) || document.title;
+function applyName() { const n = appName(); document.title = n; const b = document.querySelector('.brand span'); if (b) b.textContent = n; }
 // a label for work in progress (as HTML): the words, then three dots that bounce on the baseline, not the … character
 // (which some fonts draw in the middle of the line)
 const busy = text => `<span class="busy">${esc(tr(String(text).replace(/…$/, '')))}<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
@@ -79,13 +82,11 @@ const roOnTop = (lang, mode) => lang === 'ko' ? rdg(lang, 'ro', mode) : lang ===
 const roLineOn = (lang, mode) => lang === 'ja' && rdg(lang, 'ro', mode) && rdg(lang, 'ruby', mode);
 const topOn = (lang, mode) => rdg(lang, 'ruby', mode) || roOnTop(lang, mode);
 const topName = (lang, mode) => lang === 'zh' ? 'Pinyin' : lang === 'ja' ? (rdg(lang, 'ruby', mode) ? 'Furigana' : 'Rōmaji') : 'Romanization';
-// the speed songs and clips of a language start at (Settings › Lyrics), to follow them more easily
-const langSpeed = lang => +(S.boot?.settings.lang_speed?.[lang]) || 1;
 const SPEEDS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
 const rubyGlyph = lang => lang === 'zh' ? '<span style="font-weight:700;font-size:12px">pīn</span>' : '<span style="font-weight:700;font-size:13px" lang="ja">あ</span>';
 function segsHtml(l, lang) {
   if (!l.segs?.length) return esc(l.text || '');  // a line with no pieces yet: its words as they are
-  const kt = (S.boot.settings.karaoke || S.song?.karaoke_view) && l.kt;
+  const kt = S.song?.karaoke_view && l.kt;  // (V, 25 Dec: no setting for it any more, it's what Karaoke does)
   if (!kt) return l.segs.map(sg => segHtml(sg, lang)).join('');
   // each piece carries when each of its characters is sung ("start-end,start-end"); spaces and punctuation
   // fill together with what comes before them
@@ -94,14 +95,14 @@ function segsHtml(l, lang) {
     const cs = kt[i] || [];
     if (cs.length) last = cs[cs.length - 1][1];
     const k = cs.length ? cs.map(c => c.join('-')).join(',') : `${last}-${last}`;
-    return `<span class="ks" data-k="${k}">${segHtml(sg, lang)}</span>`;
+    return `<span class="ks" data-k="${k}"${l.kt_guess ? ' data-whole' : ''}>${segHtml(sg, lang)}</span>`;
   }).join('');
 }
 function roLine(l, lang) { return l.segs.map(sg => sg.ro || (sg.t.trim() ? sg.t : ' ')).join(lang === 'ko' ? '' : ' ').replace(/\s+/g, ' ').trim(); }
 // word-by-word highlighting while a song plays
 function karaokeLoop() {
   requestAnimationFrame(karaokeLoop);
-  if (!(S.boot?.settings.karaoke || S.song?.karaoke_view) || !playingPage()) return;
+  if (!S.song?.karaoke_view || !playingPage()) return;
   const m = songClock(); if (!m) return;
   const t = m.currentTime - (S.song?.song?.sync || 0);
   for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) ksFill(k, t);
@@ -112,7 +113,9 @@ function karaokeLoop() {
 function ksFill(k, t) {
   if (!k._k) k._k = k.dataset.k.split(',').map(x => x.split('-').map(Number));
   let p = 0;
-  for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
+  // (its time is a guess, on a phone before the karaoke version: the whole word lights when it starts)
+  if ('whole' in k.dataset) p = t >= k._k[0][0] ? k._k.length : 0;
+  else for (const [s, e] of k._k) p += e > s ? Math.max(0, Math.min(1, (t - s) / (e - s))) : t >= s ? 1 : 0;
   const v = (p / k._k.length * 100).toFixed(1) + '%';
   if (k.style.getPropertyValue('--p') !== v) k.style.setProperty('--p', v);
   if (k._s !== p > 0) { k._s = p > 0; k.classList.toggle('sung', k._s); }
@@ -144,50 +147,83 @@ function kdot(t, line = document.querySelector('[data-kstyle="dot"] #vsub.kara .
 requestAnimationFrame(karaokeLoop);
 const S = { live: {}, boot: null, page: 'home', params: {}, songs: [], decks: [], song: null, review: null, listeners: {} };
 
+// (V, 24 Dec) No button that does nothing: when what a press started fails and no code says so, the window does
+// ("Currently unavailable", "Coming soon"). What the app does by itself in the background stays quiet.
+let pressedAt = -1e9, pressing = false;
+const justPressed = () => performance.now() - pressedAt < 1000;
+// (V, 25 Dec) Only when the press itself did nothing: once it opened a page, a dialog or a message, or closed one, a part
+// of the page that fails after it goes to the problem report and nobody is told off for it.
+const stirred = () => { pressedAt = -1e9; pressing = false; };
+for (const ev of ['click', 'change', 'keydown']) document.addEventListener(ev, () => { pressedAt = performance.now(); pressing = true; setTimeout(() => { pressing = false; }); }, true);
+let errorsNoted = 0;
+function noteError(e) {  // a page's own error, for the log the problem report carries
+  console.error(e);
+  if (++errorsNoted > 40 || !S.boot) return;
+  const at = String(e.stack || '').split('\n').filter(x => /\.js:\d/.test(x)).slice(0, 3).map(x => x.replace(/^.*\/(?=[^/]+\.js)|\)$/g, '')).join(' < ');
+  api('page_error', { text: `${e.message} (${S.page}) ${at}` }).catch(() => { });
+}
+function tellFailed(e) {
+  if (!(e instanceof Error) || e instanceof DOMException || e.told) return;  // (DOMException: a sound's play() cut short…)
+  if (!('asked' in e)) noteError(e);
+  if (!('asked' in e ? e.asked && e.nav === S.nav : pressing || justPressed())) return;
+  e.told = true;
+  const msg = 'asked' in e ? e.message : "This didn't work. Try again.";
+  if ($$('#toasts .mochi-help .mh-say').some(x => x.textContent === tr(msg))) return;
+  mochiHelp(msg, { detail: 'asked' in e ? e.detail : String(e.message), code: e.code || ('asked' in e ? '' : 'UNEXPECTED') });
+}
+window.addEventListener('unhandledrejection', ev => tellFailed(ev.reason));
+window.addEventListener('error', ev => tellFailed(ev.error));
 async function api(name, args = {}) {
-  const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
-  const j = await r.json();
-  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '' });
+  const asked = justPressed(), nav = S.nav;  // (nav: a page left since then doesn't complain)
+  let j;
+  try {
+    const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
+    j = await r.json();
+  } catch (e) { throw Object.assign(new Error("The app didn't answer."), { detail: `${name}: ${e.message}`, code: 'NO-ANSWER', asked, nav }); }
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '', code: j.code || '', asked, nav });
   return j.result;
 }
 async function call(name, args, okMsg) {
   try { const r = await api(name, args); if (okMsg) toast(okMsg); return r; }
-  catch (e) { mochiHelp(e.message, { detail: e.detail }); throw e; }
+  catch (e) { mochiHelp(e.message, { detail: e.detail, code: e.code }); e.told = true; throw e; }
 }
 async function upload(file) {
   const r = await fetch('/upload', { method: 'POST', headers: { 'X-Token': TOKEN, 'X-Name': encodeURIComponent(file.name) }, body: file });
   return (await r.json()).token;
 }
+// in place of inline handlers (the window's Content-Security-Policy allows no inline scripts): data-goto="page" opens a
+// page, img[data-hide-broken] hides itself when it can't load
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-goto]'); if (b) go(b.dataset.goto); });
+document.addEventListener('error', e => { if (e.target?.matches?.('img[data-hide-broken]')) e.target.style.visibility = 'hidden'; }, true);
 function media(url) { return url ? url + (url.includes('?') ? '&' : '?') + 't=' + TOKEN : ''; }
 
 // ---------------------------------------------------------------- ui helpers
 function toast(msg, kind = '', action = null, ms = 4200) {
+  stirred();
   if (kind === 'bad') return mochiHelp(msg, { action, ms });  // when something fails, Mochi says it (parts/mochi.js)
-  const t = document.createElement('div');
-  t.className = 'toast ' + kind;
-  t.innerHTML = `<span>${esc(msg)}</span>`;
-  if (action) {
-    const b = document.createElement('button'); b.textContent = action.label;
-    b.onclick = () => { action.run(); t.remove(); }; t.appendChild(b);
-  }
-  $('#toasts').appendChild(t);
-  setTimeout(() => t.remove(), action ? ms * 2 : ms);
+  TobiUI.toast(tr(String(msg)), { action: action ? tr(action.label) : '', onAction: action?.run, time: action ? ms * 2 : ms });  // a new one pushes the others back
 }
 // A dialog (docs/DESIGN.md): role=dialog and aria-modal, named by its first heading; focus moves into it, Tab stays
 // inside it, Escape or a click outside closes it, and focus goes back to whatever opened it.
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-function sheet(html, { wide = false, onClose } = {}) {
+// canClose (F30): asked before Escape or a press on the dimmed area closes the sheet (false, or a promise of false,
+// keeps it open: "Leave without saving?"); its own buttons call close() as before. Sheets stack: only the top one
+// answers Escape.
+function sheet(html, { wide = false, onClose, canClose } = {}) {
+  stirred();
   const opener = document.activeElement;
   const scrim = document.createElement('div');
   scrim.className = 'scrim';
   scrim.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
+  let closed = false;
   const close = () => {
+    if (closed) return; closed = true; stirred();
     scrim.remove(); document.removeEventListener('keydown', onKey, true); onClose && onClose();
     if (opener && opener.isConnected) opener.focus?.({ preventScroll: true });
   };
   const onKey = e => {
     if (scrim !== $$('#sheet-root .scrim').pop()) return;  // only the dialog on top
-    if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+    if (e.key === 'Escape') { e.stopPropagation(); ask(); return; }
     if (e.key !== 'Tab') return;
     const f = $$(FOCUSABLE, el).filter(x => x.offsetParent !== null);
     if (!f.length) { e.preventDefault(); el.focus(); return; }
@@ -196,7 +232,8 @@ function sheet(html, { wide = false, onClose } = {}) {
     else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
-  scrim.addEventListener('mousedown', e => { if (e.target === scrim) close(); });
+  const ask = async () => { if (!canClose || (await canClose()) !== false) close(); };
+  scrim.addEventListener('mousedown', e => { if (e.target === scrim && scrim === $$('#sheet-root .scrim').pop()) ask(); });
   document.addEventListener('keydown', onKey, true);
   $('#sheet-root').appendChild(scrim);
   const el = $('.sheet', scrim);
@@ -212,34 +249,80 @@ function sheet(html, { wide = false, onClose } = {}) {
   (typing || $('.btn.primary', el) || ($('.btn.danger', el) && $('[data-close]', el)) || el).focus({ preventScroll: true });
   return { el, close };
 }
+// Redrawing without flicker (F30): morph(el, html) puts html in el by changing only what differs, so covers aren't
+// loaded again, spinners and progress bars carry on, and the scroll, focus and an open menu stay. Children are matched
+// by data-id / data-song / id when they have one, else by position. Handlers set with .onclick stay on reused nodes.
+// Provenance: tobi-engine 0.72.0, tobi_engine/web/core/core.js lines 129–157 and 291–325, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F30 "publish")
+// (adapted: canClose and the stacking went into this app's own accessible sheet(); the pop-up rules of those lines were
+// not taken: 1.10.2's menus keep theirs).
+function morph(el, html) {
+  if (!el) return;
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  morphKids(el, t.content);
+}
+const morphKey = n => n.nodeType === 1 ? (n.dataset.id || n.dataset.song || n.id || null) : null;
+function morphKids(old, nu) {
+  const keyed = new Map();
+  [...old.childNodes].forEach(c => { const k = morphKey(c); if (k != null) keyed.set(k, c); });
+  let at = old.firstChild;
+  for (const n of [...nu.childNodes]) {
+    const k = morphKey(n);
+    let match = k != null ? keyed.get(k) : at && morphKey(at) == null && at.nodeType === n.nodeType && at.nodeName === n.nodeName ? at : null;
+    if (match && match.nodeName !== n.nodeName) match = null;
+    if (match) {
+      if (match !== at) old.insertBefore(match, at);
+      morphNode(match, n);
+      at = match.nextSibling;
+    } else old.insertBefore(n, at);
+  }
+  while (at) { const next = at.nextSibling; old.removeChild(at); at = next; }
+}
+function morphNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if (a.isEqualNode(b)) return;
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if ('value' in a && a !== document.activeElement && b.getAttribute('value') != null) a.value = b.getAttribute('value');
+  morphKids(a, b);
+}
 // a line of text to type (a name…): the text, or null if cancelled
-function askText(title, value = '') {
+function askText(title, value = '', choices = []) {
   return new Promise(res => {
     let done = false;
-    const sh = sheet(`<h2>${esc(title)}</h2><input class="input" id="at" value="${esc(value)}" style="margin-top:14px;width:100%">
+    // choices: suggestions shown as chips above the box (a press fills it in)
+    const chips = choices.length ? `<div class="row" style="gap:var(--sp-2);flex-wrap:wrap;margin-top:14px">${choices.map(c => `<button class="chip" data-pick="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '';
+    const sh = sheet(`<h2>${esc(title)}</h2>${chips}<input class="input" id="at" value="${esc(value)}" style="margin-top:14px;width:100%">
       <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">OK</button></div>`, { onClose: () => { if (!done) res(null); } });
     const inp = $('#at', sh.el); inp.focus(); inp.select();
     const ok = () => { done = true; res(inp.value.trim()); sh.close(); };
     $('#ok', sh.el).onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+    $$('[data-pick]', sh.el).forEach(b => b.onclick = () => { inp.value = b.dataset.pick; inp.focus(); });
   });
 }
 function confirmSheet(title, text, okLabel = 'OK', danger = false) {
   return new Promise(res => {
-    const s = sheet(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
-      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="ok">${esc(okLabel)}</button></div>`,
+    const s = sheet(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>${danger ? `<p class="faint hold-note">${tr('Press and hold the button to go ahead.')}</p>` : ''}
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger ? 'danger tu-hold' : 'primary'}" id="ok" type="button">${esc(tr(okLabel))}</button></div>`,
       { onClose: () => res(false) });
-    $('#ok', s.el).onclick = () => { res(true); s.close(); };
+    const ok = $('#ok', s.el), go = () => { res(true); s.close(); };
+    if (!danger) { ok.onclick = go; return; }
+    TobiUI.hold(ok, { hint: tr('Keep holding to go ahead'), again: tr('Press again to go ahead') });  // what can't be undone is held, not clicked
+    ok.addEventListener('tu:confirm', go);
+    ok.addEventListener('tu:hint', () => { const n = $('.hold-note', s.el); n.classList.remove('faint'); n.classList.add('on'); });
   });
 }
 // A menu (⋯ or right-click): arrow keys, Home/End and the first letter move between items; Enter runs one; Escape or
 // Tab closes it and focus goes back to the button that opened it.
 function menu(anchor, items) {
+  stirred();
   $$('.menu').forEach(m => m.remove());
   const opener = anchor instanceof Element ? anchor : document.activeElement;
   const m = document.createElement('div');
   m.className = 'menu'; m.setAttribute('role', 'menu');
   const close = (back = true) => {
-    m.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', onKey, true);
+    if (m.isConnected) menuCloses(m);
+    document.removeEventListener('mousedown', off); document.removeEventListener('keydown', onKey, true);
     if (back && opener && opener.isConnected) opener.focus?.({ preventScroll: true });
   };
   for (const it of items) {
@@ -272,6 +355,7 @@ function menu(anchor, items) {
     }
   };
   const off = e => { if (!m.contains(e.target)) close(false); };
+  menuOpens(m, anchor);
   setTimeout(() => document.addEventListener('mousedown', off), 0);
   document.addEventListener('keydown', onKey, true);
   btns[0]?.focus({ preventScroll: true });
@@ -330,13 +414,18 @@ function greeting() { const h = new Date().getHours(); return h < 5 ? 'Good nigh
 const allLangs = () => S.boot.languages.map(l => l.code);
 const learnLangs = () => { const l = (S.boot.settings.learn_langs || []).filter(c => allLangs().includes(c)); return l.length ? l : allLangs(); };
 const learnsSome = () => learnLangs().length < allLangs().length;
-const baseLang = () => { const b = S.boot.settings.base_lang || S.boot.settings.ui_lang || 'en'; return UI_LANGS.some(([c]) => c === b) ? b : 'en'; };
+const baseLang = () => { const b = S.boot.settings.base_lang || S.boot.settings.ui_lang || I18N.lang || 'en'; return UI_LANGS.some(([c]) => c === b) ? b : 'en'; };
 // a new song's language: the one being learnt when there's only one, otherwise found by listening
 const newSongLang = () => learnLangs().length === 1 ? learnLangs()[0] : 'auto';
 function langChips(selected, withAuto = true, cls = '') {
   const codes = (withAuto ? ['auto'] : []).concat(learnLangs(), allLangs().filter(c => !learnLangs().includes(c)));
-  return `<div class="chips ${cls}">${codes.map(c => `<button class="chip ${c === selected ? 'on' : ''}" data-lang="${c}">${LANG_LABEL[c] || c}</button>`).join('')}</div>`;
+  return `<div class="seg langs ${cls}">${codes.map(c => `<button type="button" class="${c === selected ? 'on' : ''}" data-lang="${c}">${LANG_LABEL[c] || c}</button>`).join('')}</div>`;
 }
+// (V, 25 Dec) Choosing one of several: a bar with a background, and a pill that glides to the choice (.seg; .seg.long scrolls
+// sideways when there are many). Choosing several: separate chips, without a bar (.chips).
+// A page's search: a round button that opens into the field (Tobi UI search). onSearch: told as you type, and when cleared.
+const searchBox = (id, label, value = '') => `<form class="tu-search" role="search" data-tu="search" data-clear="${esc(tr('Clear the search'))}"><button type="button" aria-label="${esc(tr(label))}" title="${esc(tr(label))}">${icon('search', 20)}</button><input type="search" id="${id}" autocomplete="off" aria-label="${esc(tr(label))}" placeholder="${esc(tr(label))}" value="${esc(value)}"></form>`;
+const onSearch = (id, fn) => $('#' + id).closest('form').addEventListener('tu:search', e => fn(e.detail.value));
 function bindChips(root, sel, cb) {
   $$(sel, root).forEach(b => b.onclick = () => { $$(sel, root).forEach(x => x.classList.toggle('on', x === b)); cb(b); });
 }
@@ -364,6 +453,14 @@ function customAccent(hex, dark) {
   root.setProperty('--accent-ink', cPush(hex, dark ? W : K, [surface, surface2, bg, tint]));
 }
 // mochi flavours (PALETTES): tokens/palettes.js, generated from tokens/tokens.json
+// light and dark spread out from the button that was pressed (Tobi UI's wipe)
+function themeWipe(button, theme) {
+  const was = document.documentElement.dataset.theme, dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  S.boot.settings.theme = theme;
+  if ((was === 'dark') === dark) return;
+  const w = TobiUI.wipe(button);
+  w.play(applyTheme).finally(() => w.destroy());
+}
 function applyTheme() {
   const st = S.boot.settings;
   const dark = st.theme === 'dark' || (st.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -372,6 +469,7 @@ function applyTheme() {
   if (st.accent_custom) { document.documentElement.dataset.custom = '1'; document.documentElement.style.setProperty('--custom', st.accent_custom); }
   else delete document.documentElement.dataset.custom;
   customAccent(st.accent_custom, dark);
+  window.AndroidShell?.bars?.(dark, getComputedStyle(document.body).backgroundColor);  // the clock and the battery readable on it (V, 23 Dec: white on white)
   document.documentElement.style.setProperty('--round', st.roundness ?? 1.2);
   document.documentElement.style.setProperty('--scale', (st.font_size || 100) / 100);
   // the Study look's fonts, for the song page's lines too (one per script)
@@ -392,6 +490,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.bo
 // a phone-sized window (css/phone.css uses the same sizes): the Studio isn't offered there, it's made for a computer
 const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse), (pointer: coarse) and (max-width: 1100px)');
 const isPhone = () => PHONE_MQ.matches;
+PHONE_MQ.addEventListener('change', () => { if (S.page === 'settings') pageSettings(); });  // (its sections: a list on a phone, a side menu on a computer)
 function go(page, params = {}) {
   if (isPhone() && (page === 'studio' || page === 'kstudio')) return toast(tr('The Studio is on the computer.'));
   if (S.partyOn && ['studio', 'kstudio', 'ktakes'].includes(page)) return toast(tr('The Studio and recording are off during a karaoke party.'));
@@ -410,7 +509,8 @@ function go(page, params = {}) {
   if (page === 'song' || page === 'sing') miniHide();
   if (page === 'studio') miniClose();
   if (S.page === 'studio' && page !== 'studio') studioStop();
-  S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
+  if (page === 'settings') { S.setOpen = !!params.sec; if (params.sec) S.setTab = params.sec; }  // a phone: the list, or the section asked for
+  S.page = page; S.params = params; S.nav = (S.nav || 0) + 1; stirred();
   const sec = pageSection(page);
   showSection(sec); if (page !== 'settings') (S.lastPage ||= {})[sec] = { page, params };
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || ((page === 'song' || page === 'sreview') && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' && !params.practice) && n.dataset.page === 'karaoke') || ((page === 'studio' || page === 'ktakes') && n.dataset.page === 'kstudio') || (page === 'sing' && params.practice && n.dataset.page === 'kpractice') || (page === 'kplaylist' && n.dataset.page === 'kplaylists')));
@@ -433,18 +533,21 @@ async function refreshBadge() {
 }
 
 // ---------------------------------------------------------------- events from the engine
+// After a dropped connection the window asks for what it missed (since=); when the app no longer has it, "missed"
+// comes instead and the lists are drawn again (F30).
+let EVENTS_LAST = null;
 function connectEvents() {
-  const es = new EventSource('/events?t=' + TOKEN);
+  const es = new EventSource('/events?t=' + TOKEN + (EVENTS_LAST != null ? '&since=' + EVENTS_LAST : ''));
   es.onmessage = e => {
-    const m = JSON.parse(e.data);
+    if (e.lastEventId) EVENTS_LAST = +e.lastEventId;
+    let m = JSON.parse(e.data);
+    if (m.type === 'missed') m = { type: 'songs' };  // (the lists and the page's songs drawn again)
     (S.listeners[m.type] || []).forEach(f => f(m));
     if (m.type === 'song') onSongEvent(m);
     if (m.type === 'songs' && S.page === 'library') loadSongs().then(drawSongGrid);
     if (m.type === 'songs' && S.page === 'home') pageHome();
     if (m.type === 'songs' && S.page === 'karaoke') loadSongs().then(() => S.kdraw && S.kdraw());
     if (m.type === 'decks') refreshBadge();
-    if (m.type === 'lrclib' && S.song && S.song.song.id === m.id)
-      toast('Synced lyrics for this song were found on LRCLIB.', '', { label: 'Have a look', run: () => lyricsSheet('lrclib') });
     if (m.type === 'phone') drawPhone();  // a phone joined
     if (m.type === 'dict') { const el = $('#dict-step-' + m.lang); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
     if (m.type === 'gpu') { const el = $('#gpu-step'); if (el) el.textContent = m.step; if (m.done || m.error) { toast(m.step, m.error ? 'bad' : ''); reloadBoot().then(() => S.page === 'settings' && pageSettings()); } }
@@ -452,7 +555,9 @@ function connectEvents() {
   es.onerror = () => { es.close(); setTimeout(connectEvents, 2000); };
 }
 function onSongEvent(m) {
+  if (m.step) (S.stepAt ||= {})[m.id] = { step: m.step, at: Date.now() };  // (loadSongs: newer than a list asked before it)
   if (m.status === 'working' && m.started) S.live[m.id] = m; else if (m.status !== 'working') delete S.live[m.id];
+  if (m.no_lyrics && !(S.page === 'song' && S.params.id === m.id)) toast(tr('No lyrics were found for a song.'), '', { label: tr('Open'), run: () => go('song', { id: m.id }) });
   const row = $(`.proc-row[data-id="${CSS.escape(m.id)}"]`);
   if (row) {
     const bar = $('.progress', row), step = $('.step', row);
@@ -474,7 +579,7 @@ function onSongEvent(m) {
     if (['ready', 'failed', 'stopped', 'translated'].includes(m.status)) { pageSong(S.params); return; }
     const st = $('#song-status');
     if (st) {
-      if (m.step) $('.step', st).textContent = m.step;
+      if (m.step) { $('.step', st).textContent = m.step; const h = $('#first-song-hint', st); if (h) h.hidden = !speechModelStep(m.step); }
       if (m.progress != null) { const bar = $('.progress', st); bar.classList.remove('indet'); bar.firstElementChild.style.width = (m.progress * 100) + '%'; }
     }
   }

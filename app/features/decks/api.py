@@ -13,11 +13,32 @@ import srs
 import video as vid
 from ankifiles import export_apkg, guess_mapping, read_apkg, sound_of, strip_html
 from core.cards import surface_tag, tag_surface
-from infra import ops
+from infra import fs, ops
 from infra.errors import UserError
 from paths import AUDIO, CLIPS
 from store import pos_kind
 
+
+
+WINDOWS_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def file_name(name):
+    """A deck's name as a file name every system takes: no <>:"/\\|?* or control characters, no dots or spaces at
+    the end (Windows drops them), not a name Windows reserves (CON, NUL…)."""
+    safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name or "").strip().rstrip(". ")
+    if not safe or safe.split(".")[0].lower() in WINDOWS_RESERVED:
+        safe = (safe + " deck").strip() if safe else "deck"
+    return safe[:120]
+
+
+def unique_path(path):
+    """path, or "<name> 2.<ext>", "<name> 3.<ext>"… when a file has that name already."""
+    n, p = 2, path
+    while p.exists():
+        p = path.with_name(f"{path.stem} {n}{path.suffix}")
+        n += 1
+    return p
 
 class DecksApi:
     def decks(self):
@@ -61,7 +82,7 @@ class DecksApi:
 
         def work():
             try:
-                cols = [r["name"] for r in self.store.q("PRAGMA table_info(notes)") if r["name"] not in ("id", "anki_id", "anki_mod")]
+                cols = [r["name"] for r in self.store.q("PRAGMA table_info(notes)") if r["name"] not in ("id", "anki_id", "anki_mod", "uid")]  # (a copy is a new word: its own uid)
                 total = sum(self.store.one("SELECT COUNT(*) n FROM notes WHERE deck_id = ?", (d["id"],))["n"] for d in decks)
                 done = 0
                 for d in decks:
@@ -97,8 +118,13 @@ class DecksApi:
         return True
 
     def update_deck(self, id, name=None, kinds=None):
-        if name is not None:
-            self.store.x("UPDATE decks SET name = ? WHERE id = ?", (name.strip(), id))
+        if name is not None:  # the same checks as a new deck (review, 22 Dec)
+            name = name.strip()
+            if not name:
+                raise UserError("Give the deck a name.")
+            if self.store.one("SELECT id FROM decks WHERE name = ? COLLATE NOCASE AND id <> ?", (name, id)):
+                raise UserError("There's already a deck with that name.")
+            self.store.x("UPDATE decks SET name = ? WHERE id = ?", (name, id))
         if kinds is not None:
             self.store.x("UPDATE decks SET kinds = ? WHERE id = ?", (json.dumps(kinds), id))
             for n in self.store.q("SELECT * FROM notes WHERE deck_id = ?", (id,)):
@@ -344,18 +370,18 @@ class DecksApi:
         self.events.emit("decks")
         return True
 
-    def export_deck(self, id, folder="", with_progress=True):
+    def export_deck(self, id, with_progress=True):
         deck = self.store.one("SELECT * FROM decks WHERE id = ?", (id,))
         notes = self.deck_notes(id)
         for n in notes:
             n["song"] = " — ".join(x for x in (n.get("song_title"), n.get("song_artist")) if x)
-        folder = Path(folder or self.settings.get("export_folder") or Path.home() / "Downloads")
+        folder = Path(self.settings.get("export_folder") or Path.home() / "Downloads")  # the computer's own choice (F39)
         folder.mkdir(parents=True, exist_ok=True)
-        safe = re.sub(r'[<>:"/\\|?*]', "_", deck["name"])
-        path = folder / f"{safe}.apkg"
+        path = unique_path(folder / f"{file_name(deck['name'])}.apkg")  # never over an earlier export (review, 22 Dec)
         kinds = json.loads(deck["kinds"] or "[]")
-        progress = {(str(c["note_id"]), c["kind"]): c for c in self.store.q(
-            "SELECT c.note_id, c.kind, c.fsrs, c.reps, c.suspended FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ?", (id,))}
+        progress = {(c["note_key"], c["kind"]): c for c in self.store.q(  # (keyed as the Anki id field: ankifiles.note_key)
+            "SELECT COALESCE(NULLIF(n.uid, ''), CAST(n.id AS TEXT)) note_key, c.kind, c.fsrs, c.reps, c.suspended "
+            "FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.deck_id = ?", (id,))}
         export_apkg(deck["name"], id, notes, path, CLIPS,
                     lambda n: [c["kind"] for c in n["cards"] if c["suspended"] != 2] or kinds, vid.FRAMES,
                     progress=progress if with_progress else None)
@@ -365,8 +391,13 @@ class DecksApi:
         up = self.uploads.get(token)
         if not up:
             raise UserError("The file is gone. Pick it again.")
+        # the deck's media wait beside the upload until the import is confirmed (a cancelled import left them in the
+        # clips folder: review, 22 Dec); the start-up sweep of uploads removes them otherwise
+        staging = Path(up["path"]).with_name(Path(up["path"]).name + "-media")
+        fs.delete(staging)
+        up["media_dir"] = str(staging)
         try:
-            data = read_apkg(up["path"], CLIPS)
+            data = read_apkg(up["path"], staging)
         except ValueError as e:
             raise UserError(str(e))
         except Exception as e:
@@ -397,6 +428,25 @@ class DecksApi:
             i = mapping.get(role)
             return strip_html(n["fields"][int(i)]) if i not in (None, "", -1) and int(i) < len(n["fields"]) else ""
 
+        staging = Path(up.get("media_dir") or "")
+
+        def bring(name):  # a sound the import uses: from beside the upload into the clips folder
+            src = staging / name
+            if up.get("media_dir") and src.is_file():
+                CLIPS.mkdir(parents=True, exist_ok=True)
+                fs.move(src, CLIPS / name)
+            return name if (CLIPS / name).is_file() else ""
+
+        with self.store.batch():  # one commit for the whole deck
+            added, lemmas = self._import_notes(up, model_id, deck_id, lang, kinds, media_map, field, bring)
+        if up.get("media_dir"):
+            fs.delete(staging)
+        if mark_known and lemmas:
+            self.store.set_vocab(lang, lemmas, "known")
+        self.events.emit("decks")
+        return {"added": added, "deck_id": deck_id}
+
+    def _import_notes(self, up, model_id, deck_id, lang, kinds, media_map, field, bring):
         added, lemmas = 0, []
         for n in up["data"]["notes"]:
             if n["mid"] != str(model_id):
@@ -408,7 +458,7 @@ class DecksApi:
             for f in n["fields"]:
                 snd = sound_of(f)
                 if snd and snd in media_map:
-                    audio = media_map[snd]
+                    audio = bring(media_map[snd])
                     break
             nid = self.store.x("INSERT INTO notes(deck_id, lang, lemma, reading, meaning, pos, example, example_reading, "
                                "audio, tags, created, modified) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -417,7 +467,4 @@ class DecksApi:
             self._sync_cards(self.store.one("SELECT * FROM notes WHERE id = ?", (nid,)), kinds)
             lemmas.append(word)
             added += 1
-        if mark_known and lemmas:
-            self.store.set_vocab(lang, lemmas, "known")
-        self.events.emit("decks")
-        return {"added": added, "deck_id": deck_id}
+        return added, lemmas

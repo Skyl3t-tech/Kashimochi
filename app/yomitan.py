@@ -4,7 +4,6 @@ built-in dictionaries and looked up first."""
 import json
 import re
 import sqlite3
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -126,16 +125,11 @@ def build(zip_path, out_db, report=None):
 
 
 def download(url, dest, report=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "Kashimochi"})
-    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
-        total = int(r.headers.get("Content-Length") or 0)
-        done = 0
-        while True:
-            b = r.read(1 << 20)
-            if not b:
-                break
-            f.write(b)
-            done += len(b)
-            if report:
-                report(done / total if total else 0, f"Downloading the dictionary... {done / 1e6:.0f} MB")
-    return dest
+    """A Wiktionary dictionary (kaikki.org's Yomitan build): https only, at most 1 GB, under a temporary name until
+    complete (net.download, F45). Its publisher gives no checksum, so the file is checked by reading it (build())."""
+    from infra import net
+
+    def progress(done, total):
+        if report:
+            report(done / total if total else 0, f"Downloading the dictionary... {done / 1e6:.0f} MB")
+    return net.download(url, dest, progress=progress, max_size=1 << 30)

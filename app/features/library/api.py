@@ -1,5 +1,5 @@
-"""The library: songs and videos, tags, playlists, opening, editing, deleting and resetting a song. The window's API methods (/api/<name>), mixed into server.Api."""
-import difflib
+"""The library: songs and videos, tags, playlists, opening, editing, deleting and resetting a song. The window's API methods (/api/<name>), mixed into server.Api.
+"""
 import json
 import re
 import secrets
@@ -17,14 +17,21 @@ import lang as languages
 import media
 import scoring
 import video as vid
-from core.timing import apply_word_times, karaoke_times, melody_times, melody_times_syllables
-from infra import fs, ops
+from core.timing import apply_word_times, karaoke_times, mark_guessed, melody_times, melody_times_syllables, snap_to_voice, spread
+from features.library import filetags
+from infra import fs, log, ops
+from plat import P
 from infra.errors import UserError
-from paths import AUDIO, COVERS, KARAOKE_DIR, VOCALS_DIR
+from paths import AUDIO, CLIPS, COVERS, DATA, KARAOKE_DIR, TAKES_DIR, VOCALS_DIR
 
 from . import spotify
 from .links import link_key, looks_like_song
 
+
+def library_file(f):
+    """True for a file in one of the library's own folders. On Android the sounds, voices, karaoke versions, clips and
+    takes are in the app's media folder, outside DATA (review, 20 Dec: deleting a song freed nothing there)."""
+    return any(fs.is_inside(f, d) for d in (DATA, AUDIO, VOCALS_DIR, KARAOKE_DIR, CLIPS, TAKES_DIR, COVERS, vid.VIDEOS))
 
 class LibraryApi:
     def progress(self, sid, step, frac=None, eta=None):
@@ -52,6 +59,9 @@ class LibraryApi:
         if s["id"] in self.live and s.get("status") in ("working", "queued"):
             out["live"] = self.live[s["id"]]
         out["cards"] = self.store.one("SELECT COUNT(*) n FROM notes WHERE song_id = ?", (s["id"],))["n"]
+        out["no_lyrics"] = self._no_lyrics(s)
+        if out["no_lyrics"]:
+            out["known"] = None
         out["kara"] = (s.get("kind") or "song") == "song" and bool(self._karaoke_ready(s["id"], s))
         if s["id"] in self.kara:
             out["kara_busy"] = {k: v for k, v in self.kara[s["id"]].items() if k != "stopped"}
@@ -59,7 +69,19 @@ class LibraryApi:
 
     def songs(self):
         cache = {}
-        return [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
+        out = [self.song_summary(s, cache) for s in self.store.q("SELECT * FROM songs ORDER BY COALESCE(opened, created) DESC")]
+        try:  # the Processing list in the order songs joined the line (a song tried again or added goes last)
+            order = {sid: i for i, sid in enumerate(self.jobs.order())}
+            waiting, running = self.jobs.snapshot()
+            step = {}
+            for sid, name, _ in running + waiting:  # its running step, else the next one (a ready song's timing...)
+                step.setdefault(sid, name)
+            for x in out:
+                if x["id"] in order:
+                    x["queue_at"], x["job"] = order[x["id"]], step.get(x["id"])
+        except AttributeError:
+            pass
+        return out
 
     def add_song(self, url, lang="auto", tags=None, karaoke=False, title="", artist=""):
         """title and artist: the song's own names when they're known better than the video's (from a Spotify list)."""
@@ -87,7 +109,7 @@ class LibraryApi:
                              auto_kara=1 if karaoke else 0,
                              step="Waiting to download..." if self.active else "Starting...")
         self.events.emit("songs")
-        self.jobs.put(("song", tmp_id, {}))
+        self.jobs.submit(tmp_id, "song")
         return {"id": tmp_id}
 
     def _library_keys(self):
@@ -124,7 +146,7 @@ class LibraryApi:
             return self._check_spotify(url, *sp)
         mix = re.search(r"[?&]list=(RD|UL|LL|WL)", url)  # radio mixes and personal lists: just the one song
         plist = re.search(r"[?&]list=", url) and not mix
-        args = [media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings",
+        args = [*media.yt(), "-J", "--flat-playlist", "--no-warnings",
                 "--yes-playlist" if plist else "--no-playlist", url]
         try:
             code, out, err = media.run(args, timeout=180)
@@ -263,19 +285,50 @@ class LibraryApi:
     def _delete_song_op(self, id, files):
         """Journalled (infra/ops.py): safe to run again after a stop midway. Files still open (Windows: the video the
         window was playing) are retried in the background, then at the next start."""
-        fs.delete_soon(files)
+        fs.delete_soon([f for f in files if library_file(f)])  # never a file of yours outside the library (F08)
         self.store.delete_song(id)
         self.events.emit("songs")
 
     def _repair_missing(self):
-        """A song whose sound file is gone (e.g. a start-over cut short in an older version) is started over."""
-        for s in self.store.q("SELECT id, audio, url, kind, status FROM songs WHERE status = 'ready'"):
-            if (s.get("kind") or "song") == "song" and s.get("url") and s.get("audio") and not (AUDIO / s["audio"]).exists():
-                print("sound missing, starting over:", s["id"])
-                try:
-                    self.reset_song(s["id"])
-                except UserError as e:
-                    print("  couldn't:", e)
+        """At start: songs whose sound file is gone are only noted (F07). They're listed in the window, which asks what
+        to do (missing_songs, missing_fix); nothing is reset or downloaded again by itself."""
+        n = len(self.missing_songs())
+        if n:
+            log.say("library", f"{n} songs have no sound file; the window asks what to do")
+            self.events.emit("missing", count=n)
+
+    def missing_songs(self):
+        """Songs ready before whose sound file is gone, except the ones you chose to keep as they are."""
+        kept = set(self.settings.get("missing_kept") or [])
+        out = []
+        for s in self.store.q("SELECT id, title, artist, audio, url, kind FROM songs WHERE status = 'ready' AND audio IS NOT NULL"):
+            if (s.get("kind") or "song") == "song" and s["id"] not in kept and not (AUDIO / s["audio"]).exists():
+                out.append({"id": s["id"], "title": s.get("title") or "", "artist": s.get("artist") or "", "can_download": bool(s.get("url"))})
+        return out
+
+    def missing_fix(self, ids, action):
+        """What you chose for songs without their sound: "again" (download again, songs from links), "remove" (out of
+        the library; cards stay), "keep" (leave them as they are and stop asking)."""
+        if action not in ("again", "remove", "keep"):
+            raise UserError("Choose what to do with these songs.")
+        missing = {s["id"]: s for s in self.missing_songs()}
+        ids = [i for i in ids or [] if i in missing]
+        done = 0
+        for i in ids:
+            try:
+                if action == "again" and missing[i]["can_download"]:
+                    self.reset_song(i)
+                elif action == "remove":
+                    self.delete_song(i)
+                elif action == "keep":
+                    self.settings.update({"missing_kept": sorted(set(self.settings.get("missing_kept") or []) | {i})})
+                else:
+                    continue
+                done += 1
+            except UserError as e:
+                log.say("library", f"missing sound, {action} {i}: {e}")
+        self.events.emit("songs")
+        return {"done": done, "left": len(self.missing_songs())}
 
     def reset_song(self, id):
         """Starts a song over, as if it had just been added: its sound, video, lyrics, timings, translations and
@@ -285,24 +338,25 @@ class LibraryApi:
             raise UserError("This song isn't in the library anymore.")
         if s.get("status") in ("working", "queued") or id in self.kara:
             raise UserError("Wait until it's done, then start over.")
-        if (s.get("kind") or "song") != "song" or not s.get("url"):
-            raise UserError("Only songs added from a link can start over.")
+        if (s.get("kind") or "song") != "song" or not (s.get("url") or s.get("source_path")):
+            raise UserError("Only songs added from a link or a file can start over.")
         ops.run("library.reset_song", id=id, files=[str(f) for f in self._song_files(id, s)])
         return True
 
     def _reset_song_op(self, id, files):
         """Journalled: the files go, the text is cleared and the song is queued again, also after a stop midway."""
-        fs.delete_soon(files)
+        fs.delete_soon([f for f in files if library_file(f)])  # only the library's own files (F08)
         s = self.store.song(id)
         if not s or s.get("status") == "queued":  # deleted since, or already queued again (the start-up queues it)
             return True
         self.store.clear_song_text(id)
-        self.store.save_song(id, status="queued", step="Waiting to download...", error="", audio=None, video=None, lyrics_source=None,
-                             sync=0, kara_key=0, view=None, position=0, auto_kara=0)
+        self.store.save_song(id, status="queued", step="Waiting to download..." if s.get("url") else "Waiting to be added...",
+                             error="", audio=None, video=None, lyrics_source=None, sync=0, kara_key=0, view=None, position=0,
+                             auto_kara=0)
         self.stopped.discard(id)
         self.events.emit("songs")
         self.events.emit("song", id=id, status="queued")
-        self.jobs.put(("song", id, {}))
+        self.jobs.submit(id, "song")
         return True
 
     def song(self, id):
@@ -315,9 +369,8 @@ class LibraryApi:
             for l in lines:  # lyrics of a language not studied yet, made before they got their plain pieces
                 l["segs"] = l["segs"] or languages.plain(l["text"])
             self.store.save_lines(id, lines)
-        out = {"song": self.song_summary(s), "lines": lines, "words": [],
-               "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
-               "video": f"/media/videos/{urllib.parse.quote(s['video'])}" if s.get("video") else "",
+        out = {"song": self.song_summary(s), "lines": lines, "words": [], "sections_auto": self._sections_auto(s, lines),
+               "audio": self.media_url(s, "audio"), "video": self.media_url(s, "video"),
                "has_transcript": self.store.transcript(id) is not None, "translation": ""}
         shown = self._shown(s)
         labels = []
@@ -364,9 +417,14 @@ class LibraryApi:
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
+            keep = {} if spread(heard) else self._heard_kept(s, out["lines"])  # lyrics you gave keep what the transcription heard (F18)
             self._apply_alignment(id, out["lines"])
             (melody_times_syllables if s.get("lang") == "en" else melody_times)(out["lines"], self._melody_notes(id))
+            self._keep_heard(out["lines"], keep)
+            snap_to_voice(out["lines"], self._voice_gaps(id))  # nothing starts where nobody sings (F17)
             apply_word_times(out["lines"], self.store.word_times(id))
+            if spread(heard) or (not heard and self.settings.get("android_setup")):
+                mark_guessed(out["lines"])
             if not heard and self.settings.get("karaoke") and s.get("audio") and s.get("status") == "ready" and out["lines"]:
                 self._queue_timing(id)  # lyrics from subtitles or pasted: listen once in the background for word timings
         except Exception:
@@ -389,7 +447,7 @@ class LibraryApi:
     def set_language(self, id, lang):
         if lang not in languages.LANGUAGES and lang not in languages.OTHER and lang != "auto":
             raise UserError("Pick a language from the list.")
-        self.store.save_song(id, lang=lang)
+        self.store.save_song(id, lang=lang, lang_unsure=0)  # the person said (F13)
         self.analyze(id)
         return self.song(id)
 
@@ -400,6 +458,7 @@ class LibraryApi:
             fields.pop("title")  # a song always keeps a main title
         self.store.save_song(id, **fields)
         self.events.emit("songs")
+        filetags.write_soon(P, self.store, id)  # the names in the library's sound file too (File Explorer)
         return True
 
     def romanize_names(self, id, title="", artist=""):
@@ -427,37 +486,17 @@ class LibraryApi:
         return {"title": rom(title), "artist": rom(artist)}
 
     def find_genre(self, id, title=None, artist=None):
-        """The song's genre from Apple's music catalog (the iTunes Search API, no account needed): the store of the
-        song's language first (K-Pop, J-Pop…), then the US one. None when nothing matches."""
+        """The song's genre from Wikidata (CC0, F22: genre.py), by the native names first, then the alphabet ones.
+        None when nothing matches. (Apple's iTunes Search was asked after it until 2.0: dropped, decision D6, since
+        its terms tie the data to promoting the store.)"""
+        import genre
         s = self.store.song(id) or {}
         names = [(s.get("title_native"), s.get("artist_native") or s.get("artist")), (title or s.get("title"), artist or s.get("artist"))]
         for t, a in dict.fromkeys(((t or "").strip(), (a or "").strip()) for t, a in names):
             if t and not t.startswith("http"):
-                g = self._itunes_genre(t, a, s.get("lang") or "")
+                g = genre.wikidata_genre(t, a, s.get("lang") or "")
                 if g:
                     return g
-        return None
-
-    def _itunes_genre(self, title, artist, lang):
-        term = urllib.parse.quote_plus(f"{artist} {title}".strip())
-        for country in dict.fromkeys([{"ko": "kr", "ja": "jp", "zh": "tw"}.get(lang, "us"), "us"]):
-            try:
-                req = urllib.request.Request(f"https://itunes.apple.com/search?term={term}&entity=song&limit=5&country={country}",
-                                             headers={"User-Agent": "Kashimochi"})
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    res = json.loads(r.read().decode("utf-8")).get("results") or []
-            except Exception as e:
-                print("genre lookup:", e)
-                continue
-            def score(x):  # the result whose title and artist look most like the song's
-                a = difflib.SequenceMatcher(None, (x.get("trackName") or "").lower(), title.lower()).ratio()
-                b = difflib.SequenceMatcher(None, (x.get("artistName") or "").lower(), artist.lower()).ratio() if artist else 0.5
-                return a + b
-            res = [x for x in res if x.get("primaryGenreName")]
-            if res:
-                best = max(res, key=score)
-                if score(best) >= 0.9:
-                    return best["primaryGenreName"]
         return None
 
     def _set_genre(self, sid, g):

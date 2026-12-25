@@ -89,15 +89,15 @@ function srWords() {
   hydrate(box);
   const btn = () => { const b = $('#sr-add'); if (b) { b.innerHTML = `${icon('plus', 18)} ${tr(`Add ${S.srPick.size} to deck`)}`; b.disabled = !S.srPick.size; } };
   btn();
-  $('#sr-add').onclick = () => addCardsSheet([...S.srPick], null, Object.fromEntries(kw.filter(w => w.lemma).map(w => [w.lemma, w.r || ''])), { after: added => added && pageSongReview({ id: d.song.id }) });
+  $('#sr-add').onclick = () => addCardsSheet([...S.srPick], null, Object.fromEntries(kw.filter(w => w.lemma).map(w => [w.lemma, wordHint(w)])), { after: added => added && pageSongReview({ id: d.song.id }) });
   const list = kw.filter(w => w.lemma);
   $$('.word-row[data-k]', box).forEach(r => {
     const k = r.dataset.k, chk = $('.check', r);
     chk.onclick = e => { e.stopPropagation(); if (chk.disabled) return; S.srPick.has(k) ? S.srPick.delete(k) : S.srPick.add(k); chk.classList.toggle('on'); btn(); };
-    r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: w.r || '' })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
+    r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: wordHint(w) })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
   });
   for (const w of list) {
-    api('word', { lang, lemma: w.lemma, reading: w.r || null }).then(r => {
+    api('word', { lang, lemma: w.lemma, reading: wordHint(w) || null }).then(r => {
       const g = $(`#sr-words .g[data-g="${CSS.escape(w.lemma)}"]`);
       if (g) g.textContent = (r.reading && lang !== 'ko' ? r.reading + ' · ' : '') + (r.entries[0] ? r.entries[0].glosses.slice(0, 2).join('; ') : '');
     }).catch(() => { });

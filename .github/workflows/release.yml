@@ -1,0 +1,89 @@
+# Publishes a release (spec §9), and ONLY when every gate below opens:
+#  1. a version tag (v0.5.0…) is pushed (nothing else starts it: no branch push, no manual run);
+#  2. the repository variable RELEASE_ENABLED is "yes" (Settings › Secrets and variables › Actions › Variables;
+#     not set while the beta is being built, so this workflow skips everything);
+#  3. the tag is exactly "v" + app/version.py's VERSION, which is not a "-dev" version, and the tagged commit is on main
+#     (it's released after rebuild is merged; a tag on rebuild alone is refused);
+#  4. the "release" environment (Settings › Environments: add V as required reviewer) approves the publish job.
+# Then it builds everything with build.yml, makes update.json and SHA256SUMS
+# (build/release_feed.py), and creates the GitHub release as a DRAFT: V reads it and presses Publish. Only a
+# published release is "latest", so the update feed sees it only from that click. latest.yml then marks it
+# as the latest release (the old 1.10.2 has a higher number) and checks the feed. It must not be a "pre-release".
+name: Release
+on:
+  push:
+    tags: ["v[0-9]*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: vars.RELEASE_ENABLED == 'yes' && github.repository == 'Skyl3t-tech/Kashimochi' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          version=$(python3 build/names.py github | sed -n 's/^version=//p')
+          tag="${GITHUB_REF#refs/tags/}"
+          [ "$tag" = "v$version" ] || { echo "::error::tag $tag is not v$version (app/version.py)"; exit 1; }
+          case "$version" in *-dev*) echo "::error::$version is a development version"; exit 1 ;; esac
+          git fetch -q origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$tag is not on main"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The Android key is there
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$B64" ] && [ -n "$PW" ] || { echo "::error::no Android key (build/make_android_key.ps1)"; exit 1; }
+
+  build:
+    needs: gate
+    uses: ./.github/workflows/build.yml
+    with:
+      release: true
+
+  android:  # after build: it uses that run's models
+    needs: [gate, build]
+    uses: ./.github/workflows/android.yml
+    with:
+      release: true
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+  publish:
+    needs: [gate, build, android]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: update.json, SHA256SUMS
+        run: |
+          # only the apps: the run's other artifacts (models, fonts, screenshots) stay out
+          find dist -mindepth 1 -maxdepth 1 ! -name '*.exe' ! -name '*.dmg' ! -name '*.apk' -exec rm -rf {} +
+          ls dist/*.apk
+          python3 build/release_feed.py dist "${{ needs.gate.outputs.version }}"
+          ls -l dist
+          python3 -c "import json; print(json.load(open('dist/update.json'))['notes'])" > notes.md
+      - name: Create the release as a draft (V publishes it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(python3 build/names.py github | sed -n 's/^name=//p')
+          label=$(python3 build/names.py github | sed -n 's/^label=//p')
+          gh release create "${GITHUB_REF#refs/tags/}" dist/* --draft --verify-tag \
+            --title "$name $label" --notes-file notes.md

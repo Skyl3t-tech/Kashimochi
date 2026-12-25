@@ -4,6 +4,8 @@ import json
 import urllib.error
 import urllib.request
 
+from appname import USER_AGENT
+
 TARGETS = {"EN-US": "English", "EN-GB": "English (UK)", "FR": "French", "ES": "Spanish", "JA": "Japanese", "KO": "Korean",
            "ZH-HANS": "Chinese (Simplified)", "ZH-HANT": "Chinese (Traditional)"}
 SOURCE = {"ko": "KO", "ja": "JA", "zh": "ZH", "en": "EN"}
@@ -25,7 +27,7 @@ class DeepL:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.base + path, data=data, method="POST" if data else "GET",
                                      headers={"Authorization": f"DeepL-Auth-Key {self.key}", "Content-Type": "application/json",
-                                              "User-Agent": "Kashimochi/1.0"})
+                                              "User-Agent": f"{USER_AGENT}/1.0"})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read() or b"{}")

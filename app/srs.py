@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from fsrs import Card, Rating, Scheduler
+from fsrs import Card, Rating, Scheduler, State
 
 KINDS = {
     "recognition": "Word → meaning",
@@ -46,22 +46,33 @@ def interval_text(delta):
     return f"{d / 365:.1f} y".replace(".0 ", " ")
 
 
+def _answered(sch, card_json, rating, at, ms=None):
+    """The card after an answer. While a word is being learned (or learned again), FSRS lets "Hard" repeat the same step
+    without end, so the last card of a session came straight back each time (V, 23 Dec). Here Hard also moves on: to the
+    next step after its shorter wait, and from the last step to a first interval in days, never longer than Good's."""
+    c = Card.from_dict(json.loads(card_json))
+    steps = {State.Learning: sch.learning_steps, State.Relearning: sch.relearning_steps}.get(c.state)
+    hard, step = steps and rating == Rating.Hard, c.step or 0
+    if hard and step >= len(steps) - 1:
+        c.step = len(steps)  # past the last step: any pass ends the learning
+    c2, _ = sch.review_card(c, rating, review_datetime=at, review_duration=ms)
+    if hard and step < len(steps) - 1:
+        c2.step = step + 1
+    return c2
+
+
 def preview(card_json, retention=0.9):
     """What each answer would do: {1: '1 min', 2: '6 min', 3: '10 min', 4: '3 d'}."""
     sch = scheduler(retention)
     t = now()
     out = {}
     for r in Rating:
-        c = Card.from_dict(json.loads(card_json))
-        c2, _ = sch.review_card(c, r, review_datetime=t)
-        out[int(r)] = interval_text(c2.due - t)
+        out[int(r)] = interval_text(_answered(sch, card_json, r, t).due - t)
     return out
 
 
 def review(card_json, rating, retention=0.9, ms=None):
-    sch = scheduler(retention)
-    c = Card.from_dict(json.loads(card_json))
-    c2, _ = sch.review_card(c, Rating(int(rating)), review_datetime=now(), review_duration=ms)
+    c2 = _answered(scheduler(retention), card_json, Rating(int(rating)), now(), ms)
     return json.dumps(c2.to_dict()), c2.due.isoformat(), int(c2.state), (c2.stability or 0)
 
 

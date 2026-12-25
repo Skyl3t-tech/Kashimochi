@@ -57,6 +57,13 @@ async function studioRecStop() {
   if (!r.started) return;
   const dur = (performance.now() - r.t0) / 1000;
   // the take starts at recFrom; what's before `from` (the count-in) is trimmed off
+  // recorded again into a track: a new take of it, on top; else a track of its own, where the next ones go
+  const keep = async t => {
+    if (into && !laneObj(into).inst) return takeRecorded(t, r.from, into);
+    const l = await addLayer(t.name, name, place, into);
+    ST.arm = l.lane; drawStudio();
+    toast(tr('New track added. Record again for another take of it; its ● button ends that.'));
+  };
   const place = l => { const skip = Math.max(0, r.from - r.recFrom); return { at: r.from, trim_start: (l.trim_start || 0) + skip }; };
   const name = tr('Layer') + ' ' + (ST.proj.lanes.length + 1), into = ST.arm && laneObj(ST.arm) ? ST.arm : null;
   if (r.native) {
@@ -65,10 +72,10 @@ async function studioRecStop() {
     try {
       const t = await api('mic_record_stop'); if (!t) return toast('Too short to keep.');
       if (t.bleed > 0.25) bleedWarn();
+      takeReport(t);
       ST.d.takes.unshift(t);
       if (r.loop && await compFromTake(t, r, into)) return;
-      await addLayer(t.name, name, place, into);
-      toast('New layer added.');
+      await keep(t);
     } catch (e) { toast(e.message, 'bad'); }
     return;
   }
@@ -82,8 +89,7 @@ async function studioRecStop() {
     if (t.bleed > 0.25) bleedWarn();
     ST.d.takes.unshift(t);
     if (r.loop && await compFromTake(t, r, into)) return;
-    await addLayer(t.name, name, place, into);
-    toast('New layer added.');
+    await keep(t);
   } catch (e) { toast(e.message, 'bad'); }
 }
 document.addEventListener('keydown', e => {
@@ -145,7 +151,7 @@ function bindTimeline() {
     e.stopPropagation(); const i = +el.dataset.i, x = ST.meta.tempos[i];
     menu({ x: e.clientX, y: e.clientY }, [
       { label: tr('Jump here'), icon: 'play', run: () => studioSeek(x.t, true) },
-      { label: tr('Change the tempo…'), icon: 'edit', run: async () => { const v = await askText(tr('Tempo from here (BPM)'), String(x.bpm)); if (v && +v > 20) { snapshot(); x.bpm = +v; saveMeta({ tempos: ST.meta.tempos }); gridChanged(); } } },
+      { label: tr('Change the tempo'), icon: 'edit', run: async () => { const v = await askText(tr('Tempo from here (BPM)'), String(x.bpm)); if (v && +v > 20) { snapshot(); x.bpm = +v; saveMeta({ tempos: ST.meta.tempos }); gridChanged(); } } },
       { label: tr('Delete'), icon: 'trash', danger: true, run: () => { snapshot(); ST.meta.tempos.splice(i, 1); saveMeta({ tempos: ST.meta.tempos }); gridChanged(); } }]);
   });
   $('.st-secs').onclick = e => { if (e.target.classList.contains('st-secs')) { const r = $('#st-canvas').getBoundingClientRect(); studioSeek((e.clientX - r.left) / ST.pps, true); } };
@@ -187,7 +193,7 @@ async function refreshLines() {
 function lineMenu(l, e) {
   menu({ x: e.clientX, y: e.clientY }, [
     { label: tr('Jump here'), icon: 'play', run: () => studioSeek(l.start, true) },
-    { label: tr('Change the words…'), icon: 'edit', run: () => $(`.st-line[data-idx="${l.idx}"]`)?.dispatchEvent(new MouseEvent('dblclick')) },
+    { label: tr('Change the words'), icon: 'edit', run: () => $(`.st-line[data-idx="${l.idx}"]`)?.dispatchEvent(new MouseEvent('dblclick')) },
     ...(l.kt_hand ? [{ label: tr('Words back to automatic timing'), icon: 'undo', run: async () => { snapshot(); await api('set_word_times', { id: ST.id, idx: l.idx, words: null }); refreshLines(); } }] : [])]);
 }
 

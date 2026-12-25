@@ -1,6 +1,7 @@
 """The studio's effects for a mix: the voice chain (low cut, tone, evening out), then echo and reverb."""
 
 
+import math
 import subprocess
 
 from paths import NO_WINDOW, WEB
@@ -85,6 +86,21 @@ def studio_auto(points, offset=0.0):
         expr = f"if(lt({T},{t1:.4f}),{seg},{expr})"
     expr = f"if(lt({T},{pts[0][0]:.4f}),{pts[0][1]:.5f},{expr})"
     return f",volume='{expr}':eval=frame"
+
+
+def studio_pan(pan, mono=False):
+    """An ffmpeg pan filter with the window's own pan law (Web Audio's StereoPannerNode, equal power), so a mix comes out
+    with each track as loud, and in the same place, as it was heard: a voice (one channel) in the middle is 3 dB down on
+    each side; two channels are left as they are in the middle, and move into the other side."""
+    pan = max(-1.0, min(1.0, float(pan or 0)))
+    if mono:
+        a = (pan + 1) * math.pi / 4
+        return f"pan=stereo|c0={math.cos(a):.4f}*c0|c1={math.sin(a):.4f}*c0"
+    if pan <= 0:
+        a = (pan + 1) * math.pi / 2
+        return f"pan=stereo|c0=c0+{math.cos(a):.4f}*c1|c1={math.sin(a):.4f}*c1"
+    a = pan * math.pi / 2
+    return f"pan=stereo|c0={math.cos(a):.4f}*c0|c1=c1+{math.sin(a):.4f}*c0"
 
 
 _afir_opt = None

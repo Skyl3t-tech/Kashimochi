@@ -13,7 +13,7 @@ SAME = {"en": "en", "ja": "ja", "ko": "ko", "zh-Hans": "zh", "zh-Hant": "zh"}
 
 
 def base_of(settings):
-    b = settings.get("base_lang") or settings.get("ui_lang") or "en"
+    b = settings.get("base_lang") or settings.get("ui_lang") or settings.get("ui_lang_auto") or "en"  # (F32: "" follows the computer)
     return b if b in BASES else "en"
 
 

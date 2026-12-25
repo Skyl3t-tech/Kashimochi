@@ -120,6 +120,7 @@
 .mochi-help .mh-fig { flex: none; width: 54px; margin-top: 2px; }
 .mochi-help .mh-fig svg { width: 100%; height: auto; display: block; }
 .mochi-help .mh-body { flex: 1; min-width: 0; padding-top: 4px; }
+.mochi-help .mh-title { display: block; margin-bottom: 2px; }
 .mochi-help .mh-say { line-height: 1.4; }
 .mochi-help .mh-acts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
 .mochi-help .mh-acts:empty { display: none; }

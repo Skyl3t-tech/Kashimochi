@@ -13,14 +13,21 @@ function showSection(sec) {
 $$('#sec-sw button').forEach(b => b.onclick = () => {
   const sec = b.dataset.sec;
   if (sec === S.sec && S.page !== 'settings') return;
+  // (V, 19 Dec) a song playing (on its page or in the mini player) goes on in the other mode: its Karaoke page or its
+  // Study page, where it is, instead of the page last open there (an older song, paused)
+  api('settings_update', { values: { section: sec } }).then(x => S.boot.settings = x).catch(() => { });
+  const d = playingPage() ? S.song : S.mini?.d, on = d && !isClip(d) && !player().paused ? d.song : null;
+  if (on && sec === 'karaoke' && on.kind !== 'video' && on.audio) return go('sing', { id: on.id });
+  if (on && sec === 'study') return go('song', { id: on.id });
   const last = (S.lastPage || {})[sec];
   go(last ? last.page : (sec === 'karaoke' ? 'karaoke' : 'home'), last ? last.params : {});
-  api('settings_update', { values: { section: sec } }).then(x => S.boot.settings = x).catch(() => { });
 });
 
 // ---------------------------------------------------------------- the songs to sing
 const songBusy = s => ['working', 'queued'].includes(s.status);
-function singable(s) { return (s.kind || 'song') !== 'video' && !String(s.id).startsWith('pending-x') && ((s.status === 'ready' && s.audio) || songBusy(s)); }
+const songFailed = s => ['failed', 'stopped'].includes(s.status);
+// a song added from here that didn't work stays in view (with why), instead of only showing up in the Study library
+function singable(s) { return (s.kind || 'song') !== 'video' && !String(s.id).startsWith('pending-x') && ((s.status === 'ready' && s.audio) || songBusy(s) || songFailed(s)); }
 function karaTile(s) {
   return `<div class="song-tile k-tile" data-id="${esc(s.id)}">
     <div class="cover" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}
@@ -35,6 +42,7 @@ function karaTile(s) {
 // the card's karaoke state: ready, being made (with its progress), or a button that makes it
 function karaState(s, m) {
   // still being downloaded and written down: the same progress as in the Library, then the karaoke version
+  if (songFailed(s)) return `<span class="tag ${s.status === 'stopped' ? '' : 'bad'}" title="${esc(s.error || '')}">${tr(s.status === 'stopped' ? 'Stopped' : 'Didn\'t work')}</span>`;
   if (songBusy(s)) return `<span class="k-busy"><span class="step ellipsis faint">${esc(s.step || 'Waiting…')}</span>${progressBar(s)}</span>`;
   if (s.kara) return `<span class="tag good">${tr('Ready to sing')}</span>`;
   const b = m || s.kara_busy;
@@ -86,8 +94,8 @@ async function pageKaraoke() {
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Sing</h1><div class="sub">Pick a song and sing along: the singer's voice is taken out and the lyrics light up as they're sung.</div></div>
-      <button class="btn tonal" id="k-add" style="margin-left:auto;align-self:center">${icon('plus', 18)} Add a song</button></div>
-    <div class="row k-filters" style="margin-bottom:18px;flex-wrap:wrap;gap:10px"><input class="input" id="k-q" placeholder="Search your songs" style="max-width:300px">
+      <button class="btn primary" id="k-add" data-tu="magnetic" style="margin-left:auto;align-self:center">${icon('plus', 18)} Add a song</button></div>
+    <div class="row k-filters" style="margin-bottom:18px;flex-wrap:wrap;gap:10px">${searchBox('k-q', 'Search your songs')}
       <div class="seg" id="k-f"><button data-f="all" class="on">All</button><button data-f="ready">Ready to sing</button></div>
       <select class="input" id="k-lang"></select><select class="input notr" id="k-tag"></select><select class="input notr" id="k-artist"></select>
       <select class="input" id="k-sort">${[['added', 'Recently added'], ['sung', 'Recently sung'], ['most', 'Most sung'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${(S.boot.settings.kara_sort || 'added') === k ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select>
@@ -124,15 +132,15 @@ async function pageKaraoke() {
       `<div class="card empty" style="grid-column:1/-1"><div class="big">🎤</div>${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
     $$('#k-grid .k-tile').forEach(t => {
       const s = S.songs.find(x => x.id === t.dataset.id);
-      t.onclick = e => { if (songBusy(s)) return toast('It shows up ready to sing once its lyrics and karaoke version are done.'); if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
+      t.onclick = e => { if (songFailed(s) && !e.target.closest('[data-more]')) return go('song', { id: s.id }); if (songBusy(s)) return toast('It shows up ready to sing once its lyrics and karaoke version are done.'); if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
       t.oncontextmenu = e => { e.preventDefault(); karaTileMenu({ x: e.clientX, y: e.clientY }, s); };
     });
   };
   S.kdraw = draw;
-  $('#k-q').oninput = draw;
+  onSearch('k-q', draw);
   $('#k-sort').onchange = e => { S.boot.settings.kara_sort = e.target.value; api('settings_update', { values: { kara_sort: e.target.value } }).catch(() => { }); draw(); };
   $('#k-rand').onclick = () => {  // among the songs shown, the ready ones first
-    const pool = (S.kvisible || []).filter(s => s.kara); const any = pool.length ? pool : (S.kvisible || []).filter(s => !songBusy(s));
+    const pool = (S.kvisible || []).filter(s => s.kara); const any = pool.length ? pool : (S.kvisible || []).filter(s => !songBusy(s) && !songFailed(s));
     if (!any.length) return toast('No song to pick yet.');
     go('sing', { id: any[Math.floor(Math.random() * any.length)].id });
   };
@@ -140,7 +148,7 @@ async function pageKaraoke() {
   $('#k-genres').onclick = async () => { const n = await api('find_missing_genres'); $('#k-genres').disabled = true; toast(tr('Looking up the genre of {n} songs…').replace('{n}', n)); };
   $$('#k-f button').forEach(b => b.onclick = () => { f = b.dataset.f; $$('#k-f button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('#k-add').onclick = () => {
-    const sh = sheet(`<h2>Add a song</h2><div id="k-addf">${addFormHtml()}</div>
+    const sh = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or clip</div><div id="k-addf">${addFormHtml()}</div>
       <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancel</button><button class="btn primary" id="k-add-go">${icon('plus', 18)} Add</button></div>`);
     // added from here: its karaoke version is made as soon as its lyrics are ready (the voice model first, if needed)
     bindAddForm($('#k-addf'), $('#k-add-go'), { extra: { karaoke: true }, leave: () => sh.close?.(), added: async () => {
@@ -177,11 +185,11 @@ async function pageSing({ id, practice }) {
   $('#main').innerHTML = `<div class="page sing" style="max-width:1400px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
-      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div></div>
+      <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div>${langAsk(s)}</div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
+        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)">${icon('keyboard', 20)}</button><button class="btn tonal" id="lyrics-btn">${icon('edit', 18)} Lyrics</button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
     </div>
-    <div id="vstage">
+    ${pracMode ? '<div class="prac-layout">' : ''}<div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
         ${d.video ? `<video id="vv" ${IOS ? '' : `src="${media(d.video)}"`} preload="auto" muted playsinline></video>` : `<div class="sing-bg" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
         <div class="vsub kara away ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}"></div>
@@ -192,9 +200,9 @@ async function pageSing({ id, practice }) {
         <canvas class="sing-pitch" id="s-pitch" hidden></canvas>
         <div class="prac-chip" id="s-pracind" hidden></div>
         <div class="sing-rec" id="s-recind" hidden><b>●</b> REC <span class="mono" id="s-rect">0:00</span></div>
-        ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">
+        ${ready ? '' : `<div class="sing-make"><div class="card" style="max-width:440px;text-align:center">${d.karaoke?.busy ? karaMaking() : `
           <h2>Make the karaoke version</h2><p class="muted">かしもち takes the singer's voice out and keeps the music. It's made once for this song.</p>
-          <button class="btn primary" id="sing-make">${icon('mic', 18)} Make it</button></div></div>`}
+          <button class="btn primary" id="sing-make">${icon('mic', 18)} Make it</button>`}</div></div>`}
       </div>
       <div class="vcontrols">
         <button class="icon-btn filled" id="v-pp" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
@@ -203,16 +211,15 @@ async function pageSing({ id, practice }) {
         <input type="range" id="v-seek" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
-          <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${tr('Recording: takes, pitch, Studio and the microphone')}">${icon('record')}</button></span></span>
+          <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${recTitle()}">${icon(S.take ? 'stop' : 'record')}</button></span></span>
         <span class="sync-ctl" title="Size of the lyrics (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
         <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics: what's shown, style, sizes, position and sync">${icon('subtitles')}</button></span>
-        ${pracMode ? `<span class="vlook-wrap prac-wrap"><button class="icon-btn ${S.prac?.on ? 'on' : ''}" id="s-prac" title="${tr('Practice: loop a part, listen then sing, learn the words (T)')}">${icon('practice')}</button></span>` : ''}
         <button class="icon-btn sq-btn" id="s-q" title="Queue (Q)">${icon('library')}<b class="sq-badge" id="s-qn"></b></button>
         <button class="icon-btn" id="v-full" title="Full screen (F)">${icon('expand')}</button>
       </div>
-    </div>
+    </div>${pracMode ? '<section id="prac-side" aria-label="Practice"></section><aside id="prac-lyrics" aria-label="Lyrics"></aside></div>' : ''}
   </div>`;
-  $('#back').onclick = () => go('karaoke');
+  $('#back').onclick = () => go('karaoke'); bindLangAsk(s);  // (a song whose language wasn't sure: asked here too)
   $('#to-study').onclick = () => go('song', { id });
   if ($('#sing-make')) $('#sing-make').onclick = () => karaokeSheet(id);
   bindKara();
@@ -233,17 +240,18 @@ async function pageSing({ id, practice }) {
   const setIcon = () => pp.innerHTML = icon(p.paused ? 'play' : 'pause', 26);
   p.onplay = p.onpause = () => { setIcon(); if (p.paused) { savePosition(true); takeStop(); } };
   p.onseeking = () => { if (S.take && !S.take.starting) takeStop(); pitchRun(); };
-  const ready0 = ready; $('#s-recmenu').onclick = e => { e.stopPropagation(); recPop(id, ready0); };
-  pitchLoad(id);
+  const ready0 = ready; $('#s-recmenu').onclick = e => { e.stopPropagation(); if (!S.take) recPop(id, ready0); else if (!S.take.starting) takeStop(); };
+  if (!PITCH_PARKED) pitchLoad(id);
   if (ready) api('retime_check', { id }).catch(() => { });
   $('#s-mic').onclick = () => S.mic ? micOff() : micOn();
 
   $('#s-mix').onclick = e => { e.stopPropagation(); mixPop(); };
   $('#s-help').onclick = () => shortcutsSheet();
+  $('#lyrics-btn').onclick = () => lyricsSheet();
   $('#s-q').onclick = () => sqToggle();
   if ($('#s-prac')) $('#s-prac').onclick = e => { e.stopPropagation(); pracPop(); };
   if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();
-  if (practice && !S.prac) setTimeout(() => { if (S.page === 'sing' && !$('.prac-pop')) pracPop(); }, 400);
+  if ($('#prac-side')) pracPop();  // Practice: its settings beside the player
   sqBadge(); if (S.sqOpen) sqPanel();
   $('#s-more').onclick = e => karaSongMenu(e.currentTarget, S.songs.find(x => x.id === id) || s, 'page');  // the same menu as its card
   $('#s-save').onclick = e => menu(e.currentTarget, [

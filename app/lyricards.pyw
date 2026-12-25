@@ -1,8 +1,12 @@
-"""Kashimochi: learn Korean, Japanese and Chinese from the songs you love.
-Opens the window (WebView2 on Windows, WebKit on a Mac) on the local engine in server.py."""
+"""The app (its name: appname.py): learn Korean, Japanese and Chinese from the songs you love.
+Opens the window (WebView2 on Windows, WebKit on a Mac) on the local engine in server.py.
+
+Window.listen_drops: Provenance: tobi-engine 0.72.0, tobi_engine/launcher.py lines 257–283, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F04 "publish")
+(adapted: the dropped files are added through api.handoff_files)."""
 import os
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -12,8 +16,11 @@ os.chdir(HERE)
 
 import webview  # noqa: E402
 
+from appname import INSTALL_SLUG, NAME, NAME_NATIVE  # noqa: E402
+import handoff  # noqa: E402
 import server  # noqa: E402
-from paths import DATA, ROOT, TOOLS, USER_TOOLS  # noqa: E402
+from paths import DATA, MODELS, ROOT, TOOLS, USER_TOOLS  # noqa: E402
+from migrations import LibraryTooNew, MigrationFailed  # noqa: E402
 
 EXTRACT_JS = r"""
 (function(rx){
@@ -101,6 +108,11 @@ class Window:
                                                            "All files (*.*)"))
         return r[0] if r else ""
 
+    def restart(self):
+        """Closes the app and opens it again (V, 22 Dec: a chosen backup is put in place at the start)."""
+        self._restart = True
+        self.quit()
+
     def quit(self):
         """Closes the app (used to install an update)."""
         for w in list(webview.windows):
@@ -119,6 +131,30 @@ class Window:
         kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
         r = self.main.create_file_dialog(kind)
         return r[0] if r else ""
+
+    def pick_songs(self):
+        """Songs from your own files (F01): several sound or video files at once."""
+        kind = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+        r = self.main.create_file_dialog(kind, allow_multiple=True, file_types=(
+            "Music and videos (*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.oga;*.opus;*.wav;*.mp4;*.m4v;*.mkv;*.webm;*.mov)", "All files (*.*)"))
+        return list(r) if r else []
+
+    def listen_drops(self, api):
+        """Files dropped on the window (F04) are added (api.handoff_files, event "files"). Called at each load of the page:
+        the listener goes with the page. False when the window can't (handoff.page_drops)."""
+        last = [None, 0.0]
+
+        def on_drop(paths):
+            now = time.monotonic()
+            if paths == last[0] and now - last[1] < 1.5:  # the same drop seen by two listeners
+                return
+            last[:] = [paths, now]
+            threading.Thread(target=api.handoff_files, args=(paths,), daemon=True).start()
+        try:
+            return handoff.page_drops(self.main, on_drop)
+        except Exception:
+            traceback.print_exc()
+            return False
 
 
 def user_tools():
@@ -141,7 +177,7 @@ PIDFILE = DATA / "app.pid"
 
 
 def single_instance(log):
-    """Windows: one Kashimochi at a time. Opening it again brings the open window forward; a copy still running without
+    """Windows: one copy at a time. Opening it again brings the open window forward; a copy still running without
     a window (stuck) is closed first, so invisible copies don't pile up."""
     if os.name != "nt":
         return True
@@ -153,7 +189,7 @@ def single_instance(log):
     k.TerminateProcess.argtypes = (H, wintypes.UINT)
     k.CloseHandle.argtypes = (H,)
     k.QueryFullProcessImageNameW.argtypes = (H, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
-    single_instance.mutex = k.CreateMutexW(None, False, "Local\\Kashimochi")  # kept while this copy runs
+    single_instance.mutex = k.CreateMutexW(None, False, "Local\\" + INSTALL_SLUG)  # kept while this copy runs
     if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
         return True
     try:
@@ -176,7 +212,7 @@ def single_instance(log):
             if p.value == pid and u.IsWindowVisible(hwnd) and u.GetWindowTextLengthW(hwnd):
                 t = ctypes.create_unicode_buffer(256)
                 u.GetWindowTextW(hwnd, t, 256)
-                if t.value in ("かしもち", "Kashimochi"):
+                if t.value in (NAME_NATIVE, NAME):
                     found.append(hwnd)
             return True
         u.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(each), 0)
@@ -200,6 +236,11 @@ def set_state(s):
 
 
 def main():
+    try:  # a 1.10 library copied and checked last time takes the data folder's place, before anything opens there
+        import libmove
+        libmove.apply_pending(DATA, MODELS)
+    except Exception:
+        traceback.print_exc()
     DATA.mkdir(parents=True, exist_ok=True)
     user_tools()
     lf = DATA / "log.txt"
@@ -209,7 +250,7 @@ def main():
     except OSError:
         pass
     log = open(lf, "a", encoding="utf-8", buffering=1)
-    print(f"\n===== Kashimochi started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
+    print(f"\n===== {NAME} started {__import__('time').strftime('%Y-%m-%d %H:%M:%S')} =====", file=log)
     sys.stdout = sys.stderr = log
     import warnings
     warnings.filterwarnings("ignore", category=SyntaxWarning)  # old escapes in jieba's source: harmless, only noise in the log
@@ -224,6 +265,11 @@ def main():
         if isinstance(h, logging.StreamHandler):
             h.setStream(log)
     print(f"{platform.platform()} · Python {platform.python_version()} · pywebview {getattr(webview, '__version__', '?')}", file=log)
+    files = [a for a in sys.argv[1:] if os.path.isfile(a) or os.path.isdir(a)]  # "Open with", a second start (F04)
+    if files and handoff.pass_to_running(DATA, files):
+        print(f"{len(files)} files handed to the running copy", file=log)
+        os._exit(0)
+    wait_for_previous(log)
     if not single_instance(log):
         os._exit(0)
     try:
@@ -231,7 +277,11 @@ def main():
     except OSError:
         pass
     try:
-        run(log)
+        run(log, files)
+    except (LibraryTooNew, MigrationFailed) as e:  # a library from a newer version, or one that couldn't be updated
+        print(f"library: {e}", file=log)
+        log.flush()
+        couldnt_open(str(e), plain=True)
     except BaseException:
         traceback.print_exc(file=log)
         log.flush()
@@ -239,23 +289,24 @@ def main():
     os._exit(0)
 
 
-def couldnt_open(why):
-    """The window couldn't open: say so on screen instead of quitting silently (otherwise nothing shows)."""
-    msg = f"かしもち couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
+def couldnt_open(why, plain=False):
+    """The window couldn't open: say so on screen instead of quitting silently (otherwise nothing shows). plain: why
+    is already a message for the person (the library is too new), shown as it is."""
+    msg = why if plain else f"{NAME_NATIVE} couldn't open its window: {why.rstrip('.')}. The details are in {DATA / 'log.txt'}"
     if sys.platform == "darwin":
         import subprocess
         q = msg.replace("\\", "\\\\").replace('"', '\\"')
-        subprocess.run(["osascript", "-e", f'display alert "かしもち" message "{q}" as critical'], capture_output=True)
+        subprocess.run(["osascript", "-e", f'display alert "{NAME_NATIVE}" message "{q}" as critical'], capture_output=True)
     elif sys.platform == "win32":
         import ctypes
         if "webview2" in why.lower() or "edgechromium" in why.lower():
-            msg += "\n\nWindows' WebView2 Runtime seems missing: install it from Microsoft (go.microsoft.com/fwlink/p/?LinkId=2124703), then open かしもち again."
-        ctypes.windll.user32.MessageBoxW(None, msg, "かしもち", 0x10)
+            msg += "\n\nWindows' WebView2 Runtime seems missing: install it from Microsoft (go.microsoft.com/fwlink/p/?LinkId=2124703), then open " + NAME_NATIVE + " again."
+        ctypes.windll.user32.MessageBoxW(None, msg, NAME_NATIVE, 0x10)
     else:
         print(msg)
 
 
-def run(log):
+def run(log, files=()):
     try:
         last = STATE.read_text().strip()
     except OSError:
@@ -267,16 +318,21 @@ def run(log):
         print(f"safe display (the last start ended as '{last}')", file=log)
     set_state("starting")
     win = Window()
-    srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit,
-                                                 "pick_file": win.pick_file})
+    srv, api, token = server.start(hooks={"render_page": win.render_page, "render_html": win.render_html, "fullscreen": win.fullscreen, "pick_folder": win.pick_folder, "quit": win.quit, "restart": win.restart,
+                                                 "pick_file": win.pick_file, "pick_songs": win.pick_songs})
+    handoff.announce(DATA, srv.server_address[1], token)  # a second start hands its files to this one (F04)
+    handoff.listen_mac_open(lambda paths: api.handoff_files(paths))
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
-    win.main = webview.create_window("かしもち", url, width=1360, height=880, min_size=(980, 640),
+    win.main = webview.create_window(NAME_NATIVE, url, width=1360, height=880, min_size=(980, 640),
                                      background_color="#F4F5F9", text_select=True)
     loaded = threading.Event()
 
     def on(ev):
         print("window", ev, file=log)
         if ev == "loaded":
+            print("window takes dropped files:", "yes" if win.listen_drops(api) else "no", file=log)  # (build/update_test.py)
+            if not loaded.is_set() and files:  # started by "Open with": the files are added once the window shows them
+                threading.Timer(1.5, api.handoff_files, args=(list(files),)).start()
             loaded.set()
             set_state("loaded")
     for ev in ("shown", "loaded", "minimized", "restored"):  # where opening stops, when the window doesn't appear
@@ -296,12 +352,61 @@ def run(log):
         print("window closed", file=log)
         set_state("closed")
     finally:
+        handoff.forget(DATA)
         api.shutdown()  # a transcription in progress stops with the window
+        if getattr(win, "_restart", False):
+            start_again(log)
+
+
+def start_again(log):
+    """A new copy of the app, told to wait until this one has ended (one copy at a time, single_instance)."""
+    import subprocess
+    env = {**os.environ, "KM_START_AFTER": str(os.getpid())}
+    exe = sys.executable
+    if sys.platform == "darwin" and ".app/Contents/" in exe:
+        cmd = ["open", "-n", exe.split(".app/Contents/")[0] + ".app"]
+    else:
+        if os.name == "nt" and exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+            exe = exe[:-10] + "pythonw.exe"  # (no console window)
+        cmd = [exe, *sys.argv[:1]]
+    flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen(cmd, env=env, cwd=os.getcwd(), creationflags=flags, close_fds=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print("starting again:", cmd, file=log)
+    except OSError as e:
+        print("couldn't start again:", e, file=log)
+
+
+def wait_for_previous(log):
+    """Started by start_again: wait (up to 20 s) for the copy that started this one to end."""
+    pid = os.environ.pop("KM_START_AFTER", "")
+    if not pid.isdigit():
+        return
+    import time
+    end = time.time() + 20
+    while time.time() < end:
+        try:
+            if os.name == "nt":
+                import ctypes
+                k = ctypes.WinDLL("kernel32")
+                k.OpenProcess.restype = ctypes.c_void_p
+                h = k.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE
+                if not h:
+                    return
+                k.WaitForSingleObject(ctypes.c_void_p(h), int((end - time.time()) * 1000))
+                k.CloseHandle(ctypes.c_void_p(h))
+                return
+            os.kill(int(pid), 0)
+        except OSError:
+            return
+        time.sleep(0.2)
+    print("the previous copy didn't end in time", file=log)
 
 
 def allow_microphone():
     """Windows' web view (WebView2) asks for the microphone each time the app opens and doesn't remember the answer.
-    Kashimochi' own page (on this computer) gets it without asking; nothing else does, and no other permission."""
+    The app's own page (on this computer) gets it without asking; nothing else does, and no other permission."""
     if os.name != "nt":
         return
     try:

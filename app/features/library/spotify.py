@@ -83,7 +83,7 @@ def score(track, e):
 def match(track, n=6):
     """The YouTube video that's most likely this song, or None when nothing looks right."""
     q = f"{track['artist']} {track['title']}".strip()
-    code, out, err = media.run([media.tool("yt-dlp"), "-J", "--flat-playlist", "--no-warnings", f"ytsearch{n}:{q}"], timeout=90)
+    code, out, err = media.run([*media.yt(), "-J", "--flat-playlist", "--no-warnings", f"ytsearch{n}:{q}"], timeout=90)
     if code != 0:
         return None
     try:

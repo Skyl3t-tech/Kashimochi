@@ -17,6 +17,18 @@ SKIP = {"u", "uj", "ul", "uz", "ud", "uv", "ug", "y", "e", "o", "x", "w", "p", "
 SHORT = {"俩": "两个", "仨": "三个", "甭": "不用", "啥": "什么", "咋": "怎么", "倆": "兩個", "這兒": "這裡", "这儿": "这里", "那儿": "那里", "那兒": "那裡"}
 
 
+# one-character words read differently by what they are in the sentence, where pypinyin gives the other reading
+AS_KIND = {("弹", "v"): "tán", ("彈", "v"): "tán", ("数", "v"): "shǔ", ("數", "v"): "shǔ", ("种", "v"): "zhòng", ("種", "v"): "zhòng",
+           ("长", "a"): "cháng", ("長", "a"): "cháng"}
+TONES = str.maketrans("āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ", "aaaaeeeeiiiioooouuuuüüüü")
+
+
+def last_neutral(reading):
+    """The last syllable has no tone (gào su, péng you)."""
+    last = (reading or "").split(" ")[-1]
+    return " " in (reading or "") and last == last.translate(TONES)
+
+
 class Chinese(Language):
     code = "zh"
     name = "Chinese"
@@ -35,6 +47,34 @@ class Chinese(Language):
 
     def pinyin(self, text):
         return [p[0] for p in self._pinyin(text, style=self._style, heteronym=False, errors=lambda x: [c for c in x])]
+
+    def same_reading(self, a, b):
+        """The same but for a last syllable said without its tone: gào sù, gào su."""
+        a, b = a or "", b or ""
+        if a != b and (last_neutral(a) or last_neutral(b)):
+            (x, _, p), (y, _, q) = a.rpartition(" "), b.rpartition(" ")
+            return x == y and p.translate(TONES) == q.translate(TONES)
+        return a == b
+
+    def lookup(self, word, limit=4, reading=None):
+        """Of two words written alike, the one said with a light last syllable is the everyday one: 告诉 gào su, to tell
+        (gào sù: to press charges), 东西 dōng xi, thing (dōng xī: east and west)."""
+        found = super().lookup(word, max(limit, 8), reading)
+        if len(found) > 1:
+            first = found[0].get("reading")
+            found.sort(key=lambda e: 0 if last_neutral(e.get("reading")) and self.same_reading(e["reading"], first) else 1)
+        return found[:limit]
+
+    def said(self, word, flag=""):
+        """A word's pinyin, one per character: the dictionary's light last syllable where it has one (péng you)."""
+        py = self.pinyin(word)
+        if (word, flag[:1]) in AS_KIND:
+            return [AS_KIND[(word, flag[:1])]]
+        if len(word) > 1 and len(py) == len(word) and self.db() is not None:
+            for e in self.lookup(word, 1):
+                if last_neutral(e["reading"]) and self.same_reading(e["reading"], " ".join(py)):
+                    py[-1] = e["reading"].split(" ")[-1]
+        return py
 
     def known(self, word):
         db = self.db()
@@ -68,7 +108,7 @@ class Chinese(Language):
         for word, flag in self.cut(text):
             seg = {"t": word}
             if self.in_script(word):
-                py = self.pinyin(word)
+                py = self.said(word, flag)
                 if len(py) == len(word):
                     seg["rb"] = [[c, p if self.script.match(c) else ""] for c, p in zip(word, py)]
                 seg["ro"] = " ".join(py)
@@ -80,7 +120,8 @@ class Chinese(Language):
                 elif not kind and (flag not in SKIP or flag == "m" and not set(word) <= NUMERALS) and self.known(word):
                     kind = "word"
                 if kind:
-                    seg["w"] = [{"k": word, "p": kind, **({"n": True} if kind == "name" else {})}]
+                    seg["w"] = [{"k": word, "p": kind, **({"r": py[0]} if (word, flag[:1]) in AS_KIND else {}),
+                                 **({"n": True} if kind == "name" else {})}]
             segs.append(seg)
         return segs
 

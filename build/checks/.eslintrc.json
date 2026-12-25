@@ -4,6 +4,9 @@
   "browser": true,
   "es2022": true
  },
+ "globals": {
+  "TobiUI": "readonly"
+ },
  "parserOptions": {
   "ecmaVersion": 2022
  },

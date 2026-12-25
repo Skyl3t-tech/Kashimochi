@@ -7,8 +7,9 @@ import re
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+from appname import USER_AGENT
 
-AGENT = "Kashimochi/1.0 (personal language-learning app)"
+AGENT = f"{USER_AGENT}/1.0 (personal language-learning app)"
 BROWSER = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/131.0 Safari/537.36")
 TIME = re.compile(r"\[(\d+):(\d+(?:[.:]\d+)?)\]")
@@ -66,8 +67,22 @@ def get_json(url, timeout=20):
         return json.loads(r.read().decode("utf-8"))
 
 
-def lrclib_search(title, artist="", duration=None):
-    """Candidates from lrclib.net, best first (synced, and closest to the song's length)."""
+NATIVE = {"ja": r"[\u3040-\u30ff\u4e00-\u9fff]", "zh": r"[\u4e00-\u9fff]", "ko": r"[\uac00-\ud7af\u1100-\u11ff]"}
+
+
+def native_share(text, lang):
+    """How much of the lyrics is written in the language's own script (1.0 for languages written in the alphabet).
+    LRCLIB often has a romanised copy of a Japanese or Korean song next to the real one."""
+    pat = NATIVE.get((lang or "")[:2])
+    letters = re.findall(r"[^\W\d_]", text or "")
+    if not pat or not letters:
+        return 1.0
+    return len(re.findall(pat, text)) / len(letters)
+
+
+def lrclib_search(title, artist="", duration=None, lang=None):
+    """Candidates from lrclib.net, best first: in the song's own script (not a romanised copy), synced, and closest
+    to the song's length."""
     params = {"track_name": title}
     if artist:
         params["artist_name"] = artist
@@ -77,13 +92,84 @@ def lrclib_search(title, artist="", duration=None):
 
     def rank(r):
         dur = abs((r.get("duration") or 0) - duration) if duration else 0
-        return (0 if r.get("syncedLyrics") else 1, dur > 8, dur)
+        native = native_share(r.get("syncedLyrics") or r.get("plainLyrics"), lang) >= 0.3
+        return (not native, 0 if r.get("syncedLyrics") else 1, dur > 8, dur)
 
     out = [r for r in results or [] if not r.get("instrumental") and (r.get("syncedLyrics") or r.get("plainLyrics"))]
     out.sort(key=rank)
     return [{"id": r["id"], "title": r.get("trackName"), "artist": r.get("artistName"), "album": r.get("albumName"),
              "duration": r.get("duration"), "synced": bool(r.get("syncedLyrics")),
              "text": r.get("syncedLyrics") or r.get("plainLyrics")} for r in out[:8]]
+
+
+EXTRAS = re.compile(r"""\s*(?:[(\[【（〔「『《<][^)\]】）〕」』》>]*[)\]】）〕」』》>]|\b(?:official\b.*|m/?v\b|music video\b.*|lyrics?( video)?\b
+                        |audio\b|(?:feat|ft)\b.*)|뮤직비디오|가사)""", re.I | re.X)
+OTHER_VERSION = re.compile(r"\b(?:live|remix|cover|karaoke|acoustic|inst(?:rumental)?|sped up|slowed|nightcore)\b|라이브|ライブ|カラオケ", re.I)
+
+
+def bare_title(title):
+    """A video's title without what isn't the song's name: 눈,코,입 (EYES, NOSE, LIPS) M/V -> 눈,코,입."""
+    bare = re.sub(r"\s+", " ", EXTRAS.sub(" ", title or "")).strip(" -–|·~")
+    return bare or (title or "").strip()
+
+
+def _same_name(a, b):
+    a, b = "".join(norm(a)), "".join(norm(b))
+    return bool(a and b) and (a == b or (min(len(a), len(b)) >= 2 and (a in b or b in a)))
+
+
+def _alphabet(text):
+    return bool(re.search(r"[A-Za-z]", text or ""))
+
+
+def lrclib_best(rows, titles, artists, duration=None, lang=None):
+    """The LRCLIB entry that is surely this song, from lrclib_search's list. -> (entry, "synced"): its times fit this
+    recording (same length); (entry, "text"): only its words can be used, timed from the transcription, which also
+    checks them (heard_share); (None, "")."""
+    titles, artists = [t for t in titles if t], [a for a in artists if a]
+    text = None
+    for r in rows or []:
+        name, by = r.get("title") or "", r.get("artist") or ""
+        if not any(_same_name(name, t) for t in titles):
+            continue
+        if OTHER_VERSION.search(name) and not any(OTHER_VERSION.search(t) for t in titles):
+            continue
+        # a romanised copy has none of the song's script; a Japanese song sung half in English has some
+        if native_share(r["text"], lang) < 0.05 or len(plain_to_lines(r["text"])) < 4:
+            continue
+        same = any(_same_name(by, a) for a in artists)
+        # 태양 and TAEYANG can't be compared: the length decides
+        if not same and artists and by and any(_alphabet(by) == _alphabet(a) for a in artists):
+            continue
+        off = abs(r["duration"] - duration) if duration and r.get("duration") else None
+        if r["synced"] and off is not None and off <= (3 if same else 2):
+            return r, "synced"
+        if text is None and (same or (off is not None and off <= 60)):
+            text = r
+    return (text, "text") if text else (None, "")
+
+
+def heard_share(lines, words):
+    """How much of the lyrics the transcription heard too (0-1), in pieces of two characters or more: another song's
+    lyrics share very little, whatever the speech model misheard."""
+    given = [c for l in lines for c in norm(l["text"])]
+    heard = [c for w in words for c in norm(w["w"])]
+    if not given or not heard:
+        return 0.0
+    sm = difflib.SequenceMatcher(None, given, heard, autojunk=False)
+    return sum(b.size for b in sm.get_matching_blocks() if b.size >= 2) / min(len(given), len(heard))
+
+
+def clock_shift(lines, words):
+    """Seconds between synced lyrics and this recording (a longer intro...), from the lines the transcription heard
+    too: 0.0 when they agree, or when the lines don't all differ alike."""
+    sung = align([{**l, "start": None, "end": None} for l in lines], words, fill=False)
+    off = sorted(a["start"] - l["start"] for l, a in zip(lines, sung) if a["start"] is not None)
+    if len(off) < 5 or len(off) < 0.4 * len(lines):
+        return 0.0
+    mid = off[len(off) // 2]
+    alike = sum(1 for x in off if abs(x - mid) <= 0.8) / len(off)
+    return round(mid, 2) if abs(mid) >= 0.6 and alike >= 0.6 else 0.0
 
 
 # ---------- lyrics page ----------
@@ -145,6 +231,8 @@ class Tree(HTMLParser):
 
 
 def fetch_page(url, timeout=25):
+    if not re.match(r"^https?://", url or "", re.I):  # never file:// or another scheme: only web pages (F39)
+        raise ValueError("only http(s) addresses")
     req = urllib.request.Request(url, headers={"User-Agent": BROWSER, "Accept-Language": "ko,ja,zh,en;q=0.8"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
@@ -390,6 +478,20 @@ def held_sound(text):
     return bare[0] if bare and HELD.match(bare) else None
 
 
+def looped(text, times=5):
+    """The speech model stuck in a loop: one short sound (1-3 characters or a short word) said again and again
+    ("ララララ…" heard in a part with no singing, Make Me Wonder 2:07)."""
+    bare = re.sub(r"[\s,.!?、。！？~〜～ー…・\-]+", "", (text or "").lower())
+    return bool(re.fullmatch(r"(.{1,3}?)\1{%d,}" % (times - 1), bare))
+
+
+def too_fast(line, per_second=12):
+    """More characters than anyone sings in the line's time (a line squeezed into almost no time)."""
+    n = len(re.sub(r"\s+", "", line.get("text") or ""))
+    length = (line.get("end") or 0) - (line.get("start") or 0)
+    return n >= 6 and n > max(length, 0.0) * per_second
+
+
 def join_held(lines, gap=0.3):
     """Neighbouring lines that are only the same held sound with no real gap between them become one line: one long
     sung "ああ" cut in two by the transcription's segments (Same Blue 1:52)."""
@@ -403,6 +505,24 @@ def join_held(lines, gap=0.3):
             continue
         out.append(dict(l))
     return out
+
+
+def _width(text):
+    """How long a line looks: a Latin letter takes about 0.6 of a Chinese, Japanese or Korean character."""
+    return sum(0.6 if ord(c) < 0x250 else 1 for c in text)
+
+
+def drop_unsung_end(lines, words, duration=None):
+    """Lyrics longer than this recording (a short version): the lines after the last one heard, when what's left of the
+    recording has no room for them (under a second each). -> the lines without them."""
+    if not words:
+        return lines
+    end = words[-1]["e"]
+    n = len(lines)
+    while n and (lines[n - 1]["start"] >= end - 0.3 or lines[n - 1]["end"] - lines[n - 1]["start"] < 0.3 and lines[n - 1]["start"] > end - 5):
+        n -= 1
+    left = len(lines) - n
+    return lines[:n] if n and left > 2 and (duration or end) - end < left else lines  # (one or two: words the model missed)
 
 
 def lines_from_transcript(words, max_chars=28, gap=0.8):
@@ -420,7 +540,7 @@ def lines_from_transcript(words, max_chars=28, gap=0.8):
     for w in words:
         if cur:
             pause = w["s"] - cur[-1]["e"]
-            length = len("".join(x["w"] for x in cur).strip())
+            length = _width("".join(x["w"] for x in cur).strip())
             if pause > gap or length >= max_chars or w.get("seg_start") or (length > 8 and cur[-1]["w"].strip()[-1:] in ",.!?、。！？"):
                 flush()
         cur.append(w)

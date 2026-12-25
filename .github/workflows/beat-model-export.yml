@@ -1,0 +1,38 @@
+# The beat model's export and checks (Beat This!, CPJKU, code and weights MIT; build/models/export_beat_this.py),
+# called by beat-model.yml and by the build workflows (build.yml, android.yml), which put the file inside the app
+# (V, 19 Dec: shipped, not downloaded at first use). Kept in a cache until the export script changes.
+name: Beat model export
+on:
+  workflow_call: {}
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: cache
+        with:
+          path: out/beat_this_small.onnx
+          key: beat-model-${{ hashFiles('build/models/export_beat_this.py') }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+      - name: Install
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install --quiet torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet onnx onnxruntime numpy soxr rotary-embedding-torch einops
+          pip install --quiet "beat_this @ https://github.com/CPJKU/beat_this/archive/main.zip"
+          pip show beat_this | head -3
+      - name: Export and check
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python build/models/export_beat_this.py out small0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: beat-model-${{ github.sha }}
+          path: out/beat_this_small.onnx
+          if-no-files-found: error

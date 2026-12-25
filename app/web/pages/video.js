@@ -14,7 +14,7 @@ function pageVideo(data) {
           <button class="chip" id="lang-btn" lang="${s.lang}">${LANG_NAME[s.lang] ? LANG_LABEL[s.lang] : 'Pick the language'}</button>
           ${s.lyrics_source ? `<span class="tag">${esc(s.lyrics_source)}</span>` : ''}
           ${data.lines.length ? trChip(data) : ''}
-          ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}</div>
+          ${s.known != null ? `<span class="tag good">${Math.round(s.known * 100)}% of words known</span>` : ''}</div>${langAsk(s)}
         <h1 id="song-title" class="notr" style="font-size:28px">${nmH(s)}</h1>
         <div class="artist notr">${isSong ? nmH(s, 'artist') : esc( (s.source_title && s.source_title !== s.title ? s.source_title : ''))}</div>
       </div>
@@ -22,6 +22,7 @@ function pageVideo(data) {
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span><button class="btn small" id="retry">Try again</button></div></div>` : ''}
+    ${isSong && s.no_lyrics ? noLyricsCard(s) + '<div style="height:var(--sp-4)"></div>' : ''}
     ${data.video ? `<div class="video-body">
       <div id="vstage">
         <div class="vbox" id="vbox">
@@ -41,7 +42,7 @@ function pageVideo(data) {
           <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(st.guide_vocal > 0) : `<input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span>`}</span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('subtitles')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
-          <button class="icon-btn ${lk('show_translation') ? 'on' : ''}" id="v-tr" title="Show the translation (T)" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
+          <button class="icon-btn ${lk('show_translation') && data.translation ? 'on' : ''}" id="v-tr" title="${data.translation ? 'Show the translation (T)' : 'No translation for this song yet'}" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="v-ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'}">${rubyGlyph(s.lang)}</button>` : ''}
           ${hasRo(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ro') ? 'on' : ''}" id="v-ro" title="${s.lang === 'ko' ? 'Romanization' : 'Rōmaji'}"><span style="font-weight:700;font-size:13px">Aa</span></button>` : ''}
           <button class="icon-btn" id="v-shadow" title="Shadowing: say the line after it (R)">${icon('mic')}</button>
@@ -57,12 +58,13 @@ function pageVideo(data) {
   </div>`;
   $('#back').onclick = () => go(S.prevPage && S.prevPage !== 'song' ? S.prevPage : 'library');
   $('#lang-btn').onclick = e => menu(e.currentTarget, S.boot.languages.map(l => ({ label: `${l.native} — ${l.name}`, run: async () => { await call('set_language', { id, lang: l.code }); pageSong({ id }); } })));
-  $('#lyrics-btn').onclick = () => lyricsSheet();
+  $('#lyrics-btn').onclick = () => lyricsSheet(); bindLangAsk(s);  // (the language question shows in Video too)
   $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
   bindTrChip(data);
   bindViewSwitch(id); bindKara();
   if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); setTimeout(() => pageSong({ id }), 300); };
+  bindNoLyrics(s);
   if (!data.video) return;
   data.wordMap = Object.fromEntries(data.words.map(w => [w.lemma, w]));
   setupVideo(data);
@@ -160,7 +162,7 @@ function highlightVideoLine(force) {
     S.vid.cur = idx;
     $$('#vlines .vline').forEach(el => el.classList.toggle('now', +el.dataset.idx === idx));
     const el = $(`#vlines .vline[data-idx="${idx}"]`);
-    if (el && !v.paused) lineInView(el, 'nearest');
+    if (el && !v.paused) isPhone() ? followLine(el, el.closest('.vlines')) : lineInView(el, 'nearest');
   }
 }
 function playLine(idx) {
@@ -169,6 +171,31 @@ function playLine(idx) {
   S.vid.stopAt = S.vid.autoPause ? l.end + 0.15 : null;
   v.currentTime = Math.max(0, l.start - 0.05);
   v.play();
+}
+// The lyrics follow the song: every new line glides to the middle of its list (V, 23 Dec: on a phone the list stayed
+// still, then jumped a whole page). Your own scrolling wins: it waits 4 s after your finger or the wheel.
+let followOff = 0;
+for (const t of ['touchmove', 'wheel']) document.addEventListener(t, () => { followOff = performance.now(); }, { passive: true });
+function followLine(el, box) {
+  if (!box || performance.now() - followOff < 4000) return;
+  const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  const top = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, box.scrollTop + a.top - b.top - (box.clientHeight - a.height) / 2));
+  if (Math.abs(top - box.scrollTop) > 1) glideTo(box, top);
+}
+// The browser's own smooth scroll takes 0.1 s for a line's height, which looked like a jerk at each line (V, 23 Dec):
+// this one takes half a second, slow at both ends. A new line turns it towards the new place; your finger stops it.
+const GLIDE_MS = 600;
+let glide = null;
+function glideTo(box, top) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return box.scrollTo({ top, behavior: 'instant' });
+  const g = glide = { from: box.scrollTop, t0: null, off: followOff };
+  requestAnimationFrame(function step(now) {
+    if (glide !== g || followOff !== g.off || !box.isConnected) return;
+    g.t0 ??= now;
+    const x = Math.min(1, (now - g.t0) / GLIDE_MS), e = (1 - Math.cos(Math.PI * x)) / 2;
+    box.scrollTo({ top: g.from + (top - g.from) * e, behavior: 'instant' });  // (#main scrolls smoothly by its style)
+    if (x < 1) requestAnimationFrame(step); else glide = null;
+  });
 }
 // a line brought into view in the list of lines; on a phone only the list moves, the page stays on the player
 function lineInView(el, block) {
@@ -184,7 +211,7 @@ function setupVideo(d) {
   iosAdopt();  // an iPhone: the page's video plays the song, with its sound (parts/media-mix.js)
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
   const scroll = () => { highlightVideoLine(true); lineInView($('#vlines .vline.now'), 'center'); };
-  if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
+  if (isClip(d)) { player().pause(); vv.playbackRate = 1; resumeAt(vv, d, scroll); }
   else if (!loadSong(d, scroll)) { if (vv !== player()) vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
   vv.onclick = () => pp.click();
@@ -223,7 +250,9 @@ function setupVideo(d) {
   $('#v-rep').onclick = () => { const { idx } = lineAt(v.currentTime); playLine(idx >= 0 ? idx : d.lines[0]?.idx); };
   $('#v-auto').onclick = async () => { S.vid.autoPause = !S.vid.autoPause; $('#v-auto').classList.toggle('on', S.vid.autoPause); S.vid.stopAt = null; S.vid.pausedAt = -1; S.boot.settings = await api('settings_update', { values: { auto_pause: S.vid.autoPause } }); };
   $('#v-hide').onclick = () => { S.vid.hide = !S.vid.hide; S.vid.revealed = new Set(); $('#v-hide').classList.toggle('on', S.vid.hide); highlightVideoLine(true); };
-  $('#v-tr').onclick = async () => { S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: !lk('show_translation') }) }); $('#v-tr').classList.toggle('on', !!lk('show_translation')); drawVideoPane(); highlightVideoLine(true); };
+  $('#v-tr').onclick = async () => {
+    if (!d.translation) return;  // (none yet: the button stays off)
+    S.boot.settings = await api('settings_update', { values: lookValues({ show_translation: !lk('show_translation') }) }); $('#v-tr').classList.toggle('on', !!lk('show_translation')); drawVideoPane(); highlightVideoLine(true); };
   const lang = d.song.lang;
   if ($('#v-ruby')) $('#v-ruby').onclick = async () => { await setRdg(lang, 'ruby', !rdg(lang, 'ruby')); $('#v-ruby').classList.toggle('on', rdg(lang, 'ruby')); applySubLook(); drawVideoPane(); S.vid.ka = undefined; S.vid.shown = undefined; highlightVideoLine(true); };
   bindSync();
@@ -260,7 +289,7 @@ async function shadowLine() {
   if (!l) return;
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { return toast('No microphone available (or it was not allowed).', 'bad'); }
+  catch (e) { return noMic(); }
   const len = Math.max(1.2, l.end - l.start + 0.8);
   const sh = sheet(`<h2>Shadowing</h2><div class="hint" lang="${S.song.song.lang}" style="font-size:20px">${esc(l.text)}</div>
     <div class="row" style="margin-top:18px"><b id="sh-step">Listen…</b><span class="spacer"></span></div>

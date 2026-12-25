@@ -6,8 +6,19 @@
 function outLatency() {
   try { if (!S.outCtx) S.outCtx = new (window.AudioContext || window.webkitAudioContext)(); return (S.outCtx.baseLatency || 0) + (S.outCtx.outputLatency || 0); } catch (e) { return 0.02; }
 }
-function recInd(on) { $('#s-rec')?.classList.toggle('on', on); $('#s-recmenu')?.classList.toggle('rec-on', on); const r = $('#rp-rec'); if (r) r.innerHTML = on ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`; }
-function togglePitch() { const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt')?.classList.toggle('on', on); const c = $('#rp-pt'); if (c) c.checked = on; }
+// the record button of the player: the recording menu, and Stop while a take is recorded (V, 24 Dec)
+const recTitle = () => S.take ? `${tr('Stop recording')} (R)` : tr('Recording: takes, pitch, Studio and the microphone');
+function recInd(on) {
+  $('#s-rec')?.classList.toggle('on', on);
+  const b = $('#s-recmenu');
+  if (b) { b.classList.toggle('rec-on', on); b.innerHTML = icon(on ? 'stop' : 'record'); b.title = recTitle(); if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', b.title); }
+  const r = $('#rp-rec'); if (r) r.innerHTML = on ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`;
+}
+// (V, 22 Dec) the pitch lane is parked until after the beta: it needs the least delay on any microphone first.
+// Recording stays, lined up with the measured delay. Set to false to bring the lane (and practice scores) back.
+const PITCH_PARKED = true;
+function togglePitch() { if (PITCH_PARKED) return;
+  const on = S.boot.settings.sing_pitch === false; saveMic({ sing_pitch: on }); $('#s-pt')?.classList.toggle('on', on); const c = $('#rp-pt'); if (c) c.checked = on; }
 // everything about recording, in one menu: record a take, the pitch lane, the microphone's settings, takes, Studio
 function recPop(id, ready) {
   const old = $('.rec-pop'); if (old) { old.remove(); return; }
@@ -15,23 +26,44 @@ function recPop(id, ready) {
   const pop = document.createElement('div'); pop.className = 'vlook-pop rec-pop';
   pop.innerHTML = `<button class="btn ${S.take ? 'danger' : 'primary'} rp-big" id="rp-rec" ${ready ? '' : 'disabled'}>${S.take ? `${icon('stop', 18)} ${tr('Stop recording')}` : `${icon('record', 18)} ${tr('Record a take')} <span class="kbd">R</span>`}</button>
     ${S.player_speed && S.player_speed !== 1 ? `<div class="faint" style="margin:6px 2px 0">${tr('Takes are recorded at normal speed.')}</div>` : ''}
-    <label class="row rp-row"><span>${icon('chart', 18)}</span><span style="flex:1">${tr('Pitch lane')} <span class="kbd">P</span></span><label class="switch"><input type="checkbox" id="rp-pt" ${S.boot.settings.sing_pitch !== false ? 'checked' : ''}><span></span></label></label>
-    <button class="rp-row" id="rp-mic"><span>${icon('headphones', 18)}</span><span style="flex:1">${tr('Hear yourself, echo, microphone…')}</span></button>
+    ${PITCH_PARKED ? '' : `<label class="row rp-row"><span>${icon('chart', 18)}</span><span style="flex:1">${tr('Pitch lane')} <span class="kbd">P</span></span><label class="switch"><input type="checkbox" id="rp-pt" ${S.boot.settings.sing_pitch !== false ? 'checked' : ''}><span></span></label></label>`}
+    <button class="rp-row" id="rp-mic"><span>${icon('headphones', 18)}</span><span style="flex:1">${tr('Hear yourself, echo, microphone')}</span></button>
     <button class="rp-row" id="rp-takes"><span>${icon('music', 18)}</span><span style="flex:1">${tr('Takes of this song')}</span></button>
     <button class="rp-row" id="rp-studio"><span>${icon('sliders', 18)}</span><span style="flex:1">${tr('Studio')}</span><span class="faint" style="font-size:12px">${tr('layers, grid, lyrics timing')}</span></button>`;
   $('.rec-wrap').appendChild(pop); hydrate(pop);
   pop.onclick = e => e.stopPropagation();
   $('#rp-rec', pop).onclick = () => { if (S.take) takeStop(); else { pop.remove(); takeStart(); } };
-  $('#rp-pt', pop).onchange = () => togglePitch();
+  $('#rp-pt', pop)?.addEventListener('change', togglePitch);
   $('#rp-mic', pop).onclick = () => { pop.remove(); micPop(); };
   $('#rp-takes', pop).onclick = () => { pop.remove(); takesSheet(id); };
   $('#rp-studio', pop).onclick = () => { pop.remove(); go('studio', { id }); };
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
+// (V, 22 Dec) takes must sit on the music: before the first take with a microphone whose delay was never measured,
+// offer to measure it (a few clicks out of the speakers, heard back by the microphone). -> false: don't record now
+async function delayMeasured() {
+  const dev = S.mic?.info?.device, kept = S.boot.settings.mic_take_offset || {};
+  if (dev == null || kept[dev] != null || S.delaySkipped?.[dev]) return true;
+  return new Promise(res => {
+    let done = false;
+    const sh = sheet(`<h2>${tr('Measure the delay first?')}</h2>
+      <p class="muted">${tr('So your takes sit right on the music, the app plays a few clicks and listens for them with the microphone. It takes a few seconds. Turn the speakers up a little, or hold one earcup against the microphone.')}</p>
+      <div class="faint" id="dm-res" style="min-height:1.4em"></div>
+      <div class="actions"><button class="btn" id="dm-skip">${tr('Record anyway')}</button><button class="btn primary" id="dm-go">${tr('Measure')}</button></div>`,
+      { onClose: () => { if (!done) res(false); } });
+    $('#dm-skip', sh.el).onclick = () => { done = true; (S.delaySkipped ||= {})[dev] = true; sh.close(); res(true); };
+    $('#dm-go', sh.el).onclick = async () => {
+      const btn = $('#dm-go', sh.el);
+      await measureDelay(btn, $('#dm-res', sh.el));
+      if ((S.boot.settings.mic_take_offset || {})[dev] != null) { btn.textContent = tr('Record'); btn.onclick = () => { done = true; sh.close(); res(true); }; }
+    };
+  });
+}
 async function takeStart() {
   if (player().playbackRate !== 1) { player().playbackRate = 1; S.player_speed = 1; toast(tr('Back to normal speed to record.')); }
   if (!S.mic && !(await micOn())) return;
   const p = player(), m = S.mic;
+  if (m.native && !(await delayMeasured())) return;
   if (m.native) {
     S.take = { native: true, id: S.song.song.id, t0: performance.now(), starting: true };
     try { await api('mic_record_start', { id: S.take.id, start: p.currentTime, out_latency: outLatency() }); }
@@ -66,6 +98,7 @@ async function takeStop() {
       const t = await api('mic_record_stop');
       if (!t) return toast('Too short to keep.');
       if (t.bleed > 0.25) bleedWarn(); else toast('Take saved.', '', { label: 'Listen', run: () => takesSheet(tk.id, t.name) });
+      takeReport(t);
     } catch (e) { toast(e.message, 'bad'); }
     return;
   }
@@ -86,8 +119,8 @@ async function takesSheet(id, play) {
   const list = await api('takes', { id });
   const sh = sheet(`<h2>Your takes</h2>
     ${list.length ? `<div class="takes">${list.map(t => `<div class="take" data-n="${esc(t.name)}">
-      <div class="row" style="gap:10px"><b>${esc(t.label || new Date(t.created * 1000).toLocaleString())}</b><span class="faint mono">${fmtTime(t.duration)}</span>
-        ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
+      <div class="row" style="gap:10px"><b>${esc(t.label || new Date(t.created * 1000).toLocaleString(uiLocale()))}</b><span class="faint mono">${fmtTime(t.duration)}</span>
+        ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.dropouts > 0 ? `<span class="tag" title="${esc(tr('Some sound was lost while recording'))}">${esc(tr('Gaps'))}</span>` : ''}${t.clipped > 0 ? `<span class="tag" title="${esc(tr('Too loud for the microphone in places'))}">${esc(tr('Too loud'))}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
         <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button>${t.locked ? `<span class="faint" title="${tr('Locked in the Studio: unlock it there to delete it')}">${icon('lock', 18)}</span>` : `<button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button>`}</div>
       <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>` :
       `<p class="muted">No takes yet. Press the record button (or R) while singing: your voice is recorded with its echo, then mixed with the music.</p>`}
@@ -160,10 +193,16 @@ async function drawMicSettings() {
     <div class="setting"><div><div class="t">${tr('Microphone and speakers apart')}</div><div class="d">${tr('Less delay when hearing yourself through Windows. Turn it off if you hear crackles.')}</div></div><div class="c">${sw('ms-split', st.mic_split !== false)}</div></div>` : ''}`;
   hydrate(box);
   $$('input[type=range]', box).forEach(fillRange);
+  if (androidOn()) {  // (the rows about the microphone: not on a phone yet)
+    $$('.setting', box).slice(1).forEach(x => x.remove());
+    box.insertAdjacentHTML('beforeend', `<div class="setting"><div><div class="t">${tr('Microphone')} · ${tr('Coming soon')}</div><div class="d">${esc(tr(ANDROID_PC.mic))}</div></div></div>`);
+    $$('#ms-next button').forEach(b => b.onclick = () => { saveMic({ next_offset: +b.dataset.n }); $$('#ms-next button').forEach(x => x.classList.toggle('on', x === b)); });
+    return;
+  }
   const restart = () => { if (S.mic) micOn().then(() => drawMicSettings()); };
   if ($('#ms-eng')) $$('#ms-eng button').forEach(b => b.onclick = () => { const was = !!S.mic; micOff(); saveMic({ mic_engine: b.dataset.e }); setTimeout(async () => { if (was) await micOn(); drawMicSettings(); }, 150); });
   if ($('#ms-allow')) $('#ms-allow').onclick = async () => {
-    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return toast('No microphone available (or it was not allowed).', 'bad'); }
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return noMic(); }
     drawMicSettings();
   };
   if ($('#ms-dev')) $('#ms-dev').onchange = e => { native ? saveMic((() => { const d = (S.micApp.devices || []).find(x => x.id === +e.target.value); return { mic_dev_app: e.target.value === '' ? null : +e.target.value, mic_dev_key: e.target.value === '' || !d ? '' : d.name + '|' + d.api, mic_chans: [0] }; })()) : saveMic({ mic_device: e.target.value }); native ? (S.mic ? restart() : drawMicSettings()) : restart(); };
@@ -236,7 +275,7 @@ function detectPitch(buf, rate) {
 function pitchLoop() {
   requestAnimationFrame(pitchLoop);
   const cv = document.getElementById('s-pitch');
-  const show = S.page === 'sing' && cv && PT.ref && S.mic && S.boot.settings.sing_pitch !== false;
+  const show = !PITCH_PARKED && S.page === 'sing' && cv && PT.ref && S.mic && S.boot.settings.sing_pitch !== false;
   if (cv) cv.hidden = !show;
   if (!show) return;
   const p = player(), hop = PT.ref.hop, t = p.currentTime - (S.song.song.sync || 0);
@@ -289,18 +328,18 @@ S.listeners.timing.push(m => {
   if (S.page !== 'sing' || S.song?.song?.id !== m.id) return;
   api('song', { id: m.id }).then(d => {
     if (S.song?.song?.id !== m.id) return;
-    d.lines.forEach((l, i) => { if (S.song.lines[i]) S.song.lines[i].kt = l.kt; });
+    d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, kt_guess: l.kt_guess, start: l.start, end: l.end }); });  // (F17: lines moved out of breaks)
     S.song.song.sync = d.song.sync; S.vid.ka = undefined; singLyrics(true);
   }).catch(() => { });
 });
 
 // ---------------------------------------------------------------- saving files
 async function saveInstrumental(id) {
-  try { const r = await api('export_instrumental', { id }); toast('The instrumental is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: r.path }) }); }
+  try { const r = await api('export_instrumental', { id }); savedFile('The instrumental is saved.', r.path); }
   catch (e) { toast(e.message, 'bad'); }
 }
 async function saveKaraokePack(id) {  // for other karaoke players: the music and its .lrc, side by side
-  try { const r = await api('export_karaoke_pack', { id }); toast(tr('The instrumental and its timed lyrics are saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) }); }
+  try { const r = await api('export_karaoke_pack', { id }); savedFile(tr('The instrumental and its timed lyrics are saved.'), r.path); }
   catch (e) { toast(e.message, 'bad'); }
 }
 async function saveKaraokeVideo(id) {
@@ -316,7 +355,7 @@ function kvidBar(p) {
     <div class="vdl-track"><span id="kv-fill" style="width:${pct}%"></span></div><div class="faint mono" id="kv-eta">${pct}%</div></div>`;
 }
 S.listeners.kvid = [m => {
-  if (m.done) toast('The karaoke video is saved.', '', { label: 'Show', run: () => api('show_in_folder', { path: m.path }) });
+  if (m.done) savedFile('The karaoke video is saved.', m.path);
   if (m.error) toast(m.error, 'bad');
   if (m.stopped) toast('Stopped.');
   const box = $('#kara-box');

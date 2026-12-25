@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shell's texts in es (values/strings.xml has the English). -->
+<resources>
+    <string name="server_running">Lista</string>
+    <string name="all_done">Hecho</string>
+    <string name="channel_work">Trabajo con canciones</string>
+    <string name="channel_done">Canciones listas</string>
+    <string name="time_left">Quedan unos %1$d:%2$02d</string>
+    <string name="stop">Detener</string>
+    <string name="starting">Iniciando…</string>
+    <string name="failed">La app no pudo iniciarse:</string>
+</resources>

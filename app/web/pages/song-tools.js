@@ -2,16 +2,18 @@
 // ---------- lyrics sources ----------
 function lyricsSheet(tab = 'paste') {
   const s = S.song.song, id = s.id;
-  const sh = sheet(`<h2>Lyrics</h2><p class="muted">If the transcription isn&#39;t right, search lyrics sites, use a page you found, synced lyrics from LRCLIB, or paste them. They're timed to the song automatically.</p>
+  const sh = sheet(`<h2>Lyrics</h2><p class="muted">${tr(S.song.lines.length ? 'If the transcription isn’t right, fix it here, paste the lyrics, or take synced ones from LRCLIB. They’re timed to the song automatically.' : 'Paste the lyrics, or search LRCLIB. They’re timed to the song for you.')}</p>
     <div class="seg" style="margin-top:14px" id="ltabs">
-      <button data-t="paste">${'Paste or edit'}</button><button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button><button data-t="lrclib">LRCLIB</button>${s.video ? `<button data-t="video">${tr("From the video's text")}</button>` : ''}</div>
+      <button data-t="paste">${'Paste or edit'}</button>${LYRICS_SITES ? '<button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button>' : ''}<button data-t="lrclib">LRCLIB</button>${s.video ? `<button data-t="video">${tr("From the video's text")}</button>` : ''}</div>
     <div id="lbody" style="margin-top:16px"></div>
     <div class="field" style="margin-top:16px"><label>Lyrics (one line per line; [mm:ss] time tags are kept)</label><textarea class="input" id="ltext" lang="${s.lang}" placeholder="Lyrics…"></textarea></div>
-    <div class="actions"><span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true });
-  let source = 'Pasted', page = '', retime = false;
-  api('lyrics_text', { id }).then(t => { if (!$('#ltext', sh.el).value) $('#ltext', sh.el).value = t; });
+    <div class="actions">${s.lang === 'ja' && S.song.lines.length ? `<button class="btn tonal" id="lfuri">${icon('edit', 18)} ${tr('Edit furigana')}</button>` : ''}<span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true, canClose: async () => !lyricsUnsaved() ||
+    confirmSheet(tr('Leave without saving?'), tr('Your changes to the lyrics will be lost.'), tr('Leave'), true) });  // (F30: Escape or a press outside)
+  let source = 'Pasted', page = '', retime = false, cur = tab, loaded = '';
+  const lyricsUnsaved = () => ($('#ltext', sh.el)?.value || '').trim() !== loaded.trim();
+  api('lyrics_text', { id }).then(t => { if (!$('#ltext', sh.el).value) { $('#ltext', sh.el).value = t; loaded = t; } });
   const showTab = t => {
-    $$('#ltabs button', sh.el).forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    cur = t; $$('#ltabs button', sh.el).forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const body = $('#lbody', sh.el);
     if (t === 'paste') { body.innerHTML = `<div class="hint">Paste the lyrics, or fix the ones below. Lines without time tags get their timing from the transcription.</div>`; source = 'Pasted'; retime = false; }
     if (t === 'video') videoTextTab(body, sh, s, (src) => { source = src; page = ''; retime = true; });
@@ -20,7 +22,7 @@ function lyricsSheet(tab = 'paste') {
         <div class="faint" style="font-size:13px;margin:8px 6px 0">The lyrics block is found on the page and put below so you can check it.</div>`;
       $('#pget', sh.el).onclick = async () => {
         const url = $('#purl', sh.el).value.trim(); if (!url) return;
-        $('#pget', sh.el).disabled = true; $('#pget', sh.el).textContent = 'Reading the page…';
+        $('#pget', sh.el).disabled = true; $('#pget', sh.el).textContent = 'Reading the page';
         try { const r = await call('page_lyrics', { id, url }); $('#ltext', sh.el).value = r.text; source = 'Lyrics page'; page = url; $('#lsrc', sh.el).textContent = 'From ' + new URL(url).hostname; }
         finally { $('#pget', sh.el).disabled = false; $('#pget', sh.el).innerHTML = `${icon('download', 18)} Get`; }
       };
@@ -47,7 +49,7 @@ function lyricsSheet(tab = 'paste') {
       const search = async () => {
         $('#lres', sh.el).innerHTML = '<div class="faint" style="padding:10px">Searching…</div>';
         try {
-          const res = await api('search_lrclib', { title: $('#lt', sh.el).value, artist: $('#la', sh.el).value, duration: s.duration });
+          const res = await api('search_lrclib', { title: $('#lt', sh.el).value, artist: $('#la', sh.el).value, duration: s.duration, lang: s.lang });
           $('#lres', sh.el).innerHTML = res.length ? res.map((r, i) => `<div class="list-row click" data-i="${i}"><div style="min-width:0"><div style="font-weight:600">${esc(r.title)} <span class="faint">· ${esc(r.artist)}</span></div><div class="faint" style="font-size:13px">${esc(r.album || '')} ${r.duration ? '· ' + fmtTime(r.duration) : ''}</div></div><span class="spacer"></span>${r.synced ? '<span class="tag good">Synced</span>' : '<span class="tag">Plain</span>'}${s.duration && r.duration && Math.abs(r.duration - s.duration) > 8 ? '<span class="tag warn">Length differs</span>' : ''}</div>`).join('') : '<div class="faint" style="padding:10px">Nothing found. Try the title in its original script.</div>';
           $$('#lres .list-row', sh.el).forEach(row => row.onclick = () => { const r = res[+row.dataset.i]; $('#ltext', sh.el).value = r.text; source = 'LRCLIB' + (r.synced ? ' (synced)' : ''); page = ''; $('#lsrc', sh.el).textContent = `LRCLIB: ${r.title} · ${r.artist}`; $$('#lres .list-row', sh.el).forEach(x => x.style.background = x === row ? 'var(--accent-2)' : ''); });
         } catch (e) { $('#lres', sh.el).innerHTML = `<div class="faint" style="padding:10px">${esc(e.message)}</div>`; }
@@ -57,14 +59,21 @@ function lyricsSheet(tab = 'paste') {
   };
   $$('#ltabs button', sh.el).forEach(b => b.onclick = () => showTab(b.dataset.t));
   showTab(tab);
+  if ($('#lfuri', sh.el)) $('#lfuri', sh.el).onclick = async () => {  // (V, 23 Dec: it was only in the song's menu)
+    if (lyricsUnsaved() && !(await confirmSheet(tr('Leave without saving?'), tr('Your changes to the lyrics will be lost.'), tr('Leave'), true))) return;
+    loaded = $('#ltext', sh.el).value; sh.close(); furiganaSheet(id, () => S.page === 'sing' ? pageSing({ id }) : pageSong({ id }));
+  };
   $('#lsave', sh.el).onclick = async () => {
     const text = $('#ltext', sh.el).value.trim(); if (!text) return;
-    $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing…';
+    $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing';
     const stop = busyNote();
     try {
-      const fresh = await call('use_lyrics', { id, text, source, page, retime: retime && /^\[\d/.test(text) });
+      // fixing the lyrics already there (F19): unchanged and reworded lines keep their time, [mm:ss] places a new line
+      const editing = cur === 'paste' && source === 'Pasted' && S.song.lines.length;
+      const fresh = editing ? (await call('lyrics_edit', { id, text }), await api('song', { id }))
+        : await call('use_lyrics', { id, text, source, page, retime: retime && /^\[\d/.test(text) });
       if (!fresh) throw new Error('not saved');
-      sh.close(); S.selectedSong = null; await pageSong({ id, preload: fresh }); toast('Lyrics updated.');
+      sh.close(); S.selectedSong = null; await (S.page === 'sing' ? pageSing({ id }) : pageSong({ id, preload: fresh })); toast('Lyrics updated.');
     } catch (e) { $('#lsave', sh.el).disabled = false; $('#lsave', sh.el).textContent = 'Use these lyrics'; }
     finally { stop(); }
   };
@@ -100,10 +109,12 @@ async function videoTextTab(body, sh, s, chosen) {
   S.listeners.ocr = (S.listeners.ocr || []).filter(f => f.vt !== 1).concat(Object.assign(listen, { vt: 1 }));
   if (st.busy) { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); }
   else if (st.lines) show(st.lines);
-  $('#vt-go', body).onclick = async () => { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); try { await call('read_video_text', { id }); } catch (e) { $('#vt-go', body).disabled = false; } };
+  $('#vt-go', body).onclick = async () => { $('#vt-go', body).disabled = true; $('#vt-note', body).textContent = tr('Reading the video…'); try { await call('read_video_text', { id }); } catch (e) { $('#vt-go', body).disabled = false; $('#vt-note', body).textContent = ''; } };
 }
 
 // ---------- word sheet ----------
+// what tells a word from the others written alike: its reading, or the kanji a word in kana stands for in its line
+const wordHint = w => w?.r || w?.h || '';
 async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
   const lang = S.song?.song.lang || S.params.lang;
   if (nav) { const it = nav.items[nav.pos]; lemmas = [it.lemma]; lineIdx = it.line; readings = [it.r]; }
@@ -132,14 +143,14 @@ async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
       ${nav ? `<div class="wnav"><button class="icon-btn" id="wn-prev" title="Previous word (←)" ${nav.pos ? '' : 'disabled'}>${icon('back', 20)}</button>
         <span class="faint mono">${nav.pos + 1} / ${nav.items.length}</span>
         <button class="icon-btn" id="wn-next" title="Next word (→)" ${nav.pos < nav.items.length - 1 ? '' : 'disabled'}>${icon('back', 20).replace('<svg', '<svg style="transform:scaleX(-1)"')}</button></div>` : ''}
-      ${lemmas.length > 1 ? `<div class="chips" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="chip ${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
+      ${lemmas.length > 1 ? `<div class="seg long" id="w-one" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
       <div class="dict-head"><span class="w" lang="${lang}">${esc(f && f.form ? f.form : k)}</span>${f && f.form && f.form !== k ? '' : `<span class="r">${esc(r.reading || '')}</span>`}
-        <span class="spacer"></span>${statusTag(r.status)}</div>
+        ${sayButton((lang === 'ja' && jaSpoken(line?.segs, k)) || (f && f.form ? f.form : k), lang)}<span class="spacer"></span>${statusTag(r.status)}</div>${lang === 'ja' ? jaExtras(r) : ''}
       ${f && (f.form !== k || f.pos || f.parts) ? `<div class="dict-sub">${f.form !== k ? `<span class="faint">Dictionary form</span> <b lang="${lang}">${esc(k)}</b> <span class="faint">${esc(r.reading || '')}</span>` : ''}${typeChips(f.pos, f.how)}</div>${contrLine(f.parts, lang)}` : ''}
       ${r.entries.length ? r.entries.map(e => `<div class="entry notr">${e.head !== k || e.reading ? `<div class="faint" lang="${lang}">${esc(e.head)}${e.reading && lang !== 'ko' ? ' · ' + esc(e.reading) : e.reading ? ' · ' + esc(e.reading) : ''}${e.pos ? ' · ' + esc(e.pos) : ''}</div>` : ''}
         <ol>${e.glosses.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('')}</ol>${e.src === 'mt' ? `<div class="faint tr-note">${tr('Translated from the English meanings')}</div>` : e.src === 'en' && baseLang() !== 'en' ? `<div class="faint tr-note">${tr('In English: no dictionary or translation service for {x} yet').replace('{x}', UI_LANGS.find(([c]) => c === baseLang())[1])}</div>` : ''}</div>`).join('') :
         `<div class="entry muted">Not in the dictionary. You can still add it and write the meaning yourself.</div>`}
-      ${line ? `<div class="hint" style="margin-top:6px" lang="${lang}">${esc(line.text)}</div>` : ''}
+      ${line ? `<div class="hint say-line" style="margin-top:6px"><span lang="${lang}">${esc(line.text)}</span>${sayButton((lang === 'ja' && jaSpoken(line.segs)) || line.text, lang, 16)}</div>` : ''}
       ${r.songs.length > 1 ? `<div class="section-title" style="margin-left:0">Also in</div><div class="faint">${r.songs.filter(x => x.id !== S.song?.song.id).slice(0, 4).map(x => esc(x.title)).join(' · ')}</div>` : ''}
       <div class="actions" style="flex-wrap:wrap">
         ${r.status !== 'known' ? `<button class="btn" id="w-known">${icon('check', 18)} I know it</button>` : `<button class="btn" id="w-unknown">Not known</button>`}
@@ -174,7 +185,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   const decks = (await api('decks')).filter(x => x.lang === lang);
   const rows = await Promise.all(lemmas.map(async k => {
     const w = d.words.find(x => x.lemma === k);
-    const hint = hints[k] || w?.r || '';
+    const hint = hints[k] || wordHint(w);
     const r = await api('word', { lang, lemma: k, reading: hint || null });
     const li = lineIdx ?? w?.lines[0];
     const f = await api('word_form', { song_id: d.song.id, line_idx: li ?? null, lemma: k }).catch(() => ({}));
@@ -182,7 +193,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   }));
   const sh = sheet(`<h2>Add ${plural(rows.length, 'card')}</h2><p class="muted">Check the meanings. Each word gets the lyric line and its audio as an example.</p>
     <div class="row" style="margin:16px 0 6px"><div class="field" style="flex:1"><label>Deck</label><select class="input" id="deck">
-      ${decks.map(x => `<option class="notr" value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
+      ${decks.map(x => `<option class="notr" value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck</option></select></div></div>
     <div class="list" style="max-height:46vh;overflow-y:auto">${rows.map((r, i) => `<div class="list-row" style="align-items:flex-start">
       <div style="width:170px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.form)}</div>${r.form !== r.lemma ? `<div class="faint" style="font-size:13px"><span lang="${lang}">${esc(r.lemma)}</span></div>` : ''}<div class="faint" style="font-size:13px">${esc(r.reading)}</div>${typeChips(r.pos, r.how)}${contrLine(r.parts, lang)}</div>
       <div style="flex:1" class="stack">
@@ -212,7 +223,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
       try { deck = (await call('create_deck', { name, lang })).id; } catch (e) { return; }  // Mochi says why
     }
     $$('[data-f]', sh.el).forEach(inp => rows[+inp.dataset.i].meaning = inp.value.trim());
-    $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding…';
+    $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding';
     try {
       const r = await call('add_cards', { song_id: d.song.id, items: rows.map(({ options, picked, ...x }) => x), deck_id: +deck });
       S.boot.settings.last_deck = { ...(S.boot.settings.last_deck || {}), [lang]: r.deck_id };

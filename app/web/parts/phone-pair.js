@@ -15,6 +15,7 @@ async function phoneKeyWorks() {
 async function phoneJoin(typed) {
   const code = typed || new URLSearchParams(location.search).get('pair');
   if (!REMOTE || !code) return false;
+  if (!typed && /Android/.test(navigator.userAgent) && !S.pairHere) { phoneChoice(code); return true; }
   const name = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'Phone';
   try {
     const r = await fetch('/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name }) });
@@ -27,6 +28,18 @@ async function phoneJoin(typed) {
     phoneGate(e.message === 'Pairing failed' ? '' : e.message);
   }
   return true;
+}
+// an Android phone that scanned the QR code: the code links the phone app (kashimochi://pair, opened by the app:
+// android.js androidPair) or this browser, not both: asked before it's used (V, 22 Dec)
+async function phoneChoice(code) {
+  await loadI18n('').catch(() => { });
+  const link = 'kashimochi://pair?' + new URLSearchParams({ at: location.host, code });
+  document.body.innerHTML = `<div class="phone-gate"><img src="logo.svg" alt=""><h1>${esc(tr('Add {app} to this phone').replace('{app}', appName()))}</h1>
+    <p>${tr('The app gets this computer’s songs and plays them anywhere. The browser plays them from the computer, on the same Wi-Fi.')}</p>
+    <a class="btn primary" id="pg-app" href="${esc(link)}">${tr('Link the app')}</a>
+    <button class="btn" id="pg-here">${tr('Use it in this browser')}</button>
+    <p class="faint">${tr('Nothing happens? Install the app, or update it to the newest version.')}</p></div>`;
+  $('#pg-here').onclick = async () => { S.pairHere = true; if (!(await phoneJoin())) location.replace('/'); };
 }
 // on a phone without a key: how to get one (scan the QR code, or type the code shown under it)
 function phoneGate(error = '') {
@@ -46,9 +59,10 @@ function qrScript() {  // the QR code library (MIT, Kazuhiko Arase), only when n
 }
 async function drawPhone() {
   const box = $('#phone-set'); if (!box || REMOTE) return;
+  if (typeof androidOn === 'function' && androidOn()) return drawPull(box);  // the Android app: get songs from a computer (parts/transfer.js)
   let st;
   try { st = await api('phone_status'); } catch (e) { box.innerHTML = `<div class="setting"><div class="d">${esc(e.message)}</div></div>`; return; }
-  const when = t => t ? new Date(t * 1000).toLocaleDateString() : '';
+  const when = t => t ? new Date(t * 1000).toLocaleDateString(uiLocale()) : '';
   // the address in the QR code: the likeliest home-network one first (features/phone/net.py); another can be picked
   // when the phone can't connect (a VPN or a virtual adapter, task #64)
   const pick = S.phoneAddr < st.urls.length ? S.phoneAddr : 0;
@@ -57,7 +71,7 @@ async function drawPhone() {
       <div class="c"><label class="switch"><input type="checkbox" id="ph-on" ${st.on ? 'checked' : ''}><span></span></label></div></div>
     ${st.error ? `<div class="setting"><div class="d" style="color:var(--bad)">${esc(st.error)}</div></div>` : ''}
     ${st.on ? `<div class="setting"><div><div class="t">${tr('Add a phone')}</div>
-      <div class="d">${st.pair ? tr('Scan this with the phone’s camera. It works for one phone, for 5 minutes.') : tr('Show a QR code, then scan it with the phone’s camera.')}</div>
+      <div class="d">${st.pair ? tr('Scan this with the phone’s camera. It works for one phone, for 5 minutes.') : tr('Show a QR code, then scan it with the phone’s camera.')} ${tr('On an Android phone, it can link the app too.')}</div>
       ${st.pair ? `<div class="ph-qr" id="ph-qr"></div>
         <div class="d">${tr('If the camera can’t read it: open this address on the phone, then type the code.')}</div>
         <div class="ph-code notr"><span class="mono">${esc(st.urls[pick] || '')}</span><b class="mono">${esc(st.pair.code)}</b></div>
@@ -69,6 +83,7 @@ async function drawPhone() {
     ${st.devices.length ? `<div class="setting"><div style="flex:1"><div class="t">${tr('Phones')}</div>
       ${st.devices.map(d => `<div class="row" style="gap:10px;margin-top:8px"><span>${esc(tr(d.name))}</span><span class="faint">${tr('added {x}').replace('{x}', when(d.added))} · ${tr('last used {x}').replace('{x}', when(d.seen))}</span><span class="spacer"></span><button class="btn small tonal" data-forget="${esc(d.id)}">${tr('Forget')}</button></div>`).join('')}</div></div>` : ''}`;
   if (st.on) drawIphoneSpace(box);
+  drawTransfer(box);  // send the songs to the phone app (parts/transfer.js)
   $('#ph-on', box).onchange = async e => { try { await api('phone_set', { on: e.target.checked }); } catch (x) { mochiHelp(x.message, { detail: x.detail }); } drawPhone(); };
   $$('[data-addr]', box).forEach(b => b.onclick = () => { S.phoneAddr = +b.dataset.addr; drawPhone(); });
   if ($('#ph-pair', box)) $('#ph-pair', box).onclick = async () => { await call('phone_pair'); drawPhone(); };

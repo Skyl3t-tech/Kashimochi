@@ -10,11 +10,15 @@ import time
 import traceback
 from pathlib import Path
 
+import appname
 import media
 import video as vid
+from features.karaoke import madefrom
 from infra import fs
 from infra.errors import UserError
-from paths import APP, AUDIO, COVERS, KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR, VOCAL_MODEL, env, python
+from infra.workers import WorkerFailed, run_worker
+from plat import Cancelled
+from paths import AUDIO, COVERS, KARAOKE_DIR, MODELS, NO_WINDOW, VOCALS_DIR, VOCAL_MODEL, env
 
 SEP_SILENCE = int(os.environ.get("LYRICARDS_SEP_SILENCE") or 300)  # seconds without any news from a voice separation before it counts as stuck
 
@@ -36,75 +40,56 @@ class KaraokeApi:
         voice = VOCALS_DIR / f"{sid}.flac"
         made = self.store.transcript_time(sid)
         if voice.exists() and (not made or made < voice.stat().st_mtime - 5):
-            with self.tcond:
-                if sid not in [x[0] for x in self.tq] and sid not in self.running:
-                    self.tq.append((sid, "retime"))
-                    self.tcond.notify_all()
+            if not self.jobs.busy(sid, ("transcribe", "timing", "retime", "relisten")):
+                self.jobs.submit(sid, "retime")
         else:
             self.events.emit("timing", id=sid)
             self._queue_align(sid, force=True)
 
-    def _separate(self, sid, s, report=None):
-        """Runs separate.py: the voice alone (16 kHz FLAC, for transcription) and the music without it (.m4a, for karaoke).
-        report(fraction, seconds left, text). Returns True when both files are there."""
+    def _separate(self, sid, s, report=None, ctx=None):
+        """Runs separate.py in its own process (F10): the voice alone (16 kHz FLAC, for transcription) and the music
+        without it (.m4a, for karaoke). report(fraction, seconds left, text). ctx: the job it runs in (its Stop ends
+        the process). Returns True when both files are there."""
         src = AUDIO / s["audio"]
         VOCALS_DIR.mkdir(parents=True, exist_ok=True)
         KARAOKE_DIR.mkdir(parents=True, exist_ok=True)
         voice, music, sing = VOCALS_DIR / f"{sid}.flac", KARAOKE_DIR / f"{sid}.m4a", KARAOKE_DIR / f"{sid}.voice.m4a"
         device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")
-        args = [python(), str(APP / "separate.py"), str(src), str(voice), str(VOCAL_MODEL), device, str(os.getpid()), str(music), str(sing)]
+        args = {"src": str(src), "voice": str(voice), "model": str(VOCAL_MODEL), "device": device, "music": str(music),
+                "sing": str(sing)}
         # one separation at a time: two at once share the graphics card's memory and can stall each other
-        if not self.sep_lock.acquire(blocking=False):
-            if report:
-                report(0, -1, "Waiting for another song's voice separation...")
-            self.sep_lock.acquire()
-        try:
-            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                 errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
-            self.active[f"{sid}|sep"] = p
-            tail, last, hung = [], [time.time()], []
-
-            def watch():  # no news for SEP_SILENCE seconds: it's stuck, so it's stopped (and the song can try again)
-                while p.poll() is None:
-                    time.sleep(5)
-                    if time.time() - last[0] > SEP_SILENCE:
-                        hung.append(True)
-                        try:
-                            p.kill()
-                        except Exception:
-                            pass
-                        return
-            threading.Thread(target=watch, daemon=True).start()
-            for line in p.stdout:
-                last[0] = time.time()
-                line = line.rstrip()
-                if line.startswith("@@ "):
-                    _, frac, eta, text = line.split(" ", 3)
-                    if report:
-                        report(float(frac), float(eta), text)
-                elif line:
-                    tail.append(line)
-            code = p.wait()
-            self.active.pop(f"{sid}|sep", None)
-        finally:
-            self.sep_lock.release()
-        if hung:
-            print("separation stopped responding:", sid, "\n".join(tail[-5:]))
+        waiting = "Waiting for another song's voice separation..."
+        with self.jobs.hold("sep", ctx, on_wait=lambda: report and report(0, -1, waiting)):
+            try:
+                run_worker("separate", args, ctx=ctx, on_progress=lambda f, eta, text: report and report(f, eta, text),
+                           on_start=lambda h: self.active.__setitem__(f"{sid}|sep", h), silence=SEP_SILENCE)
+                failed = None if voice.exists() else WorkerFailed("the separation didn't finish")
+            except WorkerFailed as e:
+                failed = e
+            except BaseException:  # stopped: what it wrote is incomplete
+                for f in (voice, music, sing):
+                    fs.delete(f)
+                raise
+            finally:
+                self.active.pop(f"{sid}|sep", None)
+        if failed is not None:
             for f in (voice, music, sing):
                 fs.delete(f)
-            raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart かしもち")
-        if code != 0 or not voice.exists():
-            print("separation failed:", "\n".join(tail[-5:]))
-            for f in (voice, music, sing):
-                fs.delete(f)
-            raise RuntimeError(next((x[3:] for x in reversed(tail) if x.startswith("!! ")), "the separation didn't finish"))
-        return music.exists() and sing.exists()
+            if failed.hung:
+                print("separation stopped responding:", sid, "\n".join(failed.tail[-5:]))
+                raise RuntimeError("the voice separation stopped responding. Try again; if it happens again, restart かしもち")
+            print("separation failed:", "\n".join(failed.tail[-5:]))
+            raise RuntimeError(next((x[3:] for x in reversed(failed.tail) if x.startswith("!! ")), "the separation didn't finish"))
+        if music.exists() and sing.exists():
+            madefrom.remember(sid, src)  # which sound it's from (not a date: features/karaoke/madefrom.py)
+            return True
+        return False
 
     def _karaoke_ready(self, sid, s):
         """The song's two parts (music, voice), when they've been made from its current sound."""
         f, v = KARAOKE_DIR / f"{sid}.m4a", KARAOKE_DIR / f"{sid}.voice.m4a"
         if s.get("audio") and f.exists() and v.exists() and (AUDIO / s["audio"]).exists() \
-                and f.stat().st_mtime >= (AUDIO / s["audio"]).stat().st_mtime:
+                and madefrom.made_from(sid, AUDIO / s["audio"], f):
             return f
         return None
 
@@ -133,13 +118,15 @@ class KaraokeApi:
         def work():
             self.events.emit("kara", id=id, progress=0, eta=None, step="Starting…")
             try:
-                self._separate(id, s, report)
-                stopped = self.kara.pop(id, {}).get("stopped")
-                if stopped:
+                made = self._separate(id, s, report)
+                if self.kara.get(id, {}).get("stopped"):
                     raise UserError("Stopped.")
-                self.store.save_song(id, view="karaoke", auto_kara=0)
+                if not made:  # the voice came out but not the music without it (review, 22 Dec)
+                    raise RuntimeError("the music without the singer wasn't made")
+                self.kara.pop(id, None)
+                self.store.save_song(id, auto_kara=0)  # (the view stays: V, 23 Dec, it switched to Karaoke by itself)
                 self.events.emit("kara", id=id, done=True)
-                self._queue_keys(id, [1, -1, 2, -2])  # the keys most often used, ready before they're asked for
+                self._keys_after_karaoke(id)
                 threading.Thread(target=lambda: (self.pitch(id), self._analyze_quietly(id), self._retime_after_karaoke(id),
                                                  self.events.emit("timing", id=id)), daemon=True).start()  # melody, grid, finer timing
             except Exception as e:
@@ -152,6 +139,15 @@ class KaraokeApi:
         threading.Thread(target=work, daemon=True).start()
         return True
 
+    def _keys_after_karaoke(self, id):
+        """Once the karaoke version is made: a key picked before it existed (F12) first, then the ones around it, then
+        the keys most often used, ready before they're asked for."""
+        want = int((self.store.song(id) or {}).get("kara_key") or 0)
+        if want:
+            self.key_want[id] = want
+            self._queue_keys(id, [want, want + 1, want - 1], first=True)
+        self._queue_keys(id, [1, -1, 2, -2])
+
     @staticmethod
     def _key_tag(semi):
         return f".k{'+' if semi > 0 else '-'}{abs(semi)}"
@@ -162,19 +158,14 @@ class KaraokeApi:
         return base.exists() and all(f.exists() and f.stat().st_mtime >= base.stat().st_mtime for f in files)
 
     def _shift(self, src, out, semi):
-        """The same sound, semi semitones higher or lower, at the same speed."""
-        ratio = 2 ** (semi / 12)
-        ff = media.tool("ffmpeg")
-        tries = [f"rubberband=pitch={ratio:.6f}:formant=preserved",
-                 f"asetrate=44100*{ratio:.6f},aresample=44100,atempo={1 / ratio:.6f}"]
-        for af in tries:
-            code, _, err = media.run([ff, "-v", "error", "-nostdin", "-y", "-i", str(src), "-af", af,
-                                      "-ar", "44100", "-c:a", "aac", "-b:a", "192k", str(out)], timeout=900)
-            if code == 0 and out.exists():
-                return
-            print("key change:", af.split("=")[0], err[-200:])
-        fs.delete(out)
-        raise RuntimeError("ffmpeg couldn't change the key")
+        """The same sound, semi semitones higher or lower, at the same speed: keyshift.py in its own process (F10),
+        Signalsmith Stretch when it's installed, else 1.10's ffmpeg chain (F11)."""
+        try:
+            run_worker("keyshift", {"src": str(src), "out": str(out), "semi": int(semi)}, silence=600)
+        except WorkerFailed as e:
+            raise RuntimeError(str(e))
+        if not Path(out).exists():
+            raise RuntimeError("ffmpeg couldn't change the key")
 
     def _make_key(self, sid, semi):
         """Music and voice in the new key, both at once."""
@@ -197,6 +188,25 @@ class KaraokeApi:
             for f in KARAOKE_DIR.glob(f"{sid}{tag}*"):
                 fs.delete(f)
             raise errs[0]
+
+    _key_rate = 0.12  # seconds of work for a second of song, learnt from each key made [assumption at first]
+
+    def _make_key_told(self, sid, semi):
+        """_make_key, saying how far it is while the singer waits for this key (V, 23 Dec). The pitch shift itself says
+        nothing on its way, so this goes by how long the last ones took."""
+        dur = float((self.store.song(sid) or {}).get("duration") or 0) or 240.0
+        t0, done = time.time(), threading.Event()
+
+        def tell():
+            while not done.wait(0.5):
+                if self.key_want.get(sid) == semi:
+                    self.events.emit("key", id=sid, key=semi, progress=round(min(0.97, (time.time() - t0) / (dur * self._key_rate)), 2))
+        threading.Thread(target=tell, daemon=True, name="key-progress").start()
+        try:
+            self._make_key(sid, semi)
+            KaraokeApi._key_rate = max(0.005, (time.time() - t0) / dur)
+        finally:
+            done.set()
 
     def _queue_keys(self, sid, keys, first=False):
         """Keys made in the background, one song at a time: the one asked for comes first, then those around it."""
@@ -223,7 +233,7 @@ class KaraokeApi:
                 semi = q.pop(0)
             try:
                 if not self._key_ready(sid, semi):
-                    self._make_key(sid, semi)
+                    self._make_key_told(sid, semi)
                 err = None
             except Exception as e:
                 err = f"Couldn't change the key: {e}"
@@ -249,11 +259,25 @@ class KaraokeApi:
                 fs.delete(m)
 
     def set_key(self, id, semi):
-        """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept."""
+        """Karaoke key: -6 to +6 semitones. Each key is made once (music and voice) and kept. A key picked before the
+        song has its karaoke version (a song further down the queue) is kept and made first once it has one (F12).
+
+        The F12 part: Provenance: tobi-engine 0.72.0, tobi_engine/pipeline/karaoke.py lines 307–332, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F12 "publish")
+        (adapted: the key is kept in kara_key, which the song page already makes first when it isn't ready)."""
         semi = max(-6, min(6, int(semi)))
         s = self.store.song(id)
-        if not s or not self._karaoke_ready(id, s):
-            raise UserError("Make the karaoke version first.")
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        if not self._karaoke_ready(id, s):
+            if not s.get("audio") and s.get("status") not in ("working", "queued"):
+                raise UserError("This song has no sound yet.")
+            self.store.save_song(id, kara_key=semi)
+            if id not in self.kara and s.get("audio"):
+                self.make_karaoke(id)  # (says so when the voice model isn't there yet)
+            elif s.get("status") in ("working", "queued"):
+                self.store.save_song(id, auto_kara=1)  # made right after the song, in this key
+            self.events.emit("key", id=id, key=semi, later=True)
+            return {"ready": False, "key": semi, "later": True}
         near = [semi + 1, semi - 1] if semi else []
         if semi == 0 or self._key_ready(id, semi):
             self.key_want.pop(id, None)
@@ -262,6 +286,25 @@ class KaraokeApi:
             return {"ready": True, "key": semi}
         self.key_want[id] = semi
         self._queue_keys(id, [semi] + near, first=True)
+        return {"ready": False, "key": semi}
+
+    def prepare_key(self, id, semi):
+        """Play a key without keeping it (F12): the song made in key semi (-6..6) and the keys next to it, without
+        changing the song's own key. -> {"ready", "key"}; {"ready": False, "later": True} before the song has a
+        karaoke version.
+
+        Provenance: tobi-engine 0.72.0, tobi_engine/pipeline/play.py lines 207–222 (prepare_key), written by V; published under this repo's GPL-3.0 on 2026-12-19 (F12 "publish")"""
+        s = self.store.song(id)
+        if not s:
+            raise UserError("This song isn't in the library anymore.")
+        semi = max(-6, min(6, int(semi or 0)))
+        if not self._karaoke_ready(id, s):
+            return {"ready": False, "later": True, "key": semi}
+        if semi == 0 or self._key_ready(id, semi):
+            if semi:
+                self._queue_keys(id, [semi + 1, semi - 1])
+            return {"ready": True, "key": semi}
+        self._queue_keys(id, [semi, semi + 1, semi - 1], first=True)
         return {"ready": False, "key": semi}
 
     def _export_folder(self):
@@ -331,7 +374,7 @@ class KaraokeApi:
         if s.get("duration"):
             d = float(s["duration"])
             head.append(f"[length:{int(d // 60):02d}:{int(d % 60):02d}]")
-        head.append("[re:Kashimochi]")
+        head.append(f"[re:{appname.NAME}]")
         out = []
         for l in lines:
             kt, words = l.get("kt") or [], []
@@ -435,7 +478,8 @@ class KaraokeApi:
                     vf = "[0:v]subtitles=k.ass[v]"
                 args = [media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", *ins, "-filter_complex", vf,
                         "-map", "[v]", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
-                        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "-progress", "pipe:1", str(out)]
+                        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "-progress", "pipe:1",
+                        str(fs.partial(out))]  # under its .partial name until it's complete (F08)
                 p = subprocess.Popen(args, cwd=str(tmp), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                      env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
                 self.active[job] = p
@@ -446,19 +490,20 @@ class KaraokeApi:
                         except ValueError:
                             continue
                         if frac - self.kara.get(job, {}).get("progress", 0) >= 0.01:
-                            self.kara[job] = {"progress": frac}
+                            self.kara.setdefault(job, {})["progress"] = frac  # (keeps a "stopped" mark: review 22 Dec)
                             self.events.emit("kvid", id=id, progress=frac)
                 err = p.stderr.read()
                 code = p.wait()
                 self.active.pop(job, None)
                 if self.kara.get(job, {}).get("stopped"):
-                    fs.delete(out)
+                    fs.delete(fs.partial(out))
                     self.events.emit("kvid", id=id, stopped=True)
-                elif code != 0 or not out.exists():
+                elif code != 0 or not fs.partial(out).exists():
                     print("karaoke video failed:", err[-500:])
-                    fs.delete(out)
+                    fs.delete(fs.partial(out))
                     self.events.emit("kvid", id=id, error="Couldn't make the karaoke video.")
                 else:
+                    fs.finish(fs.partial(out), out)
                     self.events.emit("kvid", id=id, done=True, path=str(out))
             except Exception as e:
                 traceback.print_exc()
@@ -499,7 +544,7 @@ class KaraokeApi:
                     pass
         return True
 
-    def _clean_vocals(self, sid, s, quiet=False):
+    def _clean_vocals(self, sid, s, quiet=False, ctx=None):
         """The song's voice alone (16 kHz FLAC), when "Clean vocals" is on and its model is downloaded.
         Kept with the song so transcribing again doesn't separate again. None: use the full song."""
         if not self.settings.get("clean_vocals") or not VOCAL_MODEL.exists():
@@ -510,11 +555,11 @@ class KaraokeApi:
             return dst
         try:
             # the music without the voice comes out of the same run: the karaoke version is then ready too
-            self._separate(sid, s, None if quiet else lambda f, eta, text: self.progress(sid, text, 0.2 + 0.25 * f, eta))
+            self._separate(sid, s, None if quiet else lambda f, eta, text: self.progress(sid, text, 0.2 + 0.25 * f, eta), ctx=ctx)
             if sid in self.stopped:
                 raise UserError("Stopped.")
             return dst if dst.exists() else None
-        except UserError:
+        except (UserError, Cancelled):
             raise
         except Exception:
             if sid in self.stopped:

@@ -6,8 +6,22 @@
 // To add a language: copy web/i18n/fr.json, translate the right-hand side, add it to UI_LANGS in app.js.
 const I18N = { lang: 'en', dict: null, pats: [] };
 
+// The app's language follows the computer's until one is picked (F32; ui_lang ""): the computer's own language when
+// the app has it, else English. Dates are written in the app's language too: toLocaleDateString(uiLocale()).
+// systemLang(), uiLocale(): Provenance: tobi-engine 0.72.0, tobi_engine/web/i18n.js lines 11–22 and 48–49, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F32 "publish")
+function systemLang() {
+  for (const l of navigator.languages?.length ? navigator.languages : [navigator.language || 'en']) {
+    const x = String(l).toLowerCase();
+    if (/^zh-(tw|hk|mo|hant)/.test(x)) return 'zh-Hant';
+    if (x.startsWith('zh')) return 'zh-Hans';
+    if (['en', 'fr', 'es', 'ja', 'ko'].includes(x.slice(0, 2))) return x.slice(0, 2);
+  }
+  return 'en';
+}
+const uiLocale = () => (I18N.lang && I18N.lang !== 'collect' ? I18N.lang : 'en');
+
 async function loadI18n(lang) {
-  I18N.lang = lang || 'en';
+  I18N.lang = lang || systemLang();
   I18N.dict = null; I18N.pats = [];
   if (I18N.lang === 'en') return;
   if (I18N.lang === 'collect') { I18N.dict = new Map(); window.__miss = new Set(); return; } // for finding untranslated text
@@ -26,6 +40,13 @@ async function loadI18n(lang) {
     }
     document.documentElement.lang = { 'zh-Hans': 'zh-CN', 'zh-Hant': 'zh-TW' }[I18N.lang] || I18N.lang;
   } catch (e) { console.warn('translations', e); }
+}
+
+// with no language picked: the server is told which one the window follows (for the language translations go into)
+function followSystemLang() {
+  const st = S.boot?.settings;
+  if (typeof REMOTE !== 'undefined' && REMOTE) return;  // (a phone's language is its own)
+  if (st && !st.ui_lang && st.ui_lang_auto !== I18N.lang) api('settings_update', { values: { ui_lang_auto: I18N.lang } }).then(() => { st.ui_lang_auto = I18N.lang; }).catch(() => { });
 }
 
 // one piece of text -> its translation (or itself)

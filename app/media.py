@@ -2,12 +2,11 @@
 Also cuts the short audio clip of a lyric line for a card."""
 import json
 import re
-import subprocess
 import time
-import urllib.request
 
 from infra import fs
-from paths import AUDIO, CLIPS, COVERS, NO_WINDOW, env, tool
+from paths import AUDIO, CLIPS, COVERS, tool
+from plat import P
 
 NOISE = re.compile(r"\s*[\(\[【「](?:[^\)\]】」]*(?:official|mv|m/v|music video|lyric|lyrics|audio|video|teaser|performance|"
                    r"color coded|eng|han|rom|kan|sub|4k|hd|live|visualizer|歌詞|가사|뮤직비디오)[^\)\]】」]*)[\)\]】」]\s*", re.I)
@@ -17,16 +16,23 @@ class MediaError(Exception):
     pass
 
 
+def yt():
+    return [tool("yt-dlp")]
+
+
 def run(args, timeout=None):
-    p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env(),
-                       creationflags=NO_WINDOW, timeout=timeout, stdin=subprocess.DEVNULL)
-    return p.returncode, p.stdout, p.stderr
+    """A tool to its end -> (code, out, err). On a timeout it is ended with everything it started (plat Procs)."""
+    r = P.procs.run(args, timeout=timeout)
+    return r.code, r.out, r.err
 
 
 def friendly(err):
     low = err.lower()
     if "unsupported url" in low:
         return "This link isn't from a site the downloader knows. Try the song's YouTube link."
+    if "not a bot" in low:  # YouTube's bot check on this connection (a VPN server often triggers it)
+        return ("YouTube asked to confirm you're not a bot. This often happens with a VPN: "
+                "turn it off while you download songs, then try again.")
     if "private video" in low or "sign in" in low:
         return "This video needs a sign-in, so it can't be downloaded. Try another upload of the song."
     if "not available" in low or "unavailable" in low:
@@ -63,9 +69,9 @@ def split_title(info):
 
 
 def fetch_info(url):
-    code, out, err = run([tool("yt-dlp"), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
-    if code != 0:
-        raise MediaError(friendly(err))
+    code, out, err = run([*yt(), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
+    if code != 0:  # the downloader's own words go to the log with the traceback, the short message to the window
+        raise MediaError(friendly(err)) from RuntimeError("yt-dlp: " + err.strip()[-1500:])
     try:
         info = json.loads(out)
     except ValueError:
@@ -80,14 +86,13 @@ def fetch_info(url):
 def download_audio(url, sid, progress=None, on_start=None):
     """Best audio track, kept as the site sends it (no re-encoding). Returns the file name."""
     AUDIO.mkdir(parents=True, exist_ok=True)
-    args = [tool("yt-dlp"), "-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist", "--newline", "--no-warnings",
+    args = [*yt(), "-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist", "--newline", "--no-warnings",
             "-o", str(AUDIO / f"{sid}.%(ext)s"), "--print", "after_move:filepath", url]
-    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                         errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+    p = P.procs.spawn(args)  # a Stop ends yt-dlp and the ffmpeg it started
     if on_start:
         on_start(p)
     path, tail = "", []
-    for line in p.stdout:
+    for line in p.lines():
         line = line.strip()
         m = re.search(r"\[download\]\s+([\d.]+)%", line)
         if m and progress:
@@ -109,16 +114,17 @@ def save_cover(url, sid):
     ext = ".webp" if ".webp" in url else ".jpg"
     dest = COVERS / f"{sid}{ext}"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            dest.write_bytes(r.read())
+        from infra import net  # at most 8 MB; http allowed for a picture only (some sites still serve covers so)
+        fs.atomic_write(dest, net.fetch_bytes(url, headers={"User-Agent": "Mozilla/5.0"}, allow_http=True))
     except Exception:
         return ""
     # a jpg copy for Anki and older viewers
     jpg = COVERS / f"{sid}.jpg"
     if ext != ".jpg":
-        code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(dest), str(jpg)], timeout=60)
-        if code == 0:
+        w = fs.writing(jpg)
+        code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(dest), str(w.tmp)], timeout=60)
+        w.done() if code == 0 and w.tmp.exists() else w.drop()
+        if code == 0 and jpg.exists():
             fs.delete(dest)
             return jpg.name
     return dest.name
@@ -132,9 +138,11 @@ def cut_clip(audio_path, start, end, name):
         return dest.name
     a = max(0.0, (start or 0) - 0.25)
     dur = max(0.8, (end or a + 4) - a + 0.35)
+    w = fs.writing(dest)  # a clip cut off half-way never keeps the name (cut_clip reuses what's there)
     code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-ss", f"{a:.2f}", "-t", f"{dur:.2f}", "-i", str(audio_path),
                         "-vn", "-ac", "1", "-b:a", "96k", "-af", "afade=t=in:d=0.08,areverse,afade=t=in:d=0.15,areverse",
-                        str(dest)], timeout=120)
+                        str(w.tmp)], timeout=120)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     if code != 0:
         raise MediaError("Couldn't cut the audio clip: " + friendly(err))
     return dest.name

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shell's few texts (English; values-<language>/ has the app's 6 other languages). The app's name is generated (values/generated.xml, tools/prepare.py). -->
+<resources>
+    <string name="server_running">Ready</string>
+    <string name="all_done">Done</string>
+    <string name="channel_work">Work on songs</string>
+    <string name="channel_done">Songs ready</string>
+    <string name="time_left">About %1$d:%2$02d left</string>
+    <string name="stop">Stop</string>
+    <string name="starting">Starting…</string>
+    <string name="failed">The app couldn\'t start:</string>
+</resources>

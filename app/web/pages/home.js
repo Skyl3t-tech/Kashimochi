@@ -11,10 +11,10 @@ async function pageHome() {
     <div class="hero"><div><h1>${greeting()}</h1><div class="sub">${sum.streak ? `${icon('flame', 16).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-3px;color:var(--warn)"')} ${plural(sum.streak, 'day')} in a row. Keep it going!` : 'Learn a language one song at a time.'}</div></div></div>
     <div class="grid cols-2">
       <div class="add-card">
-        <h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div>
+        <h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or clip</div>
         <div class="muted" style="margin-top:var(--sp-2)">${ADD_DESC}</div>
         <div id="home-add">${addFormHtml()}</div>
-        <div class="row" style="gap:var(--sp-2);justify-content:flex-end;margin-top:var(--sp-4)"><button class="btn tonal" id="add-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="add-go">${icon('plus', 18)} Add</button></div>
+        <div class="row" style="gap:var(--sp-2);justify-content:flex-end;margin-top:var(--sp-4)"><button class="btn tonal" id="add-batch" data-tu="magnetic">${icon('paste', 18)} Batch links</button><button class="btn primary" id="add-go" data-tu="magnetic">${icon('plus', 18)} Add</button></div>
       </div>
       <div class="card">
         <h2>Today's review</h2>

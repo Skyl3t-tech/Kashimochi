@@ -1,6 +1,6 @@
 // The lyrics look on the video. Part of the window's scripts (index.html loads them in order; they share one global scope).
 // ---------------------------------------------------------------- lyrics look on the video
-// position (bottom, top, or dragged anywhere) and how dark the box behind the lyrics is
+// position (bottom, top, or dragged anywhere: on the video, or in Settings' preview, F27) and how dark the box behind the lyrics is
 // a look painted on a lyrics box: position, background, sizes, outline, shadow, dimming; the style, font and colours
 // go on the box around it (the player's #vbox, or the preview in Settings)
 function paintLook(box, L, lang, mode = lookMode()) {
@@ -97,7 +97,7 @@ function lookControls(host, o) {
     const profs = lookProfiles(o.mode);
     const pos = L.sub_pos || 'bottom', bg = Math.round((L.sub_bg ?? 0.62) * 100);
     host.innerHTML = `<div class="lk-group"><div class="t">${tr('Looks')}</div>
-      <div class="lk-profs"><button class="chip ${sameLook(L, LOOK_DEFAULTS) ? 'on' : ''}" data-lkdef>${tr('Default')}</button>${profs.map((p, i) => `<button class="chip ${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" data-lksave>+ ${tr('Save this look')}</button></div></div>
+      <div class="lk-profs"><div class="seg long" id="lk-prof-${o.mode}${o.player ? '-p' : ''}"><button class="${sameLook(L, LOOK_DEFAULTS) ? 'on' : ''}" data-lkdef>${tr('Default')}</button>${profs.map((p, i) => `<button class="${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}</div><button class="btn small" data-lksave>${icon('plus', 14)} ${tr('Save this look')}</button></div></div>
       <div class="lk-group"><div class="t lk-h">${tr("What's shown")}</div>
       ${hasRuby(lang) ? tgl('ruby', rubyName, on.ruby) : ''}
       ${hasRo(lang) ? tgl('ro', lang === 'ko' ? 'Romanization' : 'Rōmaji', on.ro) : ''}
@@ -121,7 +121,7 @@ function lookControls(host, o) {
         <button class="btn small" data-kreset>${tr('Reset')}</button></div>`}</div>
       <div class="lk-group"><div class="t lk-h">${tr('Position')}</div>
       <div class="seg lk-pos">${[['bottom', 'Bottom'], ['top', 'Top']].map(([k, l]) => `<button data-pos="${k}" class="${pos === k ? 'on' : ''}">${tr(l)}</button>`).join('')}${pos === 'custom' ? `<button class="on" disabled>${tr('Moved')}</button>` : ''}</div>
-      <div class="faint" style="margin-top:6px">${tr('Or drag the lyrics anywhere on the video')}</div>
+      <div class="faint" style="margin-top:6px">${tr(o.player ? 'Or drag the lyrics anywhere on the video' : 'Or drag the lyrics anywhere in the preview')}</div>
       <div class="lk-sl"><span>${tr('Background')}</span><span class="mono faint" data-slv="sub_bg">${bg}%</span></div><input type="range" data-sl="sub_bg" min="0" max="100" step="5" value="${bg}">
       <div class="faint" style="margin-top:4px">${tr('At 0 the words get an outline instead of a box')}</div>
       ${sl('video_dim', 'Dim the video', L.video_dim ?? 0, 0, 80)}</div>
@@ -239,7 +239,7 @@ function lookSettings(card) {
       <span class="faint lk-desc" id="lk-desc"></span><span class="spacer"></span>
       <div class="seg" id="lk-lang">${S.boot.languages.map(l => `<button data-l="${l.code}">${LANG_LABEL[l.code] || l.code}</button>`).join('')}</div></div>
     <div class="lk-body"><div class="lk-prev-col"><div class="lk-frame"><div class="vbox look-prev" id="lk-prev"><div class="sing-bg"></div><div class="vsub" id="vsub"></div></div></div>
-      <div class="faint" style="margin-top:8px">${tr('A sample line, playing as it would in the player.')}</div></div>
+      <div class="faint" style="margin-top:8px">${tr('A sample line, playing as it would in the player. Drag it to place the lyrics.')}</div></div>
       <div class="lk-ctl" id="lk-ctl"></div></div>`;
   const prev = $('#lk-prev', card), box = $('#vsub', prev);
   // the preview is a player-sized stage (800 × 450) shrunk to fit, so sizes look as they will in the player
@@ -270,8 +270,33 @@ function lookSettings(card) {
     mode = S.lookSetMode = m;
     $$('#lk-mode button', card).forEach(b => b.classList.toggle('on', b.dataset.m === m));
     $('#lk-desc', card).textContent = tr(m === 'karaoke' ? 'The singing screen' : 'Song pages and clips');
-    lookControls($('#lk-ctl', card), { mode, lang, player: false, changed: render });
+    redrawCtl = lookControls($('#lk-ctl', card), { mode, lang, player: false, changed: render });
     render();
+  };
+  let redrawCtl = () => { };
+  // drag the sample anywhere in the preview, as on the video: where the lyrics go, in % of the picture (F27)
+  // Provenance: tobi-engine 0.72.0, tobi_engine/web/parts/look-editor.js lines 201–221, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F27 "publish")
+  box.style.pointerEvents = 'auto'; box.style.cursor = 'grab'; box.style.touchAction = 'none';
+  box.onpointerdown = e => {
+    if (e.button !== 0) return;
+    box.setPointerCapture(e.pointerId);
+    const r = box.getBoundingClientRect(), cx = r.left + r.width / 2 - e.clientX, cy = r.top + r.height / 2 - e.clientY;
+    let moved = false;
+    box.onpointermove = m => {
+      const R = prev.getBoundingClientRect(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+      let x = cl((m.clientX + cx - R.left) / R.width * 100, 5, 95);
+      const y = cl((m.clientY + cy - R.top) / R.height * 100, 8, 92);
+      if (Math.abs(x - 50) < 3) x = 50;  // centred, when close
+      if (!moved) box.classList.add('dragging');
+      moved = true;
+      S.boot.settings['look_' + mode] = { ...lookOf(mode), sub_pos: 'custom', sub_xy: [Math.round(x * 10) / 10, Math.round(y * 10) / 10] };
+      paintLook(box, lookOf(mode), lang, mode);
+    };
+    box.onpointerup = box.onpointercancel = () => {
+      box.onpointermove = box.onpointerup = box.onpointercancel = null;
+      box.classList.remove('dragging');
+      if (moved) { saveSubLook({ sub_pos: 'custom', sub_xy: lk('sub_xy', mode) }, mode); redrawCtl(); }
+    };
   };
   $$('#lk-mode button', card).forEach(b => b.onclick = () => setMode(b.dataset.m));
   $$('#lk-lang button', card).forEach(b => b.onclick = () => { lang = S.lookSetLang = b.dataset.l; $$('#lk-lang button', card).forEach(x => x.classList.toggle('on', x === b)); setMode(mode); });

@@ -1,4 +1,11 @@
-"""When each line, word and character is sung: from the transcription, the melody, or word timings set by hand."""
+"""When each line, word and character is sung: from the transcription, the melody, or word timings set by hand.
+
+karaoke_times(): Provenance: tobi-engine 0.72.0, tobi_engine/timing.py lines 9–79, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F23 "publish")
+(the heard characters near a line found by halving when they're in song order, not by going through all of them).
+voice_gaps(), snap_to_voice(): Provenance: tobi-engine 0.72.0, tobi_engine/timing.py lines 189–258, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F17 "publish")
+(code unchanged).
+"""
+import bisect
 import difflib
 import re
 
@@ -20,6 +27,8 @@ def karaoke_times(lines, words):
         d = max(0.0, w["e"] - w["s"])
         for k, c in enumerate(t):
             heard.append((c, w["s"] + d * k / len(t), w["s"] + d * (k + 1) / len(t)))
+    starts = [h[1] for h in heard]
+    ordered = all(a <= b for a, b in zip(starts, starts[1:]))  # (in song order: each line's part found by halving)
     for l in lines:
         st, en, segs = l.get("start"), l.get("end"), l.get("segs") or []
         if st is None or en is None or en <= st or not segs:
@@ -27,7 +36,10 @@ def karaoke_times(lines, words):
         chars = [(si, c.lower()) for si, sg in enumerate(segs) for c in sg.get("t", "") if KEEP.match(c)]
         if not chars:
             continue
-        near = [h for h in heard if st - 1.0 <= h[1] <= en + 0.5]
+        if ordered:  # the same as below, without going through every heard character for every line
+            near = heard[bisect.bisect_left(starts, st - 1.0):bisect.bisect_right(starts, en + 0.5)]
+        else:
+            near = [h for h in heard if st - 1.0 <= h[1] <= en + 0.5]
         times = [None] * len(chars)
         found = 0
         if near:
@@ -69,6 +81,23 @@ def karaoke_times(lines, words):
         for (si, _), t in zip(chars, times):
             per[si].append([round(t[0], 2), round(max(t[0], t[1]), 2)])
         l["kt"], l["kx"] = per, round(found / len(chars), 2)
+
+
+SPREAD_P = 0.9  # the probability plat/android_ml.py spread_words gives each word
+
+
+def spread(words):
+    """True for a transcription made on a phone: its speech model times whole phrases, and each phrase's time was shared
+    out over its words by their length (a computer's model times every word, each with its own probability)."""
+    return bool(words) and all(w.get("p") == SPREAD_P for w in words)
+
+
+def mark_guessed(lines):
+    """Lines whose words were only given a share of the phrase (not lined up with the voice, nor timed by hand): the
+    window lights each word whole, as an even fill along the line looked wrong (V, 24 Dec)."""
+    for l in lines:
+        if l.get("kt") and not l.get("kt_fa") and not l.get("kt_hand"):
+            l["kt_guess"] = True
 
 
 def melody_times(lines, notes, reach=0.18):
@@ -178,3 +207,75 @@ def apply_word_times(lines, by_idx):
             a, b = float(w[0]), max(float(w[0]), float(w[1]))
             per.append([[round(a + (b - a) * k / n, 3), round(a + (b - a) * (k + 1) / n, 3)] for k in range(n)])
         l["kt"], l["kx"], l["kt_hand"] = per, 1.0, True
+
+
+# ---------- where nobody sings (V, 2026-12-14: "timing is still off when there's no vocals, like in interludes or
+# breaks"): lyrics never start in an instrumental part; the line after one starts where the singing comes back
+def voice_gaps(frames, hop, min_gap=1.5, min_voiced=0.3):
+    """[(start, end)] of the stretches with no singing, from the sung pitch (frames: 0 = no voice; the melody
+    worked out from the separated voice). Bits of voice shorter than min_voiced (a breath, a click) don't count."""
+    runs, i, n = [], 0, len(frames)
+    while i < n:  # voiced runs
+        if frames[i]:
+            j = i
+            while j < n and frames[j]:
+                j += 1
+            if (j - i) * hop >= min_voiced:
+                runs.append((i * hop, j * hop))
+            i = j
+        else:
+            i += 1
+    gaps, last = [], 0.0
+    for a, b in runs:
+        if a - last >= min_gap:
+            gaps.append((round(last, 2), round(a, 2)))
+        last = b
+    if n * hop - last >= min_gap:
+        gaps.append((round(last, 2), round(n * hop, 2)))
+    return gaps
+
+
+def snap_to_voice(lines, gaps, slack=0.3):
+    """A line (or the rest of it) timed inside a stretch with no singing is moved to where the singing comes back;
+    what follows in the line keeps its spacing, squeezed if it would run into the next line."""
+    if not gaps:
+        return lines
+    starts = [g[0] for g in gaps]
+
+    def gap_at(t):
+        k = bisect.bisect_right(starts, t) - 1
+        if k >= 0 and gaps[k][0] <= t < gaps[k][1] - slack:
+            return gaps[k]
+        return None
+
+    timed = [l for l in lines if l.get("start") is not None]
+    for n, l in enumerate(timed):
+        nxt = next((x for x in timed[n + 1:] if x.get("start") is not None), None)
+        limit = nxt["start"] if nxt else float("inf")
+        cells = [c for seg in (l.get("kt") or []) for c in seg]
+        if not cells:
+            g = gap_at(l["start"])
+            if g:
+                d = g[1] - l["start"]
+                l["start"], l["end"] = round(l["start"] + d, 2), round(min((l.get("end") or l["start"]) + d, limit), 2)
+            continue
+        for _ in range(4):  # (a line can cross more than one break)
+            k = next((i for i, c in enumerate(cells) if gap_at(c[0])), None)
+            if k is None:
+                break
+            g = gap_at(cells[k][0])
+            d = g[1] - cells[k][0]
+            if g[1] >= limit - 0.1:
+                break  # nowhere to go before the next line
+            rest = cells[k:]
+            end = rest[-1][1] + d
+            room = limit - 0.05
+            f = (room - g[1]) / (end - g[1]) if end > room and end > g[1] else 1.0
+            for c in rest:
+                a0, b0 = c[0] + d, c[1] + d
+                c[0], c[1] = round(g[1] + (a0 - g[1]) * f, 3), round(g[1] + (b0 - g[1]) * f, 3)
+            l["snapped"] = True
+        if cells:
+            l["start"] = round(min(l["start"], cells[0][0]) if not gap_at(l["start"]) else cells[0][0], 2)
+            l["end"] = round(max(cells[-1][1], min(l.get("end") or 0, limit)), 2)
+    return lines

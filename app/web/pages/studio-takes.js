@@ -23,7 +23,7 @@ function studioTakesSheet() {
         <input type="checkbox" ${sel.has(t.name) ? 'checked' : ''}>
         <button class="icon-btn" data-play title="${tr('Play this take')}">${icon(playing === t.name ? 'stop' : 'play', 16)}</button>
         <span class="st-take-ic">${icon(t.kind === 'import' ? 'music' : 'record', 15)}</span>
-        <span class="grow"><b class="st-take-name" title="${tr('Double-click to rename')}">${esc(t.label || new Date(t.created * 1000).toLocaleString())}</b><span class="faint"> · ${fmtTime(t.duration || 0)} · ${tr('at')} ${fmtTime(t.start || 0)}</span>
+        <span class="grow"><b class="st-take-name" title="${tr('Double-click to rename')}">${esc(t.label || new Date(t.created * 1000).toLocaleString(uiLocale()))}</b><span class="faint"> · ${fmtTime(t.duration || 0)} · ${tr('at')} ${fmtTime(t.start || 0)}</span>
           ${u ? `<span class="chip on st-take-use">${tr('In the Studio')}${u > 1 ? ' ×' + u : ''}</span>` : ''}</span>
         <button class="icon-btn" data-ren title="${tr('Rename')}">${icon('edit', 16)}</button>
         <button class="icon-btn ${t.locked ? 'on' : ''}" data-lock title="${t.locked ? tr('Locked: click to unlock') : tr('Lock: keep it from being deleted')}">${icon(t.locked ? 'lock' : 'unlock', 16)}</button></div>`;
@@ -39,7 +39,7 @@ function studioTakesSheet() {
         try { Object.assign(t, await api('take_lock', { name, on: !t.locked })); if (!t.locked) delete t.locked; draw(); } catch (e) { toast(e.message, 'bad'); }
       };
       const rename = () => {
-        const b = $('.st-take-name', row), inp = Object.assign(document.createElement('input'), { className: 'st-take-ren', value: t.label || '', placeholder: new Date(t.created * 1000).toLocaleString(), maxLength: 80 });
+        const b = $('.st-take-name', row), inp = Object.assign(document.createElement('input'), { className: 'st-take-ren', value: t.label || '', placeholder: new Date(t.created * 1000).toLocaleString(uiLocale()), maxLength: 80 });
         b.replaceWith(inp); inp.focus(); inp.select();
         let done = false;
         const save = async keep => {
@@ -69,7 +69,11 @@ function studioTakesSheet() {
     const list = chosen(); if (!list.length) return;
     snapshot();
     let ln = one ? newLane(list.length > 1 ? tr('Takes') : null) : null;
-    for (const t of list) {
+    if (one) {  // sung takes: each a take of the track, where they overlap the last recorded is used
+      const c = takesFor(ln.key);
+      for (const t of list.filter(x => x.kind !== 'import').sort((a, b) => a.created - b.created)) { const tk = takeRow(c, t); takePlace(ln.key, tk, tk.lo, tk.hi); }
+    }
+    for (const t of one ? list.filter(x => x.kind === 'import') : list) {
       const l = await api('studio_layer', { id: ST.id, take: t.name, name: tr('Layer') });
       if (t.kind === 'import') l.stereo = true;
       const lane = one ? ln : newLane(t.label || null);
@@ -94,7 +98,7 @@ function studioTakesSheet() {
         await api('delete_take', { name: t.name });
         ST.d.takes = ST.d.takes.filter(x => x.name !== t.name);
         ST.proj.layers = ST.proj.layers.filter(l => l.take !== t.name);
-        ST.proj.comps = (ST.proj.comps || []).filter(c => c.take !== t.name);
+        (ST.proj.comps || []).forEach(c => { c.takes = c.takes.filter(x => x.take !== t.name); });
         sel.delete(t.name);
       } catch (e) { toast(e.message, 'bad'); }
     }
@@ -120,7 +124,7 @@ function versionsSheet() {
       const cur = x.name === v().current;
       return `<div class="st-take-item ${cur ? 'sel' : ''}" data-n="${esc(x.name)}">
         <span class="st-take-ic">${icon(cur ? 'check' : 'copy', 15)}</span>
-        <span class="grow"><b>${esc(x.name)}</b><span class="faint"> · ${new Date(x.saved * 1000).toLocaleString()}</span>${cur ? `<span class="chip on st-take-use">${tr('You\'re on this one')}</span>` : ''}</span>
+        <span class="grow"><b>${esc(x.name)}</b><span class="faint"> · ${new Date(x.saved * 1000).toLocaleString(uiLocale())}</span>${cur ? `<span class="chip on st-take-use">${tr('You\'re on this one')}</span>` : ''}</span>
         ${cur ? '' : `<button class="btn tonal small" data-open>${tr('Open')}</button>`}
         <button class="icon-btn" data-ren title="${tr('Rename')}">${icon('edit', 16)}</button>
         ${cur ? '' : `<button class="icon-btn" data-del title="${tr('Delete')}">${icon('trash', 16)}</button>`}</div>`;

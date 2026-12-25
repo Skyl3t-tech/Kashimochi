@@ -8,8 +8,9 @@ import time
 from pathlib import Path
 
 from infra import fs
-from media import MediaError, friendly, run
+from media import MediaError, friendly, run, yt
 from paths import DATA, NO_WINDOW, env, tool
+from plat import P
 
 SOURCES = DATA / "sources"
 VIDEOS = DATA / "videos"
@@ -128,10 +129,12 @@ def probe(path_or_url):
     if m:
         info["duration"] = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
     n_sub = n_aud = 0
-    for m in re.finditer(r"Stream #\d+:(\d+)(?:\[\w+\])?(?:\((\w+)\))?: (Video|Audio|Subtitle): (\w+)", err):
-        idx, lang, kind, codec = m.groups()
-        if kind == "Video":
-            info["video"].append({"codec": codec})
+    for m in re.finditer(r"Stream #\d+:(\d+)(?:\[\w+\])?(?:\((\w+)\))?: (Video|Audio|Subtitle): (\w+)([^\n]*)", err):
+        idx, lang, kind, codec, rest = m.groups()
+        if kind == "Video":  # cover: a picture in the tags (a song's cover art), not a video
+            size = re.search(r"\b(\d{2,5})x(\d{2,5})\b", rest)
+            info["video"].append({"codec": codec, "cover": "attached pic" in rest,
+                                  "width": int(size.group(1)) if size else 0, "height": int(size.group(2)) if size else 0})
         elif kind == "Audio":
             info["audio"].append({"n": n_aud, "lang": norm_lang(lang), "codec": codec})
             n_aud += 1
@@ -155,7 +158,9 @@ def sidecar_subs(path):
 
 
 def extract_embedded(path, n, dest):
-    code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(path), "-map", f"0:s:{n}", "-f", "srt", str(dest)], timeout=300)
+    w = fs.writing(dest)
+    code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(path), "-map", f"0:s:{n}", "-f", "srt", str(w.tmp)], timeout=300)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     if code != 0:
         raise MediaError("Couldn't read the subtitles in this file.")
     return dest
@@ -163,7 +168,7 @@ def extract_embedded(path, n, dest):
 
 # ---------------------------------------------------------------- links (yt-dlp)
 def link_info(url):
-    code, out, err = run([tool("yt-dlp"), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
+    code, out, err = run([*yt(), "-J", "--no-playlist", "--no-warnings", url], timeout=120)
     if code != 0:
         raise MediaError(friendly(err))
     return json.loads(out)
@@ -187,7 +192,7 @@ def link_sub_choices(info):
 def download_link_preview(url, sid, progress=None, on_start=None):
     """Small preview (480p at most) to pick the parts from."""
     SOURCES.mkdir(parents=True, exist_ok=True)
-    args = [tool("yt-dlp"), "-f", "b[height<=480][ext=mp4]/bv*[height<=480][ext=mp4]+ba[ext=m4a]/b[height<=480]/b",
+    args = [*yt(), "-f", "b[height<=480][ext=mp4]/bv*[height<=480][ext=mp4]+ba[ext=m4a]/b[height<=480]/b",
             "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings",
             "-o", str(SOURCES / f"{sid}.%(ext)s"), "--print", "after_move:filepath", url]
     return _ytdlp(args, progress, on_start)
@@ -197,7 +202,7 @@ def download_link_subs(url, sid, choices):
     SOURCES.mkdir(parents=True, exist_ok=True)
     got = []
     for c in choices:
-        args = [tool("yt-dlp"), "--skip-download", "--no-playlist", "--no-warnings", "--sub-format", "vtt/srt/best",
+        args = [*yt(), "--skip-download", "--no-playlist", "--no-warnings", "--sub-format", "vtt/srt/best",
                 "--write-auto-subs" if c["auto"] else "--write-subs", "--sub-langs", c["code"],
                 "-o", str(SOURCES / f"{sid}.%(ext)s"), url]
         code, out, err = run(args, timeout=120)
@@ -211,7 +216,7 @@ def cut_link(url, a, b, dest, height=720, progress=None, on_start=None):
     """Only the part [a, b] is downloaded."""
     fmt = (f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={height}]+ba/"
            f"b[height<={height}]/bv*+ba/b")
-    args = [tool("yt-dlp"), "-f", fmt, "--download-sections", f"*{a:.2f}-{b:.2f}", "--force-keyframes-at-cuts",
+    args = [*yt(), "-f", fmt, "--download-sections", f"*{a:.2f}-{b:.2f}", "--force-keyframes-at-cuts",
             "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings", "-o", str(dest),
             "--print", "after_move:filepath", url]
     path = _ytdlp(args, progress, on_start)
@@ -231,7 +236,7 @@ def download_video(url, dest, height=720, progress=None, on_start=None):
     """A whole song's video (mp4, H.264 when the site has it so the window can play it)."""
     fmt = (f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={height}][ext=mp4]+ba/"
            f"b[height<={height}][ext=mp4]/bv*[height<={height}]+ba/b[height<={height}]/b")
-    args = [tool("yt-dlp"), "-f", fmt, "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings",
+    args = [*yt(), "-f", fmt, "--merge-output-format", "mp4", "--no-playlist", "--newline", "--no-warnings",
             "-o", str(dest), "--print", "after_move:filepath", url]
     path = _ytdlp(args, progress, on_start)
     p = Path(path) if Path(path).is_absolute() else Path(dest).parent / path
@@ -246,12 +251,11 @@ def _is_h264(p):
 
 
 def _ytdlp(args, progress, on_start):
-    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                         errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+    p = P.procs.spawn(args)  # a Stop ends yt-dlp and the ffmpeg it started
     if on_start:
         on_start(p)
     path, tail = "", []
-    for line in p.stdout:
+    for line in p.lines():
         line = line.strip()
         m = re.search(r"\[download\]\s+([\d.]+)%", line)
         if m and progress:
@@ -278,7 +282,9 @@ def _ffmpeg_cut(src, a, b, dest, height=720, progress=None, on_start=None, audio
     args += ["-map", "0:v:0", "-map", f"0:a:{audio_track}?", "-sn", "-dn",
              "-vf", f"scale=-2:'min({height},ih)':flags=bicubic,format=yuv420p",
              "-c:v", "libx264", "-preset", "ultrafast" if preview else "veryfast", "-crf", "30" if preview else "21",
-             "-c:a", "aac", "-b:a", "96k" if preview else "160k", "-ac", "2", "-movflags", "+faststart", str(dest)]
+             "-c:a", "aac", "-b:a", "96k" if preview else "160k", "-ac", "2", "-movflags", "+faststart"]
+    w = fs.writing(dest)  # under its .partial name until ffmpeg ends well (F08)
+    args.append(str(w.tmp))
     p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                          errors="replace", env=env(), creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
     if on_start:
@@ -295,7 +301,9 @@ def _ffmpeg_cut(src, a, b, dest, height=720, progress=None, on_start=None, audio
             spent = time.time() - t0
             progress(f, spent * (1 - f) / f if f > 0.03 else -1)
     err = p.stderr.read()
-    if p.wait() != 0:
+    code = p.wait()
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
+    if code != 0:
         raise MediaError("Couldn't cut the video: " + (err.strip().splitlines() or ["unknown error"])[-1][:300])
     return str(dest)
 
@@ -310,8 +318,10 @@ def cut_file(src, a, b, dest, height=720, progress=None, on_start=None, audio_tr
 
 
 def extract_audio(video, dest):
+    w = fs.writing(dest)
     code, _, err = run([tool("ffmpeg"), "-y", "-v", "error", "-i", str(video), "-vn", "-c:a", "aac", "-b:a", "160k",
-                        str(dest)], timeout=600)
+                        str(w.tmp)], timeout=600)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     if code != 0:
         raise MediaError("Couldn't take the sound out of the clip.")
     return str(dest)
@@ -319,6 +329,8 @@ def extract_audio(video, dest):
 
 def frame(video, t, dest, width=640):
     FRAMES.mkdir(parents=True, exist_ok=True)
+    w = fs.writing(dest)
     code, _, _ = run([tool("ffmpeg"), "-y", "-v", "error", "-ss", f"{max(0, t):.2f}", "-i", str(video), "-frames:v", "1",
-                      "-vf", f"scale={width}:-2", "-q:v", "4", str(dest)], timeout=60)
+                      "-vf", f"scale={width}:-2", "-q:v", "4", str(w.tmp)], timeout=60)
+    w.done() if code == 0 and w.tmp.exists() else w.drop()
     return str(dest) if code == 0 and Path(dest).exists() else ""

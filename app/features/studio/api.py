@@ -12,7 +12,7 @@ from infra import fs
 from infra.errors import UserError
 from paths import AUDIO, KARAOKE_DIR, NO_WINDOW, TAKES_DIR
 
-from .fx import studio_auto, studio_fx, studio_room
+from .fx import studio_auto, studio_fx, studio_pan, studio_room
 
 
 class StudioApi:
@@ -46,7 +46,8 @@ class StudioApi:
         proj.setdefault("master", {"vol": 1.0, "limiter": True})
         key = int(proj.get("key") or 0)
         music = self._studio_music(id, s, key)
-        rel = f"/media/karaoke/{music.name}" if music.parent == KARAOKE_DIR else f"/media/audio/{urllib.parse.quote(music.name)}"
+        rel = f"/media/karaoke/{music.name}" if music.parent == KARAOKE_DIR else \
+            self.media_url(s, "audio") if music.is_absolute() and str(music) == s.get("audio") else f"/media/audio/{urllib.parse.quote(music.name)}"
         singer = self._studio_singer(id, s, key)
         return {"project": proj, "takes": takes, "music_url": rel, "duration": s.get("duration"),
                 "singer_url": f"/media/karaoke/{singer.name}" if singer else None}
@@ -68,8 +69,10 @@ class StudioApi:
         TAKES_DIR.mkdir(parents=True, exist_ok=True)
         tname = f"{id}-{time.strftime('%Y%m%d-%H%M%S')}-in"
         out = TAKES_DIR / f"{tname}.m4a"
+        w = fs.writing(out)  # under its .partial name until complete (F08)
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-i", str(src), "-vn", "-ac", "2", "-c:a", "aac",
-                                  "-b:a", "256k", str(out)], timeout=900)
+                                  "-b:a", "256k", str(w.tmp)], timeout=900)
+        w.done() if code == 0 and w.tmp.exists() else w.drop()
         fs.delete(src)
         if code != 0 or not out.exists():
             print("import failed:", err[-300:])
@@ -79,7 +82,7 @@ class StudioApi:
         meta = {"name": tname, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": max(0.0, float(start or 0)),
                 "offset": 0, "duration": round(len(p.stdout) / 1000, 2), "key": 0, "created": time.time(), "voice": out.name,
                 "kind": "import", "label": str(name or up.get("name") or "")[:80]}
-        (TAKES_DIR / f"{tname}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        fs.atomic_write(TAKES_DIR / f"{tname}.json", json.dumps(meta, ensure_ascii=False))
         return self._take_out(meta)
 
     def studio_projects(self):
@@ -218,18 +221,15 @@ class StudioApi:
         bpm = float(project.get("bpm") or 0)
         ins, parts = [], []  # parts: (filter, its label, the track it belongs to)
         end = float(s.get("duration") or 0)
-        if heard(music_p):
-            ins += ["-i", str(self._studio_music(id, s, int(project.get("key") or 0)))]
-            parts.append((f"[0:a]aformat=channel_layouts=stereo,volume={float(music_p.get('vol', 0.85)):.3f}{studio_auto(music_p.get('auto'))}[a0]",
-                          "[a0]", "Music"))
-        if singer_f and heard(singer_p):
+        # the song's own files: the music, and the singer's voice taken out of it, with their volume, pan and effects
+        for p, f, vol, track in ((music_p, self._studio_music(id, s, int(project.get("key") or 0)), 0.85, "Music"), (singer_p, singer_f, 1, "Singer")):
+            if not f or not heard(p):
+                continue
             i = len(ins) // 2
-            ins += ["-i", str(singer_f)]
-            pan = max(-1.0, min(1.0, float(singer_p.get("pan") or 0)))
-            fx = studio_fx(singer_p, bpm, 1e9)
-            f = (f"[{i}:a]aformat=channel_layouts=stereo,volume={float(singer_p.get('vol', 1)):.3f}{studio_auto(singer_p.get('auto'))}{fx},"
-                 f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]")
-            parts.append((studio_room(singer_p, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", "Singer"))
+            ins += ["-i", str(f)]
+            f = (f"[{i}:a]aformat=channel_layouts=stereo,volume={float(p.get('vol', vol)):.3f}{studio_auto(p.get('auto'))}{studio_fx(p, bpm, 1e9)},"
+                 f"{studio_pan(p.get('pan'))}[a{i}]")
+            parts.append((studio_room(p, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", track))
         lane_names = {ln.get("key"): ln.get("name") for ln in project.get("lanes") or []}
         for l in layers:
             if not heard(l):
@@ -239,8 +239,6 @@ class StudioApi:
             ts = max(0.0, float(l.get("trim_start") or 0))
             te = l.get("trim_end")
             trim = f"atrim=start={ts:.3f}" + (f":end={float(te):.3f}" if te else "")
-            pan = max(-1.0, min(1.0, float(l.get("pan") or 0)))
-            lg, rg = min(1.0, 1 - pan), min(1.0, 1 + pan)
             at = max(0.0, float(l.get("at") or 0))
             ms = int(at * 1000)
             length = (float(te) if te else 1e9) - ts
@@ -250,20 +248,19 @@ class StudioApi:
             vol = float(l.get("vol", 1)) * 10 ** (max(-24.0, min(12.0, float(l.get("cgain") or 0))) / 20)  # track × the clip's own
             if l.get("stereo"):  # an imported file: kept in stereo, at its own level
                 f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,volume={vol:.3f}{fx},"
-                     f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c1,adelay={ms}|{ms}[a{i}]")
+                     f"{studio_pan(l.get('pan'))},adelay={ms}|{ms}[a{i}]")
             else:
                 f = (f"[{i}:a]{trim},asetpts=PTS-STARTPTS,aformat=channel_layouts=mono,volume={vol * 1.6:.3f}{fx},"
-                     f"pan=stereo|c0={lg:.3f}*c0|c1={rg:.3f}*c0,adelay={ms}|{ms}[a{i}]")
+                     f"{studio_pan(l.get('pan'), mono=True)},adelay={ms}|{ms}[a{i}]")
             parts.append((studio_room(l, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", lane_names.get(l.get("lane")) or l.get("name") or "Track"))
         for ln in insts:  # an instrument track: its notes played into a file by the window, from the song's start
             if not heard(ln):
                 continue
             i = len(ins) // 2
             ins += ["-i", renders[ln["key"]]]
-            pan = max(-1.0, min(1.0, float(ln.get("pan") or 0)))
             fx = studio_auto(ln.get("auto")) + studio_fx(ln, bpm, 1e9)
             f = (f"[{i}:a]aformat=channel_layouts=stereo,volume={float(ln.get('vol', 1)):.3f}{fx},"
-                 f"pan=stereo|c0={min(1.0, 1 - pan):.3f}*c0|c1={min(1.0, 1 + pan):.3f}*c1[a{i}]")
+                 f"{studio_pan(ln.get('pan'))}[a{i}]")
             parts.append((studio_room(ln, ins, f, f"[a{i}]", media.tool("ffmpeg")), f"[a{i}]", ln.get("name") or "Instrument"))
         if not parts:
             raise UserError("Nothing to hear: every track is muted.")
@@ -278,15 +275,17 @@ class StudioApi:
         if loudness in self.LOUDNESS:
             graph += self._loudnorm(ins, graph, self.LOUDNESS[loudness])
         out = TAKES_DIR / f"{name}.{fmt}"
+        w = fs.writing(out)
         code, _, err = media.run([media.tool("ffmpeg"), "-v", "error", "-nostdin", "-y", *ins, "-filter_complex", graph + "[out]",
-                                  "-map", "[out]", *self.EXPORT_FORMATS[fmt], str(out)], timeout=1800)
+                                  "-map", "[out]", *self.EXPORT_FORMATS[fmt], str(w.tmp)], timeout=1800)
+        w.done() if code == 0 and w.tmp.exists() else w.drop()
         if code != 0 or not out.exists():
             print("studio export failed:", err[-400:])
             raise UserError("Couldn't make the mix.")
         meta = {"name": name, "song": id, "title": s.get("title"), "artist": s.get("artist"), "start": 0, "kind": "mix",
                 "duration": float(s.get("duration") or 0), "key": int(project.get("key") or 0), "created": time.time()}
         if fmt == "m4a":  # the takes list plays the .m4a mixes
-            (TAKES_DIR / f"{name}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+            fs.atomic_write(TAKES_DIR / f"{name}.json", json.dumps(meta, ensure_ascii=False))
         return {"path": str(out), "url": f"/media/takes/{out.name}"}
 
     def _loudnorm(self, ins, graph, target):
@@ -306,7 +305,8 @@ class StudioApi:
         groups = {}
         for f, label, track in parts:
             groups.setdefault(track, []).append((f, label))
-        folder = TAKES_DIR / f"{name}-stems"
+        final = TAKES_DIR / f"{name}-stems"
+        folder = fs.partial(final)  # the tracks are written in "<name>-stems.partial", renamed when all are done (F08)
         folder.mkdir(parents=True, exist_ok=True)
         graph, maps, used = [f for f, _, _ in parts], [], set()
         for k, (track, items) in enumerate(groups.items()):
@@ -322,8 +322,10 @@ class StudioApi:
                                  timeout=1800)
         if code != 0:
             print("studio stems failed:", err[-400:])
+            fs.delete(folder)
             raise UserError("Couldn't make the tracks.")
-        return {"path": str(folder), "stems": len(groups)}
+        fs.finish(folder, final)
+        return {"path": str(final), "stems": len(groups)}
 
     def studio_midi(self, id, notes, bpm=0, beat0=0, meter="4/4", name=""):
         """A track's notes (the melody's or an instrument track's) as a MIDI file next to the mixes (bar 1 on the

@@ -1,11 +1,13 @@
 """Korean: Kiwi for morphemes, Kengdic for meanings, Revised Romanization."""
 import re
+from collections import namedtuple
 
 from .base import Language
 
 CONTENT = {"NNG", "NNP", "NP", "VV", "VA", "VV-I", "VA-I", "VV-R", "VA-R", "MAG", "XR", "MM", "VX"}
 POS = {"NNG": "noun", "NNP": "name", "NP": "pronoun", "VV": "verb", "VV-I": "verb", "VV-R": "verb", "VA": "adjective",
        "VA-I": "adjective", "VA-R": "adjective", "MAG": "adverb", "XR": "root", "MM": "determiner", "VX": "auxiliary"}
+Token = namedtuple("Token", "form tag start len")
 DERIVE = {"XSV": "verb", "XSA": "adjective", "XSA-I": "adjective", "XSA-R": "adjective"}
 
 INITIAL = ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h"]
@@ -51,8 +53,45 @@ class Korean(Language):
 
     def __init__(self, dict_dir, extra_dir=None):
         super().__init__(dict_dir, extra_dir)
-        from kiwipiepy import Kiwi
-        self.kiwi = Kiwi()
+        try:
+            from kiwipiepy import Kiwi
+        except ImportError:
+            try:  # a phone: the same Kiwi through its Android library
+                from .ko_java import Kiwi
+                self.kiwi = Kiwi()
+            except Exception as e:  # lines and romanization, no word splitting
+                print(f"Korean words: Kiwi isn't available ({type(e).__name__}: {e})")
+                self.kiwi = None
+        else:
+            self.kiwi = Kiwi()
+
+    def tokens(self, text):
+        """Kiwi's pieces, with two that Kiwi cuts differently from one version to the next made whole: 지우지 | 못해
+        (못하: one helper verb, not the words 못 and 하다) and 주세 | 요 (one ending)."""
+        out = []
+        for t in self._pieces(text) if self.kiwi is not None else []:
+            t = Token(t.form, t.tag, t.start, t.len)
+            last, before = out[-1] if out else None, out[-2] if len(out) > 1 else None
+            if last and before and last.form == "못" and last.tag == "MAG" and before.tag == "EC" and before.form == "지" \
+                    and t.form == "하" and t.start == last.start + last.len:
+                out[-1] = Token("못하", "VX", last.start, last.len + t.len)
+            elif last and t.form == "요" and t.tag == "JX" and last.tag in ("EC", "EF") and t.start == last.start + last.len:
+                out[-1] = Token(last.form + "요", "EF", last.start, last.len + t.len)
+            else:
+                out.append(t)
+        return out
+
+    def _pieces(self, text):
+        """Kiwi's analysis; words written apart that it takes for one name (반짝반짝 작은 별, a song's title) are analysed one
+        by one, so each can be looked up."""
+        for t in self.kiwi.tokenize(text):
+            part = text[t.start:t.start + t.len]
+            if t.tag == "NNP" and " " in part.strip():
+                for m in re.finditer(r"\S+", part):
+                    for x in self.kiwi.tokenize(m.group()):
+                        yield Token(x.form, x.tag, t.start + m.start() + x.start, x.len)
+            else:
+                yield t
 
     def words_of(self, tokens):
         """Morphemes -> words, joining a noun or root with the 하다/스럽다 that makes it a verb."""
@@ -78,7 +117,7 @@ class Korean(Language):
         return words
 
     def analyze(self, text):
-        tokens = self.kiwi.tokenize(text)
+        tokens = self.tokens(text)
         words = self.words_of(tokens)
         segs = []
         for m in re.finditer(r"\S+|\s+", text):
@@ -99,8 +138,9 @@ class Korean(Language):
 
     def word_forms(self, text):
         """Each word of the line as it's written there (without the particles after it): lemma -> (form, part of speech).
-        떨림을 -> 떨림 (from 떨리다), 끓이면 -> 끓이면 (from 끓이다)."""
-        tokens = self.kiwi.tokenize(text)
+        떨림을 -> 떨림 (from 떨리다), 끓이면 -> 끓이면 (from 끓이다). The helper verbs after it belong to it, as in
+        Japanese (探してる): 지우지 못해 (from 지우다), 울고 있어 (from 울다)."""
+        tokens = self.tokens(text)
         words = self.words_of(tokens)
         out = {}
         for n, (start, end, lemma, pos, _) in enumerate(words):
@@ -111,20 +151,47 @@ class Korean(Language):
             for t in tokens:
                 if start <= t.start < nxt and not t.tag.startswith(("J", "S")):
                     stop = max(stop, t.start + t.len)  # the last piece that isn't a particle or punctuation
-            form = text[start:max(stop, end)]
-            tags = [t for t in tokens if start <= t.start < max(stop, end)]
-            how = ""
+            stop = max(stop, end)
             if pos in ("verb", "adjective"):
-                if any(t.tag == "ETN" for t in tags):
-                    how = "noun form"  # 떨림, 사랑하기
-                elif any(t.tag == "ETM" for t in tags):
-                    how = "describing form"  # 향한 맘, 예쁜 입술
-                elif any(t.tag == "EP" and t.form in ("었", "았", "였", "ㅆ") for t in tags):
-                    how = "past"
+                stop = self._with_helpers(tokens, start, stop)
+            form = text[start:stop]
+            how = self._how([t for t in tokens if start <= t.start < stop]) if pos in ("verb", "adjective") else ""
             parts = self._contraction(text, tokens, start, end, word_end)
             if lemma not in out and self.in_script(form):
                 out[lemma] = (form, pos, how, parts)
         return out
+
+    @staticmethod
+    def _with_helpers(tokens, start, stop):
+        """Where a verb ends with the helper verbs written apart after it (each with its endings): 지우지 | 못해."""
+        rest = [t for t in tokens if t.start >= stop]
+        while rest and rest[0].tag.startswith("VX"):
+            stop = rest[0].start + rest[0].len
+            i = 1
+            while i < len(rest) and (rest[i].tag.startswith(("E", "VX")) and rest[i].start <= stop):
+                stop = max(stop, rest[i].start + rest[i].len)
+                i += 1
+            rest = rest[i:]
+        return stop
+
+    @staticmethod
+    def _how(tags):
+        """The same names as the Japanese cards': must, negative, ongoing, noun form, describing form, past."""
+        pairs = [(a.form, b.form) for a, b in zip(tags, tags[1:]) if b.tag.startswith("VX")]
+        if any(a in ("어야", "아야", "여야") and b in ("하", "되") for a, b in pairs):
+            return "must"  # 가야 해
+        if any(b in ("않", "못하", "말") for _, b in pairs):
+            return "negative"  # 지우지 못해, 가지 마
+        last = tags[-1].tag if tags else ""
+        if any(t.tag == "ETN" for t in tags):
+            return "noun form"  # 떨림, 사랑하기
+        if any(a == "고" and b == "있" for a, b in pairs):
+            return "ongoing"  # 울고 있어
+        if last == "ETM":
+            return "describing form"  # 향한 맘, 예쁜 입술
+        if any(t.tag == "EP" and t.form in ("었", "았", "였", "ㅆ", "었었", "았었") for t in tags):
+            return "past"
+        return ""
 
     @staticmethod
     def _contraction(text, tokens, start, end, word_end):

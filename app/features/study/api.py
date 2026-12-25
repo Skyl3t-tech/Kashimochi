@@ -2,25 +2,24 @@
 import difflib
 import json
 import re
-import shutil
 import threading
 import time
 import traceback
 import unicodedata
-import urllib.request
 
 import bases
 import lang as languages
 import ollama_engine as oe
 import scoring
 from deepl import DeepL
-from infra import fs
+from appname import REPO
+from infra import fs, net
 from infra.errors import UserError
 from paths import MEANINGS_DIR
 from store import pos_kind
 from translators import LANG_NAMES, Microsoft, TranslateError, explain_song
 
-MEANINGS_URL = "https://github.com/Skyl3t-tech/Kashimochi/releases/download/meanings/"
+MEANINGS_URL = f"https://github.com/{REPO}/releases/download/meanings/"
 
 
 class StudyApi:
@@ -156,7 +155,7 @@ class StudyApi:
             merged += list(mine.values())[:max(0, 10 - len(merged))]
             key_words = merged
         key_lines.sort(key=lambda x: x["idx"])
-        return {"song": self.song_summary(s), "audio": f"/media/audio/{urllib.parse.quote(s['audio'])}" if s.get("audio") else "",
+        return {"song": self.song_summary(s), "audio": self.media_url(s, "audio"),
                 "lines": lines, "words": words, "key_lines": key_lines, "key_words": key_words,
                 "translation": label, "meaning": ai, "base": base,
                 "meaning_busy": id in self._meaning_busy, "ai": self._ai_available()}
@@ -222,9 +221,7 @@ class StudyApi:
         """The pairs the "meanings" release has ({pair: words}), asked once per run."""
         if getattr(self, "_pairs_avail", None) is None:
             try:
-                req = urllib.request.Request(MEANINGS_URL + "meanings.json", headers={"User-Agent": "Kashimochi"})
-                with urllib.request.urlopen(req, timeout=30) as r:
-                    self._pairs_avail = json.loads(r.read())
+                self._pairs_avail = net.fetch_json(MEANINGS_URL + "meanings.json")
             except Exception as e:
                 print("meaning dictionaries:", e)
                 return {}
@@ -267,16 +264,20 @@ class StudyApi:
                     if pair not in avail or (have.get(pair) and have[pair] >= int(avail[pair] or 0)):
                         continue  # not built, or the one here is as big as the release's
                     part = MEANINGS_DIR / f"{pair}.db.zip.part"
-                    try:
-                        req = urllib.request.Request(MEANINGS_URL + f"{pair}.db.zip", headers={"User-Agent": "Kashimochi"})
-                        with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
-                            shutil.copyfileobj(r, out)
+                    try:  # checked against the SHA-256 GitHub publishes for the release file (F45)
+                        url, sha, size = net.github_asset(REPO, "meanings", f"{pair}.db.zip")
+                        if not sha:
+                            raise net.BadDownload("the release publishes no SHA-256 for it")
+                        net.download(url, part, sha256=sha, size=size, max_size=512 << 20)
                         with zipfile.ZipFile(part) as z:
                             tmp = MEANINGS_DIR / f"{pair}.db.tmp"
                             tmp.write_bytes(z.read(f"{pair}.db"))
                         for k in [k for k in (getattr(self, "_pairs", None) or {}) if f"{k[0]}-{k[1]}" == pair]:
                             self._pairs.pop(k).close()  # the old one is open: Windows won't replace an open file
                         fs.move(tmp, MEANINGS_DIR / f"{pair}.db")
+                        from features.dictionaries import manifest  # listed with its source and licence (F36)
+                        manifest.record(MEANINGS_DIR, f"{pair}.db", lang=pair, kind="meanings", url=url,
+                                        title=f"Meanings {pair}", **manifest.MEANINGS)
                         self.events.emit("meanings", pair=pair, done=True)
                     except Exception as e:
                         print(f"meaning dictionary {pair}:", e)
@@ -363,8 +364,15 @@ class StudyApi:
                                  (s["id"], f'%"k": {json.dumps(lemma, ensure_ascii=False)}%'))
             if hit:
                 songs.append({**s, "line": hit["text"], "idx": hit["idx"]})
-        return {"lemma": lemma, "entries": entries, "status": st, "notes": notes, "songs": songs[:8],
-                "reading": L.word_reading(lemma, entries[0] if entries else None, reading), "zipf": L.zipf(lemma)}
+        out = {"lemma": lemma, "entries": entries, "status": st, "notes": notes, "songs": songs[:8],
+               "reading": L.word_reading(lemma, entries[0] if entries else None, reading), "zipf": L.zipf(lemma)}
+        if lang == "ja":  # pitch accent and kanji details (Kanjium, report C item 2), once downloaded
+            from lang import kanjium
+            K = kanjium.get()
+            out["kanjium"] = K.ready()
+            out["pitch"] = K.pitch(lemma, out["reading"]) or K.pitch(lemma) if K.ready() else []
+            out["kanji"] = K.kanji(lemma)
+        return out
 
     def set_word_status(self, lang, lemmas, status):
         self.store.set_vocab(lang, lemmas, status)

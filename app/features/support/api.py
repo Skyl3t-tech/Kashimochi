@@ -1,15 +1,19 @@
 """Help with problems: the report to paste in a bug report, the log, the licences, quitting. The window's API methods (/api/<name>), mixed into server.Api."""
 import json
+import re
 import threading
 from pathlib import Path
 
+from appname import NAME
 from paths import APP, DATA
 from version import VERSION
 
 
 class SupportApi:
-    def quit_now(self):
-        q = self.hooks.get("quit")
+    def quit_now(self, restart=False):
+        """Closes the app; restart: opens it again (V, 22 Dec: after choosing a backup), where this computer can.
+        -> True when it will close."""
+        q = (restart and self.hooks.get("restart")) or self.hooks.get("quit")
         if q:
             threading.Timer(0.5, q).start()
             return True
@@ -26,7 +30,7 @@ class SupportApi:
         home = str(Path.home())
         safe = {k: v for k, v in self.settings.data.items() if k in (
             "model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")}
-        body = "\n".join([f"Kashimochi {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
+        body = "\n".join([f"{NAME} {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
                           f"yt-dlp: {self.ytdlp_version()['version']}", f"Graphics card: {self.gpu_status()}",
                           f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
                           "", "--- end of the log ---", *lines])
@@ -36,9 +40,14 @@ class SupportApi:
                 body = body.replace(self.settings.get(k), "[key]")
         return {"text": body}
 
+    def page_error(self, text):
+        """A script error of the window's page: in the log, so the problem report has it (V, 25 Dec)."""
+        print("page error: " + re.sub(r"\s+", " ", str(text))[:400], flush=True)
+        return True
+
     def notices(self):
         from paths import ROOT
-        for f in (ROOT / "THIRD_PARTY_NOTICES.md", APP.parent / "THIRD_PARTY_NOTICES.md"):
+        for f in (ROOT / "THIRD_PARTY_NOTICES.md", APP.parent / "THIRD_PARTY_NOTICES.md", APP / "THIRD_PARTY_NOTICES.md"):  # (Android: beside the app's code)
             if f.exists():
                 return {"text": f.read_text(encoding="utf-8")}
         return {"text": ""}

@@ -44,7 +44,7 @@ function fxPop(anchor, x, set) {
   const pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
   const draw = () => {
     pop.innerHTML = `<div class="t">${tr('Sound')}</div>
-      <div class="chips st-fx-presets">${TONE_PRESETS.map(([n, v]) => `<button class="chip ${TONE_KEYS.every(k => (+(x[k] || 0)) === (+v[k] || 0)) ? 'on' : ''}" data-pre="${esc(n)}">${tr(n)}</button>`).join('')}</div>
+      <div class="seg long st-fx-presets" id="fx-pre">${TONE_PRESETS.map(([n, v]) => `<button class="${TONE_KEYS.every(k => (+(x[k] || 0)) === (+v[k] || 0)) ? 'on' : ''}" data-pre="${esc(n)}">${tr(n)}</button>`).join('')}</div>
       <label class="st-fx-row"><input type="checkbox" id="fx-lc" ${x.lowcut ? 'checked' : ''}><span>${tr('Low cut')}<span class="faint st-fx-sub">${tr('Rumble and breath pops away')}</span></span></label>
       ${TONE_BANDS.map(([k, n, hz]) => `<div class="t">${tr(n)} <span class="faint">${hz >= 1000 ? hz / 1000 + ' kHz' : hz + ' Hz'}</span> <span class="mono faint" data-lab="${k}">${db(x[k])}</span></div>
         <input type="range" data-band="${k}" min="-12" max="12" step="0.5" value="${x[k] || 0}">`).join('')}
@@ -53,7 +53,7 @@ function fxPop(anchor, x, set) {
       <div class="t">${tr('Echo')} <span class="mono faint" data-lab="echo">${pct(x.echo)}%</span></div><input type="range" data-pc="echo" min="0" max="100" step="5" value="${pct(x.echo)}">
       <div class="faint" style="margin:2px 0 10px">${tr('Two repeats, a beat apart')}</div>
       <div class="t">${tr('Reverb')} <span class="mono faint" data-lab="reverb">${pct(x.reverb)}%</span></div><input type="range" data-pc="reverb" min="0" max="100" step="5" value="${pct(x.reverb)}">
-      <div class="chips st-fx-presets" style="margin-top:6px">${ROOMS.map(([k, n]) => `<button class="chip ${(x.room || 'hall') === k ? 'on' : ''}" data-room="${k}">${tr(n)}</button>`).join('')}</div>
+      <div class="seg long st-fx-presets" id="fx-room" style="margin-top:6px">${ROOMS.map(([k, n]) => `<button class="${(x.room || 'hall') === k ? 'on' : ''}" data-room="${k}">${tr(n)}</button>`).join('')}</div>
       <div class="faint" style="margin-top:2px">${tr('The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.')}</div>`;
     $$('input[type=range]', pop).forEach(fillRange);
     bind();
@@ -61,7 +61,7 @@ function fxPop(anchor, x, set) {
   let snapped = false;
   const snap = () => { if (!snapped) { snapshot(); snapped = true; } };
   const changed = v => { snap(); set(v); saveProject(); };
-  const done = () => { studioRefresh(); $$(`#st-heads [data-fx]`).forEach(b => { const h = b.closest('.st-head'); const k = h?.dataset.lane, t = k ? laneObj(k) : h?.hasAttribute('data-singer') ? ST.proj.singer : null; if (t) b.classList.toggle('on', fxOn(t)); }); };
+  const done = () => { studioRefresh(); $$(`#st-heads [data-fx]`).forEach(b => { const h = b.closest('.st-head'); const k = h?.dataset.lane, t = k ? laneObj(k) : h?.hasAttribute('data-singer') ? ST.proj.singer : ST.proj.music; if (t) b.classList.toggle('on', fxOn(t)); }); mixDraw(); };
   const bind = () => {
     $$('[data-pre]', pop).forEach(b => b.onclick = () => { const v = TONE_PRESETS.find(([n]) => n === b.dataset.pre)[1]; changed({ ...v }); draw(); done(); });
     $('#fx-lc', pop).onchange = e => { changed({ lowcut: e.target.checked }); draw(); done(); };
@@ -96,7 +96,7 @@ function exportSheet(id) {
       <div class="field" id="ex-loud"><label>${tr('Loudness')}</label>${seg('loud', [['', 'As mixed'], ['stream', 'Streaming level'], ['loud', 'Louder']])}
         <div class="faint" style="font-size:13px;margin-top:4px">${tr('Streaming level is how loud music services play songs (-14 LUFS); the whole mix is measured and set to it, its peaks kept safe.')}</div></div>
     </div>
-    <div class="actions"><button class="btn" data-close>${tr('Cancel')}</button><button class="btn primary" id="ex-go">${icon('download', 18)} ${tr('Export')}</button></div>`);
+    <div class="actions"><span class="faint" id="ex-note" style="margin-right:auto;align-self:center"></span><button class="btn" data-close>${tr('Cancel')}</button><button class="tu-progress" id="ex-go" type="button" data-tu="progress" data-busy="${tr('Exporting')}" data-done="${tr('Saved')}" data-failed="${tr('Try again')}">${icon('download', 18)} ${tr('Export')}</button></div>`);
   const loudShown = () => { $('#ex-loud', sh.el).hidden = !!ex.stems; };
   $$('.seg', sh.el).forEach(g => $$('button', g).forEach(b => b.onclick = () => {
     const k = g.dataset.k; ex[k] = k === 'stems' ? b.dataset.v === 'true' : b.dataset.v;
@@ -104,13 +104,14 @@ function exportSheet(id) {
   }));
   loudShown();
   $('#ex-go', sh.el).onclick = async () => {
-    const b = $('#ex-go', sh.el); b.disabled = true; b.innerHTML = busy(ex.stems ? 'Making the tracks…' : 'Making the mix…');
+    const b = TobiUI.progress($('#ex-go', sh.el)), note = $('#ex-note', sh.el);
+    b.start(); note.innerHTML = busy(ex.stems ? 'Making the tracks…' : 'Making the mix…');
     try {
       const renders = await instRenders(heardTracks());  // instrument tracks, played into files first
       const r = await api('studio_export', { id, project: { ...ST.proj, bpm: ST.meta.bpm, renders }, fmt: ex.fmt, loudness: ex.stems ? '' : ex.loud, stems: !!ex.stems });
-      sh.close();
-      toast(ex.stems ? tr('{n} tracks saved.').replace('{n}', r.stems) : tr('The mix is saved.'), '', { label: tr('Show'), run: () => api('show_in_folder', { path: r.path }) });
-    } catch (e) { toast(e.message, 'bad'); b.disabled = false; b.innerHTML = `${icon('download', 18)} ${tr('Export')}`; }
+      b.done({ keep: true }); note.textContent = ''; setTimeout(sh.close, 1100);
+      savedFile(ex.stems ? tr('{n} tracks saved.').replace('{n}', r.stems) : tr('The mix is saved.'), r.path);
+    } catch (e) { toast(e.message, 'bad'); note.textContent = ''; b.fail(); }
   };
 }
 
@@ -268,7 +269,7 @@ function tunePop(i, e) {
     const t = cur();
     pop.innerHTML = `<div class="t">${tr('Tune the pitch')}</div>
       <div class="faint" style="margin:2px 0 8px">${tr('Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song\'s key). Only the pitch moves: the voice stays yours.')}</div>
-      <div class="chips st-fx-presets">${TUNE_PRESETS.map(([n, a, s]) => `<button class="chip ${l.tune && t.amt === a && t.speed === s ? 'on' : ''}" data-pre="${n}">${tr(n)}</button>`).join('')}<button class="chip ${l.tune ? '' : 'on'}" data-off>${tr('Off')}</button></div>
+      <div class="seg long st-fx-presets" id="fx-tune">${TUNE_PRESETS.map(([n, a, s]) => `<button class="${l.tune && t.amt === a && t.speed === s ? 'on' : ''}" data-pre="${n}">${tr(n)}</button>`).join('')}<button class="${l.tune ? '' : 'on'}" data-off>${tr('Off')}</button></div>
       <div class="t">${tr('Strength')} <span class="mono faint" id="tn-av">${Math.round(t.amt * 100)}%</span></div><input type="range" id="tn-a" min="0" max="100" step="5" value="${Math.round(t.amt * 100)}">
       <div class="t">${tr('Speed')} <span class="mono faint" id="tn-sv">${Math.round(t.speed * 100)}%</span></div><input type="range" id="tn-s" min="0" max="100" step="5" value="${Math.round(t.speed * 100)}">
       <div class="faint" style="margin-top:2px">${tr('Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).')}</div>

@@ -1,0 +1,43 @@
+# The rebuild branch (2.0): the tests in tests/ on Windows too. Light: no build, no release, no secrets used.
+# (On every push, checks.yml already runs build/checks/run.sh on Ubuntu, which includes the tests.)
+name: Rebuild tests
+on:
+  push:
+    branches: [rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      # onnxruntime (as faster-whisper brings it into the build) for the ONNX contract test (tests/test_ml.py)
+      - run: pip install --quiet numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8 jieba==0.42.1 pypinyin==0.55.0 onnxruntime genanki==0.13.1 zstandard
+      - run: python tests/run.py
+      - name: The Android key script makes a key Java can sign with (build/make_android_key.ps1)
+        shell: powershell
+        env:
+          KM_NEW_KEY_PASSWORD: only-for-this-test-1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $k = Join-Path $env:RUNNER_TEMP 'try.p12'
+          & build\make_android_key.ps1 -Out $k
+          $env:KM_KEYSTORE_PASSWORD = $env:KM_NEW_KEY_PASSWORD
+          $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+          $alias = & 'C:\Program Files\Git\bin\bash.exe' android/tools/key_alias.sh ($k -replace '\\', '/')
+          if (-not $alias) { throw 'no key in the file' }
+          $h = (Get-FileHash $k).Hash
+          & build\make_android_key.ps1 -Out $k  # a second run keeps the key and copies its text
+          if ((Get-FileHash $k).Hash -ne $h -or (Get-Clipboard) -ne [Convert]::ToBase64String([IO.File]::ReadAllBytes($k))) { throw 'the second run' }
+          Compress-Archive README.md "$env:RUNNER_TEMP\try.zip"
+          & jarsigner -keystore $k -storepass:env KM_KEYSTORE_PASSWORD "$env:RUNNER_TEMP\try.zip" $alias
+          if ($LASTEXITCODE) { throw 'Java could not sign with the key' }

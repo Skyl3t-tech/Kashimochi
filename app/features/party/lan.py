@@ -1,4 +1,4 @@
-"""KM remote's guests on the phones' server (mixed into server.LanHandler): a guest's key, sent by the remote's page or
+"""KM remote's guests on the phones' server (mixed into httpd.LanHandler): a guest's key, sent by the remote's page or
 as its cookie, reaches only the remote's own calls (/party/join, /party/api/<call>) and the songs' covers, and ends
 with the party. Everything a guest asks goes through PartyApi.party_call, with the name tag the computer knows."""
 import json
@@ -22,7 +22,10 @@ class PartyLan:
         return k
 
     def _party(self, path):
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self._length()
+        if length < 0 or length > 65536:  # a guest's call is a few words
+            self._drain()
+            return self._send(413, json.dumps({"ok": False, "error": "too big"}))
         try:
             body = json.loads(self.rfile.read(length) if length else b"{}")
         except ValueError:

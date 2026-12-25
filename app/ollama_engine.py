@@ -2,6 +2,7 @@
 into the models folder after setup, started in the background when translations need it and stopped when the app
 closes. It listens on its own port (11435) and keeps its models apart, so an Ollama installed separately on this
 computer isn't touched (and is used instead when there's no built-in one)."""
+import json
 import os
 import subprocess
 import sys
@@ -11,13 +12,15 @@ import time
 import urllib.request
 import zipfile
 
-from infra import fs
+from appname import USER_AGENT
+from infra import fs, net
 from paths import MODELS, NO_WINDOW
 
 DIR = MODELS / "ollama"
 MODELS_DIR = DIR / "models"
 PORT = 11435
 URL = f"http://127.0.0.1:{PORT}"
+RELEASE = "latest"  # the Ollama release installed; each file is checked against GitHub's SHA-256 for it (F45)
 DOWNLOADS = {
     "win32": "https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip",
     "darwin": "https://github.com/ollama/ollama/releases/latest/download/ollama-darwin.tgz",
@@ -26,6 +29,22 @@ DOWNLOADS = {
 
 class EngineError(Exception):
     pass
+
+
+def release_digest(name, repo="ollama/ollama", tag=RELEASE):
+    """(sha256, size) GitHub publishes for a file of the release; EngineError when it gives no SHA-256."""
+    api = f"https://api.github.com/repos/{repo}/releases/" + ("latest" if tag == "latest" else f"tags/{tag}")
+    try:
+        req = urllib.request.Request(api, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            rel = json.loads(r.read())
+    except OSError as e:
+        raise EngineError(f"Couldn't reach GitHub to check the local AI ({e}).")
+    a = next((a for a in rel.get("assets") or [] if a.get("name") == name), None)
+    d = ((a or {}).get("digest") or "").lower()
+    if not d.startswith("sha256:"):
+        raise EngineError("The local AI's download can't be checked right now, so it isn't installed.")
+    return d[7:], a.get("size") or None
 
 
 if os.environ.get("KASHIMOCHI_OLLAMA_DOWNLOAD"):  # tests: a stand-in engine
@@ -69,28 +88,20 @@ class Engine:
             raise EngineError("The built-in local AI isn't available on this computer.")
         url = DOWNLOADS[sys.platform]
         DIR.mkdir(parents=True, exist_ok=True)
-        part = DIR / ("engine.part" + (".zip" if url.endswith(".zip") else ".tgz"))
-        have = part.stat().st_size if part.exists() else 0
-        req = urllib.request.Request(url, headers={"User-Agent": "Kashimochi", **({"Range": f"bytes={have}-"} if have else {})})
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                if have and r.status != 206:  # the server started over: so do we
-                    have = 0
-                total = int(r.headers.get("Content-Length") or 0) + have
-                t0, last, done = time.time(), 0.0, have
-                with open(part, "ab" if have else "wb") as out:
-                    while True:
-                        chunk = r.read(1 << 20)
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                        done += len(chunk)
-                        if progress and total and time.time() - last > 0.5:
-                            last = time.time()
-                            f, spent = done / total, time.time() - t0
-                            rate = (done - have) / spent if spent > 0 else 0
-                            progress(0.9 * f, f"Downloading the local AI: {done / 1e9:.2f} of {total / 1e9:.2f} GB",
-                                     (total - done) / rate if rate > 0 and spent > 3 else -1)
+        part = DIR / ("engine" + (".zip" if url.endswith(".zip") else ".tgz"))
+        t0 = time.time()
+
+        def report(done, total):
+            if progress and total:
+                f, spent = done / total, time.time() - t0
+                rate = done / spent if spent > 0 else 0
+                progress(0.9 * f, f"Downloading the local AI: {done / 1e9:.2f} of {total / 1e9:.2f} GB",
+                         (total - done) / rate if rate > 0 and spent > 3 else -1)
+        try:  # checked against the SHA-256 GitHub publishes for the release's file (F45); resumes a cut-off download
+            sha, size = release_digest(url.rsplit("/", 1)[1])
+            net.download(url, part, sha256=sha, size=size, progress=report)
+        except net.BadDownload as e:
+            raise EngineError(f"The local AI's download isn't the published file ({e}). Try again later.")
         except OSError as e:
             raise EngineError(f"Couldn't download the local AI ({e}). It picks up where it stopped next time.")
         if progress:

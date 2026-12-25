@@ -11,14 +11,16 @@ StemSplit (huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx). The chunking bel
 demucs-onnx package (MIT). Weights: MIT, Meta / Alexandre Défossez et al.
 Progress lines: "@@ <fraction> <seconds left or -1> <text>", errors "!! <text>".
 """
-import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paths import GPU_LIBS, NO_WINDOW, tool  # noqa: E402
+from paths import NO_WINDOW, tool  # noqa: E402
+from plat import P  # noqa: E402
+from infra import fs  # noqa: E402
+from infra.proc import watch_parent  # noqa: E402  (ends this process when the app closes, F10)
 
 SAMPLE_RATE = 44100
 N_SAMPLES = int(7.8 * SAMPLE_RATE)  # the model's fixed window
@@ -27,64 +29,6 @@ VOCALS = 3  # stems come out as drums, bass, other, vocals
 
 def say(frac, eta, text):
     print(f"@@ {frac:.4f} {eta:.0f} {text}", flush=True)
-
-
-def watch_parent(pid):
-    """Ends this process if the app closes."""
-    import threading
-
-    def wait():
-        while True:
-            time.sleep(2)
-            try:
-                if sys.platform == "win32":
-                    import ctypes
-                    h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
-                    if not h:
-                        os._exit(3)
-                    code = ctypes.c_ulong()
-                    ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
-                    ctypes.windll.kernel32.CloseHandle(h)
-                    if code.value != 259:
-                        os._exit(3)
-                else:
-                    os.kill(pid, 0)
-            except OSError:
-                os._exit(3)
-    threading.Thread(target=wait, daemon=True).start()
-
-
-def onnxruntime(device):
-    """The graphics-card build of onnxruntime when it was set up (Settings → Transcription → graphics card),
-    otherwise the regular one. Returns (module, providers)."""
-    gpu_ort = GPU_LIBS / "ort"
-    if device != "cpu" and (gpu_ort / "onnxruntime").exists():
-        for bin_dir in GPU_LIBS.glob("nvidia/*/bin"):
-            if hasattr(os, "add_dll_directory"):
-                os.add_dll_directory(str(bin_dir))
-            os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
-        sys.path.insert(0, str(gpu_ort))
-    import onnxruntime as ort
-    if device != "cpu" and "CUDAExecutionProvider" in ort.get_available_providers():
-        return ort, ["CUDAExecutionProvider", "CPUExecutionProvider"]
-    return ort, ["CPUExecutionProvider"]
-
-
-def session(ort, model, providers):
-    """The vocals model, ready to run. On the graphics card with every graph optimization; on the processor with none:
-    there, onnxruntime's optimizations (any level, 1.23 to 1.32) need over 7 GB just to load the model, and the
-    process is killed; without them it loads in about 350 MB and runs at the same speed."""
-    level = ort.GraphOptimizationLevel
-    if providers[0] == "CUDAExecutionProvider":
-        opts = ort.SessionOptions()
-        opts.graph_optimization_level = level.ORT_ENABLE_ALL
-        sess = ort.InferenceSession(model, sess_options=opts, providers=providers)
-        if sess.get_providers()[0] == "CUDAExecutionProvider":
-            return sess
-        del sess  # the graphics card wasn't usable after all: load it again for the processor
-    opts = ort.SessionOptions()
-    opts.graph_optimization_level = level.ORT_DISABLE_ALL
-    return ort.InferenceSession(model, sess_options=opts, providers=["CPUExecutionProvider"])
 
 
 def load(path):
@@ -96,18 +40,22 @@ def load(path):
     return np.frombuffer(p.stdout, dtype=np.float32).reshape(-1, 2).T.copy()  # (2, samples)
 
 
-def main():
-    src, dst, model, device = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-    if len(sys.argv) > 5 and sys.argv[5] != "0":
-        watch_parent(int(sys.argv[5]))
-    music = sys.argv[6] if len(sys.argv) > 6 else ""
-    voice_hq = sys.argv[7] if len(sys.argv) > 7 else ""
+def main(argv=None):
+    """argv: the command line without the script's name (on Android the step runs as a thread: plat/inproc.py)."""
+    argv = sys.argv[1:] if argv is None else list(argv)
+    src, dst, model, device = argv[0], argv[1], argv[2], argv[3]
+    if len(argv) > 4 and argv[4] != "0":
+        watch_parent(int(argv[4]))
+    music = argv[5] if len(argv) > 5 else ""
+    voice_hq = argv[6] if len(argv) > 6 else ""
     import numpy as np
     say(0, -1, "Separating the vocals: loading...")
     mix = load(src)
-    ort, providers = onnxruntime(device)
-    sess = session(ort, model, providers)
-    on_gpu = sess.get_providers()[0] == "CUDAExecutionProvider"
+    # onnxruntime through the platform layer (plat OnnxSession): on the graphics card with every graph optimisation;
+    # on the processor with none (with them the vocals model needs over 7 GB just to load and the process is killed;
+    # without them it loads in about 350 MB and runs at the same speed)
+    sess = P.ml.onnx(model, device=device, optimize=False, quiet=False)
+    on_gpu = sess.on_gpu()
 
     total = mix.shape[1]
     overlap = N_SAMPLES // 4
@@ -126,7 +74,7 @@ def main():
         chunk = mix[:, start:end]
         if chunk.shape[1] < N_SAMPLES:
             chunk = np.pad(chunk, ((0, 0), (0, N_SAMPLES - chunk.shape[1])))
-        stems = sess.run(["stems"], {"mix": chunk[np.newaxis].astype(np.float32)})[0][0]
+        stems = sess.run({"mix": chunk[np.newaxis].astype(np.float32)}, ["stems"])[0][0]
         n = end - start
         out[:, start:end] += stems[VOCALS, :, :n] * window[:n]
         weight[start:end] += window[:n]
@@ -134,28 +82,39 @@ def main():
         took = time.time() - t0
         say(done, took / done * (1 - done), f"Separating the vocals on the {where}: {i + 1} of {chunks}")
     out /= np.maximum(weight, 1e-8)
+    sess.close()  # (a phone frees the model's memory before saving)
 
     # 16 kHz mono is what the transcription reads; FLAC keeps the file small
     voice = np.clip(out.mean(axis=0), -1, 1).astype(np.float32)
-    p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1",
-                        "-i", "-", "-ar", "16000", "-ac", "1", str(dst)], input=voice.tobytes(), capture_output=True,
-                       creationflags=NO_WINDOW)
+    # each file is written under its .partial name and takes its real name only when complete (F08)
+    with fs.writing(dst) as tmp:
+        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1",
+                            "-i", "-", "-ar", "16000", "-ac", "1", str(tmp)], input=voice.tobytes(), capture_output=True,
+                           creationflags=NO_WINDOW)
+        if p.returncode != 0:
+            fs.delete(tmp)
     if p.returncode != 0:
         raise RuntimeError("couldn't save the vocals: " + p.stderr.decode("utf-8", "replace")[-300:])
     if music:
         # the song without the singer: everything but the vocals, in stereo at full quality
         say(1, 0, "Saving the music without the voice...")
         rest = np.clip(mix[:, :total] - out, -1, 1).T.astype(np.float32).copy()
-        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
-                            "-i", "-", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(music)],
-                           input=rest.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+        with fs.writing(music) as tmp:
+            p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
+                                "-i", "-", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)],
+                               input=rest.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+            if p.returncode != 0:
+                fs.delete(tmp)
         if p.returncode != 0:
             raise RuntimeError("couldn't save the music: " + p.stderr.decode("utf-8", "replace")[-300:])
     if voice_hq:
         sing = np.clip(out, -1, 1).T.astype(np.float32).copy()
-        p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
-                            "-i", "-", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(voice_hq)],
-                           input=sing.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+        with fs.writing(voice_hq) as tmp:
+            p = subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
+                                "-i", "-", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(tmp)],
+                               input=sing.tobytes(), capture_output=True, creationflags=NO_WINDOW)
+            if p.returncode != 0:
+                fs.delete(tmp)
         if p.returncode != 0:
             raise RuntimeError("couldn't save the voice: " + p.stderr.decode("utf-8", "replace")[-300:])
     say(1, 0, "Vocals separated.")

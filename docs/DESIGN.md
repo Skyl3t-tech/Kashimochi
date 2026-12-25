@@ -21,7 +21,7 @@ or dark (Kurogoma, black sesame), plus a custom accent colour, roundness and tex
 - **Themes:** `light` holds the default values (Sakura); each flavour overrides some of them; `dark` and each flavour's
   dark accent; `custom` for a chosen accent colour. Applied with `data-palette`, `data-theme` and `data-custom` on
   `<html>` (`applyTheme()` in app.js).
-- **Rule:** no raw colours in the CSS or the scripts. 169 remain in `app.css` and `css/` and 43 in the scripts (counted by
+- **Rule:** no raw colours in the CSS or the scripts. 165 remain in `app.css` and `css/` and 43 in the scripts (counted by
   `build/checks/ratchet.py`, which only lets the counts go down); each one moved to a semantic token lowers them.
 
 ## Component gallery
@@ -59,7 +59,7 @@ distinct look.
 KM's shell differs from the framework's: a left navigation with two sections (Study, Karaoke) switched at the top of it,
 the page in the middle, side panels inside some pages, and the player at the bottom (a mini player on other pages).
 There's no top bar; search lives in the Library. The window has a minimum size (980 × 640) and **no narrow
-layout** yet: the phone layout is groundwork for 2.0.
+layout** on computers; phones, including the Android app, get their own (`css/phone.css`).
 
 Pages open with `go(page, params)`; there are no routes in the address yet (`#/library`), so a page can't be linked
 to or opened directly in tests.
@@ -95,3 +95,11 @@ components.
 - Scroll bars stay inside their box, clear of rounded corners (app.css sets it once for every scroll bar; don't restyle them per box).
 - A song's menu is the same from its card and from inside the song, in each mode (Study: library card and the song's ⋯; Karaoke: Sing-page card and the singing screen's ⋯). Both come from parts/song-menu.js: add an option there, never to one of them.
 - The hidden attribute always hides (app.css [hidden] rule): no per-class [hidden] fixes needed.
+
+## Choices, buttons and movement (V, 25 Dec 2026)
+
+- Pick one: a pill bar (`.seg`) with its background; the pill glides to the choice. Pick several: separate chips (`.chips`), no bar.
+- A button's label never ends in "…" and is never cut: it goes on two lines instead.
+- Each page's main action leans to the mouse (`data-tu="magnetic"`).
+- What's deleted goes to the horizon (`rowGoes`, parts/song-rows.js); a list with an order is moved by a handle (`data-grip`), with arrows for the same; on a touch screen a row is swiped for its buttons, and its ⋯ opens the same ones.
+- A main page says what it's for behind a small ? at its top right (parts/page-help.js, `HELP`).

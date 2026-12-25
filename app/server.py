@@ -1,39 +1,32 @@
-"""The app's engine room: a small local web server the window talks to.
-  POST /api/<name>   JSON in, JSON out (methods of Api below)
-  POST /upload       a file from the window (Anki import); returns a token
-  GET  /events       server-sent events: job progress and changes
-  GET  /media/...    audio, clips and covers (with seeking)
-  GET  /...          the window itself (web/)
+"""The app's engine room: the Api (the features' methods and their shared state), start-up and the window's helpers.
+The two web servers that serve it are in httpd.py.
 """
 import json
-import mimetypes
 import os
-import queue
 import re
 import secrets
+import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import traceback
-import urllib.parse
-import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import features
 import lang as languages
 import ollama_engine as oe
-import video as vid
-from infra import fs, ops
-from infra.plain import plain
+from appname import HOMEPAGE, INSTALL_NAME, INSTALL_SLUG, PUBLISHER
+from infra import fs, log, ops, proc
 from infra.errors import UserError
 from infra.events import Events
-from paths import (AUDIO, CLIPS, COVERS, DATA, DICTS, EXTRA_DICTS, FONTS_DIR, KARAOKE_DIR, NO_WINDOW, RESTORE, ROOT,
-                   TAKES_DIR, WEB)
+from infra.jobs import Jobs, LibraryRows
+from infra.uploads import Uploads
+from paths import DATA, DICTS, EXTRA_DICTS, INCOMING, NO_WINDOW, RESTORE, ROOT
+from plat import P
+from features.library import filetags
 from store import Settings, Store
-from version import GITHUB_REPO, VERSION
+from version import VERSION
 
 languages.EXTRA_DIR = EXTRA_DICTS
 
@@ -63,8 +56,7 @@ class Api(*features.MIXINS):
         self.settings = Settings(DATA / "settings.json")
         self.events = Events()
         self.hooks = window_hooks or {}
-        self.jobs = queue.Queue()
-        self.uploads = {}
+        self.uploads = Uploads(INCOMING)
         self.active = {}
         self.live = {}
         self.local_files, self.local_tokens = {}, {}
@@ -84,26 +76,36 @@ class Api(*features.MIXINS):
             self.settings.update({"sync_reset": True})
         self.engine = oe.Engine()  # the built-in local AI (Ollama), started when translations need it
         self._first_run()
-        # two lines of work: downloads (light, one after another) and transcriptions (heavy;
-        # how many run together is the "parallel" setting, 1 by default)
-        self.tq, self.tcond, self.running = [], threading.Condition(), set()
-        self.sep_lock = threading.Lock()
-        threading.Thread(target=self._worker, daemon=True).start()
-        for _ in range(3):
-            threading.Thread(target=self._transcriber, daemon=True).start()
-        # songs that were mid-way when the app closed go back in the queue
-        for s in self.store.q("SELECT id, audio FROM songs WHERE status IN ('working', 'queued') ORDER BY created"):
-            if s["audio"]:
-                self._queue_transcription(s["id"], None)
-            else:
-                self.store.save_song(s["id"], status="queued", step="Waiting to download...")
-                self.jobs.put(("song", s["id"], {}))
+        self._mt_new_user()  # new users translate with the built-in translator; others keep their service
+        self._mt_resume()  # its download, if closing the app cut it off
+        self._files_init()  # songs from your own files (features/files, F01–F03)
+        # the job runner (infra/jobs.py, F09): downloads one after another ("net"), transcriptions and timing ("heavy";
+        # how many run together is the "parallel" setting, 1 by default), one voice separation at a time ("sep")
+        self.jobs = Jobs(LibraryRows(self.store), self.events, P, self.settings, on_change=self._announce_queue)
+        self._register_jobs()
+        # work cut off when the app last closed: the runner's own rows first (a step cut off twice fails instead of
+        # starting a third time; a worker left running by a crash is ended), then songs left mid-way without a row
+        self.jobs.resume(kill=proc.end_orphan if not P.procs.in_process else None, keep=self._resume_keep)
+        self._requeue_midway()
+        self.jobs.start()
+        self.watch_start()  # watched folders, and songs left where they are whose file went away (F03)
         # karaoke versions that were being made (or waiting for their song) when the app closed
         def resume_karaoke():
             time.sleep(4)
             for r in self.store.q("SELECT id FROM songs WHERE auto_kara = 1 AND status = 'ready' ORDER BY created"):
                 self._auto_karaoke(r["id"])
         threading.Thread(target=resume_karaoke, daemon=True).start()
+
+    def _requeue_midway(self):
+        """Songs left mid-way without a job of their own are queued again."""
+        for s in self.store.q("SELECT id, audio FROM songs WHERE status IN ('working', 'queued') ORDER BY created"):
+            if self.jobs.busy(s["id"]):
+                continue
+            if s["audio"]:
+                self._queue_transcription(s["id"], None)
+            else:
+                self.store.save_song(s["id"], status="queued", step="Waiting to download...")
+                self.jobs.submit(s["id"], "song")
 
     # ------------------------------------------------------------------ helpers
     def lang(self, code):
@@ -124,16 +126,21 @@ class Api(*features.MIXINS):
         self.engine.stop()
         if getattr(self, "_eng", None):
             self._eng.close()  # the microphone's own process ends with the app
+        # running steps end with their processes and go back to "queued": they carry on at the next start
+        self.jobs.shutdown(wait=3.0)
         for p in list(self.active.values()):
             try:
-                p.kill()
+                p.kill()  # with what it started (plat ProcHandle)
             except Exception:
                 pass
+        stop_all = getattr(P.procs, "stop_all", None)
+        if stop_all:
+            stop_all()  # any tool still running
 
 
     # ------------------------------------------------------------------ translations
     # choices: "subs" (the clip's own English subtitles), "deepl:EN-US|EN-GB|FR", "ms:en|fr", "llm:en|fr", "off"
-    PROVIDERS = {"deepl": "DeepL", "ms": "Microsoft", "llm": "Local AI"}
+    PROVIDERS = {"deepl": "DeepL", "ms": "Microsoft", "llm": "Local AI", "builtin": "Built-in"}
 
 
     # ------------------------------------------------------------------ first run, updates, problem reports
@@ -166,6 +173,19 @@ class Api(*features.MIXINS):
                         traceback.print_exc()
                 self.settings.update({"ja_readings_v2": True})
             threading.Thread(target=redo, daemon=True).start()
+        if not self.settings.get("ko_words"):  # (V, 22 Dec) Korean songs a phone made before it could split Korean
+            def split_korean():
+                if getattr(self.lang("ko"), "kiwi", None) is None:
+                    return
+                for row in self.store.q("SELECT id FROM songs WHERE lang = 'ko' AND status = 'ready'"):
+                    try:
+                        if not any(seg.get("w") for l in self.store.lines(row["id"]) for seg in l["segs"]):
+                            self.analyze(row["id"])
+                    except Exception:
+                        traceback.print_exc()
+                self.settings.update({"ko_words": True})
+            if self.store.one("SELECT 1 FROM songs WHERE lang = 'ko'"):
+                threading.Thread(target=split_korean, daemon=True).start()
         if not self.settings.get("setup_done") and self.store.one("SELECT COUNT(*) n FROM songs")["n"]:
             self.settings.update({"setup_done": True})  # someone updating from an older version
 
@@ -178,6 +198,22 @@ class Api(*features.MIXINS):
     # ------------------------------------------------------------------ misc
 
     def show_in_folder(self, path):
+        """Shows a file the app made (in its data folder or the export folder) in the computer's file manager. Window
+        only; any other path is refused (F39)."""
+        path = Path(str(path or ""))
+        roots = [DATA, Path(self.settings.get("export_folder") or Path.home() / "Downloads"), Path.home() / "Downloads"]
+        try:
+            real = path.resolve()
+            ok = path.is_absolute() and real.exists() and any(r.resolve() == real or r.resolve() in real.parents for r in roots)
+        except (OSError, ValueError):
+            ok = False
+        if not ok:
+            raise UserError("That file isn't one the app made.")
+        return self._reveal(path)
+
+    @staticmethod
+    def _reveal(path):
+        """The computer's file manager, at this file (callers check the path first)."""
         if os.name == "nt":
             subprocess.Popen(["explorer.exe", "/select,", str(Path(path))])
         elif sys.platform == "darwin":
@@ -187,7 +223,9 @@ class Api(*features.MIXINS):
         return True
 
     def open_url(self, url):
-        if re.match(r"^https?://", url or ""):
+        if re.match(r"^https?://", url or "") and self.hooks.get("open_url"):  # (Android: the shell opens the browser)
+            self.hooks["open_url"](url)
+        elif re.match(r"^https?://", url or ""):
             import webbrowser
             webbrowser.open(url)
         return True
@@ -197,366 +235,240 @@ class Api(*features.MIXINS):
         return f() if f else ""
 
 
-# ====================================================================== HTTP
-class Handler(BaseHTTPRequestHandler):
-    api: Api = None
-    token = ""
-    protocol_version = "HTTP/1.1"
+# ====================================================================== HTTP: httpd.py (the window's and the phones' servers)
+from httpd import ROUTES, Handler, LanHandler, LocalServer, lan_server  # noqa: E402
 
-    def log_message(self, *a):
-        pass
-
-    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
-        data = body if isinstance(body, bytes) else body.encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        for k, v in (extra or {}).items():
-            self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(data)
-
-    def _authorized(self):
-        return self.headers.get("X-Token") == self.token or \
-            urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] == self.token
-
-    def _drain(self):
-        """Reads the request's body before refusing it: on a kept-alive connection it would otherwise be read as the
-        start of the next request."""
-        n = int(self.headers.get("Content-Length") or 0)
-        if n:
-            self.rfile.read(n)
-
-    def do_POST(self):
-        path = urllib.parse.urlsplit(self.path).path
-        if not self._authorized():
-            self._drain()
-            return self._send(403, '{"error":"forbidden"}')
-        length = int(self.headers.get("Content-Length") or 0)
-        raw = self.rfile.read(length) if length else b""
-        if path == "/upload":
-            name = urllib.parse.unquote(self.headers.get("X-Name") or "upload.apkg")
-            tmp = Path(tempfile.gettempdir()) / f"lyricards-up-{secrets.token_hex(6)}{Path(name).suffix}"
-            tmp.write_bytes(raw)
-            tok = secrets.token_hex(8)
-            self.api.uploads[tok] = {"path": str(tmp), "name": name}
-            return self._send(200, json.dumps({"token": tok}))
-        if not path.startswith("/api/"):
-            return self._send(404, '{"error":"not found"}')
-        name = path[5:]
-        fn = getattr(self.api, name, None)
-        if name.startswith("_") or not callable(fn):
-            return self._send(404, json.dumps({"error": f"no method {name}"}))
-        try:
-            args = json.loads(raw or b"{}")
-            t0 = time.time()
-            result = fn(**args)
-            if time.time() - t0 > 0.5:  # in the log, to find what makes a page slow to open
-                print(f"slow: {name} {time.time() - t0:.2f}s")
-            self._send(200, json.dumps({"ok": True, "result": result}, ensure_ascii=False, default=str))
-        except UserError as e:
-            self._send(200, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
-        except Exception as e:
-            traceback.print_exc()
-            self._send(200, json.dumps({"ok": False, "error": plain(e), "detail": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
-
-    def do_GET(self):
-        parts = urllib.parse.urlsplit(self.path)
-        path = urllib.parse.unquote(parts.path)
-        if path == "/events":
-            if not self._authorized():
-                return self._send(403, "forbidden", "text/plain")
-            return self._events()
-        if path.startswith("/media/"):
-            kind, _, name = path[7:].partition("/")
-            if kind == "local":
-                path = self.api.local_files.get(name.split(".")[0])
-                return self._file(Path(path)) if path else self._send(404, "not found", "text/plain")
-            if kind in ("mix", "iosv"):  # iPhones: one file with everything in it (features/karaoke/ios.py)
-                path = self.api._mix_file(name) if kind == "mix" else self.api._ios_video(name)
-                return self._file(path) if path else self._send(404, "not found", "text/plain")
-            base = {"audio": AUDIO, "clips": CLIPS, "covers": COVERS, "videos": vid.VIDEOS, "sources": vid.SOURCES, "fonts": FONTS_DIR,
-                    "frames": vid.FRAMES, "karaoke": KARAOKE_DIR, "takes": TAKES_DIR}.get(kind)
-            if not base or "/" in name or "\\" in name or name.startswith("."):
-                return self._send(404, "not found", "text/plain")
-            return self._file(base / name)
-        if path in ("", "/"):
-            path = "/index.html"
-        target = (WEB / path.lstrip("/")).resolve()
-        if WEB.resolve() not in target.parents or not target.is_file():
-            return self._send(404, "not found", "text/plain")
-        return self._file(target)
-
-    def _file(self, p):
-        if not p.is_file():
-            return self._send(404, "not found", "text/plain")
-        size = p.stat().st_size
-        ctype = {".svg": "image/svg+xml", ".flac": "audio/flac"}.get(p.suffix) or mimetypes.guess_type(str(p))[0] or "application/octet-stream"  # Windows may not know .svg
-        if p.suffix in (".js", ".css", ".html"):
-            ctype += "; charset=utf-8"
-        if p.suffix == ".webm":
-            ctype = "video/webm" if "/sources/" in self.path or "/local/" in self.path else "audio/webm"
-        if p.suffix.lower() in (".mp4", ".m4v"):
-            ctype = "video/mp4"
-        rng = self.headers.get("Range")
-        start, end = 0, size - 1
-        if rng:
-            m = re.match(r"bytes=(\d*)-(\d*)", rng)
-            if m:
-                if m.group(1):
-                    start = int(m.group(1))
-                    end = int(m.group(2)) if m.group(2) else size - 1
-                else:
-                    start = max(0, size - int(m.group(2)))
-                end = min(end, size - 1)
-        length = max(0, end - start + 1)
-        try:  # opened before the answer starts: once its length is announced, a file that can't be read leaves the reader waiting
-            f = open(p, "rb")
-        except OSError:
-            return self._send(503, "busy", "text/plain")
-        self.send_response(206 if rng else 200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Length", str(length))
-        if rng:
-            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-        self.send_header("Cache-Control", "no-cache")
-        self.end_headers()
-        try:
-            with f:
-                f.seek(start)
-                left = length
-                while left > 0:
-                    chunk = f.read(min(1 << 16, left))
-                    if not chunk:
-                        break
-                    self.wfile.write(chunk)
-                    left -= len(chunk)
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            pass
-
-    def _events(self):
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Connection", "keep-alive")
-        self.end_headers()
-        q = self.api.events.subscribe()
-        try:
-            self.wfile.write(b": hi\n\n")
-            self.wfile.flush()
-            while True:
-                try:
-                    msg = q.get(timeout=15)
-                    self.wfile.write(f"data: {msg}\n\n".encode("utf-8"))
-                except queue.Empty:
-                    self.wfile.write(b": ping\n\n")
-                self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError, OSError):
-            pass
-        finally:
-            self.api.events.unsubscribe(q)
-
-
-class LocalServer(ThreadingHTTPServer):
-    def server_bind(self):
-        # the standard one looks up the computer's network name, which on a Mac can ask to search the local network
-        import socketserver
-        socketserver.TCPServer.server_bind(self)
-        self.server_name, self.server_port = self.server_address[:2]
-
-
-from features.party.lan import PartyLan  # noqa: E402 (needs nothing from here)
-
-# ====================================================================== phones on the same Wi-Fi
-# Settings › Your phone (features/phone). A second server on the local network: it answers only local addresses, a
-# phone must have been paired (its own key, sent like the window's token), and the computer's own controls are not
-# offered to it.
-PHONE_REFUSED = ("phone_", "dev_", "quit_now", "window_", "show_in_folder", "open_url", "open_logs", "pick_", "install_update",
-                 "download_update", "mic_")  # the computer's own: windows, folders, its microphone, updating it
-
-
-class LanHandler(PartyLan, Handler):  # (PartyLan: KM remote's guests, features/party/lan.py)
-    def _local(self):
-        import ipaddress
-        try:
-            a = ipaddress.ip_address(self.client_address[0].split("%")[0])
-            a = getattr(a, "ipv4_mapped", None) or a
-            return a.is_private or a.is_loopback or a.is_link_local
-        except ValueError:
-            return False
-
-    COOKIE = "km_key"
-
-    def _cookie_key(self):
-        from http.cookies import SimpleCookie
-        try:
-            c = SimpleCookie(self.headers.get("Cookie") or "")
-            return c[self.COOKIE].value if self.COOKIE in c else ""
-        except Exception:
-            return ""
-
-    def _key(self):
-        """A phone's key: sent by the page (X-Token, or ?t= for media), else the cookie the phone got when it joined, so
-        it stays joined when the browser forgets the page's storage or reloads it differently ("desktop site")."""
-        return self.headers.get("X-Token") or urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("t", [""])[0] \
-            or self._cookie_key()
-
-    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
-        key = getattr(self, "_give_cookie", None)
-        if key:  # the key as a cookie too (a year; only this site, and not readable by scripts)
-            self._give_cookie = None
-            extra = {**(extra or {}), "Set-Cookie": f"{self.COOKIE}={key}; Max-Age=31536000; Path=/; SameSite=Strict; HttpOnly"}
-        return super()._send(code, body, ctype, extra)
-
-    def _authorized(self):
-        return self.api._phone_device(self._key()) is not None
-
-    def do_GET(self):
-        if not self._local():
-            return self._send(403, "forbidden", "text/plain")
-        path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
-        if path.startswith("/media/") and not self._authorized():
-            if not (path.startswith("/media/covers/") and self.api._party_guest(self._party_key())):
-                return self._send(403, "forbidden", "text/plain")
-        return super().do_GET()
-
-    def do_POST(self):
-        if not self._local():
-            self._drain()
-            return self._send(403, '{"error":"forbidden"}')
-        path = urllib.parse.urlsplit(self.path).path
-        if path == "/party/join" or path.startswith("/party/api/"):
-            return self._party(path)
-        if path == "/pair":  # a phone that scanned the QR code: its code for a key of its own
-            length = int(self.headers.get("Content-Length") or 0)
-            try:
-                body = json.loads(self.rfile.read(length) if length else b"{}")
-            except ValueError:
-                body = {}
-            if self._authorized():  # already joined (the QR code's link opened again): keep the key it has
-                self._give_cookie = self._key() if not self._cookie_key() else None
-                return self._send(200, json.dumps({"token": self._key(), "joined": True}))
-            token = self.api._phone_join(body.get("code"), body.get("name"))
-            self._give_cookie = token
-            return self._send(200 if token else 403, json.dumps({"token": token} if token else {"error": "This code is used or too old. Show a new one on the computer."}))
-        if path.startswith("/api/") and path[5:].startswith(PHONE_REFUSED):
-            self._drain()
-            return self._send(403, '{"error":"forbidden"}')
-        if not self._cookie_key() and self._authorized():  # joined before the cookie existed: give it now
-            self._give_cookie = self._key()
-        return super().do_POST()
-
-
-def lan_server(api, port):
-    """The phones' server on every address of this computer, on port (or the next free one of the 10 after it)."""
-    LanHandler.api = api
-    last = None
-    for p in range(port, port + 10):
-        try:
-            srv = LocalServer(("0.0.0.0", p), LanHandler)
-            srv.daemon_threads = True
-            threading.Thread(target=srv.serve_forever, daemon=True, name="phones").start()
-            print(f"phones: serving on port {p}")
-            return srv
-        except OSError as e:
-            last = e
-    raise last
+__all__ = ["Api", "ROUTES", "Handler", "LanHandler", "LocalServer", "lan_server", "start", "apply_restore", "fix_install"]
 
 
 def apply_restore():
     """A backup chosen in Settings is put in place when the app starts, before the library opens. What was there
-    is kept aside in data/before-restore-<date>, in case."""
+    is kept aside in data/before-restore-<date>, in case. -> what it did ({"ok", "aside"...}), None: nothing waits."""
     if not (RESTORE / "library.db").exists():
-        return
+        return None
+    from features.backup.api import VERIFIED, UserError, _library_ok
+    try:  # only a backup restore_backup finished checking (not one cut off half-way), and never a newer one (R3)
+        if not (RESTORE / VERIFIED).is_file():
+            raise UserError("the backup's checks didn't finish")
+        _library_ok(RESTORE / "library.db")
+    except UserError as e:
+        log.say("backup", f"the backup waiting to be restored was not used: {e}")
+        fs.delete(RESTORE)
+        return _restore_result({"ok": False, "error": str(e)})
+    try:
+        created = json.loads((RESTORE / "manifest.json").read_text(encoding="utf-8")).get("created")
+    except (OSError, ValueError):
+        created = None
     aside = DATA / f"before-restore-{time.strftime('%Y%m%d-%H%M%S')}"
     aside.mkdir(parents=True, exist_ok=True)
     for name in ("library.db", "library.db-wal", "library.db-shm", "settings.json"):
         if (DATA / name).exists():
             fs.move(DATA / name, aside / name)
+    from features.backup.api import BackupApi, backup_folders
+    where = backup_folders()
     for src in RESTORE.rglob("*"):
-        if src.is_file() and src.name != "manifest.json":
-            dst = DATA / src.relative_to(RESTORE)
+        rel = src.relative_to(RESTORE).as_posix()
+        if src.is_file() and rel != "manifest.json" and BackupApi._restore_target(rel):  # only what a backup holds (F35)
+            folder, _, name = rel.partition("/")
+            dst = where[folder] / name if name else DATA / rel  # (on a phone the songs' sound is outside the data folder)
             dst.parent.mkdir(parents=True, exist_ok=True)
             fs.move(src, dst)
     fs.delete(RESTORE)
-    print("restored a backup; the previous library is in", aside)
+    _keep_own_settings(aside / "settings.json", DATA / "settings.json")
+    log.say("backup", "restored a backup; the previous library is in", aside)
+    return _restore_result({"ok": True, "created": created, "aside": aside.name})
+
+
+def put_in_place(api):
+    """(V, 22 Dec: "without having to close and reopen the app") The computer's songs a phone just got take the place
+    of its library while the app runs; its settings stay as they are. -> True when it's done, False while a song is
+    being worked on (its work would be lost: asked again a little later). Raises when it can't be done: the library
+    that was there is back."""
+    if api.kara or api.vdl or api.active:
+        return False
+    had = {p.name for p in DATA.glob("before-restore-*")}
+
+    def change(undo=False):
+        if not undo:
+            if (DATA / "settings.json").is_file():  # (as they are now, not as they were when the songs came)
+                shutil.copyfile(DATA / "settings.json", RESTORE / "settings.json")
+            r = apply_restore()
+            fs.delete(DATA / RESTORE_RESULT)  # (that note is for a start)
+            if not r or not r["ok"]:
+                raise RuntimeError((r or {}).get("error") or "nothing is waiting")
+            return
+        for aside in DATA.glob("before-restore-*"):
+            if aside.name not in had and (aside / "library.db").exists():
+                for name in ("library.db-wal", "library.db-shm"):
+                    fs.delete(DATA / name)
+                for f in list(aside.iterdir()):
+                    fs.move(f, DATA / f.name)
+                fs.delete(aside)
+
+    with api.jobs.nothing_new() as idle:
+        if not idle:
+            return False
+        try:
+            api.store.swap(change)
+        except TimeoutError:
+            return False
+        finally:
+            api.settings.update({})  # (settings.json written again: a change made meanwhile isn't lost)
+    api.jobs.rows = LibraryRows(api.store)
+    api.live.clear()
+    for cache in ("_gaps_cache", "_align_cache", "_mel_cache"):  # kept by song
+        api.__dict__.pop(cache, None)
+    api._requeue_midway()
+    api.events.emit("songs")
+    api.events.emit("decks")
+    return True
+
+
+RESTORE_RESULT = "restore-result.json"
+
+
+def _restore_result(r):
+    """(V, 22 Dec) what the restore at this start did, told in the window once it opens (BackupApi.restore_result)."""
+    try:
+        fs.atomic_write(DATA / RESTORE_RESULT, json.dumps({**r, "when": time.time()}))
+    except OSError:
+        log.error("backup", "restore result")
+    return r
+
+
+def _keep_own_settings(before, restored):
+    """After a restore, this computer's own settings (its paired phones, folders, services, microphone: the settings
+    feature's phone_no_write list) stay as they were, not the backup's (review, 20 Dec: a forgotten phone came back
+    paired with the backup)."""
+    if not restored.is_file():
+        return
+    from features.settings import FEATURE
+    try:
+        old = json.loads(before.read_text(encoding="utf-8")) if before.is_file() else {}
+        new = json.loads(restored.read_text(encoding="utf-8"))
+        if not isinstance(old, dict) or not isinstance(new, dict):
+            return
+    except (OSError, ValueError):
+        return
+    for k in FEATURE["phone_no_write"]:
+        if k in old:
+            new[k] = old[k]
+        else:
+            new.pop(k, None)
+    fs.atomic_write(restored, json.dumps(new, ensure_ascii=False, indent=1))
 
 
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
 
 
 def fix_install():
-    """Windows: the uninstall entry and the shortcuts follow the app's folder and name. After the folder was moved or
-    renamed (or the app took its new name), they're pointed at where it is now; shortcuts the person deleted stay deleted."""
+    """Windows: this install's uninstall entry and shortcuts follow its folder. After the folder was moved or renamed,
+    they're pointed at where it is now; shortcuts the person deleted stay deleted. Only 2.0's own entry
+    (appname.INSTALL_SLUG) and shortcut (INSTALL_NAME) are touched: a 1.x install beside it keeps its own."""
     if sys.platform != "win32":
         return
-    exe = next((ROOT / n for n in ("Kashimochi.exe", "Lyricards.exe") if (ROOT / n).exists()), None)
-    if not exe:
-        return  # not an installed copy
+    exe = ROOT / f"{INSTALL_SLUG}.exe"
+    if not exe.exists():
+        return  # not an installed 2.0 copy (from the source code, or a 1.x-style folder)
     import winreg
     try:
-        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + r"\Kashimochi")
+        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + "\\" + INSTALL_SLUG)
         try:
             where = winreg.QueryValueEx(k, "InstallLocation")[0]
         except OSError:
             where = ""
         if os.path.normcase(where.rstrip("\\")) != os.path.normcase(str(ROOT)):
-            for name, value in (("DisplayName", "Kashimochi"), ("DisplayVersion", VERSION), ("Publisher", "Skyl3t-tech"),
-                                ("URLInfoAbout", f"https://github.com/{GITHUB_REPO}"), ("DisplayIcon", str(ROOT / "icon.ico")),
+            for name, value in (("DisplayName", INSTALL_NAME), ("DisplayVersion", VERSION), ("Publisher", PUBLISHER),
+                                ("URLInfoAbout", HOMEPAGE), ("DisplayIcon", str(ROOT / "icon.ico")),
                                 ("InstallLocation", str(ROOT)), ("UninstallString", f'"{ROOT / "Uninstall.exe"}"')):
                 winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
             for name in ("NoModify", "NoRepair"):
                 winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
-            print("install: uninstall entry now points at", ROOT)
+            log.say("install", "uninstall entry now points at", ROOT)
         winreg.CloseKey(k)
-        try:
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY + r"\Lyricards")  # the former name's entry
-        except OSError:
-            pass
     except Exception:
         traceback.print_exc()
-    # shortcuts (Desktop and Start menu, wherever Windows keeps them): Lyricards.lnk becomes Kashimochi.lnk, and one
-    # pointing at the old place points here
+    # the shortcut (Desktop and Start menu, wherever Windows keeps them), when it points somewhere else
     ps = r"""
-$root = $env:K_ROOT; $exe = $env:K_EXE; $sh = New-Object -ComObject WScript.Shell
+$root = $env:K_ROOT; $exe = $env:K_EXE; $name = $env:K_NAME; $sh = New-Object -ComObject WScript.Shell
 foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
-  $old = Join-Path $dir 'Lyricards.lnk'; $new = Join-Path $dir 'Kashimochi.lnk'
-  if (-not ((Test-Path $old) -or (Test-Path $new))) { continue }
-  if ((Test-Path $new) -and -not (Test-Path $old) -and ($sh.CreateShortcut($new).TargetPath -eq $exe)) { continue }
-  Remove-Item $old -ErrorAction SilentlyContinue
-  $l = $sh.CreateShortcut($new); $l.TargetPath = $exe; $l.WorkingDirectory = $root; $l.IconLocation = "$root\icon.ico,0"; $l.Save()
-  Write-Output "shortcut: $new"
+  $lnk = Join-Path $dir "$name.lnk"
+  if (-not (Test-Path $lnk)) { continue }
+  if ($sh.CreateShortcut($lnk).TargetPath -eq $exe) { continue }
+  $l = $sh.CreateShortcut($lnk); $l.TargetPath = $exe; $l.WorkingDirectory = $root; $l.IconLocation = "$root\icon.ico,0"; $l.Save()
+  Write-Output "shortcut: $lnk"
 }
 """
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], capture_output=True,
                            text=True, timeout=60, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
-                           env={**os.environ, "K_ROOT": str(ROOT), "K_EXE": str(exe)})
+                           env={**os.environ, "K_ROOT": str(ROOT), "K_EXE": str(exe), "K_NAME": INSTALL_NAME})
         if r.stdout.strip():
-            print("install:", r.stdout.strip())
+            log.say("install", r.stdout.strip())
     except Exception:
         traceback.print_exc()
 
 
+def window_server(port=0):
+    """The window's server. Without a port: the one of last time when it's free, because the window's own memory (Studio's
+    choices, practice results, the tutorial's place…) belongs to its address; else any free one."""
+    kept = DATA / "window-port.txt"
+    if port:
+        return LocalServer(("127.0.0.1", port), Handler)
+    try:
+        last = int(kept.read_text(encoding="ascii"))
+        last = last if 1024 < last < 65536 else 0
+    except (OSError, ValueError):  # the first start
+        last = 0
+    if last:
+        try:
+            return LocalServer(("127.0.0.1", last), Handler)
+        except OSError:  # something else uses it now, often this app's last copy closing: next time again
+            pass
+    server = LocalServer(("127.0.0.1", 0), Handler)
+    if not last:
+        try:
+            kept.write_text(str(server.server_address[1]), encoding="ascii")
+        except OSError:
+            pass
+    return server
+
+
 def start(port=0, hooks=None, token=None):
+    try:  # a checked copy of a 1.10 library waiting to be put in place (libmove.py; the window's start does it first)
+        import libmove
+        from paths import MODELS
+        libmove.apply_pending(DATA, MODELS)
+    except Exception:
+        log.error("library", "the copied 1.10 library couldn't be put in place")
     DATA.mkdir(parents=True, exist_ok=True)
     fs.init(DATA)  # deletes what couldn't be deleted last time (files still in use)
     ops.init(DATA)
+    try:  # results a stop left half-written, and uploads whose tokens died with the last run (F08, F43)
+        import video as vid
+        from paths import AUDIO, CLIPS, COVERS, KARAOKE_DIR, TAKES_DIR, VOCALS_DIR
+        n = fs.sweep([DATA, AUDIO, CLIPS, COVERS, KARAOKE_DIR, TAKES_DIR, VOCALS_DIR, vid.VIDEOS, INCOMING])
+        if n:
+            log.say("files", f"removed {n} half-written or unused files")
+    except Exception:
+        log.error("files", "sweep failed")
     try:
         apply_restore()
     except Exception:
         traceback.print_exc()
     threading.Thread(target=fix_install, daemon=True).start()
     api = Api(hooks)
+    api.uploads.sweep()
     Handler.api = api
     Handler.token = token or secrets.token_urlsafe(16)
-    server = LocalServer(("127.0.0.1", port), Handler)
+    server = window_server(port)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=api._cleanup_voice_tries, daemon=True).start()
+    api.store.guard_orphans()  # (a deleted song's late parts dropped by the library itself)
     threading.Thread(target=api._repair_missing, daemon=True).start()
+    threading.Thread(target=lambda: filetags.write_all_once(P, api.store, api.settings), daemon=True, name="filetags").start()
+    threading.Thread(target=api.dict_check, kwargs={"full": False}, daemon=True).start()  # 1.10's dictionaries listed (F36)
     if api.settings.get("phone_on"):  # Settings › Your phone was left on
         threading.Thread(target=api.phone_status, daemon=True).start()
     t = threading.Timer(20, api.meanings_get)  # meaning dictionaries missing for the language learnt from

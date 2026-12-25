@@ -2,7 +2,8 @@
 // Party starts it and shows its QR code, the address and code to type, and who joined; ending it signs every guest
 // out. Guests change the queue from their phones: it updates here as they do, with who added each song. Part of the
 // window's scripts (index.html loads them in order).
-const byTag = id => { const n = (S.boot.settings.kara_queue_by || {})[id]; return n ? `<span class="tag notr" title="${tr('added by {x}').replace('{x}', esc(n))}">🏷️ ${esc(n)}</span>` : ''; };
+// (only while its party is on: V, 25 Dec, a guest's name from an earlier party showed on a song added here)
+const byTag = id => { const n = S.partyOn && (S.boot.settings.kara_queue_by || {})[id]; return n ? `<span class="tag notr" title="${tr('added by {x}').replace('{x}', esc(n))}">🏷️ ${esc(n)}</span>` : ''; };
 async function partySheet() {
   let st;
   try { st = await api('party_status'); } catch (e) { return toast(e.message, 'bad'); }

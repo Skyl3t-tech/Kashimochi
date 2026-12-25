@@ -1,5 +1,5 @@
 """Your phone (see __init__.py): the window's API methods (/api/<name>), mixed into server.Api. The computer's own
-window only: the phones' server (server.LanHandler) refuses these."""
+window only: the phones' server (httpd.LanHandler) refuses these."""
 import hashlib
 import secrets
 import socket
@@ -27,12 +27,13 @@ def key_hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def lan_addresses():
+def lan_addresses(max_age=20, refresh=False):
     """This computer's addresses on the local network, the most likely home-network one first (net.py: Wi-Fi and
     Ethernet before VPN and virtual adapters, task #64). If the adapters can't be listed: the address with the
-    default route first, as before."""
+    default route first, as before.
+    max_age, refresh: net.interfaces()'s, for a caller that asks again and again."""
     from . import net
-    ranked = net.rank(net.interfaces())
+    ranked = net.rank(net.interfaces(max_age, refresh))
     found = []
     try:  # no packet is sent: this only asks which address would be used
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -49,13 +50,16 @@ def lan_addresses():
     return list(dict.fromkeys(ranked + [a for a in found if net.private(a)]))
 
 
+_JOIN = threading.Lock()
+
+
 class PhoneApi:
     _lan = None
     _pair = None
     _lan_lock = threading.Lock()
 
     def _lan_up(self, on):
-        """Start or stop the phones' server (server.lan_server). The port stays the same, so a phone's bookmark works."""
+        """Start or stop the phones' server (httpd.lan_server). The port stays the same, so a phone's bookmark works."""
         with self._lan_lock:
             if on and not self._lan:
                 import server as S  # the module that runs the app
@@ -101,8 +105,12 @@ class PhoneApi:
         self.settings.update({"phone_devices": [d for d in self.settings.get("phone_devices") or [] if d.get("id") != id]})
         return self.phone_status()
 
-    # ---- used by server.LanHandler ----
-    def _phone_join(self, code, name):
+    # ---- used by httpd.LanHandler ----
+    def _phone_join(self, code, name, app=None):
+        with _JOIN:  # two phones sending the code at the same instant: only the first gets a key (review, 20 Dec)
+            return self._phone_join_one(code, name, app)
+
+    def _phone_join_one(self, code, name, app=None):
         p = self._pair
         if not p or p["until"] < time.time():
             return None
@@ -114,8 +122,12 @@ class PhoneApi:
         self._pair = None  # one phone per code
         token = secrets.token_urlsafe(24)
         devs = list(self.settings.get("phone_devices") or [])
-        devs.append({"id": secrets.token_hex(4), "name": str(name or "Phone")[:60], "key": key_hash(token),
-                     "added": time.time(), "seen": time.time()})
+        new = {"id": secrets.token_hex(4), "name": str(name or "Phone")[:60], "key": key_hash(token),
+               "added": time.time(), "seen": time.time()}
+        if isinstance(app, str) and 8 <= len(app) <= 64:  # the phone app says which phone it is: paired again, it takes
+            new["app"] = key_hash(app)  # its old place in the list (V, 22 Dec: each try added a phone)
+            devs = [d for d in devs if d.get("app") != new["app"]]
+        devs.append(new)
         self.settings.update({"phone_devices": devs})
         self.events.emit("phone")
         return token

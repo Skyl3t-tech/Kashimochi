@@ -1,4 +1,8 @@
 // Settings: lyrics sites, clean vocals. Part of the window's scripts (index.html loads them in order; they share one global scope).
+// (V, 25 Dec) Lyrics sites and "From a lyrics page" are off: many of those sites ask for a captcha, which needs a person.
+// Everything behind them is kept: true brings back the Settings section, the two tabs of the lyrics window and the
+// button on a song without lyrics.
+const LYRICS_SITES = false;
 // ---------- lyrics sites (settings) ----------
 async function drawSites() {
   const box = $('#sites'); if (!box) return;
@@ -53,11 +57,11 @@ function mdLite(src) {
   return html;
 }
 
-function addLabel() { return `<span class="two-line"><span>Add a song</span><small>or video</small></span>`; }
+function addLabel() { return `<span class="two-line"><span>Add a song</span><small>or clip</small></span>`; }
 
 // karaoke sync: nudge one song's fill earlier or later
 function syncCtl(short) {
-  if (!S.boot.settings.karaoke && !S.song?.karaoke_view) return '';
+  if (!S.song?.karaoke_view) return '';
   const v = S.song?.song?.sync || 0;
   return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song">${short ? '' : `<span class="faint" style="font-size:12px;padding-left:var(--sp-3)">Karaoke sync</span>`}<button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
 }
@@ -68,7 +72,7 @@ function bindSync() {
     if (S.page === 'sing') { if (S.sing) S.sing.song = null; singLyrics(true); }
   });
 }
-S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; d.lines.forEach((l, i) => { if (S.song.lines[i]) S.song.lines[i].kt = l.kt; }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];
+S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, kt_guess: l.kt_guess, start: l.start, end: l.end }); }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];
 
 // while an edit is being saved: says so, with a countdown based on how long the last one took
 function busyNote() {
