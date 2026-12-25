@@ -1,5 +1,5 @@
 # 2.0 (branch rebuild): the Android beta APK (spec §9 build.yml's Android part, kept apart so a desktop change doesn't
-# rebuild it). A TEST build: signed with the committed test key, id "<app id>.test", version 0.5.0-beta.<run number>.
+# rebuild it). A TEST build: signed with the committed test key, id "<app id>.test", version 0.5.1-beta.<run number>.
 # It NEVER publishes anything (read-only token): the APK is a workflow artifact.
 # release.yml calls it with release: true: then it's the real app, the version of app/version.py signed with the owner's
 # key (secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD, made with build/make_android_key.ps1). Once those
@@ -73,7 +73,7 @@ jobs:
             echo "beta=$v" >> "$GITHUB_OUTPUT"
             echo "code=$((a * 1000000 + b * 10000 + c * 100))" >> "$GITHUB_OUTPUT"  # 0.5.1 is 50100: always grows
           else
-            echo "beta=0.5.0-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "beta=0.5.1-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
             echo "code=$((2000000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
           fi
           echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"

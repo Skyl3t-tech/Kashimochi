@@ -4,7 +4,7 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 Each change adds its line under **Unreleased** in the same commit, in the words a user would use. At release, the heading becomes the version number. Lines under **Internal** stay out of the release notes.
 
-## Unreleased
+## 0.5.1
 
 - Mac: the singer's voice plays again in songs that have a karaoke version, and the guide vocal works.
 
