@@ -73,7 +73,7 @@ def drive(webview):
             time.sleep(1)
         say("browser:", js(PROBE))
 
-        def watch(what, secs, want_voice=True):
+        def watch(what, secs):
             n0 = json.loads(js("JSON.stringify(__T.n)"))
             a, rows, moved, silent = json.loads(js("JSON.stringify(__state())")), [], 0.0, 0
             for _ in range(int(secs * 2)):
@@ -90,8 +90,10 @@ def drive(webview):
             say(f"\n== {what}\n music moved {moved:.1f} s; voice not running in {silent} of {len(rows)} looks\n voice minus music: {rows}\n events: {more}\n now: {json.dumps(a)}")
             if moved < secs * 0.5:
                 failed.append(f"{what}: the music didn't play")
-            elif want_voice and (silent > len(rows) * 0.2 or more.get("voice.seeking", 0) > secs / 2):
+            elif silent > len(rows) * 0.25 or more.get("voice.seeking", 0) > 4:
                 failed.append(f"{what}: the voice didn't keep playing ({silent}/{len(rows)}, {more.get('voice.seeking', 0)} jumps)")
+            elif sorted(map(abs, rows[len(rows) // 2:]))[len(rows) // 4] > 0.05:  # (the middle one of the later looks)
+                failed.append(f"{what}: the voice isn't in step with the music")
 
         js(f"go('song', {{ id: '{SID}' }}); 0")
         time.sleep(4)
@@ -110,7 +112,7 @@ def drive(webview):
         time.sleep(1)
         js("player().play().catch(() => {}); 0")
         watch("paused, then played again", 8)
-        say("\nlog:", *(f"{int(t):6d} {who} {what}" for t, who, what in json.loads(js("JSON.stringify(__T.log)"))), sep="\n")
+        say("\nlog:\n" + "\n".join(f"{int(t):6d} {who} {what}" for t, who, what in json.loads(js("JSON.stringify(__T.log)"))))
     except Exception as e:
         failed.append(f"the test itself: {type(e).__name__}: {e}")
     try:

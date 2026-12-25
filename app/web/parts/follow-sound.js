@@ -12,7 +12,9 @@ function videoAt(t) {
 // the guide vocal stayed that much behind the music after being turned up (V, 23 Dec). There the voice waits, paused, a
 // little ahead of the music and starts when the music gets there; what's left (over 0.012 s) goes with a slightly faster
 // or slower voice, as the video does.
-const VOICE_CUED = /Android/.test(navigator.userAgent);
+// The Mac's window (WebKit) too: a jump there lands 0.1 to 0.2 s late every time, so the voice was sent back three times a
+// second and never heard (a user's report, 25 Dec; measured by build/mac_playback_test.py).
+const VOICE_CUED = /Android/.test(navigator.userAgent) || (/Macintosh.*AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent));
 const VOICE_AHEAD = 0.4;
 function voiceCue(vo, p, now) {
   if (vo.ended || p.ended || p.currentTime + VOICE_AHEAD > (vo.duration || Infinity)) return;
