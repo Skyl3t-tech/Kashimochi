@@ -51,7 +51,7 @@ def make_song(data):
         subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", src, "-t", str(SECS), "-ac", "2", "-ar", "44100",
                         "-c:a", "aac", "-b:a", rate, "-movflags", "+faststart", str(out)], check=True)
     music, voice = "anoisesrc=a=0.05:c=pink", "sine=f=880,tremolo=f=3:d=0.8"
-    ff(f"{music}[a];{voice}[b];[a][b]amix=2[out0]", AUDIO / f"{SID}.m4a", "128k")
+    ff(f"{music}[a];{voice}[b];[a][b]amix=2:normalize=0[out0]", AUDIO / f"{SID}.m4a", "128k")
     ff(music, KARAOKE_DIR / f"{SID}.m4a", "192k")
     ff(voice, KARAOKE_DIR / f"{SID}.voice.m4a", "160k")
     st = store.Store(data / "library.db")
@@ -85,7 +85,7 @@ def drive(webview):
         say("browser:", js(PROBE))
 
         def state():
-            return json.loads(js("JSON.stringify(__state())"))
+            return {**json.loads(js("JSON.stringify(__state())")), "at": time.time()}
 
         def watch(what, secs):
             n0 = json.loads(js("JSON.stringify(__T.n)"))
@@ -122,9 +122,12 @@ def drive(webview):
         js("player().play().catch(() => {}); 0")
         a = watch("Karaoke, guide vocal at 0", 6)
         js("S.boot.settings.guide_vocal = 0.5; applyMix(); 0")
-        time.sleep(6)
+        t1 = time.time()
+        while "/media/mix/" not in state()["music"]["src"] and time.time() - t1 < 60:  # (being made: a slow machine takes a while)
+            time.sleep(0.5)
+        say(f"the sound at 50 % came after {time.time() - t1:.1f} s")
         b = watch("guide vocal up to 50 %", 6)
-        expect("the song went back or on when the guide vocal was turned up", 10 < b["music"]["t"] - a["music"]["t"] < 14)
+        expect("the song went back or on when the guide vocal was turned up", abs(b["music"]["t"] - a["music"]["t"] - (b["at"] - a["at"])) < 2)
         js("player().playbackRate = 0.8; S.boot.settings.guide_vocal = 1; applyMix(); 0")
         time.sleep(6)
         expect("the speed was lost when the guide vocal changed", abs(state()["music"]["rate"] - 0.8) < 0.01)

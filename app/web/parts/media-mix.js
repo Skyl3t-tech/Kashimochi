@@ -144,8 +144,8 @@ function macSource(d, music, voice) {
   if (!voice) return music;
   const m = /\/media\/karaoke\/([^/?]+)\.m4a(\?v=[^&]*)?/.exec(music);
   const g = d.karaoke_view ? Math.round(Math.max(0, Math.min(1, +(S.guideOverride ?? S.boot.settings.guide_vocal ?? 0))) * 10) * 10 : 100;
-  if (!d.karaoke_view && d.audio) return d.audio;
   if (!m || !g) return music;
+  if (g === 100 && d.audio && m[1] === d.song.id && macMix[d.audio] !== 'failed') return d.audio;  // the whole voice, in the song's own key: nothing to mix
   const url = `/media/mix/${m[1]}~${g}.m4a${m[2] || ''}`;
   if (macMix[url] === 'ready') return url;
   if (!macMix[url]) {
@@ -154,6 +154,12 @@ function macSource(d, music, voice) {
   }
   const [id, now] = (player().dataset.key || '').split('|');  // the same song in the same key, at another level
   return id === d.song.id && now?.startsWith(`/media/mix/${m[1]}~`) ? now : music;
+}
+// a sound that didn't play: a mix let go to keep within the size is made again next time; the song's own file (a format
+// this Mac can't read) gives way to the mix
+function macLost(url) {
+  if (url.startsWith('/media/mix/')) delete macMix[url];
+  else { macMix[url] = 'failed'; applyMix(); }
 }
 let macT;
 // the guide vocal or the view changed: the sound that goes with it, from the same moment (a slider being moved: once it rests)

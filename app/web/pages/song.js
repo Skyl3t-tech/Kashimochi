@@ -47,9 +47,10 @@ function loadSong(d, scrollFn) {
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone
     if (p.dataset.key !== key) return;
-    iosLost(music); delete macMix[music];  // an iPhone file let go to keep within the size: asked for again next time
+    iosLost(music);  // an iPhone file let go to keep within the size: asked for again next time
     const at = p.currentTime || 0; p.src = media(plain); p.dataset.key = `${d.song.id}|${plain}`;
     p.addEventListener('loadedmetadata', () => { p.currentTime = at; }, { once: true });
+    if (ONE_SOUND) macLost(music);
   }, { once: true });
   p._want = t == null ? null : { t, playing, rate };
   if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
