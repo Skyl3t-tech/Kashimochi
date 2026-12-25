@@ -66,7 +66,7 @@ def drive(webview):
     try:
         time.sleep(3)
         w = webview.windows[0]
-        js = w.evaluate_js
+        js = w.run_js  # (the page allows no eval, which evaluate_js uses)
         for _ in range(60):
             if js("typeof S !== 'undefined' && !!S.boot && typeof go === 'function'"):
                 break
