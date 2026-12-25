@@ -565,37 +565,3 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .mx-ms .st-btn + .st-btn { margin-left: 4px; }
 .mx-master th, .mx-master td { padding-top: 8px; }
 
-/* the words of a deck: a row each; on a touch screen it's swiped for Edit and Delete */
-.nt-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.8fr) minmax(0, 1fr) 96px 44px; align-items: center; gap: var(--sp-3); padding: 10px 12px; border-radius: 14px; }
-.nt-item + .nt-item { border-top: 1px solid var(--line); }
-.nt-item .nt-row:hover { background: var(--surface-2); }
-.nt-head { font-size: var(--fs-s); color: var(--text-3); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: .5px; padding-block: 8px; }
-.nt-row .word { font-size: var(--fs-m); font-weight: var(--fw-bold); }
-.nt-row .small { font-size: var(--fs-s); }
-.nt-from { overflow-wrap: anywhere; }
-
-.tu-swipe-actions > .icon-btn { min-width: 52px; height: auto; border-radius: 0; font-size: var(--fs-m); }
-.tu-swipe-actions > :disabled { opacity: 1; color: var(--text-3); }
-
-/* numbers that roll, the check mark that draws itself */
-.stat-big .tu-odometer, .stat-big .roll { vertical-align: baseline; }
-.roll { display: inline-block; }
-.done-check { min-height: 72px; justify-content: center; }
-.done-check svg { width: 64px; height: 64px; }
-
-/* "What can you do here?" (parts/page-help.js) */
-.help-btn { font-weight: var(--fw-bold); font-size: var(--fs-m); background: var(--surface-2); color: var(--text-2); }
-.help-list { display: grid; gap: var(--sp-4); margin-top: var(--sp-4); }
-.help-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-3); align-items: center; }
-.help-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink); font-weight: var(--fw-bold); font-size: 11px; }
-
-/* messages (Tobi UI's toast): above the phone's bottom bar, and above what Mochi says */
-.tu-toasts { bottom: 26px; }
-body:has(#toasts > *) .tu-toasts { bottom: 130px; }
-.tu-swipe > .tu-swipe-row { border-radius: 0; }
-.q-item > .tu-swipe-row:hover, .nt-item > .tu-swipe-row:hover { background: var(--surface); }
-.tu-swipe[data-state="open"] > .q-grip { opacity: 0; pointer-events: none; }
-.q-first .btn.big { font-size: var(--fs-m); }
-.vbox:has(.sing-make) { min-height: 230px; }
-.nt-row .cell-edit { display: block; resize: none; overflow: hidden; field-sizing: content; line-height: 1.4; font: inherit; }
-.tu-swipe > .tu-swipe-actions { inset-block: 1px; }  /* (or a hair of red showed under a closed row) */
