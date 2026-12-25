@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [macos-26, macos-15, macos-14, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -23,7 +23,7 @@ jobs:
       - run: pip install --quiet pywebview==6.2.1 numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8 jieba==0.42.1 pypinyin==0.55.0 onnxruntime genanki==0.13.1 zstandard
       - name: ffmpeg, the one the app ships
         run: |
-          mkdir -p "$RUNNER_TEMP/ff" && python build/tool_pins.py get ffmpeg-mac-arm64 "$RUNNER_TEMP/ff.zip"
+          mkdir -p "$RUNNER_TEMP/ff" && python build/tool_pins.py get "ffmpeg-mac-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)" "$RUNNER_TEMP/ff.zip"
           unzip -q "$RUNNER_TEMP/ff.zip" -d "$RUNNER_TEMP/ff" && chmod +x "$RUNNER_TEMP/ff/ffmpeg" && echo "$RUNNER_TEMP/ff" >> "$GITHUB_PATH"
       - run: sw_vers; system_profiler SPAudioDataType || true
       - run: python build/mac_playback_test.py
