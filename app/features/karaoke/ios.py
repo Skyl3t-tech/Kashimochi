@@ -5,6 +5,7 @@ jumped late and stalled). So an iPhone gets one file with everything in it, made
 - with a video: the video with its sound in it. Study: the song as downloaded; Karaoke: the music without the singer,
   the singer's voice on or off (an iPhone's karaoke has two modes, guide vocal on and off);
 - without a video: the karaoke music with the singer's voice mixed in (guide vocal on; off is the music itself).
+The Mac's window (WebKit too) plays the same mixes, with the voice at 10 to 100 % (web/parts/media-mix.js, 25 Dec).
 They're only made for songs played on an iPhone, and kept up to a size (Settings › Your phone, iphone_cache_gb): past
 it the ones played longest ago go (made again in a few seconds when played).
 A video an iPhone can play as it is (H.264, at most 1080p, the song's timeline) is copied in a few seconds, inside the
@@ -61,7 +62,7 @@ def _video_part(vmap, length):
 
 
 def _ios_files():
-    return [f for f in list(vid.VIDEOS.glob("*.ios-*.mp4")) + list(KARAOKE_DIR.glob("*.mix100.m4a")) if ".part." not in f.name]
+    return [f for f in list(vid.VIDEOS.glob("*.ios-*.mp4")) + list(KARAOKE_DIR.glob("*.mix*.m4a")) if ".part." not in f.name]
 
 
 def _progress(lines, length):
@@ -82,7 +83,7 @@ def _clear_parts():
     if _parts_cleared:
         return
     _parts_cleared.append(True)
-    for f in list(vid.VIDEOS.glob("*.ios-*.part.mp4")) + list(KARAOKE_DIR.glob("*.mix100.part.m4a")):
+    for f in list(vid.VIDEOS.glob("*.ios-*.part.mp4")) + list(KARAOKE_DIR.glob("*.mix*.part.m4a")):
         try:
             fs.delete(f)
         except OSError:
@@ -128,22 +129,22 @@ class IosMediaApi:
         return self._ios_locks.setdefault(out.name, threading.Lock())
 
     def _mix_file(self, name):
-        """Without a video: the karaoke music with the singer's voice mixed in. name: '<music file stem>~100.m4a'
-        (the stem: '<id>' or '<id>.k+1'; its voice: '<stem>.voice.m4a'). None if it can't be made."""
-        m = re.fullmatch(r"([\w\-]+(?:\.k[+-]\d+)?)~100\.m4a", name or "")
+        """Without a video: the karaoke music with the singer's voice mixed in. name: '<music file stem>~<voice, %>.m4a'
+        (10 to 100, in tens; the stem: '<id>' or '<id>.k+1'; its voice: '<stem>.voice.m4a'). None if it can't be made."""
+        m = re.fullmatch(r"([\w\-]+(?:\.k[+-]\d+)?)~(100|[1-9]0)\.m4a", name or "")
         if not m:
             return None
         _clear_parts()
-        stem = m.group(1)
+        stem, level = m.group(1), int(m.group(2))
         music, voice = KARAOKE_DIR / f"{stem}.m4a", KARAOKE_DIR / f"{stem}.voice.m4a"
-        out = KARAOKE_DIR / f"{stem}.mix100.m4a"
+        out = KARAOKE_DIR / f"{stem}.mix{level}.m4a"
         if not music.exists() or not voice.exists():
             return None
         with self._ios_lock(out):
             if out.exists() and out.stat().st_mtime >= max(music.stat().st_mtime, voice.stat().st_mtime):
                 return self._ios_used(out)
             tmp = out.with_name(out.stem + ".part.m4a")
-            r = _ffmpeg(["-i", str(music), "-i", str(voice), "-filter_complex", "[0:a][1:a]amix=inputs=2:normalize=0:duration=longest",
+            r = _ffmpeg(["-i", str(music), "-i", str(voice), "-filter_complex", f"[1:a]volume={level / 100}[v];[0:a][v]amix=inputs=2:normalize=0:duration=longest",
                          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)], 300)
             if r.returncode or not tmp.exists():
                 log.say("iphone", "sound for iPhone:", name, (r.stderr or "")[-300:])

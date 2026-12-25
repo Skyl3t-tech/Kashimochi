@@ -35,6 +35,7 @@ function loadSong(d, scrollFn) {
     music = iosSource(d, music, voice); voice = '';
     if (music === null) { iosHold(d); vo.pause(); vo.removeAttribute('src'); delete vo.dataset.src; return true; }
   }
+  if (ONE_SOUND) { music = macSource(d, music, voice); voice = ''; }  // the Mac's window: one sound too
   const key = `${d.song.id}|${music}`;
   if (p.dataset.key === key) {  // same music: only the voice may have changed
     if (voice && vo.dataset.src !== voice) { vo.src = media(voice); vo.dataset.src = voice; }
@@ -42,20 +43,20 @@ function loadSong(d, scrollFn) {
   }
   const same = p.dataset.song === d.song.id, w = same ? p._want : p._carry;  // _want: a reload still on its way; _carry: an iPhone's sound taken over by the page's video
   p._carry = null;
-  const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused;
+  const t = w ? w.t : same && !isNaN(p.currentTime) ? p.currentTime : null, playing = w ? w.playing : same && !p.paused, rate = w?.rate ?? p.playbackRate;  // (a new file starts at normal speed)
   p.src = media(music); p.dataset.song = d.song.id; p.dataset.key = key;
   if (music !== plain) p.addEventListener('error', () => {  // the mix couldn't be made (or the computer's かしもち is older): the music alone
     if (p.dataset.key !== key) return;
-    iosLost(music);  // an iPhone file let go to keep within the size: asked for again next time
+    iosLost(music); delete macMix[music];  // an iPhone file let go to keep within the size: asked for again next time
     const at = p.currentTime || 0; p.src = media(plain); p.dataset.key = `${d.song.id}|${plain}`;
     p.addEventListener('loadedmetadata', () => { p.currentTime = at; }, { once: true });
   }, { once: true });
-  p._want = t == null ? null : { t, playing };
+  p._want = t == null ? null : { t, playing, rate };
   if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
   if (t == null) { p.playbackRate = 1; p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
-    p._want = null; p.currentTime = t; if (playing) p.play().catch(() => { });
+    p._want = null; p.currentTime = t; p.playbackRate = rate; if (playing) p.play().catch(() => { });
   }, { once: true });
   applyMix();
   return true;
@@ -134,6 +135,7 @@ function applyMix() {
     const st0 = (S.song.karaoke_view && S.song.stems_key) || S.song.stems;
     if (st0 && player().dataset.key !== `${S.song.song.id}|${iosSource(S.song, st0.music, st0.voice)}`) { loadSong(S.song); return; }
   }
+  if (ONE_SOUND) macApply();
   const vo = voiceEl(), st = S.boot.settings, kara = !!S.song?.karaoke_view;
   const music = kara ? Math.max(0, Math.min(1, +(st.music_vol ?? 1))) : 1;
   mediaVolume(player(), music);  // (parts/media-mix.js: iPhones set it through Web Audio)

@@ -1,9 +1,9 @@
 """Plays a song that has its karaoke version in the app's real window (WebKit on a Mac) and says what each of the two
-players does: the music (#player) and the singer's voice (#voice). For problems nobody can reproduce on Windows.
+players does (#player, #voice), and how much of the singer is in what plays. For problems nobody can reproduce on Windows.
 
     python build/mac_playback_test.py
 
-Only runs on a build machine (CI=true). Exits 1 when the voice doesn't keep playing beside the music."""
+Only runs on a build machine (CI=true). Exits 1 when the singer isn't heard where they should be, or the sound stops."""
 import importlib.machinery
 import importlib.util
 import json
@@ -61,8 +61,19 @@ def make_song(data):
     st.db.close()
 
 
+def voice_level(src):
+    """How loud the singer (the 880 Hz tone) is in the file the player has, in dB."""
+    import re
+    from paths import AUDIO, KARAOKE_DIR, tool
+    kind, name = re.match(r"/media/(\w+)/([^?]+)", src).groups()
+    f = AUDIO / name if kind == "audio" else KARAOKE_DIR / re.sub(r"~(\d+)\.m4a$", r".mix\1.m4a", name)
+    r = subprocess.run([tool("ffmpeg"), "-nostdin", "-i", str(f), "-t", "20", "-af", "bandpass=f=880:width_type=h:w=20,volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    return float(re.search(r"mean_volume: (-?[\d.]+) dB", r.stderr).group(1))
+
+
 def drive(webview):
-    failed = []
+    failed, levels = [], {}
     try:
         time.sleep(3)
         w = webview.windows[0]
@@ -73,45 +84,63 @@ def drive(webview):
             time.sleep(1)
         say("browser:", js(PROBE))
 
+        def state():
+            return json.loads(js("JSON.stringify(__state())"))
+
         def watch(what, secs):
             n0 = json.loads(js("JSON.stringify(__T.n)"))
-            a, rows, moved, silent = json.loads(js("JSON.stringify(__state())")), [], 0.0, 0
+            first, t0, last, still = state(), time.time(), None, 0
             for _ in range(int(secs * 2)):
                 time.sleep(0.5)
-                b = json.loads(js("JSON.stringify(__state())"))
-                step = b["voice"]["t"] - a["voice"]["t"]
-                if b["voice"]["paused"] or b["voice"]["seeking"] or b["voice"]["ready"] < 3 or not 0.05 < step:
-                    silent += 1
-                moved += b["music"]["t"] - a["music"]["t"]
-                rows.append(round(b["voice"]["t"] - b["music"]["t"], 3))
-                a = b
+                b = state()
+                still += last is not None and b["music"]["t"] - last < 0.05
+                last = b["music"]["t"]
+            took = time.time() - t0
             n1 = json.loads(js("JSON.stringify(__T.n)"))
             more = {k: v - n0.get(k, 0) for k, v in n1.items() if v != n0.get(k, 0)}
-            say(f"\n== {what}\n music moved {moved:.1f} s; voice not running in {silent} of {len(rows)} looks\n voice minus music: {rows}\n events: {more}\n now: {json.dumps(a)}")
-            if moved < secs * 0.5:
-                failed.append(f"{what}: the music didn't play")
-            elif silent > len(rows) * 0.25 or more.get("voice.seeking", 0) > 4:
-                failed.append(f"{what}: the voice didn't keep playing ({silent}/{len(rows)}, {more.get('voice.seeking', 0)} jumps)")
-            elif sorted(map(abs, rows[len(rows) // 2:]))[len(rows) // 4] > 0.05:  # (the middle one of the later looks)
-                failed.append(f"{what}: the voice isn't in step with the music")
+            levels[what] = lv = voice_level(b["music"]["src"])
+            say(f"\n== {what}\n moved {last - first['music']['t']:.1f} s in {took:.1f} s, standing still in {still} looks; the singer in it: {lv:.1f} dB\n events: {more}\n now: {json.dumps(b)}")
+            if last - first["music"]["t"] < took - 2:
+                failed.append(f"{what}: the sound didn't keep playing")
+            if b["voice"]["src"] and (more.get("voice.seeking", 0) > 4):
+                failed.append(f"{what}: a second sound that jumps {more['voice.seeking']} times")
+            return b
 
+        def expect(what, ok):
+            if not ok:
+                failed.append(what)
         js(f"go('song', {{ id: '{SID}' }}); 0")
         time.sleep(4)
         say("opened:", js("JSON.stringify(__state())"))
         js("player().play().catch(() => {}); 0")
-        watch("Study, original sound (both players at full volume)", 12)
+        watch("Study", 8)
         js("player().currentTime = 100; 0")
-        watch("after a jump", 8)
+        time.sleep(1)
+        watch("after a jump", 5)
         js(f"player().pause(); go('sing', {{ id: '{SID}' }}); 0")
         time.sleep(4)
         js("player().play().catch(() => {}); 0")
-        watch("Karaoke, guide vocal at 0", 8)
-        js("S.boot.settings.guide_vocal = 0.8; applyMix(); 0")
-        watch("Karaoke, guide vocal up to 80 %", 12)
+        a = watch("Karaoke, guide vocal at 0", 6)
+        js("S.boot.settings.guide_vocal = 0.5; applyMix(); 0")
+        time.sleep(6)
+        b = watch("guide vocal up to 50 %", 6)
+        expect("the song went back or on when the guide vocal was turned up", 10 < b["music"]["t"] - a["music"]["t"] < 14)
+        js("player().playbackRate = 0.8; S.boot.settings.guide_vocal = 1; applyMix(); 0")
+        time.sleep(6)
+        expect("the speed was lost when the guide vocal changed", abs(state()["music"]["rate"] - 0.8) < 0.01)
+        js("player().playbackRate = 1; 0")
+        watch("guide vocal up to 100 %", 5)
+        js("S.boot.settings.guide_vocal = 0; applyMix(); 0")
+        time.sleep(2)
+        watch("guide vocal back to 0", 5)
         js("player().pause(); 0")
         time.sleep(1)
         js("player().play().catch(() => {}); 0")
-        watch("paused, then played again", 8)
+        watch("paused, then played again", 4)
+        k0, k50, k100 = levels["Karaoke, guide vocal at 0"], levels["guide vocal up to 50 %"], levels["guide vocal up to 100 %"]
+        expect("Study plays without the singer", levels["Study"] > k0 + 10)
+        expect("the guide vocal isn't in the sound", k100 > k50 + 3 > k0 + 13)
+        expect("the guide vocal stays after going back to 0", abs(levels["guide vocal back to 0"] - k0) < 1)
         say("\nlog:\n" + "\n".join(f"{int(t):6d} {who} {what}" for t, who, what in json.loads(js("JSON.stringify(__T.log)"))))
     except Exception as e:
         failed.append(f"the test itself: {type(e).__name__}: {e}")
@@ -120,7 +149,7 @@ def drive(webview):
         say("\napp's log:\n" + (DATA / "log.txt").read_text(encoding="utf-8")[-3000:])
     except OSError:
         pass
-    say("\nFAILED:\n " + "\n ".join(failed) if failed else "\nOK: the voice kept playing beside the music")
+    say("\nFAILED:\n " + "\n ".join(failed) if failed else "\nOK: the singer is heard where it should be, and the sound keeps playing")
     os._exit(1 if failed else 0)
 
 

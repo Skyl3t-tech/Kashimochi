@@ -134,6 +134,38 @@ if (IOS) {  // before a page is drawn again: the video page's sound goes on in #
 }
 // the guide vocal control on an iPhone: a switch, on or off (Karaoke there has those two modes)
 const guideSwitch = (on, id = '') => `<label class="switch guide-sw-wrap"><input type="checkbox" class="guide-sw" ${id ? `id="${id}"` : ''} ${on ? 'checked' : ''}><span></span></label>`;
+// The Mac's window is WebKit too, and can't keep two sounds in step: a jump lands 0.1 to 0.2 s late every time, so the
+// voice was sent back three times a second and never heard (a user's report, 25 Dec; build/mac_playback_test.py). It
+// plays one sound: the song as downloaded, or in Karaoke the music with the voice mixed in at the guide vocal's level
+// (/media/mix, in tens). What's playing goes on while a mix is made. The video still follows (parts/follow-sound.js).
+const ONE_SOUND = !IOS && /Macintosh.*AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent);
+const macMix = {};  // address -> 'making' | 'ready' | 'failed'
+function macSource(d, music, voice) {
+  if (!voice) return music;
+  const m = /\/media\/karaoke\/([^/?]+)\.m4a(\?v=[^&]*)?/.exec(music);
+  const g = d.karaoke_view ? Math.round(Math.max(0, Math.min(1, +(S.guideOverride ?? S.boot.settings.guide_vocal ?? 0))) * 10) * 10 : 100;
+  if (!d.karaoke_view && d.audio) return d.audio;
+  if (!m || !g) return music;
+  const url = `/media/mix/${m[1]}~${g}.m4a${m[2] || ''}`;
+  if (macMix[url] === 'ready') return url;
+  if (!macMix[url]) {
+    macMix[url] = 'making';
+    fetch(media(url), { headers: { Range: 'bytes=0-1' } }).then(r => { macMix[url] = r.ok ? 'ready' : 'failed'; }, () => { delete macMix[url]; }).then(() => { if (macMix[url] === 'ready') applyMix(); });
+  }
+  const [id, now] = (player().dataset.key || '').split('|');  // the same song in the same key, at another level
+  return id === d.song.id && now?.startsWith(`/media/mix/${m[1]}~`) ? now : music;
+}
+let macT;
+// the guide vocal or the view changed: the sound that goes with it, from the same moment (a slider being moved: once it rests)
+function macApply() {
+  clearTimeout(macT);
+  const go = () => {
+    const d = S.song; if (!d || isClip(d) || player().dataset.song !== d.song.id) return;
+    const st = (d.karaoke_view && d.stems_key) || d.stems;
+    if (st && player().dataset.key !== `${d.song.id}|${macSource(d, st.music, st.voice)}`) loadSong(d);
+  };
+  if (S.guideOverride != null) go(); else macT = setTimeout(go, 200);
+}
 function mediaVolume(el, v) { if (el) el.volume = v; }  // (an iPhone ignores it)
 
 // a page's video that's gone from the window lets go of its file at once (it would go on loading until the browser tidies up)
