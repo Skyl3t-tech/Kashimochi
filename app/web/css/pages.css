@@ -329,7 +329,7 @@ body.vfull-on { overflow: hidden; }
 .sing .vcontrols .icon-btn:not(.filled) { width: 38px; height: 38px; }
 /* queue */
 .q-list { padding: 8px; }
-.q-item { position: relative; border-radius: 12px; }
+.q-item { position: relative; }
 .q-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 46px; border-radius: 12px; }
 .q-grip { position: absolute; left: 2px; top: 50%; translate: 0 -50%; z-index: 2; color: var(--text-3); }
 .q-n { width: 24px; }
