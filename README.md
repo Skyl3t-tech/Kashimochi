@@ -2,8 +2,6 @@
 
 **Lyrics that stick. Learn the words, sing the song.**
 
-*(formerly Lyricards)*
-
 Learn **Korean, Japanese, Chinese and English** from the songs and videos you love, in the language of your choice.
 
 Paste a link, and Kashimochi downloads the song, finds its lyrics or writes them down on your device, underlines the words worth learning at your level, and turns anything you click into review cards, with the lyric line and its audio as the example.
