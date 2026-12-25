@@ -28,7 +28,7 @@ Paste a link, and Kashimochi downloads the song, finds its lyrics or writes them
 - **Review**: spaced repetition with FSRS, with word, listening, fill-in-the-lyric, sentence and scene cards. Cards of the same word are spaced out.
 - **Anki**: export and import `.apkg` files, and sync through AnkiConnect.
 - **Video clips**: cut clips from links or local files, with shadowing practice. When you add a link, the app checks whether it's a song or a regular video.
-- **Translations**: a built-in translator that works offline (Windows, and Apple Silicon Macs on macOS 14 or later), a local AI (Ollama, free and private, set up in one click), DeepL or Microsoft Translator. Translate a song into several languages at once and show two under each line.
+- **Translations**: a built-in translator that works offline (Windows, Apple Silicon Macs on macOS 14 or later, and Android), a local AI (Ollama, free and private, set up in one click), DeepL or Microsoft Translator. Translate a song into several languages at once and show two under each line.
 - **App languages**: English, Français, 日本語, 한국어, 简体中文, 繁體中文, Español.
 
 ## Install
@@ -58,40 +58,36 @@ An NVIDIA graphics card is optional and makes transcription several times faster
 
 ### Mac (preview)
 
-The Mac version is new and still being tested. Please [report problems](../../issues).
+The Mac version is still being tested. Please [report problems](../../issues).
 
-1. Download the disk image for your Mac (see the table above) from the [latest release](../../releases/latest), open it and drag **Kashimochi** into **Applications**.
+1. Download the disk image for your Mac (see the table above) from the [latest release](../../releases/latest), open it and drag **Kashimochi Beta** into **Applications**.
 2. Open Kashimochi. The app isn't signed with a paid Apple developer account, so the first time macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the message about Kashimochi. You only do this once.
 3. The welcome tour sets things up, including the speech model download.
 
 **If it still won't open** (it says it's damaged, or it starts and no window appears): open **Terminal** and run
 
 ```
-xattr -cr /Applications/Kashimochi.app
+xattr -cr "/Applications/Kashimochi Beta.app"
 ```
 
 then open it again. If a window still doesn't appear, an alert says why, and the details are in `~/Library/Application Support/Kashimochi/data/log.txt` (attach it to a [bug report](../../issues)). Check that you have the disk image for your Mac's processor (Apple menu › About This Mac).
 
 Transcription runs on the processor, so it's slower than on a PC with an NVIDIA graphics card. The built-in translator doesn't come with the Intel and macOS 12–13 disk images.
 
-### Coming from version 1
+### Your library
 
-The beta is a fresh start, numbered 0.5 until the full release. It installs beside version 1, as **Kashimochi Beta**, and version 1 won't offer it as an update: download it here once, and later versions update by themselves. Version 1 and its library stay as they are.
-
-The new version offers to copy your songs, cards, review progress and settings when it first opens. You can also do it later in **Settings › App › Storage**, while the new library is still empty. The old library is only read, never changed.
-
-Your library is kept in `%LOCALAPPDATA%\Lyricards` on Windows and `~/Library/Application Support/Kashimochi` on a Mac. Updating or uninstalling the beta doesn't touch it.
+Your library is kept in `%LOCALAPPDATA%\Lyricards` on Windows and `~/Library/Application Support/Kashimochi` on a Mac. Updating or uninstalling the app doesn't touch it.
 
 ### Android (beta)
 
 For Android 8 or later on a 64-bit ARM phone. Download the file ending in `-android-beta.apk` from the release, open it on the phone, and allow your browser to install apps when Android asks. The app tells you when there's a newer version, which installs over it and keeps your songs.
 
-The phone app works on its own: add a song from a link or Share it from YouTube, then study, review and sing along. It can also get your songs from the computer app over Wi-Fi (**Settings › Your phone**).
+The phone app works on its own: add a song from a link or Share it from YouTube, then study, review and sing along. It can also get your songs from the computer app over Wi-Fi (**Settings › App › Your phone**).
 
 On a computer for now:
 
 - Anki sync and deck import, and decks exported with review progress (plain `.apkg` export works)
-- the built-in translator and the local AI (DeepL or Microsoft keys work)
+- the local AI (Ollama)
 - singing with the microphone, takes and the Studio
 - making karaoke videos and clips, and reading lyrics from a video
 - adding your own files and watched folders
@@ -121,7 +117,7 @@ Put `ffmpeg.exe`, `yt-dlp.exe` and `deno.exe` in a `tools/` folder next to `app/
 
 **Mac app:** `build/make_mac.sh [main|legacy|intel]` builds `Kashimochi.app` and its disk image (see the top of the script for what each one is) on a Mac of the matching processor, with a relocatable Python from python-build-standalone. The same workflow builds it on GitHub's Mac machines.
 
-**Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` builds the Windows installer and the Mac disk images as test artifacts. `.github/workflows/release.yml` uses it for a `v2.*` tag and makes a draft release with the files.
+**Installer:** `build/make_stage.ps1` gathers Python, the packages, the tools, the dictionaries and the app into `build/stage`, then runs NSIS. The GitHub workflow `.github/workflows/build.yml` builds the Windows installer and the Mac disk images as test artifacts. `.github/workflows/release.yml` uses it for a version tag (`v…`) and makes a draft release with the files.
 
 ## Translating the app
 
