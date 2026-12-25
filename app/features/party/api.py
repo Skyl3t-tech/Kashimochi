@@ -31,6 +31,7 @@ class PartyApi:
             raise UserError(f"Couldn't open the connection for phones: {e}")
         with self._party_lock:
             if not self._party:
+                self._queue_untag()  # (names left by an earlier party)
                 self._party = {"code": new_code(), "started": time.time(), "guests": {}, "now": None}
         self.events.emit("party")
         return self.party_status()
@@ -39,6 +40,7 @@ class PartyApi:
         """Ends the party: every guest is signed out. The phones' server stays only if Settings › Your phone is on."""
         with self._party_lock:
             self._party = None
+        self._queue_untag()
         if not self.settings.get("phone_on"):
             self._lan_up(False)
         self.events.emit("party")
@@ -124,6 +126,11 @@ class PartyApi:
     # the queue: Settings' kara_queue (song ids, in order) and who added each (kara_queue_by: {id: name tag})
     def _queue(self):
         return list(self.settings.get("kara_queue") or []), dict(self.settings.get("kara_queue_by") or {})
+
+    def _queue_untag(self):
+        """The queue's guests are gone: its songs stay, without their names."""
+        if self.settings.get("kara_queue_by"):
+            self._queue_save(self._queue()[0], {})
 
     def _queue_save(self, q, by):
         by = {k: v for k, v in by.items() if k in q}

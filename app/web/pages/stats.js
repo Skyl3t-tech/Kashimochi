@@ -10,17 +10,17 @@ async function pageStats() {
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Progress</h1><div class="sub">Every word you learn from a song counts.</div></div></div>
     <div class="grid cols-3">
-      <div class="card"><div class="stat-big">${st.streak}</div><div class="stat-label">${st.streak === 1 ? 'day' : 'days'} in a row · best ${st.best_streak}</div></div>
-      <div class="card"><div class="stat-big">${st.today.reviews}</div><div class="stat-label">reviews today · ${st.today.minutes} min · ${st.reviews} in total</div></div>
-      <div class="card"><div class="stat-big">${st.accuracy == null ? '—' : Math.round(st.accuracy * 100) + '%'}</div><div class="stat-label">answers remembered</div></div>
+      <div class="card"><div class="stat-big" data-roll="${st.streak}"></div><div class="stat-label">${st.streak === 1 ? 'day' : 'days'} in a row · best ${st.best_streak}</div></div>
+      <div class="card"><div class="stat-big" data-roll="${st.today.reviews}"></div><div class="stat-label">reviews today · ${st.today.minutes} min · ${st.reviews} in total</div></div>
+      <div class="card"><div class="stat-big" ${st.accuracy == null ? '' : `data-roll="${Math.round(st.accuracy * 100)}" data-unit="%"`}>—</div><div class="stat-label">answers remembered</div></div>
     </div>
     <div class="section-title">Languages</div>
     <div class="grid cols-3">${st.langs.map(l => `<div class="card"><div class="row" style="flex-wrap:wrap;row-gap:var(--sp-2)"><h2 lang="${l.lang}" style="white-space:nowrap">${LANG_LABEL[l.lang]}</h2><span class="faint" style="white-space:nowrap">${LANG_NAME[l.lang]}</span><span class="spacer"></span>
       <button class="btn small" data-known="${l.lang}">Known words</button></div>
-      <div class="kpis" style="gap:var(--sp-2) var(--sp-6);margin-bottom:var(--sp-1);flex-wrap:wrap"><div><div class="stat-big" style="font-size:30px">${l.learning}</div><div class="stat-label">learning</div></div>
-      <div><div class="stat-big" style="font-size:30px">${l.mature}</div><div class="stat-label">well learned</div></div>
-      <div><div class="stat-big" style="font-size:30px">${l.known}</div><div class="stat-label">known</div></div>
-      <div><div class="stat-big" style="font-size:30px">${l.songs}</div><div class="stat-label">songs</div></div></div></div>`).join('')}</div>
+      <div class="kpis" style="gap:var(--sp-2) var(--sp-4);margin-bottom:var(--sp-1);flex-wrap:wrap"><div><div class="stat-big" data-roll="${l.learning}" style="font-size:30px"></div><div class="stat-label">learning</div></div>
+      <div><div class="stat-big" data-roll="${l.mature}" style="font-size:30px"></div><div class="stat-label">well learned</div></div>
+      <div><div class="stat-big" data-roll="${l.known}" style="font-size:30px"></div><div class="stat-label">known</div></div>
+      <div><div class="stat-big" data-roll="${l.songs}" style="font-size:30px"></div><div class="stat-label">songs</div></div></div></div>`).join('')}</div>
     <div class="grid cols-2" style="margin-top:var(--sp-4)">
       <div class="card"><h2>Last 30 days</h2><div class="muted">Reviews per day</div>
         <div class="bars">${st.days.map(d => `<div class="b ${d.reviews ? '' : 'zero'}" style="height:${(d.reviews / max) * 100}%" data-tip="${d.day}: ${d.reviews} reviews"></div>`).join('')}</div></div>
@@ -39,6 +39,7 @@ async function pageStats() {
         ${st.hard.length ? st.hard.map(h => `<div class="list-row"><b lang="${h.lang}" style="font-size:var(--fs-m)">${esc(h.lemma)}</b><span class="faint">${esc(h.reading || '')}</span>
           <span class="ellipsis" style="flex:1;min-width:0">${esc(h.meaning || '')}</span><span class="tag warn">${plural(h.misses, 'miss', 'misses')}</span></div>`).join('') : '<div class="faint" style="margin-top:var(--sp-3)">Nothing yet — nice.</div>'}</div>
     </div></div>`;
+  $$('[data-roll]').forEach(e => rollIn(e, '{n}' + (e.dataset.unit || ''), +e.dataset.roll));
   $$('[data-song]').forEach(r => r.onclick = () => go('song', { id: r.dataset.song }));
   $$('[data-known]').forEach(b => b.onclick = () => knownSheet(b.dataset.known));
 }

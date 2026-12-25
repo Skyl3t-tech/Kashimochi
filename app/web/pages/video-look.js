@@ -97,7 +97,7 @@ function lookControls(host, o) {
     const profs = lookProfiles(o.mode);
     const pos = L.sub_pos || 'bottom', bg = Math.round((L.sub_bg ?? 0.62) * 100);
     host.innerHTML = `<div class="lk-group"><div class="t">${tr('Looks')}</div>
-      <div class="lk-profs"><button class="chip ${sameLook(L, LOOK_DEFAULTS) ? 'on' : ''}" data-lkdef>${tr('Default')}</button>${profs.map((p, i) => `<button class="chip ${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}<button class="chip" data-lksave>+ ${tr('Save this look')}</button></div></div>
+      <div class="lk-profs"><div class="seg long" id="lk-prof-${o.mode}${o.player ? '-p' : ''}"><button class="${sameLook(L, LOOK_DEFAULTS) ? 'on' : ''}" data-lkdef>${tr('Default')}</button>${profs.map((p, i) => `<button class="${sameLook(L, p.v) ? 'on' : ''}" data-prof="${i}" title="${tr('Right-click to delete')}">${esc(p.name)}</button>`).join('')}</div><button class="btn small" data-lksave>${icon('plus', 14)} ${tr('Save this look')}</button></div></div>
       <div class="lk-group"><div class="t lk-h">${tr("What's shown")}</div>
       ${hasRuby(lang) ? tgl('ruby', rubyName, on.ruby) : ''}
       ${hasRo(lang) ? tgl('ro', lang === 'ko' ? 'Romanization' : 'Rōmaji', on.ro) : ''}

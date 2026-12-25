@@ -87,7 +87,7 @@ async function drawPull(box) {
     ${st.state === 'stopped' ? `<div class="d">${tr('Stopped. Continue carries on from where it stopped.')}</div>` : ''}
     ${asks ? `${st.paired ? `<div class="d">${tr('Same computer with a new address: leave the code empty. Another computer: type its code.')}</div>` : ''}<div class="row notr" style="gap:8px;flex-wrap:wrap;margin-top:8px">
       <input class="input mono" id="pull-addr" placeholder="192.168.1.20:47280" inputmode="url" autocapitalize="off" spellcheck="false" style="flex:2;min-width:180px" value="${esc(st.from || '')}">
-      <input class="input mono" id="pull-code" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" maxlength="12" style="flex:1;min-width:110px"></div>` : `<button class="btn small tonal" id="pull-other" style="margin-top:8px">${tr('Another address or computer…')}</button>`}</div>
+      <input class="input mono" id="pull-code" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" maxlength="12" style="flex:1;min-width:110px"></div>` : `<button class="btn small tonal" id="pull-other" style="margin-top:8px">${tr('Another address or computer')}</button>`}</div>
     <div class="c" style="gap:8px"><button class="btn primary" id="pull-go">${again && !asks ? tr('Continue') : tr('Get the songs')}</button></div></div>${note}`;
   $('#pull-go', box).onclick = async () => {
     const to = asks ? { address: $('#pull-addr', box).value, code: $('#pull-code', box).value } : {};
@@ -108,7 +108,7 @@ function askHow(own) {
     const s = sheet(`<h2>${esc(own ? tr('This phone already has songs: {n}').replace('{n}', own) : tr('This phone already has cards'))}</h2>
       <p class="muted">${boldLabel(tr('Add: the computer’s songs, cards and review progress join the ones on this phone. A song that is on both stays as it is here.'))}</p>
       <p class="muted">${boldLabel(tr('Replace: this phone gets the computer’s library, and its own songs, cards and review progress leave it.'))}</p>
-      <div class="actions" style="flex-wrap:wrap"><button class="btn" data-close>${esc(tr('Cancel'))}</button><button class="btn danger" id="how-replace">${esc(tr('Replace…'))}</button><button class="btn primary" id="how-add">${esc(tr('Add'))}</button></div>`,
+      <div class="actions" style="flex-wrap:wrap"><button class="btn" data-close>${esc(tr('Cancel'))}</button><button class="btn danger" id="how-replace">${esc(tr('Replace'))}</button><button class="btn primary" id="how-add">${esc(tr('Add'))}</button></div>`,
       { onClose: () => res(how) });
     $('#how-add', s.el).onclick = () => { how = 'add'; s.close(); };
     $('#how-replace', s.el).onclick = async () => {

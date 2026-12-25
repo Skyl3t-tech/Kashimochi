@@ -1,5 +1,6 @@
 """Help with problems: the report to paste in a bug report, the log, the licences, quitting. The window's API methods (/api/<name>), mixed into server.Api."""
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -38,6 +39,11 @@ class SupportApi:
             if self.settings.get(k):
                 body = body.replace(self.settings.get(k), "[key]")
         return {"text": body}
+
+    def page_error(self, text):
+        """A script error of the window's page: in the log, so the problem report has it (V, 25 Dec)."""
+        print("page error: " + re.sub(r"\s+", " ", str(text))[:400], flush=True)
+        return True
 
     def notices(self):
         from paths import ROOT

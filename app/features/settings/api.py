@@ -103,6 +103,9 @@ class SettingsApi:
             raise UserError("Nothing to change.")
         if caller()[0] != "window":  # a phone changes only its own kind of settings (F44)
             values = {k: v for k, v in values.items() if k in self.settings.DEFAULTS and k not in PHONE_NO_WRITE}
+        if isinstance(values.get("kara_queue"), list):  # a song out of the queue loses its party guest's name (V, 25 Dec)
+            by = self.settings.get("kara_queue_by") or {}
+            values = {**values, "kara_queue_by": {k: v for k, v in by.items() if k in values["kara_queue"]}}
         self.settings.update(values)
         out = for_caller(self.settings.shown())
         if {"base_lang", "learn_langs", "ui_lang"} & set(values):

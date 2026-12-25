@@ -7,7 +7,7 @@ function langAsk(s) {
   return `<div class="ask-box lang-ask" style="margin-top:var(--sp-3)"><b>${esc(tr('Not sure which language this song is in.'))}</b>
     <span class="muted">${esc(tr('Is it {lang}?').replace('{lang}', tr(name)))}</span>
     <div class="row" style="gap:var(--sp-2);margin-top:var(--sp-2)"><button class="btn small primary" id="lang-yes">${esc(tr('Yes'))}</button>
-    <button class="btn small" id="lang-other">${esc(tr('Another language…'))}</button></div></div>`;
+    <button class="btn small" id="lang-other">${esc(tr('Another language'))}</button></div></div>`;
 }
 function bindLangAsk(s) {
   const redraw = () => (S.page === 'sing' ? pageSing : pageSong)({ id: s.id });  // (asked in Karaoke too)

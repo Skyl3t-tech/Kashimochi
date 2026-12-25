@@ -88,7 +88,7 @@ function instBind() {
 }
 // the piano roll on a track's notes (again: back to the melody)
 function notesMenu(anchor, ln) {
-  const items = [{ icon: 'sparkle', label: tr('Tidy…'), run: () => tidyPop(anchor, ln) }];
+  const items = [{ icon: 'sparkle', label: tr('Tidy'), run: () => tidyPop(anchor, ln) }];
   if (ln.melody) {
     items.push({ icon: 'sync', label: tr('Detect the melody again from the singer\'s voice'), run: melRedetect });
     if (ST.notesEdited) items.push({ icon: 'undo', label: tr('Go back to the detected melody'), run: melReset });

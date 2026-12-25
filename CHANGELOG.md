@@ -20,7 +20,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - A whole folder shows how many songs it holds, their size and the free space before anything is added, then its progress, with a Stop that keeps or removes what was added. Your own files are never deleted.
 - Watched folders: music and videos saved into them are added by themselves.
 - Drop files or folders on the window to add them.
-- New songs take their lyrics from the video's own subtitles, then from LRCLIB. When neither has them, the song's page offers to look on lyrics sites, to paste them, or to write them down from the singing. Settings › Lyrics & languages › Lyrics can write them down without asking.
+- New songs take their lyrics from the video's own subtitles, then from LRCLIB. When neither has them, the song's page offers to paste them or to write them down from the singing. Settings › Lyrics & languages › Lyrics can write them down without asking.
 - Android: the built-in translator works on the phone too, offline, and is the default there. DeepL and Microsoft stay available. Its model (about 1.1 GB) downloads the first time.
 - Android: spoken words in Review, with the phone's own voices.
 - Android: words light up whole while their timing is only estimated; once a song has its karaoke version, they fill as they're sung, as on a computer.
@@ -28,6 +28,11 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Studio: every take of a song shows as a small waveform under the track in use. Click a part of a take to use it there, or drag across it for just that stretch: the pieces are joined at a quiet moment, without a gap or a click. Recording again into a track adds a take to it.
 - Studio: a mixing table with every source side by side: level, volume, left/right, tone, evening out and effects, the music included. "Suggest levels" measures them and sets a starting point.
 - New movement across the app: switches, choices and menus glide, the main button leans to the mouse, a song window leans as you drag it, and long jobs fill their own button. Anything that can't be undone is now held for a moment instead of clicked. With "reduce motion" on in your device's settings, the app stays still.
+- More movement where it helps: a deleted song, word, playlist or take goes off to the horizon while the others close up; dark and light spread out from the button you press; messages stack up instead of covering each other; the numbers in Review and Progress roll; a finished review gets its check mark.
+- Queue and playlists: drag a song by its handle to move it. On a touch screen, swipe a song to the left (or press ⋯) to move or remove it, and a word in a deck to edit or delete it.
+- A small ? at the top right of Home, Library, Review, Decks, Progress, Sing, Playlists, Queue, Practice and Studio says what you can do there.
+- Android: Settings is a list; each entry opens its own page.
+- The Lyrics button is on the singing page too.
 - Android: backups, decks and other files the app makes go where you choose, such as Download, so they stay when the app is removed.
 - The queue panel on the singing screen can look a song up on YouTube and add it, without leaving the song.
 - Picking a key that isn't ready yet shows its progress, and dictionaries wait their turn instead of being refused.
@@ -55,6 +60,9 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Texts added since version 1.10 are translated into all seven languages (a few messages are still in English).
 
 **Fixed**
+- "Currently unavailable" no longer shows after adding a word, or when moving between pages, while everything works.
+- After a karaoke party, songs you add yourself no longer carry a guest's name.
+- Texts and buttons are no longer cut off, on a phone or in any language; a long meaning in a deck shows whole.
 - Going quickly from song to song could leave the app waiting, with clicks that did nothing for a few seconds.
 - A mix saved from the Studio has the voices at the level you heard: they came out louder before.
 - Studio: an exported mix is balanced as you heard it. Voices used to come out 3 dB louder in the file than in the Studio.

@@ -392,8 +392,8 @@ function bindStudio() {
     if ($('[data-arm]', h)) $('[data-arm]', h).onclick = () => { ST.arm = ST.arm === key ? null : key; drawStudio(); };
     if ($('[data-more]', h)) $('[data-more]', h).onclick = e => menu(e.currentTarget, [
       ...(x?.inst ? [] : [{ icon: 'record', label: ST.arm === key ? tr('Stop recording into this track') : tr('Record into this track'), run: () => { ST.arm = ST.arm === key ? null : key; drawStudio(); } },
-        { icon: 'plus', label: tr('Add a take under this track…'), run: () => takeMenu(key, $('[data-more]', h)) },
-        { icon: 'download', label: tr('Import an audio file here…'), run: () => importAudio(key) }]),
+        { icon: 'plus', label: tr('Add a take under this track'), run: () => takeMenu(key, $('[data-more]', h)) },
+        { icon: 'download', label: tr('Import an audio file here'), run: () => importAudio(key) }]),
       { icon: 'edit', label: tr('Rename'), run: () => $('.st-name', h).select() },
       ...(x?.melody ? [] : [{ icon: 'trash', label: tr('Delete this track'), danger: true, run: () => { snapshot(); ST.proj.layers = ST.proj.layers.filter(l => l.lane !== key); ST.proj.lanes = ST.proj.lanes.filter(l => l.key !== key); ST.proj.comps = (ST.proj.comps || []).filter(c => c.lane !== key); if (ST.arm === key) ST.arm = null; delete ST.scores[key]; if (ST.sel === key) { ST.sel = null; ST.selPitch = null; } ST.selClip = null; drawStudio(); studioRefresh(); } }])]);
     $('[data-m]', h).onclick = () => { snapshot(); set({ mute: !x.mute }); drawStudio(); studioRefresh(); };
@@ -458,12 +458,12 @@ function clipMenu(i, e) {
     { icon: 'scissors', label: tr('Split here'), run: () => splitClip(i, snap(at, 4, e.altKey)) },
     { icon: 'plus', label: tr('Duplicate after it'), run: () => { snapshot(); const b = ST.bufs[l.voice], len = (l.trim_end ?? b.duration) - (l.trim_start || 0); ST.proj.layers.push({ ...l, at: l.at + len }); drawStudio(); studioRefresh(); } },
     { icon: 'close', label: tr('No fades'), run: () => { snapshot(); l.fade_in = 0; l.fade_out = 0; drawStudio(); studioRefresh(); } },
-    { icon: 'speaker', label: tr('Clip volume…'), run: () => clipGainPop(i, e) },
+    { icon: 'speaker', label: tr('Clip volume'), run: () => clipGainPop(i, e) },
     { icon: 'sparkle', label: tr('Even the clip\'s level (peak at −3 dB)'), run: () => clipNormalize(i) },
-    ...(l.stereo ? [] : [{ icon: 'music', label: l.tune ? tr('Tuning: {x}').replace('{x}', Math.round(l.tune.amt * 100) + '%') + '…' : tr('Tune the pitch…'), run: () => tunePop(i, e) }]),
+    ...(l.stereo ? [] : [{ icon: 'music', label: l.tune ? tr('Tuning: {x}').replace('{x}', Math.round(l.tune.amt * 100) + '%') : tr('Tune the pitch'), run: () => tunePop(i, e) }]),
     { icon: 'copy', label: tr('Copy (Ctrl+C)'), run: () => clipCopy(i) },
     { icon: 'loop', label: tr('Loop over this clip'), run: () => { const b = ST.bufs[l.voice]; setLoop(l.at, l.at + (l.trim_end ?? b.duration) - (l.trim_start || 0)); } },
-    { icon: 'sliders', label: tr('Effects…'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), laneObj(l.lane), v => setLane(l.lane, v)) },
+    { icon: 'sliders', label: tr('Effects'), run: () => fxPop($(`#st-heads .st-head[data-lane="${CSS.escape(l.lane)}"] [data-fx]`), laneObj(l.lane), v => setLane(l.lane, v)) },
     '-',
     { icon: 'trash', label: tr('Delete this clip'), danger: true, run: () => deleteClip(i) }]);
 }

@@ -1,4 +1,8 @@
 // Settings: lyrics sites, clean vocals. Part of the window's scripts (index.html loads them in order; they share one global scope).
+// (V, 25 Dec) Lyrics sites and "From a lyrics page" are off: many of those sites ask for a captcha, which needs a person.
+// Everything behind them is kept: true brings back the Settings section, the two tabs of the lyrics window and the
+// button on a song without lyrics.
+const LYRICS_SITES = false;
 // ---------- lyrics sites (settings) ----------
 async function drawSites() {
   const box = $('#sites'); if (!box) return;
@@ -53,11 +57,11 @@ function mdLite(src) {
   return html;
 }
 
-function addLabel() { return `<span class="two-line"><span>Add a song</span><small>or video</small></span>`; }
+function addLabel() { return `<span class="two-line"><span>Add a song</span><small>or clip</small></span>`; }
 
 // karaoke sync: nudge one song's fill earlier or later
 function syncCtl(short) {
-  if (!S.boot.settings.karaoke && !S.song?.karaoke_view) return '';
+  if (!S.song?.karaoke_view) return '';
   const v = S.song?.song?.sync || 0;
   return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song">${short ? '' : `<span class="faint" style="font-size:12px;padding-left:var(--sp-3)">Karaoke sync</span>`}<button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
 }

@@ -211,7 +211,7 @@ function setupVideo(d) {
   iosAdopt();  // an iPhone: the page's video plays the song, with its sound (parts/media-mix.js)
   const vv = $('#vv'), v = isClip(d) ? vv : player(), seek = $('#v-seek'), pp = $('#v-pp');
   const scroll = () => { highlightVideoLine(true); lineInView($('#vlines .vline.now'), 'center'); };
-  if (isClip(d)) { player().pause(); vv.playbackRate = langSpeed(d.song.lang); resumeAt(vv, d, scroll); }
+  if (isClip(d)) { player().pause(); vv.playbackRate = 1; resumeAt(vv, d, scroll); }
   else if (!loadSong(d, scroll)) { if (vv !== player()) vv.currentTime = Math.max(0, videoAt(player().currentTime || 0)); setTimeout(scroll, 60); }
   pp.onclick = () => v.paused ? v.play() : v.pause();
   vv.onclick = () => pp.click();

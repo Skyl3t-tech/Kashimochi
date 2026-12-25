@@ -82,13 +82,11 @@ const roOnTop = (lang, mode) => lang === 'ko' ? rdg(lang, 'ro', mode) : lang ===
 const roLineOn = (lang, mode) => lang === 'ja' && rdg(lang, 'ro', mode) && rdg(lang, 'ruby', mode);
 const topOn = (lang, mode) => rdg(lang, 'ruby', mode) || roOnTop(lang, mode);
 const topName = (lang, mode) => lang === 'zh' ? 'Pinyin' : lang === 'ja' ? (rdg(lang, 'ruby', mode) ? 'Furigana' : 'Rōmaji') : 'Romanization';
-// the speed songs and clips of a language start at (Settings › Lyrics), to follow them more easily
-const langSpeed = lang => +(S.boot?.settings.lang_speed?.[lang]) || 1;
 const SPEEDS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
 const rubyGlyph = lang => lang === 'zh' ? '<span style="font-weight:700;font-size:12px">pīn</span>' : '<span style="font-weight:700;font-size:13px" lang="ja">あ</span>';
 function segsHtml(l, lang) {
   if (!l.segs?.length) return esc(l.text || '');  // a line with no pieces yet: its words as they are
-  const kt = (S.boot.settings.karaoke || S.song?.karaoke_view) && l.kt;
+  const kt = S.song?.karaoke_view && l.kt;  // (V, 25 Dec: no setting for it any more, it's what Karaoke does)
   if (!kt) return l.segs.map(sg => segHtml(sg, lang)).join('');
   // each piece carries when each of its characters is sung ("start-end,start-end"); spaces and punctuation
   // fill together with what comes before them
@@ -104,7 +102,7 @@ function roLine(l, lang) { return l.segs.map(sg => sg.ro || (sg.t.trim() ? sg.t 
 // word-by-word highlighting while a song plays
 function karaokeLoop() {
   requestAnimationFrame(karaokeLoop);
-  if (!(S.boot?.settings.karaoke || S.song?.karaoke_view) || !playingPage()) return;
+  if (!S.song?.karaoke_view || !playingPage()) return;
   const m = songClock(); if (!m) return;
   const t = m.currentTime - (S.song?.song?.sync || 0);
   for (const k of document.querySelectorAll('.line.now .ks, .vline.now .ks, .vsub-line .ks')) ksFill(k, t);
@@ -151,12 +149,23 @@ const S = { live: {}, boot: null, page: 'home', params: {}, songs: [], decks: []
 
 // (V, 24 Dec) No button that does nothing: when what a press started fails and no code says so, the window does
 // ("Currently unavailable", "Coming soon"). What the app does by itself in the background stays quiet.
-let pressedAt = -1e9;
+let pressedAt = -1e9, pressing = false;
 const justPressed = () => performance.now() - pressedAt < 1000;
-for (const ev of ['click', 'change', 'keydown']) document.addEventListener(ev, () => { pressedAt = performance.now(); }, true);
+// (V, 25 Dec) Only when the press itself did nothing: once it opened a page, a dialog or a message, or closed one, a part
+// of the page that fails after it goes to the problem report and nobody is told off for it.
+const stirred = () => { pressedAt = -1e9; pressing = false; };
+for (const ev of ['click', 'change', 'keydown']) document.addEventListener(ev, () => { pressedAt = performance.now(); pressing = true; setTimeout(() => { pressing = false; }); }, true);
+let errorsNoted = 0;
+function noteError(e) {  // a page's own error, for the log the problem report carries
+  console.error(e);
+  if (++errorsNoted > 40 || !S.boot) return;
+  const at = String(e.stack || '').split('\n').filter(x => /\.js:\d/.test(x)).slice(0, 3).map(x => x.replace(/^.*\/(?=[^/]+\.js)|\)$/g, '')).join(' < ');
+  api('page_error', { text: `${e.message} (${S.page}) ${at}` }).catch(() => { });
+}
 function tellFailed(e) {
   if (!(e instanceof Error) || e instanceof DOMException || e.told) return;  // (DOMException: a sound's play() cut short…)
-  if (!('asked' in e ? e.asked : justPressed())) return;
+  if (!('asked' in e)) noteError(e);
+  if (!('asked' in e ? e.asked && e.nav === S.nav : pressing || justPressed())) return;
   e.told = true;
   const msg = 'asked' in e ? e.message : "This didn't work. Try again.";
   if ($$('#toasts .mochi-help .mh-say').some(x => x.textContent === tr(msg))) return;
@@ -165,13 +174,13 @@ function tellFailed(e) {
 window.addEventListener('unhandledrejection', ev => tellFailed(ev.reason));
 window.addEventListener('error', ev => tellFailed(ev.error));
 async function api(name, args = {}) {
-  const asked = justPressed();
+  const asked = justPressed(), nav = S.nav;  // (nav: a page left since then doesn't complain)
   let j;
   try {
     const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(args) });
     j = await r.json();
-  } catch (e) { throw Object.assign(new Error("The app didn't answer."), { detail: `${name}: ${e.message}`, code: 'NO-ANSWER', asked }); }
-  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '', code: j.code || '', asked });
+  } catch (e) { throw Object.assign(new Error("The app didn't answer."), { detail: `${name}: ${e.message}`, code: 'NO-ANSWER', asked, nav }); }
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { detail: j.detail || '', code: j.code || '', asked, nav });
   return j.result;
 }
 async function call(name, args, okMsg) {
@@ -190,16 +199,9 @@ function media(url) { return url ? url + (url.includes('?') ? '&' : '?') + 't=' 
 
 // ---------------------------------------------------------------- ui helpers
 function toast(msg, kind = '', action = null, ms = 4200) {
+  stirred();
   if (kind === 'bad') return mochiHelp(msg, { action, ms });  // when something fails, Mochi says it (parts/mochi.js)
-  const t = document.createElement('div');
-  t.className = 'toast ' + kind;
-  t.innerHTML = `<span>${esc(msg)}</span>`;
-  if (action) {
-    const b = document.createElement('button'); b.textContent = action.label;
-    b.onclick = () => { action.run(); t.remove(); }; t.appendChild(b);
-  }
-  $('#toasts').appendChild(t);
-  setTimeout(() => t.remove(), action ? ms * 2 : ms);
+  TobiUI.toast(tr(String(msg)), { action: action ? tr(action.label) : '', onAction: action?.run, time: action ? ms * 2 : ms });  // a new one pushes the others back
 }
 // A dialog (docs/DESIGN.md): role=dialog and aria-modal, named by its first heading; focus moves into it, Tab stays
 // inside it, Escape or a click outside closes it, and focus goes back to whatever opened it.
@@ -208,13 +210,14 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([ty
 // keeps it open: "Leave without saving?"); its own buttons call close() as before. Sheets stack: only the top one
 // answers Escape.
 function sheet(html, { wide = false, onClose, canClose } = {}) {
+  stirred();
   const opener = document.activeElement;
   const scrim = document.createElement('div');
   scrim.className = 'scrim';
   scrim.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
   let closed = false;
   const close = () => {
-    if (closed) return; closed = true;
+    if (closed) return; closed = true; stirred();
     scrim.remove(); document.removeEventListener('keydown', onKey, true); onClose && onClose();
     if (opener && opener.isConnected) opener.focus?.({ preventScroll: true });
   };
@@ -312,6 +315,7 @@ function confirmSheet(title, text, okLabel = 'OK', danger = false) {
 // A menu (⋯ or right-click): arrow keys, Home/End and the first letter move between items; Enter runs one; Escape or
 // Tab closes it and focus goes back to the button that opened it.
 function menu(anchor, items) {
+  stirred();
   $$('.menu').forEach(m => m.remove());
   const opener = anchor instanceof Element ? anchor : document.activeElement;
   const m = document.createElement('div');
@@ -415,8 +419,13 @@ const baseLang = () => { const b = S.boot.settings.base_lang || S.boot.settings.
 const newSongLang = () => learnLangs().length === 1 ? learnLangs()[0] : 'auto';
 function langChips(selected, withAuto = true, cls = '') {
   const codes = (withAuto ? ['auto'] : []).concat(learnLangs(), allLangs().filter(c => !learnLangs().includes(c)));
-  return `<div class="chips ${cls}">${codes.map(c => `<button class="chip ${c === selected ? 'on' : ''}" data-lang="${c}">${LANG_LABEL[c] || c}</button>`).join('')}</div>`;
+  return `<div class="seg langs ${cls}">${codes.map(c => `<button type="button" class="${c === selected ? 'on' : ''}" data-lang="${c}">${LANG_LABEL[c] || c}</button>`).join('')}</div>`;
 }
+// (V, 25 Dec) Choosing one of several: a bar with a background, and a pill that glides to the choice (.seg; .seg.long scrolls
+// sideways when there are many). Choosing several: separate chips, without a bar (.chips).
+// A page's search: a round button that opens into the field (Tobi UI search). onSearch: told as you type, and when cleared.
+const searchBox = (id, label, value = '') => `<form class="tu-search" role="search" data-tu="search" data-clear="${esc(tr('Clear the search'))}"><button type="button" aria-label="${esc(tr(label))}" title="${esc(tr(label))}">${icon('search', 20)}</button><input type="search" id="${id}" autocomplete="off" aria-label="${esc(tr(label))}" placeholder="${esc(tr(label))}" value="${esc(value)}"></form>`;
+const onSearch = (id, fn) => $('#' + id).closest('form').addEventListener('tu:search', e => fn(e.detail.value));
 function bindChips(root, sel, cb) {
   $$(sel, root).forEach(b => b.onclick = () => { $$(sel, root).forEach(x => x.classList.toggle('on', x === b)); cb(b); });
 }
@@ -444,6 +453,14 @@ function customAccent(hex, dark) {
   root.setProperty('--accent-ink', cPush(hex, dark ? W : K, [surface, surface2, bg, tint]));
 }
 // mochi flavours (PALETTES): tokens/palettes.js, generated from tokens/tokens.json
+// light and dark spread out from the button that was pressed (Tobi UI's wipe)
+function themeWipe(button, theme) {
+  const was = document.documentElement.dataset.theme, dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  S.boot.settings.theme = theme;
+  if ((was === 'dark') === dark) return;
+  const w = TobiUI.wipe(button);
+  w.play(applyTheme).finally(() => w.destroy());
+}
 function applyTheme() {
   const st = S.boot.settings;
   const dark = st.theme === 'dark' || (st.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -473,6 +490,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S.bo
 // a phone-sized window (css/phone.css uses the same sizes): the Studio isn't offered there, it's made for a computer
 const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse), (pointer: coarse) and (max-width: 1100px)');
 const isPhone = () => PHONE_MQ.matches;
+PHONE_MQ.addEventListener('change', () => { if (S.page === 'settings') pageSettings(); });  // (its sections: a list on a phone, a side menu on a computer)
 function go(page, params = {}) {
   if (isPhone() && (page === 'studio' || page === 'kstudio')) return toast(tr('The Studio is on the computer.'));
   if (S.partyOn && ['studio', 'kstudio', 'ktakes'].includes(page)) return toast(tr('The Studio and recording are off during a karaoke party.'));
@@ -491,7 +509,8 @@ function go(page, params = {}) {
   if (page === 'song' || page === 'sing') miniHide();
   if (page === 'studio') miniClose();
   if (S.page === 'studio' && page !== 'studio') studioStop();
-  S.page = page; S.params = params; S.nav = (S.nav || 0) + 1;
+  if (page === 'settings') { S.setOpen = !!params.sec; if (params.sec) S.setTab = params.sec; }  // a phone: the list, or the section asked for
+  S.page = page; S.params = params; S.nav = (S.nav || 0) + 1; stirred();
   const sec = pageSection(page);
   showSection(sec); if (page !== 'settings') (S.lastPage ||= {})[sec] = { page, params };
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === page || ((page === 'song' || page === 'sreview') && n.dataset.page === 'library') || (page === 'deck' && n.dataset.page === 'decks') || ((page === 'sing' && !params.practice) && n.dataset.page === 'karaoke') || ((page === 'studio' || page === 'ktakes') && n.dataset.page === 'kstudio') || (page === 'sing' && params.practice && n.dataset.page === 'kpractice') || (page === 'kplaylist' && n.dataset.page === 'kplaylists')));

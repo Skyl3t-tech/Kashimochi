@@ -110,40 +110,35 @@ async function pageLibrary() {
   const attention = S.songs.filter(x => ['failed', 'stopped'].includes(x.status)).length;
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Library</h1><div class="sub">${plural(S.songs.filter(x => x.kind !== 'video').length, 'song')} · ${plural(S.songs.filter(x => x.kind === 'video').length, 'clip')}</div></div>
-      <div class="end"><button class="btn tonal" id="lib-clip">${icon('film', 18)} Make video clips</button><button class="btn tonal" id="lib-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="lib-add">${icon('plus', 18)} ${addLabel()}</button></div></div>
+      <div class="end"><button class="btn tonal" id="lib-clip">${icon('film', 18)} Make video clips</button><button class="btn tonal" id="lib-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="lib-add" data-tu="magnetic">${icon('plus', 18)} ${addLabel()}</button></div></div>
     <div class="row wrap" style="margin:0 var(--sp-2) var(--sp-4)">
-      <div class="seg" id="lib-kind">${[['all', 'Everything'], ['song', 'Songs'], ['video', 'Videos']].map(([k, l]) => `<button data-k="${k}" class="${f.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="chips" id="lib-langs">${[...(learnsSome() ? ['mine'] : []), 'all', ...learnLangs(), ...allLangs().filter(c => !learnLangs().includes(c) && S.songs.some(x => x.lang === c))].map(c => `<button class="chip ${f.lang === c ? 'on' : ''} ${c !== 'mine' && c !== 'all' && !learnLangs().includes(c) ? 'faint' : ''}" data-lang="${c}">${c === 'all' ? tr('All') : c === 'mine' ? tr('My languages') : LANG_LABEL[c]}</button>`).join('')}</div>
+      <div class="seg" id="lib-kind">${[['all', 'Everything'], ['song', 'Songs'], ['video', 'Clips']].map(([k, l]) => `<button data-k="${k}" class="${f.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="seg long" id="lib-langs">${[...(learnsSome() ? ['mine'] : []), 'all', ...learnLangs(), ...allLangs().filter(c => !learnLangs().includes(c) && S.songs.some(x => x.lang === c))].map(c => `<button class="${f.lang === c ? 'on' : ''} ${c !== 'mine' && c !== 'all' && !learnLangs().includes(c) ? 'faint' : ''}" data-lang="${c}">${c === 'all' ? tr('All') : c === 'mine' ? tr('My languages') : LANG_LABEL[c]}</button>`).join('')}</div>
       <div class="spacer"></div>
       <button class="btn small notr" id="lib-filt" hidden>${icon('close', 16)} ${tr('Clear filters')}</button>
       <select class="input" id="lib-sort" style="width:auto">${[['recent', 'Recently opened'], ['added', 'Recently added'], ['title', 'Title'], ['artist', 'Artist'], ['known', 'Most words known'], ['unknown', 'Fewest words known']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div style="width:min(280px, 100%);position:relative"><input class="input" id="lib-q" type="search" placeholder="Search titles, artists, tags" value="${esc(f.q)}" style="padding-left:46px;padding-right:44px" aria-label="${tr('Search titles, artists, tags')}">
-        <span style="position:absolute;left:16px;top:13px;color:var(--text-3)">${icon('search', 20)}</span>
-        <button class="icon-btn" id="lib-qx" title="${tr('Clear search')}" aria-label="${tr('Clear search')}" style="position:absolute;right:8px;top:50%;transform:translateY(-50%)" ${f.q ? '' : 'hidden'}>${icon('close', 16)}</button></div>
+      ${searchBox('lib-q', 'Search titles, artists, tags', f.q)}
     </div>
-    ${tags.length || attention ? `<div class="chips" id="lib-tags" style="margin:0 var(--sp-2) var(--sp-5)">
-      <button class="chip ${!f.tag && f.status === 'all' ? 'on' : ''}" data-tag="">All</button>
-      ${attention ? `<button class="chip ${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
-      ${tags.map(t => `<button class="chip ${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} <span class="notr">${esc(t.name)}</span> <span class="faint">${t.count}</span></button>`).join('')}
+    ${tags.length || attention ? `<div class="seg long" id="lib-tags" style="margin:0 var(--sp-2) var(--sp-5)">
+      <button class="${!f.tag && f.status === 'all' ? 'on' : ''}" data-tag="">All</button>
+      ${attention ? `<button class="${f.status === 'attention' ? 'on' : ''}" data-status="attention">${icon('ban', 14)} Needs attention (${attention})</button>` : ''}
+      ${tags.map(t => `<button class="${f.tag === t.name ? 'on' : ''}" data-tag="${esc(t.name)}" title="${t.playlist ? 'Playlist' : 'Tag'}">${t.playlist ? icon('folder', 14) : '#'} <span class="notr">${esc(t.name)}</span> <span class="faint">${t.count}</span></button>`).join('')}
 </div>` : ''}
     <div class="proc-slot"></div><div id="song-grid"></div></div>`;
-  bindChips($('#main'), '#lib-langs .chip', b => { f.lang = b.dataset.lang; drawSongGrid(); });
-  const setQ = v => { f.q = v; $('#lib-q').value = v; $('#lib-qx').hidden = !v; drawSongGrid(); };
-  $('#lib-q').oninput = e => setQ(e.target.value);
-  $('#lib-q').onkeydown = e => { if (e.key === 'Escape' && f.q) { e.preventDefault(); e.stopPropagation(); setQ(''); } };
-  $('#lib-qx').onclick = () => { setQ(''); $('#lib-q').focus(); };
+  bindChips($('#main'), '#lib-langs button', b => { f.lang = b.dataset.lang; drawSongGrid(); });
+  onSearch('lib-q', v => { f.q = v; drawSongGrid(); });
   $('#lib-sort').onchange = e => { f.sort = e.target.value; drawSongGrid(); };
-  $$('#lib-tags .chip[data-tag], #lib-tags .chip[data-status]').forEach(b => b.onclick = () => {
+  $$('#lib-tags button').forEach(b => b.onclick = () => {
     if (b.dataset.status) { f.status = f.status === 'attention' ? 'all' : 'attention'; f.tag = ''; }
     else { f.tag = f.tag === b.dataset.tag ? '' : b.dataset.tag; f.status = 'all'; }
     pageLibrary();
   });
   // right-click a tag: rename or remove it
-  $$('#lib-tags .chip[data-tag]').forEach(b => { if (!b.dataset.tag) return; b.oncontextmenu = e => {
+  $$('#lib-tags button[data-tag]').forEach(b => { if (!b.dataset.tag) return; b.oncontextmenu = e => {
     e.preventDefault();
     const name = b.dataset.tag;
     menu({ x: e.clientX, y: e.clientY }, [
-      { icon: 'edit', label: tr('Rename…'), run: () => renameTagSheet(name) },
+      { icon: 'edit', label: tr('Rename'), run: () => renameTagSheet(name) },
       { icon: 'trash', label: tr('Remove the tag'), danger: true, run: async () => {
         if (!(await confirmSheet(tr('Remove “{n}”?').replace('{n}', name), tr('It only comes off the songs; the songs stay.'), tr('Remove'), true))) return;
         await call('rename_tag', { old: name, new: '' }); if (S.libFilter.tag === name) S.libFilter.tag = ''; pageLibrary(); } },
@@ -154,7 +149,7 @@ async function pageLibrary() {
   $('#lib-clip').onclick = () => go('clipper');
   $$('#lib-kind button').forEach(b => b.onclick = () => { f.kind = b.dataset.k; $$('#lib-kind button').forEach(x => x.classList.toggle('on', x === b)); drawSongGrid(); });
   drawSongGrid();
-  if (S.libFocus) { S.libFocus = false; $('#lib-q').focus(); }  // Ctrl+F from a page with no search box (parts/shortcuts.js)
+  if (S.libFocus) { S.libFocus = false; setTimeout(() => TobiUI.get($('#lib-q')?.closest('form'), 'search')?.open()); }  // Ctrl+F from a page with no search box (parts/shortcuts.js)
 }
 // songs and clips being made, whatever the filters (in the library and on the Sing page): one compact row each, with
 // the step and its progress, in an expandable banner (open until it's closed)
@@ -208,11 +203,11 @@ function drawSongGrid() {
   bindTiles(g);
   $('#lib-clear') && ($('#lib-clear').onclick = () => { S.libFilter = null; pageLibrary(); });
 }
-// the "Add a song or video" form, shared by the Home card and the Library sheet
+// the "Add a song or clip" form, shared by the Home card and the Library sheet
 const ADD_DESC = 'Paste the link (YouTube, YouTube Music, Spotify, SoundCloud, Bilibili, Niconico…). A playlist link opens Batch links.';
 function addFormHtml() {
   return `<div class="stack af" style="margin-top:var(--sp-4)"><input class="input af-url" placeholder="https://…" autocomplete="off">
-    <div class="field"><label>What is it?</label><div class="seg af-kind">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Video']].map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="field"><label>What is it?</label><div class="seg af-kind">${[['detect', 'Find out'], ['song', 'Song'], ['video', 'Clip']].map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}</div>
       <div class="faint af-d" style="font-size:var(--fs-s);margin-top:var(--sp-2)"></div></div>
     <div class="field af-lang"><label>Language</label>${langChips(newSongLang(), true, 'sl')}</div>
     <div class="af-ask"></div></div>`;
@@ -225,7 +220,7 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
   const setKind = k => { kind = k; $$('.af-kind button', root).forEach(x => x.classList.toggle('on', x.dataset.k === k)); q('.af-d').textContent = desc[k]; q('.af-lang').style.display = k === 'video' ? 'none' : ''; q('.af-ask').innerHTML = ''; };
   $$('.af-kind button', root).forEach(b => b.onclick = () => setKind(b.dataset.k));
   setKind(kind);
-  bindChips(root, '.sl .chip', b => lang = b.dataset.lang);
+  bindChips(root, '.sl button', b => lang = b.dataset.lang);
   const asSong = async (url, hint) => {  // hint: the song's own names, when it was matched from Spotify
     const r = await call('add_song', { url, lang, ...extra, ...(hint || {}) }); if (!r) return;
     if (r.existing) toast('This song is already in your library.', '', { label: 'Open', run: () => go('song', { id: r.id }) });
@@ -256,7 +251,7 @@ function bindAddForm(root, goBtn, { leave = () => {}, added = () => {}, extra = 
   return { url: url_, lang: () => lang };
 }
 function addSongSheet() {
-  const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or video</div><p class="muted" style="margin-top:var(--sp-2)">${ADD_DESC}</p>
+  const s = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or clip</div><p class="muted" style="margin-top:var(--sp-2)">${ADD_DESC}</p>
     ${addFormHtml()}${ownFilesRow()}
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Add</button></div>`);
   bindAddForm(s.el, $('#go', s.el), { leave: () => s.close(), added: () => { s.close(); loadSongs().then(drawSongGrid); } });
@@ -284,7 +279,7 @@ function batchSheet(text = '', lang = 'auto') {
     <div class="field"><label>Language</label>${langChips(lang, true, 'bl')}</div></div></div>
     <div id="bres"></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn tonal" id="bcheck">${icon('search', 18)} Check links</button><button class="btn primary" id="badd" disabled>Add</button></div>`, { wide: true });
-  bindChips(s.el, '.bl .chip', b => lang = b.dataset.lang);
+  bindChips(s.el, '.bl button', b => lang = b.dataset.lang);
   let res = null, grown = false;
   const picked = () => {
     const out = []; let col = null;

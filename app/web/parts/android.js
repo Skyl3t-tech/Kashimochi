@@ -29,6 +29,7 @@ function noMic() {
 function androidBack() {
   const top = $$('#sheet-root .scrim').pop();
   if (top) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; }
+  if (S.page === 'settings' && S.setOpen) { $('#set-back').click(); return true; }  // a section: back to the list
   const up = ANDROID_UP[S.page];
   if (up) { go(up); return true; }
   return false;
@@ -50,7 +51,7 @@ async function androidPair(q) {
   if (!(await confirmSheet(tr('Link this phone with your computer?'), tr('The code comes from the computer at {x}. Once linked, this phone can get its songs without a code.').replace('{x}', address), tr('Link this phone')))) return;
   try { await api('pull_pair', { address, code }); } catch (e) { return mochiHelp(e.message, { detail: e.detail }); }
   toast(tr('Linked with your computer.'));
-  S.setTab = 'phone'; go('settings');  // (the tab Settings opens on: parts/settings-more.js)
+  go('settings', { sec: 'phone' });
 }
 // ---------- a file the app saved for you (a backup, a deck, subtitles) ----------
 // Android hides the app's own folder from the other apps, so the phone asks where the file goes, such as Download (V, 24

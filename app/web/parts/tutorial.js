@@ -7,7 +7,7 @@ const TUTO_KEY = 'lyricards.tutorial';
 // moves on to the next step (V, 23 Dec: using what's shown is enough, without Next); without on, anything in it
 const TUTO = [
   { page: 'home', at: '.af-url', on: 'input', t: 'Paste a song’s link', d: 'Copy the link of a song you like, on YouTube or another site, and paste it here.' },
-  { page: 'home', at: '.af-lang', on: '.chip', t: 'Check the language', d: 'Auto works it out from the song. If you know it, pick it here.' },
+  { page: 'home', at: '.af-lang', on: 'button', t: 'Check the language', d: 'Auto works it out from the song. If you know it, pick it here.' },
   { page: 'home', at: '#add-go', t: 'Press Add', d: 'The link is checked, then the song is added and its page opens.', wait: true },
   { page: 'song', at: '#song-status', t: 'The song is being made', d: 'Its sound is downloaded. The lyrics come from the video’s subtitles or from LRCLIB, a free lyrics library. It takes a minute or two.', wait: true },
   { page: 'song', at: '#song-more', t: 'Check the title', d: 'If the title or the artist is wrong, open this menu and choose Edit the details. The right names also help to find lyrics.' },
@@ -69,7 +69,7 @@ function tutoDraw() {
   if (g.shown === shown) return;
   g.shown = shown;
   let [t, d] = g.failed ? ['This song didn’t work', 'Its page says why. Press Try again there, or use another link.'] : [p.t, p.d];
-  if (g.nolyr && !g.failed) [t, d] = ['No lyrics were found', 'Look for them on the lyrics sites or paste them. If nobody has them, the app can write them down from the singing: that takes a few minutes.'];
+  if (g.nolyr && !g.failed) [t, d] = ['No lyrics were found', 'Paste them if you have them, or let the app write them down from the singing: that takes a few minutes.'];
   const next = g.failed ? 'Another link' : !here ? 'Take me there' : p.wait ? '' : 'Next';
   tutoCard(`<div class="faint tuto-n">${tr('{a} of {b}').replace('{a}', g.i + 1).replace('{b}', TUTO.length)}</div><div class="t">${tr(t)}</div><div class="d">${tr(d)}</div>`,
     `<button class="btn small" id="tuto-skip">${tr('Leave the tutorial')}</button><span class="spacer"></span>${next ? `<button class="btn small primary" id="tuto-next">${tr(next)}</button>` : ''}`);

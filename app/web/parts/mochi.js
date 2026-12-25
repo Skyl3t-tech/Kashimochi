@@ -248,7 +248,7 @@ function mochiAway() {
 // ---------------------------------------------------------------- first-line help
 // the Settings sections a message can send you to ("Settings › Translations"): the longest title that matches wins
 const MOCHI_SECTIONS = { 'Look': 'look', 'Your languages': 'languages', 'Lyrics': 'lyrics', 'Lyrics look': 'lyricslook',
-  'Lyrics sites': 'sites', 'Transcription': 'transcription', 'Clean vocals': 'transcription', 'Video': 'video',
+  'Transcription': 'transcription', 'Clean vocals': 'transcription', 'Video': 'video',
   'Karaoke and microphone': 'karaoke', 'Translations': 'translations', 'Stand-out words': 'standout', 'Review': 'review',
   'Anki': 'anki', 'Dictionaries': 'dicts', 'Storage': 'storage', 'Backup': 'backup', 'About': 'about' };
 function mochiSection(msg) {
@@ -258,8 +258,7 @@ function mochiSection(msg) {
 }
 function mochiOpenSettings(sec) {
   $('.scrim')?.remove();
-  S.setTab = sec;  // the tab Settings opens on (parts/settings-more.js)
-  go('settings');
+  go('settings', { sec });
   let n = 0;
   const find = () => {
     const el = $(`.section-title[data-sec="${sec}"]`);

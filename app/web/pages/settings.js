@@ -37,17 +37,14 @@ async function pageSettings() {
     </div>
     <div class="section-title" data-sec="lyrics">Lyrics</div>
     <div class="card">
-      ${S.boot.languages.map(l => `<div class="setting"><div><div class="t">${LANG_LABEL[l.code]} ${(LANG_NAME[l.code] || l.name) !== LANG_LABEL[l.code] ? `<span class="faint">${LANG_NAME[l.code] || l.name}</span>` : ''}</div><div class="d">${tr('The speed its songs and clips start at, keeping the key. Readings and romanization are in the lyrics look below.')}</div></div>
-        <div class="c"><label class="row faint" style="gap:var(--sp-2);margin-left:var(--sp-4)" title="${tr('The speed its songs and clips start at')}">${tr('Speed')} <select class="input small" data-lspeed="${l.code}" style="width:84px">${SPEEDS.map(v => `<option value="${v}" ${langSpeed(l.code) === v ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div></div>`).join('')}
-      <div class="setting"><div><div class="t">Karaoke highlighting</div><div class="d">Light up each word as it's sung. Most precise on transcribed songs; on pasted lyrics and subtitles it's an estimate.</div></div><div class="c">${sw('karaoke', st.karaoke)}</div></div>
       <div class="setting"><div><div class="t">${tr('Get the lyrics from LRCLIB')}</div><div class="d">${tr('A free lyrics library, used for new songs whose video has no subtitles in the song’s language.')}</div></div><div class="c">${sw('check_lrclib', st.check_lrclib)}</div></div>
-      <div class="setting"><div><div class="t">${tr('When no lyrics are found')}</div><div class="d">${tr('Ask me: the song’s page offers to look them up, paste them or write them down from the singing. Songs added to be sung are always written down.')}</div></div><div class="c"><div class="seg" id="no-lyr">${[['ask', 'Ask me'], ['write', 'Write them down']].map(([k, l]) => `<button data-v="${k}" class="${(st.no_lyrics || 'ask') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">${tr('When no lyrics are found')}</div><div class="d">${tr('Ask me: the song’s page offers to paste them or write them down from the singing. Songs added to be sung are always written down.')}</div></div><div class="c"><div class="seg" id="no-lyr">${[['ask', 'Ask me'], ['write', 'Write them down']].map(([k, l]) => `<button data-v="${k}" class="${(st.no_lyrics || 'ask') === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div></div></div>
     </div>
     <div class="section-title" data-sec="lyricslook">${tr('Lyrics look')}</div>
     <div class="card" id="look-set"></div>
-    <div class="section-title" data-sec="sites">Lyrics sites</div>
+    ${LYRICS_SITES ? `<div class="section-title" data-sec="sites">Lyrics sites</div>
     <div class="card"><div class="muted" style="margin:var(--sp-1) var(--sp-1) var(--sp-3)">Searched from a song's Lyrics → Lyrics sites. Sites change their pages and some turn away automatic visits, so switch off the ones that don't work for you, and add the ones you use.</div>
-      <div id="sites"></div><div class="row" style="margin-top:var(--sp-3)"><button class="btn tonal" id="site-add">${icon('plus', 18)} Add a site</button><button class="btn" id="site-reset">Restore the suggestions</button></div></div>
+      <div id="sites"></div><div class="row" style="margin-top:var(--sp-3)"><button class="btn tonal" id="site-add">${icon('plus', 18)} Add a site</button><button class="btn" id="site-reset">Restore the suggestions</button></div></div>` : ''}
     <div class="section-title" data-sec="transcription">Transcription</div>
     <div class="card">
       <div class="setting"><div><div class="t">Speech model</div><div class="d">Downloads once, the first time it's used</div></div><div class="c"><select class="input" id="model" style="width:390px">${S.boot.models.map(m => `<option value="${m.id}" ${m.id === st.model ? 'selected' : ''}>${modelLabel(m)}</option>`).join('')}</select></div></div>
@@ -141,7 +138,7 @@ async function pageSettings() {
         <label class="row" style="gap:var(--sp-2);margin-top:var(--sp-2);cursor:pointer"><input type="checkbox" id="bk-media"> <span class="d" style="margin:0">Include the songs' sound and videos (much larger; otherwise they download again after a restore)</span></label><div class="d" id="bk-step"></div></div>
         <div class="c"><button class="tu-progress" type="button" id="bk-make" data-tu="progress" data-busy="${tr('Making the backup…')}" data-done="${androidOn() ? tr('Choose a folder') : tr('The backup is saved.')}" data-failed="${tr('Try again')}">${icon('download', 18)} ${tr('Make a backup')}</button></div></div>
 ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup</div><div class="d">Replaces your library with the one in the backup, the next time かしもち starts. The library you have now is kept aside, in a folder next to it.</div></div>
-        <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore…</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>`}
+        <div class="c"><button class="btn" id="bk-restore">${icon('upload', 18)} Restore</button><input type="file" id="bk-file" accept=".zip" hidden></div></div>`}
     </div>
     <div class="section-title" data-sec="about">About</div>
     <div class="card">
@@ -170,7 +167,7 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
     $$('#learn-langs .chip').forEach(x => x.classList.toggle('on', learnLangs().includes(x.dataset.l)));
     S.libFilter = null;
   });
-  $$('#theme button').forEach(b => b.onclick = () => { $$('#theme button').forEach(x => x.classList.toggle('on', x === b)); save({ theme: b.dataset.v }); });
+  $$('#theme button').forEach(b => b.onclick = () => { $$('#theme button').forEach(x => x.classList.toggle('on', x === b)); themeWipe(b, b.dataset.v); save({ theme: b.dataset.v }); });
   $$('#palette .pal').forEach(b => b.onclick = async () => { await save({ palette: b.dataset.v, accent_custom: '' }); pageSettings(); });
   $('#acc-custom').onchange = async e => { await save({ accent_custom: e.target.value }); pageSettings(); };
   $('#acc-reset')?.addEventListener('click', async () => { await save({ accent_custom: '' }); pageSettings(); });
@@ -202,17 +199,16 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
   });
   $('#gh').onclick = () => api('open_url', { url: S.boot.app.homepage });
   $('#credits').onclick = async () => { const r = await api('notices'); sheet(`<div class="md notr">${mdLite(r.text) || 'THIRD_PARTY_NOTICES.md is missing.'}</div><div class="actions"><button class="btn" data-close>Close</button></div>`, { wide: true }); };
-  $('#site-add').onclick = () => siteSheet();
-  $('#site-reset').onclick = async () => { S.boot.settings = await api('settings_update', { values: { lyric_sites: null } }); drawSites(); };
+  if (LYRICS_SITES) $('#site-add').onclick = () => siteSheet();
+  if (LYRICS_SITES) $('#site-reset').onclick = async () => { S.boot.settings = await api('settings_update', { values: { lyric_sites: null } }); drawSites(); };
   lookSettings($('#look-set'));
-  $$('[data-lspeed]').forEach(i => i.onchange = async () => { S.boot.settings = await api('settings_update', { values: { lang_speed: { ...(S.boot.settings.lang_speed || {}), [i.dataset.lspeed]: +i.value } } }); });
   const slider = (id, out, key, f = x => +x, label = x => x) => { $(id).oninput = e => $(out).textContent = label(e.target.value); $(id).onchange = e => save({ [key]: f(e.target.value) }); };
   slider('#fs', '#fsv', 'font_size', x => +x, x => x + '%');
   slider('#picks', '#pv', 'picks');
   slider('#npd', '#npdv', 'new_per_day');
   slider('#ret', '#retv', 'retention', x => x / 100, x => x + '%');
   $('#model').onchange = e => save({ model: e.target.value });
-  const showUsage = async () => { if (!S.boot.settings.deepl_key) return; const u = await api('deepl_usage'); $('#dl-usage').textContent = u.ok ? `Used so far: ${u.used.toLocaleString()} of ${u.limit.toLocaleString()} characters.` : u.error; };
+  const showUsage = async () => { if (!S.boot.settings.deepl_key) return; const u = await api('deepl_usage'); if ($('#dl-usage')) $('#dl-usage').textContent = u.ok ? `Used so far: ${u.used.toLocaleString()} of ${u.limit.toLocaleString()} characters.` : u.error; };
   $$('[data-open]').forEach(b => b.onclick = () => api('open_url', { url: b.dataset.open }));
   $('#dl-key').onchange = async e => { await save({ deepl_key: e.target.value.trim() }); showUsage(); };
   $('#dl-test').onclick = async () => { await save({ deepl_key: $('#dl-key').value.trim() }); const u = await api('deepl_usage'); toast(u.ok ? 'DeepL is connected.' : u.error, u.ok ? '' : 'bad'); showUsage(); };

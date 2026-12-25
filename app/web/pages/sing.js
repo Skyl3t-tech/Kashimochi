@@ -94,8 +94,8 @@ async function pageKaraoke() {
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Sing</h1><div class="sub">Pick a song and sing along: the singer's voice is taken out and the lyrics light up as they're sung.</div></div>
-      <button class="btn tonal" id="k-add" style="margin-left:auto;align-self:center">${icon('plus', 18)} Add a song</button></div>
-    <div class="row k-filters" style="margin-bottom:18px;flex-wrap:wrap;gap:10px"><input class="input" id="k-q" placeholder="Search your songs" style="max-width:300px">
+      <button class="btn primary" id="k-add" data-tu="magnetic" style="margin-left:auto;align-self:center">${icon('plus', 18)} Add a song</button></div>
+    <div class="row k-filters" style="margin-bottom:18px;flex-wrap:wrap;gap:10px">${searchBox('k-q', 'Search your songs')}
       <div class="seg" id="k-f"><button data-f="all" class="on">All</button><button data-f="ready">Ready to sing</button></div>
       <select class="input" id="k-lang"></select><select class="input notr" id="k-tag"></select><select class="input notr" id="k-artist"></select>
       <select class="input" id="k-sort">${[['added', 'Recently added'], ['sung', 'Recently sung'], ['most', 'Most sung'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${(S.boot.settings.kara_sort || 'added') === k ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select>
@@ -137,7 +137,7 @@ async function pageKaraoke() {
     });
   };
   S.kdraw = draw;
-  $('#k-q').oninput = draw;
+  onSearch('k-q', draw);
   $('#k-sort').onchange = e => { S.boot.settings.kara_sort = e.target.value; api('settings_update', { values: { kara_sort: e.target.value } }).catch(() => { }); draw(); };
   $('#k-rand').onclick = () => {  // among the songs shown, the ready ones first
     const pool = (S.kvisible || []).filter(s => s.kara); const any = pool.length ? pool : (S.kvisible || []).filter(s => !songBusy(s) && !songFailed(s));
@@ -148,7 +148,7 @@ async function pageKaraoke() {
   $('#k-genres').onclick = async () => { const n = await api('find_missing_genres'); $('#k-genres').disabled = true; toast(tr('Looking up the genre of {n} songs…').replace('{n}', n)); };
   $$('#k-f button').forEach(b => b.onclick = () => { f = b.dataset.f; $$('#k-f button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('#k-add').onclick = () => {
-    const sh = sheet(`<h2>Add a song</h2><div id="k-addf">${addFormHtml()}</div>
+    const sh = sheet(`<h2 style="margin-bottom:0">Add a song</h2><div class="or-video">or clip</div><div id="k-addf">${addFormHtml()}</div>
       <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancel</button><button class="btn primary" id="k-add-go">${icon('plus', 18)} Add</button></div>`);
     // added from here: its karaoke version is made as soon as its lyrics are ready (the voice model first, if needed)
     bindAddForm($('#k-addf'), $('#k-add-go'), { extra: { karaoke: true }, leave: () => sh.close?.(), added: async () => {
@@ -187,7 +187,7 @@ async function pageSing({ id, practice }) {
       <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div>${langAsk(s)}</div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
-        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)"><b style="font-size:16px">?</b></button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
+        <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)">${icon('keyboard', 20)}</button><button class="btn tonal" id="lyrics-btn">${icon('edit', 18)} Lyrics</button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
     </div>
     ${pracMode ? '<div class="prac-layout">' : ''}<div id="vstage">
       <div class="vbox ${d.video ? '' : 'novideo'}" id="vbox">
@@ -247,6 +247,7 @@ async function pageSing({ id, practice }) {
 
   $('#s-mix').onclick = e => { e.stopPropagation(); mixPop(); };
   $('#s-help').onclick = () => shortcutsSheet();
+  $('#lyrics-btn').onclick = () => lyricsSheet();
   $('#s-q').onclick = () => sqToggle();
   if ($('#s-prac')) $('#s-prac').onclick = e => { e.stopPropagation(); pracPop(); };
   if (S.prac && S.prac.song !== id) pracStop(true); else if (S.prac) pracChip();

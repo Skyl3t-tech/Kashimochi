@@ -9,19 +9,19 @@ async function pageReview(params = {}) {
   $('#main').innerHTML = `<div class="page"><div class="hero"><div><h1>Review</h1><div class="sub" id="rv-counts"></div></div>
     <div class="end"><button class="icon-btn" id="rv-undo" title="Undo (Ctrl+Z)" disabled>${icon('undo')}</button></div></div>
     <div class="review-wrap">
-      ${rlangs.length > 1 ? `<div class="chips" style="margin-bottom:var(--sp-3)" id="rv-langs"><button class="chip ${!S.review.lang ? 'on' : ''}" data-l="">${tr('All languages')}</button>${rlangs.map(c => `<button class="chip ${S.review.lang === c ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div>` : ''}
-      <div class="chips" style="margin-bottom:var(--sp-5)" id="rv-decks"><button class="chip ${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
-        ${decks.map(d => `<button class="chip ${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}"><span class="notr">${esc(d.name)}</span> <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
-      <div class="chips" style="margin:-8px 0 var(--sp-5)" id="rv-groups">${REVIEW_GROUPS.map(([k, l]) => `<button class="chip small ${(S.review.group || '') === k ? 'on' : ''}" data-g="${k}">${l} <span class="faint" data-gc="${k}"></span></button>`).join('')}</div>
+      ${rlangs.length > 1 ? `<div class="seg long" style="margin-bottom:var(--sp-3)" id="rv-langs"><button class="${!S.review.lang ? 'on' : ''}" data-l="">${tr('All languages')}</button>${rlangs.map(c => `<button class="${S.review.lang === c ? 'on' : ''}" data-l="${c}">${LANG_LABEL[c]}</button>`).join('')}</div>` : ''}
+      <div class="seg long" style="margin-bottom:var(--sp-3)" id="rv-decks"><button class="${!S.review.deck ? 'on' : ''}" data-d="">All decks</button>
+        ${decks.map(d => `<button class="${S.review.deck === d.id ? 'on' : ''}" data-d="${d.id}"><span class="notr">${esc(d.name)}</span> <span class="faint">${d.due + d.new || ''}</span></button>`).join('')}</div>
+      <div class="seg long" style="margin-bottom:var(--sp-5)" id="rv-groups">${REVIEW_GROUPS.map(([k, l]) => `<button class="${(S.review.group || '') === k ? 'on' : ''}" data-g="${k}">${l} <span class="faint" data-gc="${k}"></span></button>`).join('')}</div>
       <div id="fmt-banner"></div>
       <div id="rv-card"></div></div></div>`;
-  bindChips($('#main'), '#rv-decks .chip', b => { S.review.deck = b.dataset.d ? +b.dataset.d : null; nextCard(); });
-  bindChips($('#main'), '#rv-groups .chip', b => { S.review.group = b.dataset.g || null; nextCard(); });
-  const deckShow = () => $$('#rv-decks .chip[data-d]').forEach(b => { const d = decks.find(x => x.id === +b.dataset.d); b.hidden = !!(d && S.review.lang && d.lang !== S.review.lang); });
-  bindChips($('#main'), '#rv-langs .chip', b => {
+  bindChips($('#main'), '#rv-decks button', b => { S.review.deck = b.dataset.d ? +b.dataset.d : null; nextCard(); });
+  bindChips($('#main'), '#rv-groups button', b => { S.review.group = b.dataset.g || null; nextCard(); });
+  const deckShow = () => $$('#rv-decks button[data-d]').forEach(b => { const d = decks.find(x => x.id === +b.dataset.d); b.hidden = !!(d && S.review.lang && d.lang !== S.review.lang); });
+  bindChips($('#main'), '#rv-langs button', b => {
     S.review.lang = b.dataset.l || null;
     const d = decks.find(x => x.id === S.review.deck);
-    if (d && S.review.lang && d.lang !== S.review.lang) { S.review.deck = null; $$('#rv-decks .chip').forEach(x => x.classList.toggle('on', !x.dataset.d)); }
+    if (d && S.review.lang && d.lang !== S.review.lang) { S.review.deck = null; $$('#rv-decks button').forEach(x => x.classList.toggle('on', !x.dataset.d)); }
     deckShow(); nextCard();
   });
   deckShow();
@@ -30,14 +30,16 @@ async function pageReview(params = {}) {
   nextCard();
 }
 async function nextCard() {
-  const r = await api('review_next', { deck_id: S.review.deck, group: S.review.group, lang: S.review.lang });
+  const navAt = S.nav, r = await api('review_next', { deck_id: S.review.deck, group: S.review.group, lang: S.review.lang });
+  if (navAt !== S.nav || !$('#rv-counts')) return;  // another page was opened meanwhile
   api('review_groups', { deck_id: S.review.deck, lang: S.review.lang }).then(g => Object.entries(g).forEach(([k, n]) => { const el = $(`[data-gc="${k}"]`); if (el) el.textContent = n || ''; }));
   S.review.cur = r; S.review.shown = false; S.review.pick = null; S.review.start = Date.now();
-  $('#rv-counts').innerHTML = `<span class="tag accent">${r.counts.new} new</span> <span class="tag good">${r.counts.due} to review</span>`;
+  if (!$('#rv-new')) $('#rv-counts').innerHTML = '<span class="tag accent" id="rv-new"></span> <span class="tag good" id="rv-due"></span>';
+  rollIn($('#rv-new'), '{n} new', r.counts.new); rollIn($('#rv-due'), '{n} to review', r.counts.due);
   $('#rv-undo').disabled = !S.review.history.length;
   refreshBadge();
   if (!r.card) {
-    $('#rv-card').innerHTML = `<div class="flash"><div style="font-size:54px">🎉</div><div class="big-word" style="font-size:var(--fs-xl)">All done</div>
+    $('#rv-card').innerHTML = `<div class="flash">${S.review.history.length ? doneCheck() : '<div style="font-size:54px">🎉</div>'}<div class="big-word" style="font-size:var(--fs-xl)">All done</div>
       <div class="muted">${r.counts.new_total > r.counts.new ? tr('You\'ve seen today\'s new cards. Waiting for tomorrow: {n}.').replace('{n}', r.counts.new_total) : 'Add words from a song to get more cards.'}</div>
       <div class="row" style="margin-top:var(--sp-5)"><button class="btn tonal" data-goto="library">Go to the library</button></div></div>`;
     return;

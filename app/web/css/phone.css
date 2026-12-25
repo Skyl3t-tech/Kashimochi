@@ -59,6 +59,20 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   .sheet, .sheet.wide { max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom)); border-radius: calc(24px * var(--round)); padding: 20px 16px; }
   .sheet .actions { flex-wrap: wrap; }
 
+  .tu-toasts { bottom: calc(var(--phone-bottom) + var(--safe-bottom) + 14px); }
+  /* the ? sits at the top right, on the title's line */
+  .hero.has-help { position: relative; }
+  .hero.has-help > div:first-child { padding-right: 48px; }
+  .hero .help-btn { position: absolute; top: 14px; right: 0; }
+  .hero #rv-undo { position: absolute; top: 14px; right: 48px; }
+  .hero:has(#rv-undo) .end { display: contents; }
+  .af .seg.langs button { padding-inline: 6px; flex: 1 0 auto; }
+  .q-row { gap: 8px; }
+  .nt-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 44px; gap: 4px var(--sp-2); }
+  .nt-head, .nt-from { display: none; }
+  .nt-row > :nth-child(4) { grid-area: 2 / 2; padding-left: 8px; }
+  .nt-row > :nth-child(5) { grid-area: 1 / 3 / 3 / 4; }
+  .nt-row > :nth-child(1) { grid-row: 1 / 3; }
   #toasts { bottom: calc(var(--phone-bottom) + 14px); width: calc(100% - 24px); }
   .toast { max-width: 100%; }
 
@@ -71,31 +85,29 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   .song-head .sing-actions, .song-head .end { width: 100%; }
   .song-head #back { margin-top: 0 !important; }
 
-  /* Settings: the groups as a row of tabs that scrolls, the settings under them; each setting's control under its words */
-  .set-layout { grid-template-columns: 1fr; gap: 4px; }
-  .set-nav { position: static; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
-  .set-nav::-webkit-scrollbar { display: none; }
-  .set-grp { flex: none; display: flex; align-items: center; gap: 4px; }
-  .set-nav .set-g { white-space: nowrap; padding: 8px 12px; }
-  .set-nav .set-g svg:last-child { display: none; }
-  /* the open group's sections: a row of their own under the groups, from the left, so tapping a group moves nothing */
-  .set-grp.open .set-subs { display: none; }
-  .set-subrow { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-bottom: 6px; }
-  .set-subrow::-webkit-scrollbar { display: none; }
-  .set-subrow .set-sub { white-space: nowrap; flex: none; padding: 7px 12px; font-size: var(--fs-s); }
-  .set-subrow button { border: 0; background: none; border-radius: 12px; font: inherit; font-size: 14px; color: var(--text-2); cursor: pointer; }
-  .set-subrow button.on { background: var(--accent-2); color: var(--accent-ink); font-weight: 600; }
-  .set-panel > .section-title { display: none; }  /* (the highlighted section above names it) */
+  /* Settings: a list of the sections, each opening as a page of its own (parts/settings-more.js settingsList) */
+  .set-lh { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--accent-ink); margin: 18px 6px 8px; }
+  .set-list .set-lh:first-child { margin-top: 0; }
+  .card.set-lc { padding: 4px; }
+  .set-li { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; background: none; border-radius: calc(16px * var(--round));
+    font: inherit; font-size: var(--fs-m, 16px); color: var(--text); text-align: start; cursor: pointer; }
+  .set-li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .set-li .ic { flex: none; color: var(--text-2); }
+  .set-li .ic:last-child { opacity: .5; }
+  .set-li:active { background: var(--surface-3); }
+  .set-panel > .section-title { display: none; }  /* (the page's title names it) */
   .setting { flex-wrap: wrap; gap: 10px; }
   .setting > div:first-child { flex: 1 1 100%; }
   .setting .c { margin-left: 0; flex-wrap: wrap; max-width: 100%; }
   .setting .c .input, .setting .c select { max-width: 100%; }
-  .setting .c .seg { flex-wrap: wrap; }
+  .setting .c:has(> .seg) { width: 100%; }
+  .setting .c > .seg { display: flex; width: 100%; }
+  .setting .c > .seg:not(.long) > button { flex: 1 1 0; min-width: 0; padding-inline: 6px; word-break: normal; overflow-wrap: break-word; }
+  .setting .c:has(> select) { width: 100%; }
+  .setting .c > select.input { flex: 1 1 200px; padding-left: 12px; padding-right: 32px; }
 
   /* rows of filter chips scroll sideways instead of filling the screen (Review, Library, Sing) */
-  #rv-langs, #rv-decks, #rv-groups, .page > .chips, .filters .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  #rv-langs::-webkit-scrollbar, #rv-decks::-webkit-scrollbar, #rv-groups::-webkit-scrollbar { display: none; }
-  #rv-langs .chip, #rv-decks .chip, #rv-groups .chip { flex: none; }
+  .page > .chips, .filters .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 
   /* Mochi's messages above the bottom bar */
   .mochi-cheer { bottom: calc(var(--phone-bottom) + 70px); }
@@ -144,3 +156,4 @@ body.remote:not(.secure) .mic-ctl, body.remote:not(.secure) #s-recmenu { display
 .pg-form .input { width: 170px; text-align: center; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
 .pg-err { color: var(--bad) !important; }
 
+@media (max-width: 760px) { .pal-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; justify-items: center; width: 100%; } .pal { width: auto; } }

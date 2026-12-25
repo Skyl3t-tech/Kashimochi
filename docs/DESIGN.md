@@ -95,3 +95,11 @@ components.
 - Scroll bars stay inside their box, clear of rounded corners (app.css sets it once for every scroll bar; don't restyle them per box).
 - A song's menu is the same from its card and from inside the song, in each mode (Study: library card and the song's ⋯; Karaoke: Sing-page card and the singing screen's ⋯). Both come from parts/song-menu.js: add an option there, never to one of them.
 - The hidden attribute always hides (app.css [hidden] rule): no per-class [hidden] fixes needed.
+
+## Choices, buttons and movement (V, 25 Dec 2026)
+
+- Pick one: a pill bar (`.seg`) with its background; the pill glides to the choice. Pick several: separate chips (`.chips`), no bar.
+- A button's label never ends in "…" and is never cut: it goes on two lines instead.
+- Each page's main action leans to the mouse (`data-tu="magnetic"`).
+- What's deleted goes to the horizon (`rowGoes`, parts/song-rows.js); a list with an order is moved by a handle (`data-grip`), with arrows for the same; on a touch screen a row is swiped for its buttons, and its ⋯ opens the same ones.
+- A main page says what it's for behind a small ? at its top right (parts/page-help.js, `HELP`).

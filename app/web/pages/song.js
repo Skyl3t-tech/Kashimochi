@@ -52,7 +52,7 @@ function loadSong(d, scrollFn) {
   }, { once: true });
   p._want = t == null ? null : { t, playing };
   if (voice) { vo.src = media(voice); vo.dataset.src = voice; } else { vo.pause(); vo.removeAttribute('src'); vo.load(); delete vo.dataset.src; }
-  if (t == null) { p.playbackRate = langSpeed(d.song.lang); p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
+  if (t == null) { p.playbackRate = 1; p.preservesPitch = true; S.player_speed = p.playbackRate; resumeAt(p, d, scrollFn); }
   else p.addEventListener('loadedmetadata', () => {
     if (p.dataset.key !== key) return;
     p._want = null; p.currentTime = t; if (playing) p.play().catch(() => { });
@@ -176,12 +176,12 @@ window.addEventListener('beforeunload', () => savePosition(true));
 // no lyrics yet (V, 23 Dec): neither the video's subtitles nor LRCLIB had them. Looked up or pasted first; written down
 // from the singing when nobody has them
 const noLyricsCard = s => `<div class="card empty" id="no-lyrics"><b>${tr('No lyrics yet')}</b>
-  <div class="muted" style="margin-top:var(--sp-2)">${tr('Neither the video nor LRCLIB has them. Look for them on the lyrics sites, or paste them from a site you know: they’re timed to the song for you.')}</div>
-  <div class="row" style="margin-top:var(--sp-4);justify-content:center;flex-wrap:wrap"><button class="btn primary" id="nl-sites">${icon('search', 18)} ${tr('Look on lyrics sites')}</button><button class="btn tonal" id="nl-paste">${icon('edit', 18)} ${tr('Paste lyrics')}</button></div>
+  <div class="muted" style="margin-top:var(--sp-2)">${tr('Neither the video nor LRCLIB has them. Paste them from a site you know: they’re timed to the song for you.')}</div>
+  <div class="row" style="margin-top:var(--sp-4);justify-content:center;flex-wrap:wrap">${LYRICS_SITES ? `<button class="btn tonal" id="nl-sites">${icon('search', 18)} ${tr('Look on lyrics sites')}</button>` : ''}<button class="btn primary" id="nl-paste">${icon('edit', 18)} ${tr('Paste lyrics')}</button></div>
   ${s.audio ? `<div class="faint" style="margin-top:var(--sp-5)">${tr('Nowhere to be found? They can be written down from the singing, with some mistakes.')}</div><button class="btn small" id="nl-write" style="margin-top:var(--sp-2)">${tr('Write them down from the singing')}</button>` : ''}</div>`;
 function bindNoLyrics(s) {
   if (!$('#no-lyrics')) return;
-  $('#nl-sites').onclick = () => lyricsSheet('sites');
+  if ($('#nl-sites')) $('#nl-sites').onclick = () => lyricsSheet('sites');
   $('#nl-paste').onclick = () => lyricsSheet('paste');
   if ($('#nl-write')) $('#nl-write').onclick = async () => { await call('retranscribe', { id: s.id }); pageSong({ id: s.id }); };
 }
@@ -248,7 +248,7 @@ async function pageSong({ id, preload }) {
   $('#lyrics-btn').onclick = () => lyricsSheet(); bindLangAsk(s);
   bindVdl(); bindKara();
   $('#song-more').onclick = e => studySongMenu(e.currentTarget, s, 'page');  // the same menu as its card (parts/song-menu.js)
-  if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping…'; await call('cancel', { id }); pageSong({ id }); };
+  if ($('#cancel')) $('#cancel').onclick = async () => { $('#cancel').disabled = true; $('#cancel').textContent = 'Stopping'; await call('cancel', { id }); pageSong({ id }); };
   if ($('#retry')) $('#retry').onclick = () => { call('retry_song', { id }); pageSong({ id }); };
   $('#fail-set') && ($('#fail-set').onclick = () => mochiOpenSettings(mochiSection(s.error).sec));
   if ($('#paste-instead')) $('#paste-instead').onclick = () => lyricsSheet('paste');
@@ -310,6 +310,7 @@ function editLine(line) {
 }
 async function drawWords() {
   const d = S.song, card = $('#words-card');
+  if (!d || !card) return;  // the page was left, or shows the video (its words are in its own pane)
   const picked = d.words.filter(w => w.picked);
   const rest = d.words.filter(w => !w.picked && w.status === 'new' && !w.name);
   const tab = S.wordTab || 'picks';
@@ -337,7 +338,7 @@ async function drawWords() {
   $$('#wtabs button', card).forEach(b => b.onclick = () => { S.wordTab = b.dataset.t; drawWords(); });
   $('#lvl', card).onclick = e => menu(e.currentTarget, S.boot.levels.map(([k, label]) => ({ label: (S.boot.settings.level[d.song.lang] === k ? '✓ ' : '') + label, run: async () => {
     const level = { ...S.boot.settings.level, [d.song.lang]: k }; S.boot.settings = await api('settings_update', { values: { level } });
-    const fresh = await api('song', { id: d.song.id }); S.song.words = fresh.words; S.selectedSong = null; if (d.song.kind === 'video') { S.song.wordMap = Object.fromEntries(fresh.words.map(w => [w.lemma, w])); drawWords(); highlightVideoLine(true); } else { drawLyrics(); drawWords(); } } })));
+    const fresh = await api('song', { id: d.song.id }); S.song.words = fresh.words; S.selectedSong = null; if (!$('#lyrics')) { S.song.wordMap = Object.fromEntries(fresh.words.map(w => [w.lemma, w])); drawWords(); highlightVideoLine(true); } else { drawLyrics(); drawWords(); } } })));
   $$('.word-row', card).forEach(r => {
     const k = r.dataset.k;
     const chk = $('.check', r);
@@ -370,12 +371,16 @@ async function drawWords() {
 }
 function levelName(lang) { const k = S.boot.settings.level?.[lang] || 'beginner'; return (S.boot.levels.find(l => l[0] === k) || ['', 'Beginner'])[1].split(' — ')[0]; }
 async function refreshWords() {
-  const fresh = await api('song', { id: S.song.song.id });
+  const id = S.song?.song.id; if (!id) return;
+  const fresh = await api('song', { id });
+  if (S.song?.song.id !== id) return;  // another song by now
   const glosses = Object.fromEntries(S.song.words.map(w => [w.lemma, [w._gloss, w._reading]]));
   fresh.words.forEach(w => { if (glosses[w.lemma]) [w._gloss, w._reading] = glosses[w.lemma]; });
   S.song.words = fresh.words; S.song.song = fresh.song;
   S.selected = new Set([...(S.selected || [])].filter(k => fresh.words.find(w => w.lemma === k && w.status === 'new')));
-  if (S.song.song.kind === 'video') { S.song.wordMap = Object.fromEntries(S.song.words.map(w => [w.lemma, w])); drawVideoPane(); highlightVideoLine(true); return; }
+  // a clip, or a song shown with its video: the words are in the pane beside it (V, 25 Dec: this looked for the other page's list)
+  if ($('#vpane')) { S.song.wordMap = Object.fromEntries(S.song.words.map(w => [w.lemma, w])); drawVideoPane(); highlightVideoLine(true); return; }
+  if (!$('#lyrics')) return;
   drawLyrics(); drawWords(); highlightNow(true);
 }
 function setupPlayer(d) {
@@ -572,5 +577,5 @@ function retranscribeSheet(id) {
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Start</button></div>`);
   $('#ok', sh.el).onclick = async () => { await call('retranscribe', { id, model: $('#m', sh.el).value }); sh.close(); pageSong({ id }); };
 }
-function modelLabel(m) { return ({ turbo: 'Turbo — accurate and fast (recommended)', small: 'Small — quickest, less accurate', medium: 'Medium', 'large-v3': 'Large — most accurate, slowest', base: 'Base — for phones with less memory', tiny: 'Tiny — quickest, least accurate' }[m.id] || m.id) + (m.size ? ` · ${m.size}` : ''); }
+function modelLabel(m) { return ({ turbo: tr('Turbo (recommended)'), small: tr('Small — quicker'), medium: 'Medium', 'large-v3': tr('Large — slowest'), base: tr('Base — small phones'), tiny: tr('Tiny — quickest') }[m.id] || m.id) + (m.size ? ` · ${m.size}` : ''); }
 

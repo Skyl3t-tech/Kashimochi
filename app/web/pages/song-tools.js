@@ -2,9 +2,9 @@
 // ---------- lyrics sources ----------
 function lyricsSheet(tab = 'paste') {
   const s = S.song.song, id = s.id;
-  const sh = sheet(`<h2>Lyrics</h2><p class="muted">${S.song.lines.length ? 'If the transcription isn&#39;t right, search lyrics sites, use a page you found, synced lyrics from LRCLIB, or paste them. They\'re timed to the song automatically.' : tr('Search the lyrics sites, use a page you found, or paste them. They’re timed to the song for you.')}</p>
+  const sh = sheet(`<h2>Lyrics</h2><p class="muted">${tr(S.song.lines.length ? 'If the transcription isn’t right, fix it here, paste the lyrics, or take synced ones from LRCLIB. They’re timed to the song automatically.' : 'Paste the lyrics, or search LRCLIB. They’re timed to the song for you.')}</p>
     <div class="seg" style="margin-top:14px" id="ltabs">
-      <button data-t="paste">${'Paste or edit'}</button><button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button><button data-t="lrclib">LRCLIB</button>${s.video ? `<button data-t="video">${tr("From the video's text")}</button>` : ''}</div>
+      <button data-t="paste">${'Paste or edit'}</button>${LYRICS_SITES ? '<button data-t="sites">Lyrics sites</button><button data-t="page">From a lyrics page</button>' : ''}<button data-t="lrclib">LRCLIB</button>${s.video ? `<button data-t="video">${tr("From the video's text")}</button>` : ''}</div>
     <div id="lbody" style="margin-top:16px"></div>
     <div class="field" style="margin-top:16px"><label>Lyrics (one line per line; [mm:ss] time tags are kept)</label><textarea class="input" id="ltext" lang="${s.lang}" placeholder="Lyrics…"></textarea></div>
     <div class="actions">${s.lang === 'ja' && S.song.lines.length ? `<button class="btn tonal" id="lfuri">${icon('edit', 18)} ${tr('Edit furigana')}</button>` : ''}<span class="faint" id="lsrc" style="margin-right:auto;align-self:center;font-size:13px"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="lsave">Use these lyrics</button></div>`, { wide: true, canClose: async () => !lyricsUnsaved() ||
@@ -22,7 +22,7 @@ function lyricsSheet(tab = 'paste') {
         <div class="faint" style="font-size:13px;margin:8px 6px 0">The lyrics block is found on the page and put below so you can check it.</div>`;
       $('#pget', sh.el).onclick = async () => {
         const url = $('#purl', sh.el).value.trim(); if (!url) return;
-        $('#pget', sh.el).disabled = true; $('#pget', sh.el).textContent = 'Reading the page…';
+        $('#pget', sh.el).disabled = true; $('#pget', sh.el).textContent = 'Reading the page';
         try { const r = await call('page_lyrics', { id, url }); $('#ltext', sh.el).value = r.text; source = 'Lyrics page'; page = url; $('#lsrc', sh.el).textContent = 'From ' + new URL(url).hostname; }
         finally { $('#pget', sh.el).disabled = false; $('#pget', sh.el).innerHTML = `${icon('download', 18)} Get`; }
       };
@@ -65,7 +65,7 @@ function lyricsSheet(tab = 'paste') {
   };
   $('#lsave', sh.el).onclick = async () => {
     const text = $('#ltext', sh.el).value.trim(); if (!text) return;
-    $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing…';
+    $('#lsave', sh.el).disabled = true; $('#lsave', sh.el).textContent = 'Analyzing';
     const stop = busyNote();
     try {
       // fixing the lyrics already there (F19): unchanged and reworded lines keep their time, [mm:ss] places a new line
@@ -143,7 +143,7 @@ async function wordSheet(lemmas, lineIdx, readings = [], nav = null) {
       ${nav ? `<div class="wnav"><button class="icon-btn" id="wn-prev" title="Previous word (←)" ${nav.pos ? '' : 'disabled'}>${icon('back', 20)}</button>
         <span class="faint mono">${nav.pos + 1} / ${nav.items.length}</span>
         <button class="icon-btn" id="wn-next" title="Next word (→)" ${nav.pos < nav.items.length - 1 ? '' : 'disabled'}>${icon('back', 20).replace('<svg', '<svg style="transform:scaleX(-1)"')}</button></div>` : ''}
-      ${lemmas.length > 1 ? `<div class="chips" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="chip ${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
+      ${lemmas.length > 1 ? `<div class="seg long" id="w-one" style="margin-bottom:14px">${lemmas.map((x, j) => `<button class="${j === i ? 'on' : ''}" data-j="${j}" lang="${lang}">${esc(x)}</button>`).join('')}</div>` : ''}
       <div class="dict-head"><span class="w" lang="${lang}">${esc(f && f.form ? f.form : k)}</span>${f && f.form && f.form !== k ? '' : `<span class="r">${esc(r.reading || '')}</span>`}
         ${sayButton((lang === 'ja' && jaSpoken(line?.segs, k)) || (f && f.form ? f.form : k), lang)}<span class="spacer"></span>${statusTag(r.status)}</div>${lang === 'ja' ? jaExtras(r) : ''}
       ${f && (f.form !== k || f.pos || f.parts) ? `<div class="dict-sub">${f.form !== k ? `<span class="faint">Dictionary form</span> <b lang="${lang}">${esc(k)}</b> <span class="faint">${esc(r.reading || '')}</span>` : ''}${typeChips(f.pos, f.how)}</div>${contrLine(f.parts, lang)}` : ''}
@@ -193,7 +193,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   }));
   const sh = sheet(`<h2>Add ${plural(rows.length, 'card')}</h2><p class="muted">Check the meanings. Each word gets the lyric line and its audio as an example.</p>
     <div class="row" style="margin:16px 0 6px"><div class="field" style="flex:1"><label>Deck</label><select class="input" id="deck">
-      ${decks.map(x => `<option class="notr" value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck…</option></select></div></div>
+      ${decks.map(x => `<option class="notr" value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="new">New deck</option></select></div></div>
     <div class="list" style="max-height:46vh;overflow-y:auto">${rows.map((r, i) => `<div class="list-row" style="align-items:flex-start">
       <div style="width:170px;flex:none"><div style="font-size:20px;font-weight:600" lang="${lang}">${esc(r.form)}</div>${r.form !== r.lemma ? `<div class="faint" style="font-size:13px"><span lang="${lang}">${esc(r.lemma)}</span></div>` : ''}<div class="faint" style="font-size:13px">${esc(r.reading)}</div>${typeChips(r.pos, r.how)}${contrLine(r.parts, lang)}</div>
       <div style="flex:1" class="stack">
@@ -223,7 +223,7 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
       try { deck = (await call('create_deck', { name, lang })).id; } catch (e) { return; }  // Mochi says why
     }
     $$('[data-f]', sh.el).forEach(inp => rows[+inp.dataset.i].meaning = inp.value.trim());
-    $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding…';
+    $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding';
     try {
       const r = await call('add_cards', { song_id: d.song.id, items: rows.map(({ options, picked, ...x }) => x), deck_id: +deck });
       S.boot.settings.last_deck = { ...(S.boot.settings.last_deck || {}), [lang]: r.deck_id };

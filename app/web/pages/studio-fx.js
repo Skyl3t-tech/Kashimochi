@@ -44,7 +44,7 @@ function fxPop(anchor, x, set) {
   const pop = document.createElement('div'); pop.className = 'vlook-pop st-fx-pop';
   const draw = () => {
     pop.innerHTML = `<div class="t">${tr('Sound')}</div>
-      <div class="chips st-fx-presets">${TONE_PRESETS.map(([n, v]) => `<button class="chip ${TONE_KEYS.every(k => (+(x[k] || 0)) === (+v[k] || 0)) ? 'on' : ''}" data-pre="${esc(n)}">${tr(n)}</button>`).join('')}</div>
+      <div class="seg long st-fx-presets" id="fx-pre">${TONE_PRESETS.map(([n, v]) => `<button class="${TONE_KEYS.every(k => (+(x[k] || 0)) === (+v[k] || 0)) ? 'on' : ''}" data-pre="${esc(n)}">${tr(n)}</button>`).join('')}</div>
       <label class="st-fx-row"><input type="checkbox" id="fx-lc" ${x.lowcut ? 'checked' : ''}><span>${tr('Low cut')}<span class="faint st-fx-sub">${tr('Rumble and breath pops away')}</span></span></label>
       ${TONE_BANDS.map(([k, n, hz]) => `<div class="t">${tr(n)} <span class="faint">${hz >= 1000 ? hz / 1000 + ' kHz' : hz + ' Hz'}</span> <span class="mono faint" data-lab="${k}">${db(x[k])}</span></div>
         <input type="range" data-band="${k}" min="-12" max="12" step="0.5" value="${x[k] || 0}">`).join('')}
@@ -53,7 +53,7 @@ function fxPop(anchor, x, set) {
       <div class="t">${tr('Echo')} <span class="mono faint" data-lab="echo">${pct(x.echo)}%</span></div><input type="range" data-pc="echo" min="0" max="100" step="5" value="${pct(x.echo)}">
       <div class="faint" style="margin:2px 0 10px">${tr('Two repeats, a beat apart')}</div>
       <div class="t">${tr('Reverb')} <span class="mono faint" data-lab="reverb">${pct(x.reverb)}%</span></div><input type="range" data-pc="reverb" min="0" max="100" step="5" value="${pct(x.reverb)}">
-      <div class="chips st-fx-presets" style="margin-top:6px">${ROOMS.map(([k, n]) => `<button class="chip ${(x.room || 'hall') === k ? 'on' : ''}" data-room="${k}">${tr(n)}</button>`).join('')}</div>
+      <div class="seg long st-fx-presets" id="fx-room" style="margin-top:6px">${ROOMS.map(([k, n]) => `<button class="${(x.room || 'hall') === k ? 'on' : ''}" data-room="${k}">${tr(n)}</button>`).join('')}</div>
       <div class="faint" style="margin-top:2px">${tr('The room the voice is in: a small room, a concert hall, or a bright plate. The exported mix has the same effects.')}</div>`;
     $$('input[type=range]', pop).forEach(fillRange);
     bind();
@@ -269,7 +269,7 @@ function tunePop(i, e) {
     const t = cur();
     pop.innerHTML = `<div class="t">${tr('Tune the pitch')}</div>
       <div class="faint" style="margin:2px 0 8px">${tr('Each sung note is pulled towards the melody (where there is none, towards the nearest note of the song\'s key). Only the pitch moves: the voice stays yours.')}</div>
-      <div class="chips st-fx-presets">${TUNE_PRESETS.map(([n, a, s]) => `<button class="chip ${l.tune && t.amt === a && t.speed === s ? 'on' : ''}" data-pre="${n}">${tr(n)}</button>`).join('')}<button class="chip ${l.tune ? '' : 'on'}" data-off>${tr('Off')}</button></div>
+      <div class="seg long st-fx-presets" id="fx-tune">${TUNE_PRESETS.map(([n, a, s]) => `<button class="${l.tune && t.amt === a && t.speed === s ? 'on' : ''}" data-pre="${n}">${tr(n)}</button>`).join('')}<button class="${l.tune ? '' : 'on'}" data-off>${tr('Off')}</button></div>
       <div class="t">${tr('Strength')} <span class="mono faint" id="tn-av">${Math.round(t.amt * 100)}%</span></div><input type="range" id="tn-a" min="0" max="100" step="5" value="${Math.round(t.amt * 100)}">
       <div class="t">${tr('Speed')} <span class="mono faint" id="tn-sv">${Math.round(t.speed * 100)}%</span></div><input type="range" id="tn-s" min="0" max="100" step="5" value="${Math.round(t.speed * 100)}">
       <div class="faint" style="margin-top:2px">${tr('Slow keeps your slides and vibrato; fast puts every moment right on the note (100 % sounds robotic).')}</div>

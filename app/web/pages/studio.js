@@ -124,7 +124,7 @@ async function pageStudio({ id }) {
     const free = ST.d.takes.filter(t => !used.has(t.name));
     menu(e.currentTarget, [
       { icon: 'plus', label: tr('Empty track (to record into)'), run: () => { snapshot(); const ln = newLane(); ST.arm = ln.key; drawStudio(); saveProject(); } },
-      { icon: 'download', label: tr('Import an audio file…'), run: () => importAudio(null) },
+      { icon: 'download', label: tr('Import an audio file'), run: () => importAudio(null) },
       { icon: 'piano', label: tr('Instrument track: the melody on piano'), run: () => instNew(true) },
       { icon: 'piano', label: tr('Empty instrument track (draw notes or play a MIDI keyboard)'), run: () => instNew(false) },
       ...(free.length ? ['-', ...free.map(t => ({ icon: t.kind === 'import' ? 'music' : 'record', label: `${t.label || new Date(t.created * 1000).toLocaleString(uiLocale())} · ${fmtTime(t.duration)}`, run: () => addLayer(t.name) }))] : [])]);
@@ -163,7 +163,7 @@ async function pageStudio({ id }) {
   $('#st-detect').onclick = () => detectGrid(true);
   $('#st-grid').onchange = e => { ST.grid = e.target.checked; drawStudio(); };
   $('#st-sec-add').onclick = e => menu(e.currentTarget, SECTION_NAMES.map(n => ({ label: tr(n), run: () => { snapshot(); addSection(tr(n)); } }))
-    .concat(['-', { label: tr('Other name…'), icon: 'edit', run: async () => { const n = await askText(tr('Section name'), ''); if (n) { snapshot(); addSection(n); } } }]));
+    .concat(['-', { label: tr('Other name'), icon: 'edit', run: async () => { const n = await askText(tr('Section name'), ''); if (n) { snapshot(); addSection(n); } } }]));
   $('#st-outro').onclick = () => { snapshot(); ST.meta.outro = snapBeat(ST.t); saveMeta({ outro: ST.meta.outro }); drawStudio(); toast(tr('The outro starts here.')); };
   $('#st-scroll').addEventListener('scroll', () => { if (ST.waveT) return; ST.waveT = requestAnimationFrame(() => { ST.waveT = null; refreshWaves(); }); });
   $('#st-scroll').addEventListener('wheel', e => {

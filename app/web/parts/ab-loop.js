@@ -10,7 +10,7 @@ function abBind(btn, seek, songId, p = player()) {  // p: the sound or video tha
     const ab = S.ab, band = abBand(seek);
     btn.classList.toggle('on', ab?.b != null);
     btn.classList.toggle('half', ab?.a != null && ab?.b == null);
-    btn.querySelector('.ab-t').textContent = ab?.a != null && ab?.b == null ? 'A…' : 'A–B';
+    btn.querySelector('.ab-t').textContent = ab?.a != null && ab?.b == null ? 'A' : 'A–B';
     if (!ab || ab.a == null) { band.hidden = true; return; }
     const x0 = seek.offsetLeft, w = seek.offsetWidth, b = ab.b ?? p.currentTime;
     Object.assign(band.style, { left: x0 + Math.min(ab.a, b) / dur() * w + 'px', width: Math.max(2, Math.abs(b - ab.a) / dur() * w) + 'px',

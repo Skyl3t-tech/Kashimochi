@@ -125,8 +125,13 @@ select.input { appearance: none; padding-right: 40px; cursor: pointer;
   cursor: pointer; flex: none; color: transparent; transition: .12s; background: transparent; padding: 0; }
 .check.on { background: var(--accent-fill); border-color: var(--accent-ink); color: var(--on-accent); }
 
-.seg { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 4px; gap: 2px; }
-.seg button { border: 0; background: transparent; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-weight: var(--fw-bold);
+.seg { display: inline-flex; background: var(--surface-2); border-radius: calc(20px * var(--round)); padding: 4px; gap: 2px; max-width: 100%; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+/* too little room: the words go on two lines, they're never cut; .long (many choices) scrolls sideways instead */
+.seg > button { flex: 1 1 auto; justify-content: center; text-align: center; }
+.seg:not(.long) > button { white-space: normal; word-break: keep-all; line-height: 1.25; }
+.seg.long > button { flex: none; }
+.seg button { border: 0; background: transparent; border-radius: calc(16px * var(--round)); padding: 8px 16px; cursor: pointer; font-weight: var(--fw-bold);
   color: var(--text-2); font-size: var(--fs-s); }
 .seg button.on, .seg > .tu-tabs-pill { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 /* moved by Tobi UI (parts/motion.js): the pill glides under the choice that's on */
@@ -137,6 +142,8 @@ select.input { appearance: none; padding-right: 40px; cursor: pointer;
 .seg.wraps > .tu-tabs-pill, .seg.none > .tu-tabs-pill { display: none; }
 .switch.tu-toggle { display: inline-flex; width: 52px; height: 30px; min-height: 0; vertical-align: middle; }
 .switch > .tu-toggle-track { display: block; }  /* its width holds wherever the switch sits */
+.seg > .tu-tabs-pill { border-radius: calc(16px * var(--round)); }
+button .busy-dots { display: none; }  /* no dots on a button (V, 25 Dec): the word alone */
 .hold-note { margin: 10px 0 0; font-size: var(--fs-s); }
 .hold-note.on { color: var(--bad); font-weight: var(--fw-bold); }
 :root[data-theme="dark"] .seg button.on { background: var(--surface-3); }

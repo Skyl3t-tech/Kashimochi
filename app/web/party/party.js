@@ -292,11 +292,11 @@ function songMenu(id) {
       try { pls = await call('playlists'); } catch (err) { return toast(err.message, true); }
       $('.pt-sheet', el).innerHTML = `<div class="pt-sh-h"><div class="pt-t"><b>${tr('Add to a playlist')}</b><span class="a">${esc(song.title)}</span></div></div>
         ${pls.map(p => `<button class="pt-item" data-pl="${p.id}">${p.songs.includes(id) ? '✓' : '📃'} ${esc(p.name)} <span class="faint">(${p.n})</span></button>`).join('')}
-        <button class="pt-item" data-pl="new">➕ ${tr('New playlist…')}</button><button class="pt-item cancel" data-a="x">${tr('Cancel')}</button>`;
+        <button class="pt-item" data-pl="new">➕ ${tr('New playlist')}</button><button class="pt-item cancel" data-a="x">${tr('Cancel')}</button>`;
       $$('[data-pl]', el).forEach(b => b.onclick = async ev => {
         ev.stopPropagation();
         if (b.dataset.pl === 'new') {
-          const plname = (prompt(tr('New playlist…')) || '').trim(); if (!plname) return;
+          const plname = (prompt(tr('New playlist')) || '').trim(); if (!plname) return;
           await call('playlist_new', { id, plname }).then(() => toast(tr('Added to the playlist.'))).catch(err => toast(err.message, true));
         } else await call('playlist_add', { id, pl: +b.dataset.pl }).then(() => toast(tr('Added to the playlist.'))).catch(err => toast(err.message, true));
         close();

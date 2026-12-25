@@ -11,8 +11,8 @@ const fmtSize = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.r
 function ownFilesRow() {
   if (REMOTE) return '';
   return `<div class="own-row"><span class="muted">${tr('Or from your own files:')}</span>
-    <button class="btn small tonal" id="own-files">${icon('music', 16)} ${tr('Music or video files…')}</button>
-    <button class="btn small" id="own-folder">${icon('folder', 16)} ${tr('A whole folder…')}</button></div>`;
+    <button class="btn small tonal" id="own-files">${icon('music', 16)} ${tr('Music or video files')}</button>
+    <button class="btn small" id="own-folder">${icon('folder', 16)} ${tr('A whole folder')}</button></div>`;
 }
 function bindOwnFiles(root, done = () => {}) {
   const f = $('#own-files', root), d = $('#own-folder', root);
@@ -136,7 +136,7 @@ async function drawOwnFiles() {
       <div class="c"><label class="switch"><input type="checkbox" id="own-copy" ${copy ? 'checked' : ''}><span></span></label></div></div>
     <div class="setting"><div><div class="t">${tr('Watched folders')}</div><div class="d">${tr('Music and videos saved into these folders are added by themselves.')}</div>
       ${ws.map(w => `<div class="row own-watch"><span class="notr mono" style="word-break:break-all">${esc(w.path)}</span><button class="icon-btn" data-unwatch="${esc(w.path)}" title="${tr('Stop watching')}" aria-label="${tr('Stop watching')}">${icon('close', 16)}</button></div>`).join('')}</div>
-      <div class="c"><button class="btn small" id="own-watch">${icon('folder', 15)} ${tr('Add a folder…')}</button></div></div>`;
+      <div class="c"><button class="btn small" id="own-watch">${icon('folder', 15)} ${tr('Add a folder')}</button></div></div>`;
   hydrate(box);
   $('#own-copy').onchange = async e => { await call('settings_update', { values: { file_copy: e.target.checked } }); S.boot.settings.file_copy = e.target.checked; };
   $('#own-watch').onclick = async () => {
