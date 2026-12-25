@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [build/build_meanings.py, .github/workflows/meanings.yml]
+    paths: [build/build_meanings.py]  # (not this file: a change here alone would replace the published dictionaries)
 permissions:
   contents: write
 jobs:
