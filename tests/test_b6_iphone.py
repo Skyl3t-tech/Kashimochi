@@ -67,6 +67,24 @@ class Making(unittest.TestCase):
         self.api.store.save_song(sid, title="T", artist="A", kind="song", status="ready", audio=f"{sid}.m4a", video=f"{sid}.mp4")
         self.addCleanup(self.api.store.delete_song, sid)
 
+    def test_the_voice_mixed_in_at_a_level(self):
+        """The Mac's window plays the music and the voice as one sound, at the guide vocal's level (25 Dec)."""
+        import re
+        import subprocess
+        k = self.paths.KARAOKE_DIR
+        k.mkdir(parents=True, exist_ok=True)
+        make(k / "macmix.m4a", ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=2", "-c:a", "aac"])
+        make(k / "macmix.voice.m4a", ["-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-ac", "2", "-c:a", "aac"])
+
+        def loud(level):
+            f = self.api._mix_file(f"macmix~{level}.m4a")
+            self.assertEqual(f.name, f"macmix.mix{level}.m4a")
+            r = subprocess.run([self.paths.tool("ffmpeg"), "-i", str(f), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+            return float(re.search(r"mean_volume: (-?[\d.]+) dB", r.stderr).group(1))
+        self.assertAlmostEqual(loud(100) - loud(50), 6.0, delta=0.6)
+        for bad in ("macmix~0.m4a", "macmix~55.m4a", "macmix~200.m4a", "nosuch~50.m4a"):
+            self.assertIsNone(self.api._mix_file(bad))
+
     def test_tall_video_made_again_in_the_background(self):
         self.song("iostall", ["-f", "lavfi", "-i", "color=c=red:s=160x1300:d=2", "-c:v", "mpeg4"])
         q = self.api.events.subscribe()
