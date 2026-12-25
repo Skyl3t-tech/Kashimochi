@@ -4,7 +4,7 @@ import appname
 # 0.x until the full release, 1.0 (V, 22 Dec 2026). Lower than the old app's 1.10.2 on purpose: a fresh start, so 1.x copies
 # aren't offered it. (Comments that say "2.0" mean this rebuild, as it was called until then.) The release workflow
 # refuses a tag that differs from this.
-VERSION = "0.5.0-dev"
+VERSION = "0.5.0"
 GITHUB_REPO = appname.REPO  # the app checks its releases for updates (the repo is named in appname.py)
 
 

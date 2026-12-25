@@ -4,7 +4,9 @@ The text under each version is what goes in the GitHub release notes, and what t
 
 Each change adds its line under **Unreleased** in the same commit, in the words a user would use. At release, the heading becomes the version number. Lines under **Internal** stay out of the release notes.
 
-## Unreleased
+## 0.5.0
+
+Kashimochi Beta 0.5 is a fresh start of the free app: Windows, Mac and, new, Android. Add a song from a link or your own files, and the app finds or writes down its lyrics, translates them, and turns its words into cards to review; sing along in Karaoke. A short tutorial walks you through your first song.
 
 **Before you update**
 - This is a fresh start, numbered 0.5 until the full release. It installs beside the old 1.x app, as Kashimochi Beta, with its own library. The old app and its library stay as they are, and it won't offer you this version by itself.
@@ -14,7 +16,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 
 **New**
 - Android (beta): the app on an Android phone, on its own, without a computer. Add a song from a link (or Share it from YouTube to the app); the phone finds the lyrics or writes them down, and you study, make cards, review and sing along to the karaoke. Long jobs carry on with the screen off, show their progress in a notification with a Stop button, and pick up where they stopped. What a phone can't do yet says "On a computer for now".
-- Songs from the computer to the phone app: on the computer, Settings › Your phone › "Send my songs to the phone app" opens for 30 minutes and shows an address and a code. In the Android app, type them under "Get songs from my computer", over the same Wi-Fi. Songs come with their sound, lyrics, timings, translations, decks, cards and review progress. If the phone already has songs, you choose whether the computer's are added to them or replace them; replaced songs are kept on the phone and can be brought back. A cut transfer carries on where it stopped. After the first time, no code is needed. You can also link the app by scanning the QR code of Settings › Your phone › Add a phone.
+- Songs from the computer to the phone app: on the computer, Settings › App › Your phone › "Send my songs to the phone app" opens for 30 minutes and shows an address and a code. In the Android app, type them under "Get songs from my computer", over the same Wi-Fi. Songs come with their sound, lyrics, timings, translations, decks, cards and review progress. If the phone already has songs, you choose whether the computer's are added to them or replace them; replaced songs are kept on the phone and can be brought back. A cut transfer carries on where it stopped. After the first time, no code is needed. You can also link the app by scanning the QR code of Settings › App › Your phone › Add a phone.
 - A tutorial for the first song: it shows, step by step on the real pages, how to add a song from a link, then check its title, lyrics, translation and words, and sing it. You can skip it, and open it again in Settings › App › About.
 - Songs from your own files: in Add a song, pick music or video files, or a whole folder. Names, album and cover come from the files' tags (or are cleaned up from the file names), lyrics from a same-name .lrc or .txt, the tags, or a video's subtitles; otherwise they're written down as usual. Files are copied into the library, or left where they are (Settings › Your own files); a moved or renamed file is found again.
 - A whole folder shows how many songs it holds, their size and the free space before anything is added, then its progress, with a Stop that keeps or removes what was added. Your own files are never deleted.
@@ -72,7 +74,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - A function that fails or doesn't answer now says "Currently unavailable" and why, instead of nothing. On Android, what isn't built yet (the microphone, your own music files, Anki, karaoke videos) says "Coming soon".
 - Karaoke: while a take is recorded, the player's record button is a stop button that ends the take.
 - Android: the guide vocal stays in time after being turned off, then up.
-- Getting songs from the computer no longer replaces the phone's songs without asking: add to them, or replace them (asked twice). The songs an earlier import replaced can be brought back (Settings › Your phone).
+- Getting songs from the computer no longer replaces the phone's songs without asking: add to them, or replace them (asked twice). The songs an earlier import replaced can be brought back (Settings › App › Your phone).
 - Review: Hard no longer brings the same cards back without end. A card being learned comes back once more, then moves on to days.
 - The window remembers its choices after the app is closed: Studio's view, your practice results, the small player's place and where you were in the tutorial.
 - Windows installer: in a folder that already holds other files, the app goes into its own folder there, so nothing of yours can be replaced or removed.
