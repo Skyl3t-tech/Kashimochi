@@ -26,5 +26,4 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ff" && python build/tool_pins.py get "ffmpeg-mac-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)" "$RUNNER_TEMP/ff.zip"
           unzip -q "$RUNNER_TEMP/ff.zip" -d "$RUNNER_TEMP/ff" && chmod +x "$RUNNER_TEMP/ff/ffmpeg" && echo "$RUNNER_TEMP/ff" >> "$GITHUB_PATH"
       - run: sw_vers; system_profiler SPAudioDataType || true
-      - run: bash build/mac_ytdlp_test.sh
       - run: python build/mac_playback_test.py

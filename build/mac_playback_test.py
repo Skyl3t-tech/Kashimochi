@@ -162,6 +162,21 @@ def drive(webview):
         expect("Study plays without the singer", levels["Study"] > k0 + 10)
         expect("the guide vocal isn't in the sound", k100 > k50 + 3 > k0 + 13)
         expect("the guide vocal stays after going back to 0", abs(levels["guide vocal back to 0"] - k0) < 1)
+        # how to keep a picture in step on a Mac: three ways, each for 12 s from the same place
+        ways = {"alone (both started together, nothing corrected)": "",
+                "as now (a slightly other speed, set at every frame)": "const r = 1 - Math.max(-0.05, Math.min(0.05, dt * 0.5)); if (Math.abs(v.playbackRate - r) > 0.002) v.playbackRate = Math.abs(dt) > 0.04 ? r : 1;",
+                "one speed at a time (changed at most once a second)": "if (now - (v.__r || 0) > 1000) { v.__r = now; const r = Math.abs(dt) > 0.03 ? 1 - Math.max(-0.1, Math.min(0.1, dt * 0.7)) : 1; if (Math.abs(v.playbackRate - r) > 0.004) v.playbackRate = r; }",
+                "jumps only (over 0.1 s, a little ahead)": "if (Math.abs(dt) > 0.1 && now - (v.__s || 0) > 1500) { v.__s = now; v.currentTime = p.currentTime + 0.1; }"}
+        js("document.getElementById('vv').id = 'vvx'; 0")  # (the app's own following lets go of it)
+        for name, how in ways.items():
+            js("""(() => { const v = document.getElementById('vvx'), p = document.getElementById('player'); cancelAnimationFrame(window.__raf || 0);
+              p.pause(); v.pause(); v.playbackRate = 1; p.currentTime = 60; v.currentTime = 60; window.__tr = [];
+              setTimeout(() => { p.play(); v.play(); const t0 = performance.now(); let last = 0;
+                const f = () => { window.__raf = requestAnimationFrame(f); const now = performance.now(), dt = v.currentTime - p.currentTime;
+                  if (now - last > 500) { last = now; window.__tr.push([Math.round(now - t0), Math.round(dt * 1000), +v.playbackRate.toFixed(3), v.readyState, v.getVideoPlaybackQuality?.().droppedVideoFrames]); }
+                  if (!v.seeking && !p.seeking) { %s } }; f(); }, 2500); return 0; })()""" % how)
+            time.sleep(15)
+            say(f"\n{name}: [ms, picture against sound in ms, speed, ready, dropped]\n " + js("JSON.stringify(window.__tr)"))
         expect("the video was never looked at", bool(pictures))
         say("\nlog:\n" + "\n".join(f"{int(t):6d} {who} {what}" for t, who, what in json.loads(js("JSON.stringify(__T.log)"))))
     except Exception as e:
