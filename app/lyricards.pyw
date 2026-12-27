@@ -45,22 +45,10 @@ def wait_for_previous(log):
     print("the previous copy didn't end in time", file=log)
 
 
-def bring_home():
-    """0.5.1's folder gets its present name, before any module asks where the library is. -> a line for the log."""
-    from plat.desktop import DesktopPaths, old_home_folder
-    folders = old_home_folder()
-    if not folders or DesktopPaths().layout != "2.0":  # (a Mac; folders named by the environment, the [dev] copy)
-        return ""
-    import homemove
-    try:
-        if folders[0].exists():
-            wait_for_previous(None)
-        return homemove.carry_over(*folders)
-    except Exception:
-        return "the library's folder: " + traceback.format_exc()
+import homemove  # noqa: E402
 
-
-MOVED_HOME = bring_home() if __name__ == "__main__" else ""
+# 0.5.1's folder gets its present name, before any module asks where the library is (plat and paths settle on it once)
+MOVED_HOME = homemove.bring_home(lambda: wait_for_previous(None)) if __name__ == "__main__" else ""
 import handoff  # noqa: E402
 import server  # noqa: E402
 from paths import DATA, MODELS, ROOT, TOOLS, USER_TOOLS  # noqa: E402

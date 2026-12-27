@@ -1,5 +1,6 @@
 """0.5.1's folder and saved keys carried over to the app's present name (app/homemove.py, app/keystore.py)."""
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -40,7 +41,7 @@ class Folder(unittest.TestCase):
         self.old, self.new = self.base / OLD_DATA_ID, self.base / DATA_ID
 
     def home(self):
-        from plat.desktop import home_folder
+        from homefolder import home_folder
         return home_folder({"LOCALAPPDATA": str(self.base)}, "win32")
 
     def whole(self, home):
@@ -56,6 +57,27 @@ class Folder(unittest.TestCase):
         self.whole(self.new)
         self.assertEqual(self.home(), self.new)
         self.assertEqual(homemove.carry_over(self.old, self.new), "")
+
+    @unittest.skipIf(sys.platform == "darwin", "a Mac's folder had the right name")
+    def test_the_first_start_opens_the_renamed_library(self):
+        """The app's own first steps in a fresh process: what paths.py settles on is the renamed folder, not the old one."""
+        app = Path(homemove.__file__).resolve().parent
+        copy = self.base / "installed" / "app"  # (no data folder beside it, as an install)
+        shutil.copytree(app, copy, ignore=shutil.ignore_patterns("web", "__pycache__", "models"))
+        library(self.old)
+        src = (copy / "lyricards.pyw").read_text(encoding="utf-8")
+        start = src[:src.index("import handoff  # noqa")].replace("import webview  # noqa: E402", "")
+        (copy / "start.py").write_text(start + "\nfrom paths import DATA, MODELS\nprint(MOVED_HOME)\nprint(DATA)\nprint(MODELS)\n", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("LYRICARDS_", "KM_"))}
+        env.update(LOCALAPPDATA=str(self.base), XDG_DATA_HOME=str(self.base), PYTHONIOENCODING="utf-8")
+        for start_nr in (1, 2):
+            r = subprocess.run([sys.executable, str(copy / "start.py")], capture_output=True, text=True, encoding="utf-8", env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            said, data, models = r.stdout.split("\n")[:3]
+            self.assertEqual("new name" in said, start_nr == 1, said)
+            self.assertEqual((Path(data), Path(models)), (self.new / "data", self.new / "models"))
+            self.whole(self.new)
+            self.assertFalse(self.old.exists())
 
     def test_first_install(self):
         self.assertEqual(self.home(), self.new)

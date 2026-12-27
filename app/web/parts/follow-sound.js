@@ -56,14 +56,18 @@ function voiceKeep(vo, p, now) {
 // build/mac_playback_test.py). There it jumps once, to a little ahead of the sound (what the jump itself takes, learned
 // from the last one), and then runs on alone. A Mac too slow for that is asked less and less often.
 function macPicture(vv, want, dt, now) {
-  if (vv.paused || vv.seeking || Math.abs(dt) <= 0.1) return;
+  if (vv.paused || vv.seeking) return;
   if (now - (vv._tryAt || 0) < 1200) return;  // (just started: the sound's clock settles)
-  const since = now - (vv._seekAt || -1e9), wait = vv._wait || 1500;
-  if (since < wait) return;
-  const again = since < wait * 2;
-  if (again) vv._lead = Math.max(0, Math.min(0.6, (vv._lead ?? 0.1) - dt));
-  vv._wait = again ? Math.min(20000, wait * 2) : 1500;
-  vv._seekAt = now; vv.currentTime = want + (vv._lead ?? 0.1);
+  const fresh = !vv._seekAt || vv._seekAt < (vv._tryAt || 0);  // no jump yet since it started
+  if (!fresh && now - vv._seekAt < (vv._wait || 1000)) return;
+  if (!fresh && vv._learn) {  // where the last jump landed: the next one aims better
+    vv._learn = false;
+    if (Math.abs(dt) < 1) vv._lead = Math.max(0, Math.min(0.6, (vv._lead ?? 0.1) - dt));
+  }
+  if (Math.abs(dt) <= 0.08) return;
+  vv._wait = fresh ? 1000 : Math.min(20000, vv._wait * 2);
+  vv._seekAt = now; vv._learn = true;
+  vv.currentTime = want + (vv._lead ?? 0.1);
 }
 // the voice and the video keep up with the music
 function followSound() {
