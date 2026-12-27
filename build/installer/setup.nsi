@@ -11,6 +11,7 @@
 !include "nsDialogs.nsh"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall"
 !define HOME "$LOCALAPPDATA\${DATA_ID}"
+!define OLD_HOME "$LOCALAPPDATA\${OLD_DATA_ID}"  ; 0.5.0 and 0.5.1: the app renames it when it opens (app/homemove.py)
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 Name "${INSTALL_NAME}"
@@ -175,6 +176,7 @@ Function OptionsPage
   ${NSD_CB_AddString} $ModelCombo "Don't download now (it downloads with the first song)"
   ; already on this computer (2.0's models, or version 1's, which are copied with its library)
   ${If} ${FileExists} "${HOME}\models\turbo\model.bin"
+  ${OrIf} ${FileExists} "${OLD_HOME}\models\turbo\model.bin"
   ${OrIf} ${FileExists} "$OldDir\models\turbo\model.bin"
     ${NSD_CB_SelectString} $ModelCombo "Don't download now (it downloads with the first song)"
   ${Else}
@@ -231,6 +233,7 @@ Section "${INSTALL_NAME}"
   ${If} $Existing != "1"
   ${AndIf} $FromOld != "1"
   ${AndIfNot} ${FileExists} "${HOME}\data\library.db"
+  ${AndIfNot} ${FileExists} "${OLD_HOME}\data\library.db"
     CreateDirectory "${HOME}\data"
     FileOpen $0 "${HOME}\data\install.json" w
     FileWrite $0 '{"ui_lang": "$UiLang", "model": "$Model"}'
@@ -239,6 +242,7 @@ Section "${INSTALL_NAME}"
   ${If} $Existing != "1"
   ${AndIf} $Model != ""
   ${AndIfNot} ${FileExists} "${HOME}\models\$Model\model.bin"
+  ${AndIfNot} ${FileExists} "${OLD_HOME}\models\$Model\model.bin"
     DetailPrint "Downloading the speech model ($Model). This can take a few minutes..."
     nsExec::ExecToLog '"$INSTDIR\python\python.exe" -u "$INSTDIR\app\fetch_model.py" $Model'
     Pop $0

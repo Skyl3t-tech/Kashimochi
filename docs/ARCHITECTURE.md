@@ -20,7 +20,7 @@ Local server (ThreadingHTTPServer on 127.0.0.1)                     app/httpd.py
        └─ in-process modules: lang/*, lyrics, analysis, pitch, aligner (ONNX), ocr (ONNX), audio_engine (microphone)
 ```
 
-The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, audio, vocals, karaoke files, takes, covers, fonts, dictionaries and models. On Windows it's `%LOCALAPPDATA%\Lyricards\data\`, on a Mac `~/Library/Application Support/Kashimochi/data/` (1.10's library, in `…/Lyricards/`, is only read).
+The data folder (`paths.DATA`) holds `library.db`, `settings.json`, `log.txt`, audio, vocals, karaoke files, takes, covers, fonts, dictionaries and models. On Windows it's `%LOCALAPPDATA%\Kashimochi\data\`, on a Mac `~/Library/Application Support/Kashimochi/data/` (1.10's library, in `…/Lyricards/`, is only read).
 
 ## Code map
 

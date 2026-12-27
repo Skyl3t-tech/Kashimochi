@@ -98,7 +98,7 @@ class MissedSingingApi:
             clip.append(x[int(a * SR):int(b * SR)])
             clip.append(gap)
             at += (b - a) / SLOW + SPACE
-        tmp = Path(tempfile.gettempdir()) / f"lyricards-missed-{sid}"
+        tmp = Path(tempfile.gettempdir()) / f"kashimochi-missed-{sid}"
         raw, slow, out = tmp.with_suffix(".f32"), tmp.with_suffix(".wav"), tmp.with_suffix(".json")
         raw.write_bytes(np.concatenate(clip).astype(np.float32).tobytes())
         try:

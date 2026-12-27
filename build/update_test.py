@@ -20,12 +20,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "app"))
 import appname  # noqa: E402
+import keystore  # noqa: E402
 
 WIN = sys.platform == "win32"
 MEDIA = (("audio/s1.m4a", 300_000), ("audio/s2.m4a", 500_000), ("covers/s2.jpg", 7000), ("takes/t1.m4a", 40_000),
          ("takes/t1.json", 50), ("clips/s1-0.mp3", 9000))
 
 
+KEY = "test-key-0123456789"  # a saved translator key, under 0.5.1's name
 CHANGING = ("jobs",)  # work in progress, not the library
 
 
@@ -104,12 +106,15 @@ def open_app(program):
 def main(new):
     if os.environ.get("CI") != "true":
         raise SystemExit("Only on a build machine: this test writes in the user's app folders.")
-    from plat.desktop import home_folder
+    from plat.desktop import home_folder, old_home_folder
+    old = old_home_folder()  # (None on a Mac: the folder's name didn't change there)
+    for h in {*(old or ()), home_folder()}:  # what the build's own tries left there
+        if h.exists():
+            shutil.rmtree(h)
     work, home = Path(tempfile.mkdtemp()), home_folder()
-    if home.exists():  # what the build's own tries left there
-        shutil.rmtree(home)
     data = home / "data"
-    make_library(data)
+    make_library(old[0] / "data" if old else data)  # as 0.5.1 kept it: the new build brings it over
+    keystore._write(appname.OLD_DATA_ID, "deepl_key", KEY)
     if WIN:
         where = Path(os.environ["LOCALAPPDATA"]) / "Programs" / appname.INSTALL_SLUG
         subprocess.run([str(new), "/S", "/MODEL=none"], check=True)
@@ -125,6 +130,11 @@ def main(new):
     r = running_app(data)
     log = data / "log.txt"
     until("the window takes dropped files (log.txt)", lambda: "window takes dropped files: yes" in log.read_text(encoding="utf-8", errors="replace"))
+    if old and old[0].exists():
+        raise SystemExit(f"FAILED: {old[0]} is still there")
+    call(r["port"], r["token"], "boot")  # (the settings: the key is read, so moved)
+    if keystore._read(appname.DATA_ID, "deepl_key") != KEY or keystore._read(appname.OLD_DATA_ID, "deepl_key"):
+        raise SystemExit("FAILED: the saved key didn't come over")
     songs = call(r["port"], r["token"], "songs")
     before = rows(data / "library.db")
     files = snapshot(data)

@@ -24,7 +24,7 @@ class BackupApi:
         out = self._unique(self._export_folder() / f"{SLUG} backup {time.strftime('%Y-%m-%d')}.zip")
 
         def work():
-            tmp = Path(tempfile.mkdtemp(prefix="lyricards-bk-"))
+            tmp = Path(tempfile.mkdtemp(prefix="kashimochi-bk-"))
             part = fs.partial(out)  # the backup has its real name only once it's written and checked (F08, R3)
             try:
                 db = tmp / "library.db"
@@ -227,7 +227,7 @@ def verify_backup(path):
         sums = man.get("files") or {}
         if "library.db" not in sums:
             raise UserError("The backup has no library in it.")
-        tmp = Path(tempfile.mkdtemp(prefix="lyricards-bkv-"))
+        tmp = Path(tempfile.mkdtemp(prefix="kashimochi-bkv-"))
         try:
             for n, h in sums.items():
                 with z.open(n) as src:

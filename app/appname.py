@@ -13,8 +13,9 @@ NAME, NAME_NATIVE and SLUG below are final. Because they equal a 1.x name (SAME_
   uninstaller also removes its shortcuts by name). It may change at 1.0: setup.nsi must then remove the old shortcuts.
 - the folder, program and uninstall entry (INSTALL_SLUG) stay the same for good, so updates land in one place.
 - on a Mac the library has a folder of its own too (MAC_DATA_FOLDER).
-Both offer to copy 1.10's library when they first open (libmove.py, parts/old-library.js). APP_ID, DATA_ID, ENV_PREFIX and the Anki names never change
-(they are in users' files, folders and Anki collections).
+Both offer to copy 1.10's library when they first open (libmove.py, parts/old-library.js). APP_ID, ENV_PREFIX and the Anki names never change
+(they are in users' files, folders and Anki collections). DATA_ID changed once, in 0.5.2 (V, 26 Dec 2026): homemove.py
+renames the folder of 0.5.0 and 0.5.1, keystore.py moves the saved keys.
 """
 # ---- chosen by V: Kashimochi (19 Dec) ---------------------------------------------------------------------------------
 NAME = "Kashimochi"  # display name in Latin letters (installer, shortcuts, Apps & features, Mac app, update notes)
@@ -26,15 +27,16 @@ ICON_WEB = "app/web/logo.svg"  # the logo in the window (top bar, About, phone p
 
 # ---- permanent: never renamed -------------------------------------------------------------------------------------
 APP_ID = "io.github.skyl3t-tech.lyricards"  # Mac bundle id (Info.plist); Android: decision D1
-DATA_ID = "Lyricards"  # the data folder: Windows %LOCALAPPDATA%\\<DATA_ID>; the keys' name in the system's key store
-MAC_DATA_FOLDER = "Kashimochi"  # Mac: ~/Library/Application Support/<this> (<DATA_ID> there is 1.10's own library)
+DATA_ID = "Kashimochi"  # the data folder: Windows %LOCALAPPDATA%\\<DATA_ID>; the keys' name in the system's key store
+OLD_DATA_ID = "Lyricards"  # the same in 0.5.0 and 0.5.1: only looked for, to bring over what's there
+MAC_DATA_FOLDER = "Kashimochi"  # Mac: ~/Library/Application Support/<this> (<OLD_DATA_ID> there is 1.10's own library)
 ENV_PREFIX = "LYRICARDS_"  # environment names read by paths.py (LYRICARDS_DATA, LYRICARDS_ROOT…)
 ANKI_DECK_ROOT = "Kashimochi"  # never renamed: decks already in users' Anki
 ANKI_ID_FIELD = "LyricardsId"  # never renamed: the note field that ties a card to the app
 OLD_NAMES = ("Kashimochi", "Lyricards")  # 1.x names: finding old installs and data; the update copies 1.x looks for
 PUBLISHER = "Skyl3t-tech"
 REPO = "Skyl3t-tech/Kashimochi"  # GitHub repo of releases and the update feed (changes only with decision D4)
-TEMP_PREFIX = "lyricards-"  # temporary files and folders
+TEMP_PREFIX = "kashimochi-"  # temporary files and folders
 
 # ---- derived: don't edit ------------------------------------------------------------------------------------------
 SAME_AS_1X = NAME in OLD_NAMES or SLUG in OLD_NAMES  # the installed names then differ

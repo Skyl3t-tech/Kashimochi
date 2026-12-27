@@ -76,7 +76,7 @@ Transcription runs on the processor, so it's slower than on a PC with an NVIDIA 
 
 ### Your library
 
-Your library is kept in `%LOCALAPPDATA%\Lyricards` on Windows and `~/Library/Application Support/Kashimochi` on a Mac. Updating or uninstalling the app doesn't touch it.
+Your library is kept in `%LOCALAPPDATA%\Kashimochi` on Windows and `~/Library/Application Support/Kashimochi` on a Mac. Updating or uninstalling the app doesn't touch it.
 
 ### Android (beta)
 

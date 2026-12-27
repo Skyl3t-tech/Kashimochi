@@ -18,10 +18,11 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def home_folder(environ=None, platform=None):
-    """2.0's own folder for the library and models (spec §4), outside the install folder, never renamed:
-    Windows %LOCALAPPDATA%\\<DATA_ID>, Mac ~/Library/Application Support/<MAC_DATA_FOLDER> (<DATA_ID> there is 1.10's
-    library, only read: libmove.py), Linux $XDG_DATA_HOME/<DATA_ID>."""
-    from appname import DATA_ID, MAC_DATA_FOLDER
+    """2.0's own folder for the library and models (spec §4), outside the install folder:
+    Windows %LOCALAPPDATA%\\<DATA_ID>, Mac ~/Library/Application Support/<MAC_DATA_FOLDER> (<OLD_DATA_ID> there is
+    1.10's library, only read: libmove.py), Linux $XDG_DATA_HOME/<DATA_ID>. While 0.5.1's library is still in its folder
+    (<OLD_DATA_ID>, homemove.py), that folder."""
+    from appname import DATA_ID, MAC_DATA_FOLDER, OLD_DATA_ID
     e = os.environ if environ is None else environ
     platform = platform or sys.platform
     if platform == "win32":
@@ -30,7 +31,18 @@ def home_folder(environ=None, platform=None):
         return Path.home() / "Library" / "Application Support" / MAC_DATA_FOLDER
     else:
         base = Path(e.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    return base / DATA_ID
+    old, new = base / OLD_DATA_ID, base / DATA_ID
+    waiting = (old / "data" / "library.db").exists() and not (new / "data" / "library.db").exists()
+    return old if waiting else new
+
+
+def old_home_folder(environ=None, platform=None):
+    """(the folder of 0.5.0 and 0.5.1, today's), for homemove.carry_over; None on a Mac, where the name was right."""
+    from appname import DATA_ID, OLD_DATA_ID
+    if (platform or sys.platform) == "darwin":
+        return None
+    base = home_folder(environ, platform).parent
+    return base / OLD_DATA_ID, base / DATA_ID
 
 
 class DesktopPaths(Paths):

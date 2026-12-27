@@ -2,8 +2,8 @@
 library or a backup (F33). No new package:
 
 - Windows: Credential Manager (advapi32 CredWriteW / CredReadW / CredDeleteW through ctypes), a "generic" credential
-  named "Lyricards/<name>", kept for the signed-in user on this computer only;
-- a Mac: the login keychain (the `security` command), service "Lyricards", account <name>;
+  named "<DATA_ID>/<name>", kept for the signed-in user on this computer only;
+- a Mac: the login keychain (the `security` command), service <DATA_ID>, account <name>;
 - elsewhere (Linux, the phone for now): secrets.json beside settings.json, readable by the user alone (0600); the
   backup leaves it out (it takes settings.json, where the keys are now empty).
 
@@ -14,9 +14,10 @@ folder: the data folder (for the file used where there's no credential store). S
 SECRETS: a key typed in Settings goes here; the window gets a mask, never the value back.
 
 Provenance: tobi-engine 0.72.0, tobi_engine/keystore.py lines 1–178, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F33 "publish")
-Adapted: one app's names ("Lyricards", the data folder's permanent id) in place of the shared "Tobiume/<app>"; the
+Adapted: one app's names (DATA_ID, appname.py) in place of the shared "Tobiume/<app>"; the
 file fallback in the settings' folder; this app's log; the engine's SecretsApi routes (lines 181–195) not taken:
 Settings keeps its own keys and masks them.
+A key kept by 0.5.0 or 0.5.1 (under OLD_DATA_ID) is moved to today's name the first time it's read.
 """
 import json
 import os
@@ -24,7 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from appname import DATA_ID
+from appname import DATA_ID, OLD_DATA_ID
 from infra import fs, log
 
 MAX = 1200  # characters (Windows keeps 2560 bytes at most, 2 a character)
@@ -149,13 +150,28 @@ def _file_put(folder, key, value):
 
 
 # ---------------------------------------------------------------- the calls
+def _read(owner, name):
+    return _win_get(f"{owner}/{name}") if _system() == "win32" else _mac_get(owner, name)
+
+
+def _write(owner, name, value):
+    return _win_put(f"{owner}/{name}", value) if _system() == "win32" else _mac_put(owner, name, value)
+
+
+def _from_old(name):
+    """0.5.1's key, moved to today's name. The old one goes only once the new one reads back the same."""
+    value = _read(OLD_DATA_ID, name)
+    if value and _write(DATA_ID, name, value) and _read(DATA_ID, name) == value:
+        _write(OLD_DATA_ID, name, "")
+        log.say("secrets", f"{name} moved to the app's present name in the computer's credential store")
+    return value
+
+
 def get(name, folder):
     name = _check(name)
     try:
-        if _system() == "win32":
-            return _win_get(f"{DATA_ID}/{name}")
-        if _system() == "darwin":
-            return _mac_get(DATA_ID, name)
+        if _system():
+            return _read(DATA_ID, name) or _from_old(name)
         return str(_file_all(folder).get(name) or "")
     except Exception:
         log.error("secrets", "couldn't read", name)
@@ -167,10 +183,11 @@ def put(name, value, folder):
     if len(value) > MAX:
         raise ValueError(f"That's too long for a key ({MAX} characters at most).")
     try:
-        if _system() == "win32":
-            return _win_put(f"{DATA_ID}/{name}", value)
-        if _system() == "darwin":
-            return _mac_put(DATA_ID, name, value)
+        if _system():
+            ok = _write(DATA_ID, name, value)
+            if ok and _read(OLD_DATA_ID, name):  # a key replaced or removed: the old one must not come back
+                _write(OLD_DATA_ID, name, "")
+            return ok
         return _file_put(folder, name, value)
     except Exception:
         log.error("secrets", "couldn't keep", name)

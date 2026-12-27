@@ -58,7 +58,7 @@ class DictionariesApi:
             raise UserError("Pick a language from the list.")
 
         def work():
-            zpath = Path(tempfile.gettempdir()) / f"lyricards-{lang}-dict.zip"
+            zpath = Path(tempfile.gettempdir()) / f"kashimochi-{lang}-dict.zip"
             try:
                 rep = lambda f, t: self.events.emit("dict", lang=lang, progress=f, step=t)  # noqa: E731
                 t0 = time.time()

@@ -490,7 +490,7 @@ class ProcessingApi:
         """transcribe.py in its own process (F10), on the clean voice when there is one. ctx: the job it runs in."""
         voice = voice or self._clean_vocals(sid, s, quiet, ctx=ctx)
         lo, span = (0.45, 0.5) if voice else (0.2, 0.75)
-        out = Path(tempfile.gettempdir()) / f"lyricards-{sid}.json"
+        out = Path(tempfile.gettempdir()) / f"kashimochi-{sid}.json"
         if ctx is not None:
             ctx.temp(out)
         device = {"on": "cuda", "off": "cpu"}.get(self.settings.get("gpu"), "auto")

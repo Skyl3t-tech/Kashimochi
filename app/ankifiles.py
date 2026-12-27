@@ -253,7 +253,7 @@ def read_apkg(path, media_out=None):
 
 
 def _read_apkg_by_hand(path, media_out=None):
-    tmp = Path(tempfile.mkdtemp(prefix="lyricards-apkg-"))
+    tmp = Path(tempfile.mkdtemp(prefix="kashimochi-apkg-"))
     try:
         with zipfile.ZipFile(path) as z:
             names = set(z.namelist())

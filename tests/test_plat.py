@@ -85,8 +85,8 @@ class PathsTest(unittest.TestCase):
 
     def test_2_0_layout(self):
         from plat.desktop import DesktopPaths, home_folder
-        self.assertEqual(home_folder({"LOCALAPPDATA": r"C:\Users\v\AppData\Local"}, "win32").name, "Lyricards")
-        self.assertEqual(home_folder({"LOCALAPPDATA": "/L"}, "win32"), Path("/L") / "Lyricards")
+        self.assertEqual(home_folder({"LOCALAPPDATA": r"C:\Users\v\AppData\Local"}, "win32").name, "Kashimochi")
+        self.assertEqual(home_folder({"LOCALAPPDATA": "/L"}, "win32"), Path("/L") / "Kashimochi")
         self.assertEqual(home_folder({}, "darwin"), Path.home() / "Library" / "Application Support" / "Kashimochi")
         p = DesktopPaths({"LOCALAPPDATA": "/L", "XDG_DATA_HOME": "/X"})
         if not (APP.parent / "data").is_dir():

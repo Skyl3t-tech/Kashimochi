@@ -17,6 +17,50 @@ os.chdir(HERE)
 import webview  # noqa: E402
 
 from appname import INSTALL_SLUG, NAME, NAME_NATIVE  # noqa: E402
+
+
+def wait_for_previous(log):
+    """Started by start_again: wait (up to 20 s) for the copy that started this one to end."""
+    pid = os.environ.pop("KM_START_AFTER", "")
+    if not pid.isdigit():
+        return
+    import time
+    end = time.time() + 20
+    while time.time() < end:
+        try:
+            if os.name == "nt":
+                import ctypes
+                k = ctypes.WinDLL("kernel32")
+                k.OpenProcess.restype = ctypes.c_void_p
+                h = k.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE
+                if not h:
+                    return
+                k.WaitForSingleObject(ctypes.c_void_p(h), int((end - time.time()) * 1000))
+                k.CloseHandle(ctypes.c_void_p(h))
+                return
+            os.kill(int(pid), 0)
+        except OSError:
+            return
+        time.sleep(0.2)
+    print("the previous copy didn't end in time", file=log)
+
+
+def bring_home():
+    """0.5.1's folder gets its present name, before any module asks where the library is. -> a line for the log."""
+    from plat.desktop import DesktopPaths, old_home_folder
+    folders = old_home_folder()
+    if not folders or DesktopPaths().layout != "2.0":  # (a Mac; folders named by the environment, the [dev] copy)
+        return ""
+    import homemove
+    try:
+        if folders[0].exists():
+            wait_for_previous(None)
+        return homemove.carry_over(*folders)
+    except Exception:
+        return "the library's folder: " + traceback.format_exc()
+
+
+MOVED_HOME = bring_home() if __name__ == "__main__" else ""
 import handoff  # noqa: E402
 import server  # noqa: E402
 from paths import DATA, MODELS, ROOT, TOOLS, USER_TOOLS  # noqa: E402
@@ -269,6 +313,8 @@ def main():
     if files and handoff.pass_to_running(DATA, files):
         print(f"{len(files)} files handed to the running copy", file=log)
         os._exit(0)
+    if MOVED_HOME:
+        print(MOVED_HOME, file=log)
     wait_for_previous(log)
     if not single_instance(log):
         os._exit(0)
@@ -376,32 +422,6 @@ def start_again(log):
         print("starting again:", cmd, file=log)
     except OSError as e:
         print("couldn't start again:", e, file=log)
-
-
-def wait_for_previous(log):
-    """Started by start_again: wait (up to 20 s) for the copy that started this one to end."""
-    pid = os.environ.pop("KM_START_AFTER", "")
-    if not pid.isdigit():
-        return
-    import time
-    end = time.time() + 20
-    while time.time() < end:
-        try:
-            if os.name == "nt":
-                import ctypes
-                k = ctypes.WinDLL("kernel32")
-                k.OpenProcess.restype = ctypes.c_void_p
-                h = k.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE
-                if not h:
-                    return
-                k.WaitForSingleObject(ctypes.c_void_p(h), int((end - time.time()) * 1000))
-                k.CloseHandle(ctypes.c_void_p(h))
-                return
-            os.kill(int(pid), 0)
-        except OSError:
-            return
-        time.sleep(0.2)
-    print("the previous copy didn't end in time", file=log)
 
 
 def allow_microphone():

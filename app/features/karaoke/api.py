@@ -460,7 +460,7 @@ class KaraokeApi:
         self.kara[job] = {"progress": 0}
 
         def work():
-            tmp = Path(tempfile.mkdtemp(prefix="lyricards-kv-"))
+            tmp = Path(tempfile.mkdtemp(prefix="kashimochi-kv-"))
             try:
                 (tmp / "k.ass").write_text(self._ass(id, s), encoding="utf-8-sig")
                 video = vid.VIDEOS / (s.get("video") or "")
