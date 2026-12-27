@@ -1,0 +1,30 @@
+# The first start of this version on a library made by the released 0.5.1, in the app's real window
+# (build/first_start_test.py). No release, no secrets. Only on test branches and by hand.
+name: First start
+on:
+  push:
+    branches: ["test/first-start*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: v0.5.1
+          path: before
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pywebview==6.2.1 numpy fsrs==6.3.3 fugashi==1.5.2 unidic-lite==1.0.8 jieba==0.42.1 pypinyin==0.55.0 onnxruntime genanki==0.13.1 zstandard
+      - run: python build/first_start_test.py before
+        env:
+          PYTHONIOENCODING: utf-8
