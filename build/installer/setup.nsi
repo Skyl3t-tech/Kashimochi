@@ -289,5 +289,10 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${UNKEY}\${INSTALL_SLUG}"
   ; the library is never deleted here (spec §4): it's the person's, in its own folder
-  DetailPrint "Your songs, decks and speech models were kept in ${HOME}."
+  ${If} ${FileExists} "${OLD_HOME}\data\library.db"
+  ${AndIfNot} ${FileExists} "${HOME}\data\library.db"  ; (uninstalled before 0.5.2 was ever opened)
+    DetailPrint "Your songs, decks and speech models were kept in ${OLD_HOME}."
+  ${Else}
+    DetailPrint "Your songs, decks and speech models were kept in ${HOME}."
+  ${EndIf}
 SectionEnd

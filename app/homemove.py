@@ -30,7 +30,7 @@ def bring_home(before=None):
         return "the library's folder: " + traceback.format_exc()
 
 
-def carry_over(old, new, wait=15.0):
+def carry_over(old, new, wait=3.0):
     """old, new: the two home folders (appname names). -> a line for the log, or "" when there was nothing to do."""
     old, new = Path(old), Path(new)
     if not any((old / n).is_dir() for n in ("data", "models")) or (new / "data" / "library.db").exists():
