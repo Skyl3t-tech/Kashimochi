@@ -7,7 +7,8 @@ job.json: {"voice", "model", "labels", "min_conf", "lang", "lines": [{"idx", "te
 "options": {line idx: {seg idx: [readings]}}, "latin"?: {"model", "labels", "min_conf"}} (Japanese reading options
 come from the app's analyzer, F16; "latin": a model that reads letters, for lines the song's model can't read at all,
 e.g. an English line in a Korean song).
-out.json: {"v": 1, "lines": {line idx: {"text", "t", "c", "r"?}}} (as KARAOKE_DIR/<sid>.align.json). Progress lines on
+"shiftable": true lets it move every line by one offset when the lyrics were timed on another recording (find_shift).
+out.json: {"v": 1, "lines": {line idx: {"text", "t", "c", "r"?}}, "shift": seconds} (as KARAOKE_DIR/<sid>.align.json). Progress lines on
 the output: "@@ fraction seconds-left text"; an error: "!! text".
 
 Provenance: tobi-engine 0.72.0, tobi_engine/align_run.py lines 1–74, written by V; published under this repo's GPL-3.0 on 2026-12-19 (F15 "publish")
@@ -40,11 +41,85 @@ def decode(path, sr=16000):
     return np.frombuffer(p.stdout, np.float32)
 
 
+FEW, MIN_LINES = 0.4, 8  # under this share of lines landing where they should, the whole song may be off
+SAMPLE, FARTHEST = 8, 90.0  # lines tried at each offset; the farthest offset looked for, in seconds
+
+
+def offsets(wave, lines, hop=0.1, sr=16000, many=6):
+    """How far the whole lyrics may be from the singing: the offsets (seconds) where the times the lines are meant to be
+    sung match best the times someone sings, the likeliest first. Rough, and a chorus can look like another one:
+    find_shift tries them."""
+    import numpy as np
+    n = int(sr * hop)
+    k = len(wave) // n
+    if k < 100:
+        return []
+    rms = np.sqrt(np.mean(np.asarray(wave[:k * n], np.float64).reshape(k, n) ** 2, axis=1)) + 1e-9
+    db = 20 * np.log10(rms)
+    top = float(np.percentile(db, 95))
+    sung = np.clip((db - (top - 30)) / 20, 0, 1)
+    far = int(FARTHEST / hop)
+    meant = np.zeros(k + 2 * far)  # the lines' own clock, with room on both sides
+    for i, l in enumerate(lines):
+        end = min(l["end"], lines[i + 1]["start"]) if i + 1 < len(lines) else l["end"]
+        a, b = far + int(l["start"] / hop), far + int(end / hop)
+        meant[max(0, a):max(0, b)] = 1
+    sung = sung - sung.mean()
+    score = np.correlate(meant - meant[far:far + k].mean(), sung, "valid")[::-1]  # [i]: lyrics moved by (i - far) * hop
+    got = []
+    for i in np.argsort(score)[::-1]:
+        at = (int(i) - far) * hop
+        if all(abs(at - g) >= 1.5 for g in got):
+            got.append(round(at, 2))
+        if len(got) == many:
+            break
+    return got
+
+
+def find_shift(wave, lines, land):
+    """One offset for the whole song, measured on the voice: LRCLIB's times (or a subtitle's) can belong to a recording
+    with another intro, and then hardly a line lands where it should. land(line, offset) -> {char: [start, end]} or None
+    aligns one line moved by an offset. A few lines spread over the song are tried at each likely offset; the one where
+    most land wins, if it's most of them and clearly more than where they are now. -> seconds, 0.0 when unsure."""
+    pool = [l for l in lines if len(l["text"]) >= 6] or lines
+    step = max(1, len(pool) // SAMPLE)
+    sample = pool[step // 2::step][:SAMPLE]
+    now = sum(1 for l in sample if land(l, 0.0))
+    best = (now, 0.0)
+    for off in offsets(wave, lines):
+        if abs(off) < 0.5:
+            continue
+        got = [(l, land(l, off)) for l in sample]
+        gaps = sorted(min(t[0] for t in g.values()) - l["start"] for l, g in got if g)
+        if len(gaps) > best[0]:
+            best = (len(gaps), gaps[len(gaps) // 2])
+        if len(gaps) >= 0.9 * len(sample):
+            break
+    n, shift = best
+    return round(shift, 2) if n >= max(4, 0.6 * len(sample)) and n >= now + 3 else 0.0
+
+
 def run(job, wave=None, report=say):
+    """-> {"lines": {line idx: ...}, "shift": seconds every line was moved by (0.0: none)}."""
     model = aligner.Aligner(job["model"], job["labels"], job.get("min_conf", 0.0))
-    latin = []  # the model for letters, loaded the first time a line needs it
     wave = decode(job["voice"]) if wave is None else wave
-    lang, out, lines = job["lang"], {}, job["lines"]
+    lines, latin = job["lines"], []
+    out, shift = _lines(job, model, latin, wave, lines, report), 0.0
+    if job.get("shiftable") and len(lines) >= MIN_LINES and len(out) < FEW * len(lines):
+        def land(l, off):
+            got = _lines(job, model, latin, wave, [{**l, "start": l["start"] + off, "end": l["end"] + off}], None)
+            t = got.get(str(l["idx"]))
+            return {i: x for i, x in enumerate(t["t"]) if x} if t else None
+        shift = find_shift(wave, lines, land)
+        if shift:
+            moved = [{**l, "start": max(0.0, l["start"] + shift), "end": max(0.1, l["end"] + shift)} for l in lines]
+            out = _lines(job, model, latin, wave, moved, report)
+    return {"lines": out, "shift": shift}
+
+
+def _lines(job, model, latin, wave, lines, report):
+    """latin: the model for letters, loaded into it the first time a line needs it."""
+    lang, out = job["lang"], {}
     t0 = time.time()
     for k, l in enumerate(lines):
         segs = l["segs"]
@@ -83,7 +158,7 @@ def main(argv):
         watch_parent(int(argv[2]))
     try:
         job = json.loads(Path(job_path).read_text(encoding="utf-8"))
-        fs.atomic_write(out_path, json.dumps({"v": 1, "lines": run(job)}, ensure_ascii=False))
+        fs.atomic_write(out_path, json.dumps({"v": 1, **run(job)}, ensure_ascii=False))
     except Exception as e:
         print(f"!! {type(e).__name__}: {e}", flush=True)
         return 1

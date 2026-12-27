@@ -157,7 +157,7 @@ class Models(unittest.TestCase):
                 far = 10 if offset > 5 else 0  # the third line: put on other singing
                 return {0: [offset + 0.6 + far, offset + 1.0 + far]}, 0.9 if self.used == "ko.onnx" else 0.5
         with mock.patch("aligner.Aligner", Fake):
-            out = align_run.run(job, wave=np.zeros(16000 * 9, np.float32), report=None)
+            out = align_run.run(job, wave=np.zeros(16000 * 9, np.float32), report=None)["lines"]
         self.assertEqual(sorted(out), ["0", "1"])
         self.assertEqual(out["0"]["c"], 0.9)
         self.assertEqual(out["1"]["c"], 0.5)  # timed by the letters' model

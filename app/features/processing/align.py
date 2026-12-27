@@ -120,9 +120,23 @@ class AlignApi:
         if s and self._karaoke_ready(id, s) and voice.exists() and made and made < voice.stat().st_mtime - 5:
             self._retime_after_karaoke(id)
             return True
-        if s and self._karaoke_ready(id, s) and not (KARAOKE_DIR / f"{id}.align.json").exists():
-            self._queue_align(id)  # a song made into karaoke before precise timing existed
+        if s and self._karaoke_ready(id, s):
+            f = KARAOKE_DIR / f"{id}.align.json"
+            if not f.exists():
+                self._queue_align(id)  # a song made into karaoke before precise timing existed
+            elif self._maybe_off(id, f):
+                self._queue_align(id, force=True)
         return False
+
+    def _maybe_off(self, sid, f):
+        """Timed by 0.5.1 or before with hardly a line landing: the whole song may be off (find_shift), looked at once."""
+        from align_run import FEW
+        try:
+            made = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        n = sum(1 for l in self.store.lines(sid) if l["start"] is not None)
+        return "shift" not in made and len(made.get("lines", {})) < FEW * n
 
     def _queue_align(self, sid, force=False):
         """Precise timing for a song, in the background (one song at a time); the model downloads first if needed."""
@@ -232,7 +246,8 @@ class AlignApi:
         if not lines:
             return
         job = {"voice": str(voice), "model": str(model.model), "labels": str(model.labels), "min_conf": model.min_conf,
-               "lang": s["lang"], "lines": lines, "options": options}
+               "lang": s["lang"], "lines": lines, "options": options,
+               "shiftable": not self.store.word_times(sid)}  # (not once words were timed by hand in the Studio)
         # lines the song's model can't read (English in a Korean song): a model that reads letters, English's or MMS
         if model.script != "latin" and s["lang"] != "en":
             en = self._aligner_model("en")
@@ -241,14 +256,36 @@ class AlignApi:
         got = self._run_align(sid, job)
         if got is None:
             return
-        fs.atomic_write(cache, json.dumps({"v": 1, "lines": got}, ensure_ascii=False))
+        got, shift = got.get("lines", {}), got.get("shift") or 0.0
+        if shift and not self._shift_song(sid, lines, shift):
+            return
+        fs.atomic_write(cache, json.dumps({"v": 1, "lines": got, "shift": shift}, ensure_ascii=False))
         self._align_cache = {}
         reread = sum(len(g.get("r") or {}) for g in got.values())
         log.say("timing", f"{sid}: {len(got)} lines aligned" + (f", {reread} words read as sung" if reread else ""))
         self.events.emit("timing", id=sid)
 
+    def _shift_song(self, sid, asked, shift):
+        """The lyrics were timed on another recording (a longer intro...): every line moves by the one offset measured on
+        the voice (align_run.find_shift), instead of staying seconds off with nothing but the sync to correct it. A sync
+        set by ear meanwhile did the same job, so it goes back to 0. False when the lyrics changed while it was measured."""
+        lines = self.store.lines(sid)
+        now = {l["idx"]: (l["text"], l["start"]) for l in lines}
+        if any(now.get(l["idx"]) != (l["text"], l["start"]) for l in asked):
+            return False
+        for l in lines:
+            if l["start"] is not None:
+                l["start"] = round(max(0.0, l["start"] + shift), 2)
+            if l["end"] is not None:
+                l["end"] = round(max(0.1, l["end"] + shift), 2)
+        self.store.save_lines(sid, lines)
+        self.store.save_song(sid, sync=0)
+        log.say("timing", f"{sid}: every line moved by {shift:+.2f} s, measured on the voice")
+        return True
+
     def _run_align(self, sid, job):
-        """align_run.py in its own process (in this one where there are none: the phone). -> {line idx: …} or None."""
+        """align_run.py in its own process (in this one where there are none: the phone).
+        -> {"lines": {line idx: …}, "shift": seconds} or None."""
         import tempfile
         from infra.workers import WorkerFailed, run_worker
         from plat.base import NotAvailable
@@ -265,7 +302,7 @@ class AlignApi:
             except WorkerFailed as e:
                 log.say("timing", f"{sid}: the timing model stopped: {e}")
                 return None
-            return json.loads(out.read_text(encoding="utf-8")).get("lines", {})
+            return json.loads(out.read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             log.say("timing", f"{sid}: no timing: {e}")
             return None

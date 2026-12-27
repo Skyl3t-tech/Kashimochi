@@ -59,20 +59,52 @@ function mdLite(src) {
 
 function addLabel() { return `<span class="two-line"><span>Add a song</span><small>or clip</small></span>`; }
 
-// karaoke sync: nudge one song's fill earlier or later
+// karaoke sync: one song's lyrics earlier or later. The arrows nudge it; its value opens the rest: bigger steps, and
+// "press the line you hear", which moves any distance at once
+const syncText = v => `${v > 0 ? '+' : ''}${(v || 0).toFixed(1)}s`;
 function syncCtl(short) {
   if (!S.song?.karaoke_view) return '';
-  const v = S.song?.song?.sync || 0;
-  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song">${short ? '' : `<span class="faint" style="font-size:12px;padding-left:var(--sp-3)">Karaoke sync</span>`}<button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><span class="mono" id="sync-v">${v > 0 ? '+' : ''}${v.toFixed(1)}s</span><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
+  return `<span class="sync-ctl" title="Karaoke timing: earlier or later for this song">${short ? '' : `<span class="faint" style="font-size:12px;padding-left:var(--sp-3)">Karaoke sync</span>`}<button class="icon-btn" data-sync="-0.1" title="Earlier">‹</button><button class="mono sync-v" data-sync-more title="${tr('Move the lyrics further')}">${syncText(S.song?.song?.sync)}</button><button class="icon-btn" data-sync="0.1" title="Later">›</button></span>`;
+}
+let syncT;
+function setSync(v) {  // shown at once, saved when the presses stop
+  const s = S.song.song;
+  s.sync = Math.round(Math.max(-300, Math.min(300, v)) * 100) / 100;
+  $$('.sync-v').forEach(x => { x.textContent = syncText(s.sync); });
+  if (S.page === 'sing') { if (S.sing) S.sing.song = null; singLyrics(true); }
+  clearTimeout(syncT);
+  syncT = setTimeout(() => call('set_sync', { id: s.id, sync: s.sync }), 250);
 }
 function bindSync() {
-  $$('[data-sync]').forEach(b => b.onclick = async () => {
-    const s = S.song.song; s.sync = await api('set_sync', { id: s.id, sync: (s.sync || 0) + +b.dataset.sync });
-    $$('#sync-v').forEach(x => x.textContent = `${s.sync > 0 ? '+' : ''}${s.sync.toFixed(1)}s`);
-    if (S.page === 'sing') { if (S.sing) S.sing.song = null; singLyrics(true); }
-  });
+  $$('[data-sync]').forEach(b => { b.onclick = () => setSync((S.song.song.sync || 0) + +b.dataset.sync); });
+  $$('[data-sync-more]').forEach(b => { b.onclick = syncSheet; });
 }
-S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, kt_guess: l.kt_guess, start: l.start, end: l.end }); }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];
+function syncSheet() {
+  const lines = S.song.lines.filter(l => l.start != null), steps = [-10, -1, -0.1, 0.1, 1, 10], id = S.song.song.id;
+  const sh = sheet(`<h2>${tr('Karaoke sync')}</h2><p class="muted">${tr('Press the line you hear right now, and the whole song’s lyrics move to it.')}</p>
+    <div class="row" style="gap:var(--sp-2);margin:var(--sp-3) 0"><button class="icon-btn filled" data-pp title="Play or pause">${icon(player().paused ? 'play' : 'pause', 22)}</button><b class="mono sync-v">${syncText(S.song.song.sync)}</b><span class="spacer"></span><button class="btn small" data-zero>${tr('Back to 0')}</button></div>
+    <div class="sync-steps">${steps.map(n => `<button class="btn small tonal mono" data-by="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}s</button>`).join('')}</div>
+    <div class="sync-lines" lang="${S.song.song.lang}">${lines.map((l, i) => `<button data-i="${i}">${esc(l.text)}</button>`).join('')}</div>
+    <div class="actions"><button class="btn primary" data-close>Done</button></div>`);
+  const list = $('.sync-lines', sh.el), rows = $$('button', list);
+  const mark = follow => {  // the line the lyrics are at now
+    if (S.song?.song?.id !== id) return sh.close();  // (the queue moved on to the next song)
+    const t = player().currentTime - (S.song.song.sync || 0), at = lines.findLastIndex(l => l.start <= t);
+    rows.forEach((b, i) => b.classList.toggle('on', i === at));
+    if (follow && at > 0) list.scrollTop = rows[at].offsetTop - list.offsetTop - 60;
+  };
+  $('[data-pp]', sh.el).onclick = async e => {
+    const b = e.currentTarget, p = player();
+    if (p.paused) await p.play().catch(() => { }); else p.pause();
+    b.innerHTML = icon(p.paused ? 'play' : 'pause', 22);
+  };
+  $('[data-zero]', sh.el).onclick = () => { setSync(0); mark(true); };
+  $$('[data-by]', sh.el).forEach(b => { b.onclick = () => { setSync((S.song.song.sync || 0) + +b.dataset.by); mark(true); }; });
+  rows.forEach(b => { b.onclick = () => { setSync(player().currentTime - lines[+b.dataset.i].start - 0.2); mark(); }; });  // (a finger comes a moment after the ear)
+  mark(true);
+  const timer = setInterval(() => { if (sh.el.isConnected) mark(); else clearInterval(timer); }, 250);
+}
+S.listeners.timing = [m => { if (S.page === 'song' && S.song?.song?.id === m.id) api('song', { id: m.id }).then(d => { if (S.song?.song?.id !== m.id) return; S.song.song.sync = d.song.sync; $$('.sync-v').forEach(x => { x.textContent = syncText(d.song.sync); }); d.lines.forEach((l, i) => { if (S.song.lines[i]) Object.assign(S.song.lines[i], { kt: l.kt, kt_guess: l.kt_guess, start: l.start, end: l.end }); }); (window.drawLyrics && $('#lyrics')) ? (drawLyrics(), highlightNow(true)) : (window.drawVideoPane && (drawVideoPane(), highlightVideoLine(true))); }); }];
 
 // while an edit is being saved: says so, with a countdown based on how long the last one took
 function busyNote() {

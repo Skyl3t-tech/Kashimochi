@@ -28,9 +28,11 @@ LRC_KEEP = re.compile(r"[^\s\.,!?、。！？…~〜・\-—'\"“”‘’()（
 
 
 class KaraokeApi:
+    SYNC_MAX = 300.0  # lyrics timed on another recording can be a whole intro away (V, 25 Dec: 3 s was too little)
+
     def set_sync(self, id, sync):
         """Shifts the karaoke fill of one song earlier (-) or later (+), in seconds."""
-        v = round(max(-3.0, min(3.0, float(sync))), 2)
+        v = round(max(-self.SYNC_MAX, min(self.SYNC_MAX, float(sync))), 2)
         self.store.save_song(id, sync=v)
         return v
 
