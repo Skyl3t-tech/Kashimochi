@@ -65,7 +65,7 @@ function loadSong(d, scrollFn) {
 // Karaoke: how much of the singer's voice to keep (0 = none), to help while learning a song
 function guideCtl(d) {
   const g = Math.round((S.boot.settings.guide_vocal ?? 0) * 100);
-  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(g > 0) : `<input type="range" class="guide-range" min="0" max="100" step="5" value="${g}"><span class="mono faint guide-v">${g}%</span>`}</span>`;
+  return `<span class="guide-ctl" ${d.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(g > 0) : `<input type="range" class="guide-range" aria-label="Guide vocal" min="0" max="100" step="${GUIDE_STEP}" value="${g}"><span class="mono faint guide-v">${g}%</span>`}</span>`;
 }
 // Karaoke key: −6 to +6 semitones, each made once and kept
 const keyText = k => k > 0 ? `+${k}` : `${k}`;
@@ -203,8 +203,8 @@ async function pageSong({ id, preload }) {
   const langKnown = !!LANG_NAME[s.lang];
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page">
-    <div class="song-head">
-      <button class="icon-btn" id="back" style="align-self:flex-start;margin-top:-20px">${icon('back')}</button>
+    <div class="song-head song-top">
+      <button class="icon-btn" id="back" title="Back" style="align-self:flex-start;margin-top:-20px">${icon('back')}</button>
       <div class="art" style="${s.cover ? `background-image:url('${media(s.cover)}')` : ''}">${s.cover ? '' : icon('music', 34)}</div>
       <div style="min-width:0;flex:1">
         <div class="row" style="margin-bottom:10px">
@@ -222,7 +222,7 @@ async function pageSong({ id, preload }) {
       <div class="row">
         ${s.status === 'ready' && s.audio ? viewSwitch(data.karaoke_view ? 'karaoke' : 'audio', data) : ''}
         <button class="btn tonal" id="lyrics-btn" ${!s.audio && !data.lines.length ? 'disabled' : ''}>${icon('edit', 18)} Lyrics</button>
-        <button class="icon-btn" id="song-more">${icon('more')}</button>
+        <button class="icon-btn" id="song-more" title="More">${icon('more')}</button>
       </div></div>
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(s.id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div>
@@ -233,9 +233,9 @@ async function pageSong({ id, preload }) {
       <div>
         <div class="card lyrics ${topOn(s.lang) ? '' : 'no-ruby'}" id="lyrics" lang="${s.lang}"></div>
         ${data.audio ? `<div class="player-wrap"><div class="kara-ctl-row" ${data.karaoke_view ? '' : 'hidden'}>${guideCtl(data)}${keyCtl(data)}</div><div class="player">
-          <button class="icon-btn filled" id="pp">${icon('play', 26)}</button>
+          <button class="icon-btn filled" id="pp" title="Play or pause">${icon('play', 26)}</button>
           <span class="time" id="ptime">0:00 / ${fmtTime(s.duration)}</span>
-          <input type="range" id="seek" min="0" max="1000" value="0">
+          <input type="range" id="seek" aria-label="Position in the song" min="0" max="1000" value="0">
           <button class="chip speed" id="speed">1×</button>
           <button class="icon-btn" id="loop" title="Repeat the current line">${icon('loop')}</button>${abHtml()}
           ${hasRuby(s.lang) ? `<button class="icon-btn ${rdg(s.lang, 'ruby') ? 'on' : ''}" id="ruby" title="${s.lang === 'zh' ? 'Pinyin' : 'Furigana'} above the words">${rubyGlyph(s.lang)}</button>` : ''}
@@ -311,6 +311,8 @@ function editLine(line) {
   inp.onkeydown = e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
   inp.onblur = () => done(true);
 }
+// a tab's name with its count under it ("In decks (8)" is translated as one)
+const countTab = (name, n) => { const m = tr(`${name} (${n})`).match(/^(.*?)\s*[(（]\d+[)）]$/); return `<span class="notr">${esc(m ? m[1] : tr(name))}</span><small>${n}</small>`; };
 async function drawWords() {
   const d = S.song, card = $('#words-card');
   if (!d || !card) return;  // the page was left, or shows the video (its words are in its own pane)
@@ -323,20 +325,20 @@ async function drawWords() {
   card.innerHTML = `<div class="row"><h2>Stand-out words</h2><span class="spacer"></span>
       <button class="icon-btn" id="lvl" title="Level">${icon('settings', 20)}</button></div>
     <div class="faint" style="font-size:13px">${esc(levelName(d.song.lang))} · tick the ones you want as cards</div>
-    <div class="seg" style="margin-top:14px" id="wtabs">
-      <button data-t="picks" class="${tab === 'picks' ? 'on' : ''}">New (${picked.length + rest.length})</button>
-      <button data-t="deck" class="${tab === 'deck' ? 'on' : ''}">In decks (${d.words.filter(w => w.status === 'deck').length})</button>
-      <button data-t="known" class="${tab === 'known' ? 'on' : ''}">Known (${d.words.filter(w => ['known', 'ignored'].includes(w.status)).length})</button></div>
+    <div class="seg count-tabs" style="margin-top:14px" id="wtabs">
+      <button data-t="picks" class="${tab === 'picks' ? 'on' : ''}">${countTab('New', picked.length + rest.length)}</button>
+      <button data-t="deck" class="${tab === 'deck' ? 'on' : ''}">${countTab('In decks', d.words.filter(w => w.status === 'deck').length)}</button>
+      <button data-t="known" class="${tab === 'known' ? 'on' : ''}">${countTab('Known', d.words.filter(w => ['known', 'ignored'].includes(w.status)).length)}</button></div>
     <div class="word-list">${list.length ? list.map((w, i) => `${tab === 'picks' && i === picked.length && rest.length ? '<div class="section-title" style="margin:14px 8px 4px">More words from the song</div>' : ''}
       <div class="word-row" data-k="${esc(w.lemma)}">
-        ${tab === 'picks' ? `<button class="check ${S.selected.has(w.lemma) ? 'on' : ''}">${icon('check', 15)}</button>` : ''}
-        <div style="min-width:0"><div class="w" lang="${d.song.lang}">${esc(w.form || w.lemma)}${w.form && w.form !== w.lemma ? ` <span class="w-dict">${esc(w.lemma)}</span>` : ''}${w.kind ? ` <span class="w-kind">${esc(POS_LABEL[posKind(w.kind)] || w.kind)}</span>` : ''}${w.parts ? ` <span class="w-dict">${esc(w.parts.split(' = ')[0])}</span>` : ''}</div><div class="g notr" data-g="${esc(w.lemma)}"></div></div>
+        ${tab === 'picks' ? `<button class="check ${S.selected.has(w.lemma) ? 'on' : ''}" aria-pressed="${S.selected.has(w.lemma)}" aria-label="${esc(w.form || w.lemma)}">${icon('check', 15)}</button>` : ''}
+        <div style="min-width:0"><div class="w"><span lang="${d.song.lang}">${esc(w.form || w.lemma)}${w.form && w.form !== w.lemma ? ` <span class="w-dict">${esc(w.lemma)}</span>` : ''}</span>${w.kind ? ` <span class="w-kind">${esc(tr(POS_LABEL[posKind(w.kind)] || w.kind))}</span>` : ''}${w.parts ? ` <span class="w-dict" lang="${d.song.lang}">${esc(w.parts.split(' = ')[0])}</span>` : ''}</div><div class="g notr" data-g="${esc(w.lemma)}"></div></div>
         <span class="n">${w.count > 1 ? `×${w.count}` : ''} ${w.status === 'ignored' ? '<span class="tag">ignored</span>' : ''}</span></div>`).join('') :
       `<div class="empty" style="padding:30px 10px">${tab === 'picks' ? 'You know every word here! 🎉' : 'None yet.'}</div>`}</div>
     ${tab === 'picks' && list.length ? `<div class="side-actions">
       <button class="btn primary" id="add-sel" style="flex:1">${icon('plus', 18)} Add ${S.selected.size} to deck</button>
       <button class="btn" id="known-sel" title="Mark the ticked words as known">Known</button>
-      <button class="icon-btn" id="sel-more">${icon('more')}</button></div>` : ''}`;
+      <button class="icon-btn" id="sel-more" title="More">${icon('more')}</button></div>` : ''}`;
   hydrate(card);
   $$('#wtabs button', card).forEach(b => b.onclick = () => { S.wordTab = b.dataset.t; drawWords(); });
   $('#lvl', card).onclick = e => menu(e.currentTarget, S.boot.levels.map(([k, label]) => ({ label: (S.boot.settings.level[d.song.lang] === k ? '✓ ' : '') + label, run: async () => {
@@ -345,7 +347,7 @@ async function drawWords() {
   $$('.word-row', card).forEach(r => {
     const k = r.dataset.k;
     const chk = $('.check', r);
-    if (chk) chk.onclick = e => { e.stopPropagation(); S.selected.has(k) ? S.selected.delete(k) : S.selected.add(k); chk.classList.toggle('on'); const b = $('#add-sel'); if (b) b.innerHTML = `${icon('plus', 18)} Add ${S.selected.size} to deck`; };
+    if (chk) chk.onclick = e => { e.stopPropagation(); S.selected.has(k) ? S.selected.delete(k) : S.selected.add(k); chk.setAttribute('aria-pressed', chk.classList.toggle('on')); const b = $('#add-sel'); if (b) b.innerHTML = `${icon('plus', 18)} Add ${S.selected.size} to deck`; };
     // from the stand-out words: the sheet can step through the whole list (arrows, ← →), and moves on after I know it / Add card
     r.onclick = () => { const items = list.map(w => ({ lemma: w.lemma, line: w.lines?.[0], r: wordHint(w) })); wordSheet(null, null, [], { items, pos: items.findIndex(x => x.lemma === k) }); };
   });
@@ -365,14 +367,16 @@ async function drawWords() {
       api('word', { lang: d.song.lang, lemma: w.lemma, reading: wordHint(w) || null }).then(r => {
         w._gloss = r.entries[0] ? r.entries[0].glosses.slice(0, 2).join('; ') : '';
         w._reading = r.reading;
-        const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = (w._reading && d.song.lang !== 'ko' ? w._reading + ' · ' : '') + w._gloss;
+        const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = glossLine(d.song.lang, w._reading, w._gloss);
       }).catch(() => { });
     } else {
-      const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = (w._reading && d.song.lang !== 'ko' ? w._reading + ' · ' : '') + w._gloss;
+      const g = $(`.g[data-g="${CSS.escape(w.lemma)}"]`); if (g) g.textContent = glossLine(d.song.lang, w._reading, w._gloss);
     }
   }
 }
 function levelName(lang) { const k = S.boot.settings.level?.[lang] || 'beginner'; return (S.boot.levels.find(l => l[0] === k) || ['', 'Beginner'])[1].split(' — ')[0]; }
+// under a word: how it's read, and what it means; either one alone when the other is missing
+const glossLine = (lang, reading, gloss) => [lang === 'ko' ? '' : reading, gloss].filter(Boolean).join(' · ');
 async function refreshWords() {
   const id = S.song?.song.id; if (!id) return;
   const fresh = await api('song', { id });

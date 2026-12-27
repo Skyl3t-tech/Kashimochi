@@ -15,7 +15,7 @@ async function pageStats() {
       <div class="card"><div class="stat-big" ${st.accuracy == null ? '' : `data-roll="${Math.round(st.accuracy * 100)}" data-unit="%"`}>—</div><div class="stat-label">answers remembered</div></div>
     </div>
     <div class="section-title">Languages</div>
-    <div class="grid cols-3">${st.langs.map(l => `<div class="card"><div class="row" style="flex-wrap:wrap;row-gap:var(--sp-2)"><h2 lang="${l.lang}" style="white-space:nowrap">${LANG_LABEL[l.lang]}</h2><span class="faint" style="white-space:nowrap">${LANG_NAME[l.lang]}</span><span class="spacer"></span>
+    <div class="grid cols-3">${st.langs.map(l => `<div class="card"><div class="row" style="flex-wrap:wrap;row-gap:var(--sp-2)"><h2 lang="${l.lang}" style="white-space:nowrap">${LANG_LABEL[l.lang]}</h2><span class="faint" style="white-space:nowrap">${tr(LANG_NAME[l.lang]) === LANG_LABEL[l.lang] ? '' : LANG_NAME[l.lang]}</span><span class="spacer"></span>
       <button class="btn small" data-known="${l.lang}">Known words</button></div>
       <div class="kpis" style="gap:var(--sp-2) var(--sp-4);margin-bottom:var(--sp-1);flex-wrap:wrap"><div><div class="stat-big" data-roll="${l.learning}" style="font-size:30px"></div><div class="stat-label">learning</div></div>
       <div><div class="stat-big" data-roll="${l.mature}" style="font-size:30px"></div><div class="stat-label">well learned</div></div>

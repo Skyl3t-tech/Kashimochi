@@ -148,14 +148,14 @@ function trackHead(x, i, ln) {
   const name = ln ? ln.lane.name : isSinger ? tr('Singer') : tr('Music');
   const open = ln && rollOpen(ln.key), rk = open ? 'roll' : 'lane:' + (ln ? ln.key : isSinger ? 'singer' : 'music');
   return `<div class="st-head ${ln && ST.arm === ln.key ? 'armed' : ''} ${open ? 'roll' : ''}" data-i="${i}" ${ln ? `data-lane="${esc(ln.key)}"` : ''} ${isSinger ? 'data-singer' : ''} data-row="${esc(rk)}" style="height:${open ? hRow('roll') : laneH(rk.slice(5))}px;${color ? `--c:${color}` : ''}">
-    <div class="row" style="gap:5px">${color ? `<button class="st-color" data-col title="${tr('Colour')}"></button>` : ''}${ln ? `<input class="st-name" value="${esc(name)}" spellcheck="false">` : `<b class="st-fixed">${esc(name)}</b>`}
+    <div class="row" style="gap:5px">${color ? `<button class="st-color" data-col title="${tr('Colour')}"></button>` : ''}${ln ? `<input class="st-name" aria-label="${tr('Name')}" value="${esc(name)}" spellcheck="false">` : `<b class="st-fixed">${esc(name)}</b>`}
       <span class="spacer"></span>
       ${`<button class="st-btn fx ${fxOn(x) ? 'on' : ''}" data-fx title="${tr('Effects: tone, evening out, echo and reverb')}">FX</button>`}
       <button class="st-btn auto ${ST.autoOn?.has(autoKeyOf(x)) ? 'on' : ''} ${x.auto?.length ? 'has' : ''}" data-autob title="${tr('Volume line: draw how loud this track is over time')}">${icon('chart', 13)}</button>
       <button class="st-btn ${x.mute ? 'on' : ''}" data-m title="Mute">M</button><button class="st-btn solo ${x.solo ? 'on' : ''}" data-s title="Solo">S</button>
       ${ln?.lane.inst ? instHead(ln.lane) + `<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}${ln && !ln.lane.inst ? `<button class="st-btn arm ${ST.arm === ln.key ? 'on' : ''}" data-arm title="${tr('Record into this track')}">●</button><button class="st-btn score ${ST.sel === ln.key ? 'on' : ''}" data-sc title="${tr('Score this layer: your voice over the melody')}">${sc != null && sc !== false ? sc + '%' : '♪'}</button>${takesOf(ln.key)?.takes.length > 1 ? `<button class="st-btn ${takesOf(ln.key).open !== false ? 'on' : ''}" data-takes title="${tr('Takes: show or hide them under the track, to pick the best parts of each')}">≡</button>` : ''}<button class="icon-btn" data-more title="${tr('More')}" style="width:24px;height:24px">${icon('more', 15)}</button>` : ''}</div>
-    <div class="row st-knobs">${ln?.lane.inst ? instKnobs(ln.lane) : ''}<span class="faint">${icon('speaker', 13)}</span><input type="range" data-v min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
-      ${`<span class="faint" title="Left / right">L</span><input type="range" data-p min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
+    <div class="row st-knobs">${ln?.lane.inst ? instKnobs(ln.lane) : ''}<span class="faint">${icon('speaker', 13)}</span><input type="range" data-v aria-label="${tr('Volume')}" min="0" max="150" step="5" value="${Math.round(x.vol * 100)}">
+      ${`<span class="faint" title="Left / right">L</span><input type="range" data-p aria-label="${tr('Left / right')}" min="-100" max="100" step="10" value="${Math.round((x.pan || 0) * 100)}" class="pan"><span class="faint">R</span>`}</div>
     ${open ? rollTools() + keysHtml() : ''}
     <i class="st-rs" data-rs="${esc(rk)}" title="${tr('Drag to resize; double-click for the usual size')}"></i>
   </div>`;
@@ -174,7 +174,7 @@ function keysHtml() {
 }
 const rollTools = () => `<div class="row st-mel-tools"><button class="st-tog small ${ST.midiRec ? 'rec' : ''}" id="st-midi-rec" title="${tr('Play notes on a MIDI keyboard while the song plays: they are added here')}">${icon('record', 14)} ${tr('MIDI notes')}</button>
   <button class="st-tog small" data-kz="-1" title="${tr('Smaller keys')}">−</button><button class="st-tog small" data-kz="1" title="${tr('Bigger keys')}">+</button>
-  <span class="faint" id="st-midi-name" style="font-size:11px">${esc(ST.midiName || '')}</span></div>`;
+  <span class="faint" id="st-midi-name" style="font-size:12px">${esc(ST.midiName || '')}</span></div>`;
 const rollHtml = W => `<div class="st-roll"><div class="st-noteslane edit" style="height:${rollFullH()}px">${notesSvg(W, true)}</div></div>`;
 function rollBind() {
   const r = $('#st-canvas .st-roll'), keys = $('#st-heads .st-piano-wrap'); if (!r) return;

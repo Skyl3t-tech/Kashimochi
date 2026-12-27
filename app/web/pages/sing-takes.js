@@ -122,7 +122,7 @@ async function takesSheet(id, play) {
       <div class="row" style="gap:10px"><b>${esc(t.label || new Date(t.created * 1000).toLocaleString(uiLocale()))}</b><span class="faint mono">${fmtTime(t.duration)}</span>
         ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}${t.dropouts > 0 ? `<span class="tag" title="${esc(tr('Some sound was lost while recording'))}">${esc(tr('Gaps'))}</span>` : ''}${t.clipped > 0 ? `<span class="tag" title="${esc(tr('Too loud for the microphone in places'))}">${esc(tr('Too loud'))}</span>` : ''}${t.start > 1 ? `<span class="faint">${tr('from')} ${fmtTime(t.start)}</span>` : ''}
         <span class="spacer"></span><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button>${t.locked ? `<span class="faint" title="${tr('Locked in the Studio: unlock it there to delete it')}">${icon('lock', 18)}</span>` : `<button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button>`}</div>
-      <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>` :
+      ${soundBar(media(t.url), t.duration)}</div>`).join('')}</div>` :
       `<p class="muted">No takes yet. Press the record button (or R) while singing: your voice is recorded with its echo, then mixed with the music.</p>`}
     <div class="actions">${list.length ? `<button class="btn tonal" id="tk-studio">${icon('sliders', 18)} ${tr('Open in Studio')}</button>` : ''}<button class="btn primary" data-close>Close</button></div>`, { wide: true, onClose: () => $$('.take audio').forEach(a => a.pause()) });
   if ($('#tk-studio', sh.el)) $('#tk-studio', sh.el).onclick = () => { sh.close(); go('studio', { id }); };

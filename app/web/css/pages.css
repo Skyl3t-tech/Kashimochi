@@ -289,22 +289,22 @@ body.vfull-on { overflow: hidden; }
 .st-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: none; font-weight: var(--fw-bold); font-size: var(--fs-xs); cursor: pointer; color: var(--text-2); }
 .st-btn.on { background: var(--warn, #f5a623); color: #fff; border-color: transparent; }
 .st-btn.solo.on { background: var(--accent); }
-.st-knobs { gap: 6px; font-size: 11px; }
+.st-knobs { gap: 6px; font-size: 12px; }
 .st-knobs input[type=range] { flex: 1; min-width: 0; margin: 0; }
 .st-knobs input.pan { flex: 0 0 60px; }
 .st-scroll { flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; }
 .st-canvas { position: relative; min-width: 100%; }
 .st-ruler { height: 26px; position: relative; cursor: pointer; border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); }
-.st-ruler span { position: absolute; top: 6px; font-size: 11px; color: var(--text-3, #888); padding-left: 3px; border-left: 1px solid var(--line, rgba(127,127,127,.3)); }
+.st-ruler span { position: absolute; top: 6px; font-size: 12px; color: var(--text-3, #888); padding-left: 3px; border-left: 1px solid var(--line, rgba(127,127,127,.3)); }
 .st-lyr { height: 30px; position: relative; cursor: pointer; }
-.st-line { position: absolute; top: 5px; height: 20px; font-size: 11.5px; line-height: 20px; padding: 0 6px; border-radius: 5px; background: var(--surface-2); color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-sizing: border-box; }
+.st-line { position: absolute; top: 5px; height: 20px; font-size: 12px; line-height: 20px; padding: 0 6px; border-radius: 5px; background: var(--surface-2); color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-sizing: border-box; }
 .st-lane { position: relative; border-top: 1px solid var(--line, rgba(127,127,127,.12)); }
 .st-clip { position: absolute; top: 6px; bottom: 6px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink); overflow: hidden; cursor: grab; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); touch-action: none; }
 .st-clip.music { background: color-mix(in srgb, var(--text) 7%, transparent); color: color-mix(in srgb, var(--text) 40%, transparent); border-color: transparent; cursor: default; }
 .st-clip.muted { opacity: .4; }
 .st-clip:active { cursor: grabbing; }
 .st-clip canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-.st-cname { white-space: nowrap; position: absolute; left: 8px; top: 2px; font-size: 11px; font-weight: var(--fw-bold); z-index: 1; pointer-events: none; }
+.st-cname { white-space: nowrap; position: absolute; left: 8px; top: 2px; font-size: 12px; font-weight: var(--fw-bold); z-index: 1; pointer-events: none; }
 .st-ctune { font-weight: var(--fw-bold); opacity: .75; margin-left: 4px; }
 .st-clip .edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
 .st-clip .edge.l { left: 0; } .st-clip .edge.r { right: 0; }
@@ -380,7 +380,7 @@ h1 .nm-alt, .sing-title .nm-alt { display: block; font-size: .55em; margin-top: 
 .nx-card:hover { opacity: 1; }
 .nx-card:hover .nx-d { display: block; }
 .sq-btn { position: relative; }
-.sq-badge { position: absolute; top: 2px; right: 2px; font-size: 10px; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: var(--accent); color: #fff; padding: 0 3px; }
+.sq-badge { position: absolute; top: 2px; right: 2px; font-size: 12px; min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; background: var(--accent); color: #fff; padding: 0 3px; }
 .sq-badge:empty { display: none; }
 .sq { position: absolute; top: 12px; right: 12px; bottom: 12px; width: min(340px, 42%); z-index: 6; display: flex; flex-direction: column; background: color-mix(in srgb, var(--surface) 94%, transparent);
   color: var(--text); border-radius: 18px; box-shadow: var(--shadow); backdrop-filter: blur(10px); animation: sq-in .18s ease-out; }
@@ -475,7 +475,7 @@ h1 .nm-alt, .sing-title .nm-alt { display: block; font-size: .55em; margin-top: 
 .st-take-item.sel { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .st-take-item .grow { flex: 1; min-width: 0; }
 .st-take-ic { color: var(--text-3); display: inline-flex; }
-.st-take-use { margin-left: 6px; font-size: 11px; padding: 1px 8px; }
+.st-take-use { margin-left: 6px; font-size: 12px; padding: 1px 8px; }
 .st-take-item [data-lock].on { color: var(--accent); }
 .st-takes-act { flex-wrap: wrap; }
 .st-take-name { cursor: text; }
@@ -483,7 +483,7 @@ h1 .nm-alt, .sing-title .nm-alt { display: block; font-size: .55em; margin-top: 
 /* instrument tracks */
 .st-inst { position: absolute; left: 0; top: 0; pointer-events: none; }
 .st-inst rect { fill: color-mix(in srgb, var(--c, var(--accent)) 75%, var(--text)); }
-.st-inst-sel { font: inherit; font-size: 11px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); max-width: 74px; }
+.st-inst-sel { font: inherit; font-size: 12px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); max-width: 74px; }
 /* a karaoke party (KM remote, parts/party-host.js): no recording, no Studio */
 body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !important; }
 .sq-party { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--surface-3); font-size: var(--fs-s); }
@@ -492,7 +492,7 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 /* back and forward: the step on the button */
 .step-ctl { display: inline-flex; gap: 2px; }
 .step-btn { position: relative; }
-.step-n { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -42%); font-size: 9px; font-weight: var(--fw-bold); pointer-events: none; }
+.step-n { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -42%); font-size: 11px; font-weight: var(--fw-bold); pointer-events: none; }
 /* someone joined the party: top left */
 #party-hello { position: fixed; top: 16px; left: 16px; z-index: 60; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .party-hello { display: flex; align-items: center; gap: 10px; background: var(--surface); color: var(--text); border-radius: 999px; padding: 10px 18px 10px 12px;
@@ -505,7 +505,7 @@ body.party .rec-wrap, body.party .nav[data-page="kstudio"] { display: none !impo
 .q-prog i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .6s; }
 .q-prog.indet i { animation: q-indet 1.4s ease-in-out infinite; }
 @keyframes q-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-.q-pt { font-size: 11.5px; margin-top: 2px; }
+.q-pt { font-size: 12px; margin-top: 2px; }
 
 /* Songs from your own files (parts/own-files.js) */
 .own-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }

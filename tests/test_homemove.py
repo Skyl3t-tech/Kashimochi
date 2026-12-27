@@ -8,7 +8,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import kmtest  # noqa: F401  (sets the test folders before any app module)
 
 import homemove
 import keystore

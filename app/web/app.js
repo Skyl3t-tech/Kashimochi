@@ -201,8 +201,11 @@ function media(url) { return url ? url + (url.includes('?') ? '&' : '?') + 't=' 
 function toast(msg, kind = '', action = null, ms = 4200) {
   stirred();
   if (kind === 'bad') return mochiHelp(msg, { action, ms });  // when something fails, Mochi says it (parts/mochi.js)
-  TobiUI.toast(tr(String(msg)), { action: action ? tr(action.label) : '', onAction: action?.run, time: action ? ms * 2 : ms });  // a new one pushes the others back
+  const t = TobiUI.toast(tr(String(msg)), { action: action ? tr(action.label) : '', onAction: action?.run, time: action ? Math.max(ms, 6000) : ms });  // a new one pushes the others back
+  if (action) S.offers = [...(S.offers || []).filter(o => o.el.isConnected), { ...t, at: Date.now() }];
 }
+// a message with a button belongs to the page it came from: another page closes it (not one that came with the change)
+function offersGo() { (S.offers || []).forEach(o => Date.now() - o.at > 700 && o.close()); }
 // A dialog (docs/DESIGN.md): role=dialog and aria-modal, named by its first heading; focus moves into it, Tab stays
 // inside it, Escape or a click outside closes it, and focus goes back to whatever opened it.
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -465,7 +468,7 @@ function applyTheme() {
   const st = S.boot.settings;
   const dark = st.theme === 'dark' || (st.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.dataset.palette = PALETTES.some(p => p[0] === st.palette) ? st.palette : 'sakura';
+  document.documentElement.dataset.palette = PALETTES.some(p => p[0] === st.palette) ? st.palette : PALETTES[0][0];
   if (st.accent_custom) { document.documentElement.dataset.custom = '1'; document.documentElement.style.setProperty('--custom', st.accent_custom); }
   else delete document.documentElement.dataset.custom;
   customAccent(st.accent_custom, dark);
@@ -510,6 +513,7 @@ function go(page, params = {}) {
   if (page === 'studio') miniClose();
   if (S.page === 'studio' && page !== 'studio') studioStop();
   if (page === 'settings') { S.setOpen = !!params.sec; if (params.sec) S.setTab = params.sec; }  // a phone: the list, or the section asked for
+  if (page !== S.page) offersGo();
   S.page = page; S.params = params; S.nav = (S.nav || 0) + 1; stirred();
   const sec = pageSection(page);
   showSection(sec); if (page !== 'settings') (S.lastPage ||= {})[sec] = { page, params };

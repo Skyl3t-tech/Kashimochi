@@ -100,9 +100,10 @@ function drawCard() {
       ${front}${shown ? back : ''}
       ${note.song_title ? `<div class="song-ref">${icon('music', 14).replace('class="ic"', 'class="ic" style="display:inline;vertical-align:-2px"')} ${esc(note.song_title)}${note.song_artist ? ' · ' + esc(note.song_artist) : ''}</div>` : ''}
     </div>
-    ${shown ? `<div class="answer-row">
+    <div class="rv-acts">${shown ? `<div class="answer-row">
       ${[[1, 'again', 'Again'], [2, 'hard', 'Hard'], [3, 'good', 'Good'], [4, 'easy', 'Easy']].map(([n, c, l]) => `<button class="btn ${c} ${S.review.pick != null && kind === 'cloze' && n === (S.review.pick === note.choices?.answer ? 3 : 1) ? 'suggest' : ''}" data-r="${n}"><span>${l}</span><small>${card.preview[n]}</small><span class="kbd">${n}</span></button>`).join('')}</div>`
-      : `<div style="display:flex;justify-content:center;margin-top:var(--sp-5)"><button class="btn primary big" id="rv-show" style="min-width:280px">Show answer <span class="kbd" style="margin-left:var(--sp-2)">Space</span></button></div>`}`;
+      : `<div style="display:flex;justify-content:center;margin-top:var(--sp-5)"><button class="btn primary big" id="rv-show" style="min-width:280px">Show answer <span class="kbd" style="margin-left:var(--sp-2)">Space</span></button></div>`}</div>`;
+  cardInSight();
   const clip = $('#clip');
   if (note.audio_url) { clip.src = media(note.audio_url); }
   $('#rv-play') && ($('#rv-play').onclick = () => clip.play());
@@ -112,6 +113,12 @@ function drawCard() {
   $('#rv-show') && ($('#rv-show').onclick = reveal);
   $$('[data-opt]').forEach(b => b.onclick = () => pickOption(+b.dataset.opt));
   $$('[data-r]').forEach(b => b.onclick = () => rate(+b.dataset.r));
+}
+// the card moves up as far as it takes to read it above the answer buttons, which stay at the bottom (css/cards.css)
+function cardInSight() {
+  const m = $('#main'), card = $('#rv-card .flash').getBoundingClientRect(), acts = $('#rv-card .rv-acts').offsetHeight;
+  const over = card.bottom + acts - (isPhone() ? $('#rail').getBoundingClientRect().top : m.getBoundingClientRect().bottom);
+  if (over > 0) m.scrollTo({ top: m.scrollTop + Math.min(over, card.top - (isPhone() ? 64 : 12)), behavior: 'instant' });
 }
 function reveal() { S.review.shown = true; drawCard(); }
 // fill-in cards: choosing one of the four words shows the answer (right in green, a wrong pick in red)

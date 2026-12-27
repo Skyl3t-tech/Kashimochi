@@ -139,6 +139,7 @@ const guideSwitch = (on, id = '') => `<label class="switch guide-sw-wrap"><input
 // plays one sound: the song as downloaded, or in Karaoke the music with the voice mixed in at the guide vocal's level
 // (/media/mix, in tens). What's playing goes on while a mix is made. The video still follows (parts/follow-sound.js).
 const ONE_SOUND = !IOS && /Macintosh.*AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent);
+const GUIDE_STEP = ONE_SOUND ? 10 : 5;  // the slider moves in the steps that are played
 const macMix = {};  // address -> 'making' | 'ready' | 'failed'
 function macSource(d, music, voice) {
   if (!voice) return music;
@@ -150,10 +151,16 @@ function macSource(d, music, voice) {
   if (macMix[url] === 'ready') return url;
   if (!macMix[url]) {
     macMix[url] = 'making';
-    fetch(media(url), { headers: { Range: 'bytes=0-1' } }).then(r => { macMix[url] = r.ok ? 'ready' : 'failed'; }, () => { delete macMix[url]; }).then(() => { if (macMix[url] === 'ready') applyMix(); });
+    fetch(media(url), { headers: { Range: 'bytes=0-1' } }).then(r => { macMix[url] = r.ok ? 'ready' : 'failed'; }, () => { delete macMix[url]; }).then(() => { if (macMix[url] === 'ready') applyMix(); else if (macMix[url]) macFailed(url); });
   }
   const [id, now] = (player().dataset.key || '').split('|');  // the same song in the same key, at another level
   return id === d.song.id && now?.startsWith(`/media/mix/${m[1]}~`) ? now : music;
+}
+// said at once, and tried again when asked, or by itself the next time this level is wanted after a while
+function macFailed(url) {
+  const again = () => { if (macMix[url] === 'failed') delete macMix[url]; };
+  setTimeout(again, 30000);
+  toast(tr('The guide vocal couldn’t be mixed in, so only the music plays.'), 'bad', { label: 'Try again', run: () => { again(); macApply(); } });
 }
 // a sound that didn't play: a mix let go to keep within the size is made again next time; the song's own file (a format
 // this Mac can't read) gives way to the mix

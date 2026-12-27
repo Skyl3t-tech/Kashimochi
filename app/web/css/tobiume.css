@@ -1,0 +1,24 @@
+/* The Tobiume flavour (the default, V 27 Dec): the website's title font and, on Home, the logo's plum branch.
+   Its colours are in tokens/tokens.json like every flavour's. */
+
+/* the page titles. Not in Korean and Chinese: the font has no Hangul and only Japanese's characters */
+:root[data-palette="tobiume"]:not(:lang(ko), :lang(zh)) .hero h1 { font-family: "Zen Antique", "Yu Mincho", serif; font-weight: 400; font-size: 44px; letter-spacing: 0; line-height: 1.1; }
+
+:root[data-palette="tobiume"] .page.home > .hero, :root[data-palette="tobiume"] .page.home > .grid { position: relative; }
+:root[data-palette="tobiume"] .page.home > .hero::before { content: ""; position: absolute; right: -40px; top: 0; width: 430px; height: 232px; pointer-events: none;
+  background: url(../tobiume-branch.webp) right top / contain no-repeat; }
+:root[data-palette="tobiume"] .page.home > .hero > * { position: relative; }
+
+/* the add card's fields: the flavour's paper, not white */
+:root[data-palette="tobiume"]:not([data-theme="dark"]) .add-card .input { background: var(--on-accent); color: var(--text); }
+:root[data-palette="tobiume"]:not([data-theme="dark"]) .add-card .input::placeholder { color: var(--text-3); opacity: 1; }
+
+@media (max-width: 1100px) {
+  :root[data-palette="tobiume"] .page.home > .hero::before { width: 330px; height: 178px; right: -24px; }
+}
+@media (max-width: 760px) {
+  :root[data-palette="tobiume"]:not(:lang(ko), :lang(zh)) .hero h1 { font-size: 29px; }
+  :root[data-palette="tobiume"] .page.home > .hero { padding: 46px 2px 22px; }
+  :root[data-palette="tobiume"] .page.home > .hero::before { width: 158px; height: 82px; right: -14px; top: -4px; }
+  :root[data-palette="tobiume"] .page.home > .hero .help-btn { position: absolute; top: 52px; }
+}

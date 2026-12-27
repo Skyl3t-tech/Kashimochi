@@ -22,7 +22,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 @keyframes mochi-bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-5px) scale(.98, 1.03); } 55% { transform: translateY(-5px) scale(.98, 1.03); } 80% { transform: translateY(0) scale(1.04, .96); } }
 @keyframes mochi-hop { 0%, 100% { transform: translateY(0) scale(1.06, .94); } 50% { transform: translateY(-10px) scale(.96, 1.04); } }
 /* palette swatches in Settings: a little mochi in each flavour */
-.pal-row { display: grid; grid-template-columns: repeat(6, auto); gap: 8px; justify-content: end; }
+.pal-row { display: grid; grid-template-columns: repeat(7, auto); gap: 8px; justify-content: end; }
 .pal { min-width: 48px; border: 0; background: none; cursor: pointer; padding: 0; display: grid; justify-items: center; gap: 4px; font-size: var(--fs-s); color: var(--text-2); font-weight: var(--fw-bold); }
 .pal i { width: 42px; height: 36px; border-radius: 50% 50% 44% 44% / 58% 58% 42% 42%; display: block; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .06), 0 3px 8px -3px rgba(0, 0, 0, .2);
   border: 3px solid transparent; transition: transform .16s cubic-bezier(.3, 1.6, .5, 1); }
@@ -37,7 +37,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 .st-grid .g-beat { stroke: color-mix(in srgb, var(--text) 10%, transparent); stroke-width: 1; }
 .st-grid .g-step { stroke: color-mix(in srgb, var(--text) 5%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
 .st-ruler span.bar { font-weight: var(--fw-bold); color: var(--text-2, var(--text)); border-left-color: color-mix(in srgb, var(--text) 35%, transparent); }
-.st-tempo { position: absolute; top: 4px; height: 22px; line-height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; font-weight: var(--fw-bold);
+.st-tempo { position: absolute; top: 4px; height: 22px; line-height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-weight: var(--fw-bold);
   background: color-mix(in srgb, var(--text) 10%, var(--surface)); color: var(--text); cursor: pointer; white-space: nowrap; z-index: 2; border-left: 2px solid var(--text); }
 .st-tools .st-sel { height: 30px; padding: 0 26px 0 10px; font-size: var(--fs-s); width: auto !important; flex: none; min-width: 0; }
 .st-secs, .st-noteslane { position: relative; border-top: 1px solid var(--line); }
@@ -53,7 +53,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 .st-empty-lane { padding: 14px; font-size: var(--fs-s); }
 .st-notes-h { align-items: flex-start !important; padding-top: 8px !important; border-top: 1px solid var(--line); }
 .st-score b { font-size: 20px; color: var(--accent-ink); }
-.st-btn.score { width: auto; min-width: 30px; padding: 0 5px; font-size: 11px; }
+.st-btn.score { width: auto; min-width: 30px; padding: 0 5px; font-size: 12px; }
 .st-btn.score.on { background: var(--accent-fill); color: var(--on-accent); border-color: transparent; }
 .st-lane, .st-lyr { z-index: 1; }
 .rec-pop { width: 300px; padding: 12px; }
@@ -115,13 +115,13 @@ h2, h3 { font-weight: var(--fw-bold); }
 /* Studio: toggles, words, fades, selection, piano roll, effects */
 .st-tog { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line, rgba(127,127,127,.3));
   background: none; color: var(--text-2, var(--text)); font: inherit; font-size: var(--fs-s); font-weight: var(--fw-bold); cursor: pointer; }
-.st-tog.small { height: 24px; padding: 0 8px; font-size: 11.5px; gap: 4px; }
+.st-tog.small { height: 24px; padding: 0 8px; font-size: 12px; gap: 4px; }
 .st-tog.on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 .st-tog.rec { background: #e5484d; color: #fff; border-color: transparent; }
 .st-sep { width: 1px; height: 22px; background: var(--line, rgba(127,127,127,.3)); margin: 0 4px; }
 .st-transport .icon-btn:disabled { opacity: .35; }
 .st-words { position: relative; border-top: 1px solid var(--line); z-index: 1; }
-.st-word { position: absolute; top: 5px; height: 20px; line-height: 20px; font-size: 11px; padding: 0 3px; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+.st-word { position: absolute; top: 5px; height: 20px; line-height: 20px; font-size: 12px; padding: 0 3px; box-sizing: border-box; overflow: hidden; white-space: nowrap;
   border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); cursor: grab; color: var(--text); }
 .st-word.hand { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
 .st-word .edge { position: absolute; top: 0; bottom: 0; width: 5px; cursor: ew-resize; }
@@ -133,7 +133,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 .st-mel-tools { gap: 4px; flex-wrap: wrap; margin-bottom: 2px; }
 .st-notes-h { position: relative; padding-right: 70px !important; }
 .st-piano { position: absolute; right: 8px; top: 4px; width: 54px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line, rgba(127,127,127,.3)); }
-.st-piano .pk { box-sizing: border-box; font-size: 8.5px; line-height: 1; display: flex; align-items: center; justify-content: flex-end; padding-right: 3px; cursor: pointer; user-select: none; }
+.st-piano .pk { box-sizing: border-box; font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: flex-end; padding-right: 3px; cursor: pointer; user-select: none; }
 .st-piano .pk.w { background: #fbfbfb; color: #777; border-bottom: 1px solid #ddd; }
 .st-piano .pk.b { background: #2a2730; width: 62%; border-bottom: 1px solid #111; }
 .st-piano .pk.down, .st-piano .pk:active { background: var(--accent) !important; }
@@ -142,7 +142,7 @@ h2, h3 { font-weight: var(--fw-bold); }
 .st-notes .row-c { fill: none; }
 .st-noteslane.edit .st-notes rect.nt { fill: color-mix(in srgb, var(--accent) 70%, transparent); stroke: color-mix(in srgb, var(--accent) 90%, #000); stroke-width: .6; cursor: inherit; }
 .st-notes rect.nt.sel { fill: var(--accent) !important; stroke: var(--text); stroke-width: 1.4; }
-.st-btn.fx { width: auto; padding: 0 4px; font-size: 10px; }
+.st-btn.fx { width: auto; padding: 0 4px; font-size: 12px; }
 .st-btn.fx.on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 .st-fx-pop { padding: 14px; }
 /* Studio: full screen, track colours, master */
@@ -322,7 +322,7 @@ select.input.small[data-lspeed] { width: 118px; padding-left: 12px; padding-righ
 .xb-list { display: grid; grid-template-columns: 22px max-content 1fr; gap: 6px 12px; align-items: baseline; }
 .xb-item { display: contents; }
 .xb-item .ic, .xb-item .xb-ab { color: var(--accent); align-self: center; }
-.xb-item .xb-ab { font-weight: var(--fw-bold); font-size: 11px; }
+.xb-item .xb-ab { font-weight: var(--fw-bold); font-size: 12px; }
 
 /* Mochi: the what's new cards */
 .mochi-dots { display: flex; gap: 5px; justify-content: center; }

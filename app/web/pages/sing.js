@@ -50,7 +50,7 @@ function karaState(s, m) {
     const pct = Math.round((b.progress || 0) * 100);
     return `<span class="k-busy"><span class="row" style="gap:8px"><span class="k-bar"><i style="width:${pct}%"></i></span><span class="mono faint">${pct}%</span></span><span class="faint ellipsis">${b.model ? tr('Downloading the voice model…') : tr('Making the karaoke version…')}</span></span>`;
   }
-  return `<button class="tag k-make" data-make title="${tr('Takes the singer\'s voice out, once for this song')}">${icon('mic', 13)} ${tr('Make the karaoke version')}</button>`;
+  return `<button class="tag k-make" data-make title="${tr('Takes the singer\'s voice out, once for this song')}">${icon('mic', 13)} ${tr('Make karaoke')}</button>`;
 }
 function setKaraState(id, m) {
   const s = S.songs.find(x => x.id === id), el = $(`.k-tile[data-id="${CSS.escape(id)}"] .k-state`);
@@ -97,8 +97,8 @@ async function pageKaraoke() {
       <button class="btn primary" id="k-add" data-tu="magnetic" style="margin-left:auto;align-self:center">${icon('plus', 18)} Add a song</button></div>
     <div class="row k-filters" style="margin-bottom:18px;flex-wrap:wrap;gap:10px">${searchBox('k-q', 'Search your songs')}
       <div class="seg" id="k-f"><button data-f="all" class="on">All</button><button data-f="ready">Ready to sing</button></div>
-      <select class="input" id="k-lang"></select><select class="input notr" id="k-tag"></select><select class="input notr" id="k-artist"></select>
-      <select class="input" id="k-sort">${[['added', 'Recently added'], ['sung', 'Recently sung'], ['most', 'Most sung'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${(S.boot.settings.kara_sort || 'added') === k ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select>
+      <select class="input" id="k-lang" aria-label="Languages"></select><select class="input notr" id="k-tag" aria-label="Tags"></select><select class="input notr" id="k-artist" aria-label="Artist"></select>
+      <select class="input" id="k-sort" aria-label="Sort">${[['added', 'Recently added'], ['sung', 'Recently sung'], ['most', 'Most sung'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${(S.boot.settings.kara_sort || 'added') === k ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select>
       <button class="btn small tonal" id="k-rand" title="Pick a song for me">${icon('sparkle', 15)} ${tr('Surprise me')}</button>
       <button class="btn small" id="k-genres" hidden>${icon('search', 15)} ${tr('Find missing genres')}</button></div>
     <div class="proc-slot"></div><div class="songs" id="k-grid"></div>
@@ -129,7 +129,7 @@ async function pageKaraoke() {
     else if (sort === 'az') list.sort((a, b) => nm(a).localeCompare(nm(b)));
     S.kvisible = list;
     $('#k-grid').innerHTML = list.length ? list.map(karaTile).join('') :
-      `<div class="card empty" style="grid-column:1/-1"><div class="big">🎤</div>${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
+      `<div class="card empty" style="grid-column:1/-1">${S.songs.some(singable) ? 'No song matches.' : 'Songs you add show up here, ready to sing.'}</div>`;
     $$('#k-grid .k-tile').forEach(t => {
       const s = S.songs.find(x => x.id === t.dataset.id);
       t.onclick = e => { if (songFailed(s) && !e.target.closest('[data-more]')) return go('song', { id: s.id }); if (songBusy(s)) return toast('It shows up ready to sing once its lyrics and karaoke version are done.'); if (e.target.closest('[data-make]')) { e.stopPropagation(); return startKaraoke(s.id); } if (e.target.closest('[data-more]')) { e.stopPropagation(); return karaTileMenu(e.target.closest('[data-more]'), s); } go('sing', { id: s.id }); };
@@ -184,7 +184,7 @@ async function pageSing({ id, practice }) {
   const cover = s.thumb ? media(`/media/covers/${s.thumb}`) : '';
   $('#main').innerHTML = `<div class="page sing" style="max-width:1400px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
-      <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
+      <button class="icon-btn" id="back" title="Back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div>${langAsk(s)}</div>
       <div class="sing-actions"><div id="kara-box" class="float-box">${d.karaoke?.busy ? karaBar(d.karaoke.busy) : ''}</div>
         <div class="row" style="gap:8px"><button class="icon-btn" id="s-help" title="Keyboard shortcuts (?)">${icon('keyboard', 20)}</button><button class="btn tonal" id="lyrics-btn">${icon('edit', 18)} Lyrics</button><button class="btn tonal" id="s-save" title="Save the instrumental or a karaoke video">${icon('download', 18)} Save</button><button class="btn tonal" id="to-study">${icon('cards', 18)} Study this song</button><button class="icon-btn" id="s-more" title="${tr('More')}">${icon('more')}</button></div></div>
@@ -205,10 +205,10 @@ async function pageSing({ id, practice }) {
           <button class="btn primary" id="sing-make">${icon('mic', 18)} Make it</button>`}</div></div>`}
       </div>
       <div class="vcontrols">
-        <button class="icon-btn filled" id="v-pp" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
+        <button class="icon-btn filled" id="v-pp" title="Play or pause" ${ready ? '' : 'disabled'}>${icon('play', 26)}</button>
         <button class="icon-btn" id="s-restart" title="From the start"><svg class="ic" viewBox="0 0 24 24" width="22" height="22"><path d="M6 5h2.2v14H6zM19 5v14L9 12z" fill="currentColor"/></svg></button>${stepBtns()}
         <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
-        <input type="range" id="v-seek" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
+        <input type="range" id="v-seek" aria-label="Position in the song" min="0" max="1000" value="0">${ready && pracMode ? abHtml() : ''}
         <span class="vlook-wrap mix-wrap"><button class="icon-btn" id="s-mix" title="Music and guide vocal volume">${icon('speaker')}</button></span>${keyCtl(d)}
         <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
           <span class="vlook-wrap mic-wrap rec-wrap"><button class="icon-btn rec-menu ${S.take ? 'rec-on' : ''}" id="s-recmenu" title="${recTitle()}">${icon(S.take ? 'stop' : 'record')}</button></span></span>

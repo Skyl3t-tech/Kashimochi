@@ -55,7 +55,7 @@ function mixPop(refresh) {
   const st = S.boot.settings, mv = Math.round((st.music_vol ?? 1) * 100), gv = Math.round((st.guide_vocal ?? 0) * 100);
   const pop = document.createElement('div'); pop.className = 'vlook-pop mix-pop';
   pop.innerHTML = `<div ${IOS ? 'hidden' : ''}><div class="t">Music <span class="mono faint" id="mx-mv">${mv}%</span></div><input type="range" id="mx-m" min="0" max="100" step="5" value="${mv}"></div>
-    ${IOS ? `<div class="t row" style="margin-top:14px;justify-content:space-between;align-items:center">Guide vocal ${guideSwitch(gv > 0, 'mx-g')}</div>` : `<div class="t" style="margin-top:14px">Guide vocal <span class="mono faint" id="mx-gv">${gv}%</span></div><input type="range" id="mx-g" min="0" max="100" step="5" value="${gv}">`}
+    ${IOS ? `<div class="t row" style="margin-top:14px;justify-content:space-between;align-items:center">Guide vocal ${guideSwitch(gv > 0, 'mx-g')}</div>` : `<div class="t" style="margin-top:14px">Guide vocal <span class="mono faint" id="mx-gv">${gv}%</span></div><input type="range" id="mx-g" min="0" max="100" step="${GUIDE_STEP}" value="${gv}">`}
     <div class="faint" style="margin-top:4px" ${IOS ? 'hidden' : ''}>How much of the singer's voice to keep</div>
     <div class="t" style="margin-top:14px">${tr('Speed')} <span class="mono faint" id="mx-sv">${Math.round(player().playbackRate * 100)}%</span></div><input type="range" id="mx-s" min="50" max="125" step="5" value="${Math.round(player().playbackRate * 100)}">
     <div class="faint" style="margin-top:4px">${tr('Slower to practise; the key stays the same')}</div>`;
@@ -78,12 +78,12 @@ async function pageQueue() {
   if (q.length !== queue().length) saveQueue(q);
   $('#main').innerHTML = `<div class="page">
     <div class="hero"><div><h1>Queue</h1><div class="sub">The songs to sing next, in order. When a song ends, the next one starts.</div></div>
-      <div class="row" style="gap:8px;margin-left:auto;align-self:center">${q.length ? `<button class="btn tonal" id="q-party" data-tu="magnetic">🎉 ${tr('Party')}</button><button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go" data-tu="magnetic">${icon('play', 18)} Start</button>` : ''}</div></div>
+      <div class="row" style="gap:8px;margin-left:auto;align-self:center">${q.length ? `${androidOn() ? '' : `<button class="btn tonal" id="q-party" data-tu="magnetic">🎉 ${tr('Party')}</button>`}<button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go" data-tu="magnetic">${icon('play', 18)} Start</button>` : ''}</div></div>
     ${q.length ? `<div class="card q-list">${q.map((id, i) => { const x = S.songs.find(y => y.id === id); return songRow(x, i, q.length, { under: qBar(x), tag: byTag(id), rm: 'Remove' }); }).join('')}</div>`
-      : `<div class="card empty"><div class="big">🎤</div>The queue is empty. In Sing, open a song's menu (⋯ or right-click) and choose Add to the queue.
-        <div class="q-first"><button class="btn primary big" id="q-party">🎉 ${tr('Party')}</button><div class="faint">${tr('Friends add songs from their own phones.')}</div></div></div>`}
+      : `<div class="card empty">The queue is empty. ${tr('In Sing, press ⋯ on a song and choose Add to the queue.')}
+        ${androidOn() ? '' : `<div class="q-first"><button class="btn primary big" id="q-party">🎉 ${tr('Party')}</button><div class="faint">${tr('Friends add songs from their own phones.')}</div></div>`}</div>`}
   </div>`;
-  $('#q-party').onclick = () => partySheet();
+  if ($('#q-party')) $('#q-party').onclick = () => partySheet();  // (a phone can't host one)
   if (!q.length) return;
   $('#q-go').onclick = () => queueNext();
   $('#q-clear').onclick = () => { saveQueue([]); pageQueue(); };
@@ -104,8 +104,8 @@ function renderTakes(box, list, id) {
         <div class="row" style="gap:10px">${t.kind === 'mix' ? `<span class="tag accent">${tr('Studio mix')}</span>` : ''}<b>${esc(new Date(t.created * 1000).toLocaleString(uiLocale()))}</b><span class="faint mono">${fmtTime(t.duration)}</span>
           ${t.key ? `<span class="tag">${tr('Key')} ${keyText(t.key)}</span>` : ''}
           <span class="spacer"></span><button class="btn small tonal" data-save>${icon('download', 15)} ${tr('Save a copy')}</button><button class="icon-btn" data-show title="Show in folder">${icon('folder', 18)}</button><button class="icon-btn" data-del title="Delete">${icon('trash', 18)}</button></div>
-        <audio controls preload="none" src="${media(t.url)}"></audio></div>`).join('')}</div>`; }).join('')
-      : `<div class="card empty"><div class="big">🎙️</div>No takes yet. While singing, turn the microphone on and press the record button (or R).</div>`}
+        ${soundBar(media(t.url), t.duration)}</div>`).join('')}</div>`; }).join('')
+      : `<div class="card empty">No takes yet. While singing, turn the microphone on and press the record button (or R).</div>`}
   </div>`;
   hydrate(box);
   $$('.take', box).forEach(el => {
@@ -136,7 +136,7 @@ async function pageStudioHome({ tab = 'projects', id } = {}) {
     const ready = S.songs.filter(s => s.kara && !has.has(s.id) && m(s));
     body.innerHTML = `${mine.length ? `<div class="section-title">${tr('Your projects')}</div><div class="songs">${mine.map(s => studioTile(s, has.get(s.id))).join('')}</div>` : ''}
       <div class="section-title" style="margin-top:${mine.length ? 26 : 0}px">${tr('Start a project')}</div>
-      ${ready.length ? `<div class="songs">${ready.map(s => studioTile(s)).join('')}</div>` : `<div class="card empty"><div class="big">🎚️</div>${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`}`;
+      ${ready.length ? `<div class="songs">${ready.map(s => studioTile(s)).join('')}</div>` : `<div class="card empty">${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`}`;
     hydrate(body);
     $$('.k-tile', body).forEach(t => {
       const s = S.songs.find(x => x.id === t.dataset.id), p = has.get(t.dataset.id);
@@ -192,7 +192,7 @@ async function pagePractice() {
         <div class="foot">${h ? `<span class="tag accent">${esc(h.part || '')}</span>${h.best != null ? `<span class="faint">${tr('best')} ${h.best}%</span>` : ''}<span class="spacer"></span><span class="faint">${new Date(h.at).toLocaleDateString(uiLocale())}</span>` : `<span class="faint">${tr('Not practised yet')}</span>`}</div></div></div>`; };
     $('#pr-body').innerHTML = (recent.length ? `<div class="section-title">${tr('Keep practising')}</div><div class="songs">${recent.map(tile).join('')}</div>` : '')
       + `<div class="section-title" style="margin-top:${recent.length ? 26 : 0}px">${recent.length ? tr('Other songs') : tr('Pick a song')}</div>`
-      + (rest.length ? `<div class="songs">${rest.map(tile).join('')}</div>` : recent.length ? '' : `<div class="card empty"><div class="big">🎤</div>${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`);
+      + (rest.length ? `<div class="songs">${rest.map(tile).join('')}</div>` : recent.length ? '' : `<div class="card empty">${tr('Songs with a karaoke version show up here. Make one from Sing.')}</div>`);
     hydrate($('#pr-body'));
     $$('#pr-body .k-tile').forEach(t => t.onclick = () => go('sing', { id: t.dataset.id, practice: true }));
   };
@@ -240,7 +240,7 @@ async function pagePlaylists() {
     ${pls.length ? `<div class="songs">${pls.map(p => { const ids = p.songs.filter(id => S.songs.some(s => s.id === id)); const cv = ids.map(cover).filter(Boolean).slice(0, 4);
       return `<div class="song-tile pl-tile" data-id="${p.id}"><div class="cover pl-cover ${cv.length >= 4 ? 'grid4' : ''}">${cv.length >= 4 ? cv.map(c => `<i style="background-image:url('${media(c)}')"></i>`).join('') : cv.length ? `<i style="background-image:url('${media(cv[0])}')"></i>` : icon('music', 34)}</div>
         <div class="meta"><div class="title notr">${esc(p.name)}</div><div class="artist">${plural(ids.length, 'song')}</div></div></div>`; }).join('')}</div>`
-      : `<div class="card empty"><div class="big">🎶</div>No playlists yet. Make one here, or from a song's menu in Sing (⋯ or right-click) › Add to a playlist.</div>`}
+      : `<div class="card empty">No playlists yet. Make one here, or in Sing, from a song’s ⋯ › Add to a playlist.</div>`}
   </div>`;
   $('#pl-new').onclick = () => playlistNew([], id => go('kplaylist', { id }));
   $$('.pl-tile').forEach(t => t.onclick = () => go('kplaylist', { id: +t.dataset.id }));
@@ -256,13 +256,13 @@ async function pagePlaylist({ id }) {
   let ids = p.songs.filter(x => S.songs.some(s => s.id === x));
   const save = songs => api('playlist_save', { id, name: p.name, songs }).then(() => pagePlaylist({ id }));
   $('#main').innerHTML = `<div class="page">
-    <div class="hero" style="justify-content:flex-start;gap:14px"><button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
+    <div class="hero" style="justify-content:flex-start;gap:14px"><button class="icon-btn" id="back" title="Back" style="align-self:center">${icon('back')}</button>
       <div><h1 class="notr">${esc(p.name)}</h1><div class="sub">${plural(ids.length, 'song')}</div></div>
-      <div class="row" style="gap:8px;margin-left:auto;align-self:center"><button class="icon-btn" id="pl-more">${icon('more')}</button><button class="btn tonal" id="pl-add">${icon('plus', 18)} Add songs</button>
+      <div class="row" style="gap:8px;margin-left:auto;align-self:center"><button class="icon-btn" id="pl-more" title="More">${icon('more')}</button><button class="btn tonal" id="pl-add">${icon('plus', 18)} Add songs</button>
         ${ids.length ? `<button class="btn tonal" id="pl-shuf">Shuffle</button><button class="btn primary" id="pl-go">${icon('play', 18)} Sing all</button>` : ''}</div></div>
     ${ids.length ? `<div class="card q-list">${ids.map((sid, i) => { const x = S.songs.find(y => y.id === sid), tags = (x.tags || []).join(', ');
       return songRow(x, i, ids.length, { sing: true, under: tags ? `<div class="faint notr">${esc(tags)}</div>` : '', tag: x.kara ? '' : `<span class="tag">${tr('Needs a karaoke version')}</span>`, rm: 'Remove from the playlist' }); }).join('')}</div>`
-      : `<div class="card empty"><div class="big">🎶</div>This playlist is empty. Add songs with the button above.</div>`}
+      : `<div class="card empty">This playlist is empty. Add songs with the button above.</div>`}
   </div>`;
   $('#back').onclick = () => go('kplaylists');
   if ($('#pl-go')) { $('#pl-go').onclick = () => singAll(ids); $('#pl-shuf').onclick = () => singAll(ids, true); }

@@ -141,6 +141,9 @@ function mochiCheer(force = false) {
   // on a phone the screen is too small for him to stand in a corner without covering a card: only when asked
   // (Settings › About), not at every start
   if (!force && matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)').matches) return;
+  // a window too low for his balloon to stand under the menu: he goes straight to his spot at the top left
+  const menuEnd = Math.max(0, ...$$('#rail .nav:not([data-page="settings"])').map(n => n.getBoundingClientRect().bottom));
+  if (!force && menuEnd > innerHeight - 290) return mochiSettle();
   let last = []; try { last = JSON.parse(localStorage.getItem('lyricards.cheer') || '[]'); } catch (e) { }
   const pick = (kind, not) => { const pool = MOCHI_CHEERS[kind].filter(m => !last.includes(m) && m !== not); return pool[Math.floor(Math.random() * pool.length)]; };
   const kinds = mochiLastFocus && Math.random() < 0.5 ? [mochiLastFocus, mochiLastFocus] : Math.random() < 0.5 ? ['study', 'sing'] : ['sing', 'study'];

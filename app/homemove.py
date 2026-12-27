@@ -42,7 +42,7 @@ def _running(old):
 def _rename(old, new):
     """All or nothing. new may exist without a library (something else made it): what's in the way there is set aside."""
     if not new.exists():
-        os.rename(old, new)
+        os.rename(old, new)  # check: allow (one step, before infra.fs has a folder to work in; carry_over retries)
         return
     done = []  # [(from, to)], undone in reverse if one step fails
     try:
@@ -51,15 +51,15 @@ def _rename(old, new):
             to = new / f.name
             if to.exists():
                 aside = new / f"{f.name}.before-{time.strftime('%Y%m%d-%H%M%S')}"
-                os.rename(to, aside)
+                os.rename(to, aside)  # check: allow (one step, before infra.fs has a folder to work in; carry_over retries)
                 done.append((to, aside))
-            os.rename(f, to)
+            os.rename(f, to)  # check: allow (one step, before infra.fs has a folder to work in; carry_over retries)
             done.append((f, to))
     except OSError:
         for a, b in reversed(done):
-            os.rename(b, a)
+            os.rename(b, a)  # check: allow (one step, before infra.fs has a folder to work in; carry_over retries)
         raise
     try:
-        old.rmdir()
+        old.rmdir()  # check: allow (one step, before infra.fs has a folder to work in; carry_over retries)
     except OSError:
         pass

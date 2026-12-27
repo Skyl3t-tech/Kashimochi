@@ -105,6 +105,7 @@ async function drawIphoneSpace(box) {
   const gb = n => (n / 1024 ** 3).toFixed(n < 1024 ** 3 ? 2 : 1) + ' GB';
   row.innerHTML = `<div><div class="t">${tr('Room for iPhone videos')}</div>
     <div class="d">${tr('An iPhone plays each song as one file with the video and the sound in it, made on this computer when it’s played. Past this size, the ones played longest ago are removed (made again in a few seconds if played).')}</div>
+    ${/Mac/.test(navigator.platform) && !REMOTE ? `<div class="d">${tr('On this Mac, the sounds made for the guide vocal’s levels (up to 3 per song) count here too.')}</div>` : ''}
     <div class="d">${tr('{x} used').replace('{x}', gb(sp.used))}</div></div>
     <div class="c"><select class="input notr" id="ph-space" style="width:120px">${[1, 2, 5, 10, 20].map(n => `<option value="${n}" ${+sp.gb === n ? 'selected' : ''}>${n} GB</option>`).join('')}</select></div>`;
   box.appendChild(row);

@@ -120,6 +120,19 @@ class IosMediaApi:
             fs.delete(f)
             total -= st.st_size
 
+    LEVELS_KEPT = 3  # per song and key
+
+    def _mix_levels(self, stem, keep):
+        """A Mac plays Karaoke as one sound with the voice mixed in, a file for each guide vocal level tried: only the
+        ones played last stay."""
+        rx = re.compile(re.escape(stem) + r"\.mix\d+\.m4a")
+        files = [f for f in KARAOKE_DIR.glob(f"{stem}.mix*.m4a") if rx.fullmatch(f.name) and f != keep]
+        files.sort(key=lambda f: max(f.stat().st_mtime, self._ios_played.get(f.name, 0)), reverse=True)
+        for f in files[self.LEVELS_KEPT - 1:]:
+            lock = self._ios_locks.get(f.name)
+            if not (lock and lock.locked()):
+                fs.delete(f)
+
     def iphone_space(self):
         """How much the iPhone copies take (Settings › Your phone)."""
         _clear_parts()
@@ -152,6 +165,7 @@ class IosMediaApi:
                 return None
             fs.move(tmp, out)
             log.say("iphone", f"sound for iPhone: {out.name} made")
+        self._mix_levels(stem, out)
         self._ios_prune(out)
         return out
 

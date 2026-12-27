@@ -50,13 +50,13 @@ async function pageStudio({ id }) {
   const s = song.song;
   $('#main').innerHTML = `<div class="page studio" style="max-width:1500px">
     <div class="song-head" style="padding-top:26px;padding-bottom:14px">
-      <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
+      <button class="icon-btn" id="back" title="Back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><h1 class="notr" style="font-size:26px">${nmH(s)}</h1><div class="artist">Studio${ST.proj.key ? ` · ${tr('Key')} ${keyText(ST.proj.key)}` : ''}${ST.versions?.current ? `<span class="st-vername"> · ${esc(ST.versions.current)}</span>` : ''}</div></div>
       <div class="row" style="gap:8px"><button class="icon-btn" id="st-fs" title="${ST.full ? tr('Leave full screen (F or Esc)') : tr('Full screen (F)')}">${icon(ST.full ? 'shrink' : 'expand', 20)}</button><button class="btn tonal" id="st-vers" title="${tr('Versions: named copies of this project, to switch between')}">${icon('copy', 18)} ${tr('Versions')}</button><button class="btn tonal" id="st-takes" title="${tr('Everything recorded for this song: add, lock or delete takes')}">${icon('record', 18)} ${tr('Takes')}</button><button class="btn tonal" id="st-add">${icon('plus', 18)} ${tr('Add a track')}</button>
         <button class="btn primary" id="st-export">${icon('download', 18)} Export the mix</button></div>
     </div>
     <div class="st-transport card">
-      <button class="icon-btn filled" id="st-pp">${icon('play', 26)}</button>
+      <button class="icon-btn filled" id="st-pp" title="Play or pause">${icon('play', 26)}</button>
       <button class="icon-btn" id="st-home" title="To the start">${icon('prev')}</button>
       <span class="mono" id="st-time">0:00.0</span>
       <span class="mic-ctl ${S.mic ? 'on' : ''}"><button class="icon-btn" id="s-mic" title="Microphone on or off (M)">${icon('mic')}</button><span class="mic-meter"><i id="s-level"></i></span>
@@ -76,7 +76,7 @@ async function pageStudio({ id }) {
       <label style="display:inline-flex;align-items:center;gap:var(--sp-2);white-space:nowrap"><span class="faint">Zoom</span><input type="range" id="st-zoom" min="10" max="400" step="5" value="${ST.pps}" style="width:110px"></label>
       <span class="st-sep"></span>
       <div class="st-master" title="${tr('Master: the whole mix, as heard and as exported')}"><b>${tr('Master')}</b>
-        <input type="range" id="st-mvol" min="0" max="150" step="5" value="${Math.round(ST.proj.master.vol * 100)}" style="width:100px">
+        <input type="range" id="st-mvol" aria-label="Volume" min="0" max="150" step="5" value="${Math.round(ST.proj.master.vol * 100)}" style="width:100px">
         <canvas id="st-meter" width="90" height="22"></canvas>
         <button class="st-tog small ${ST.proj.master.limiter ? 'on' : ''}" id="st-limit" title="${tr('Limiter: keeps the mix from clipping')}">${tr('Limiter')}</button></div>
     </div>

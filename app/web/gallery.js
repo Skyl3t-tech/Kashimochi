@@ -4,7 +4,7 @@
 (function () {
   const q = new URLSearchParams(location.search);
   const root = document.documentElement;
-  const state = { palette: q.get('palette') || 'sakura', theme: q.get('theme') || 'light', round: q.get('round') || '1.2' };
+  const state = { palette: q.get('palette') || 'tobiume', theme: q.get('theme') || 'light', round: q.get('round') || '1.2' };
   const apply = () => {
     root.dataset.palette = state.palette; root.dataset.theme = state.theme;
     root.style.setProperty('--round', state.round);

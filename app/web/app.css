@@ -3,6 +3,7 @@
 @font-face { font-family: "M PLUS Rounded 1c"; src: url(fonts/mplus-rounded-500.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
 @font-face { font-family: "M PLUS Rounded 1c"; src: url(fonts/mplus-rounded-700.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "M PLUS Rounded 1c"; src: url(fonts/mplus-rounded-800.woff2) format("woff2"); font-weight: 800 900; font-display: swap; }
+@font-face { font-family: "Zen Antique"; src: url(fonts/zen-antique.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 /* The colours, shapes and fonts (--accent, --surface, --radius…) for each flavour, light and dark: tokens/tokens.css,
    generated from tokens/tokens.json by build/tokens.py. */
 
@@ -66,7 +67,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .faint { color: var(--text-3); }
 .grid { display: grid; gap: 14px; }
 .grid > * { min-width: 0; }  /* a long word or meaning shrinks into its ellipsis instead of widening the column */
-.cols-2 { grid-template-columns: 1fr 1fr; }
+.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols-3 { grid-template-columns: repeat(3, 1fr); }
 .row { display: flex; align-items: center; gap: 10px; }
 .row.wrap { flex-wrap: wrap; }

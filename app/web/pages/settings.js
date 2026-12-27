@@ -21,7 +21,7 @@ async function pageSettings() {
     <div class="card">
       <div class="setting"><div><div class="t">App language</div><div class="d">Translations of the app's own words. Lyrics and dictionaries don't change.</div></div><div class="c"><select class="input notr" id="ui-lang" style="width:220px"><option value="" ${!st.ui_lang ? 'selected' : ''}>${esc(sameAsDevice())}</option>${UI_LANGS.map(([c, n]) => `<option value="${c}" ${st.ui_lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="setting"><div><div class="t">Theme</div></div><div class="c"><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-v="${t}" class="${st.theme === t ? 'on' : ''}">${{ auto: esc(sameAsDevice()), light: 'Light', dark: 'Kurogoma (dark)' }[t]}</button>`).join('')}</div></div></div>
-      <div class="setting"><div><div class="t">Flavour</div><div class="d">The app's colours, each like a kind of mochi</div></div><div class="c"><div class="pal-row" id="palette">${PALETTES.map(([k, l, c, , m]) => `<button class="pal ${(st.palette || 'sakura') === k && !st.accent_custom ? 'on' : ''}" data-v="${k}" title="${l}"><i style="background:linear-gradient(180deg, ${m} 0 62%, ${c} 62%)"></i>${l}</button>`).join('')}</div></div></div>
+      <div class="setting"><div><div class="t">Flavour</div><div class="d">The app's colours, each like a kind of mochi</div></div><div class="c"><div class="pal-row" id="palette">${PALETTES.map(([k, l, c, , m]) => `<button class="pal ${(st.palette || PALETTES[0][0]) === k && !st.accent_custom ? 'on' : ''}" data-v="${k}" title="${l}"><i style="background:linear-gradient(180deg, ${m} 0 62%, ${c} 62%)"></i>${l}</button>`).join('')}</div></div></div>
       <div class="setting"><div><div class="t">Your own colour</div><div class="d">Instead of the flavour's colour, for buttons and highlights</div></div><div class="c" style="gap:var(--sp-3)"><input type="color" id="acc-custom" value="${st.accent_custom || '#e2587a'}" style="width:46px;height:34px;border:0;background:none;cursor:pointer">${st.accent_custom ? `<button class="btn small" id="acc-reset">Use the flavour's colour</button>` : ''}</div></div>
       <div class="setting"><div><div class="t">Roundness</div><div class="d">How soft the corners are</div></div><div class="c" style="width:260px"><input type="range" min="0.6" max="1.6" step="0.1" value="${st.roundness ?? 1.2}" id="round"><span class="mono" id="roundv" style="width:46px">${Math.round((st.roundness ?? 1.2) * 100)}%</span></div></div>
       <div class="setting"><div><div class="t">Song names</div><div class="d">On the cards and song pages: in the native script (kana and kanji, Chinese characters, hangul), in the alphabet, or both. Set a song's names in its menu › Edit the details.</div></div>
@@ -127,7 +127,7 @@ async function pageSettings() {
       ${REMOTE ? '' : `<div class="setting"><div><div class="t">${tr('Check the dictionaries')}</div><div class="d">${tr('Each dictionary added is listed with its source and licence in NOTICES.md beside it, and with a fingerprint that shows whether it changed since.')}</div><div class="d" id="dict-check-res"></div></div>
         <div class="c"><button class="btn small" id="dict-check">${tr('Check')}</button><button class="btn small" id="dict-notices" hidden>${icon('folder', 16)} NOTICES.md</button></div></div>`}
     </div>
-    ${REMOTE ? '' : `<div class="section-title" data-sec="files">${tr('Your own files')}</div><div class="card" id="files-set"></div>`}
+    ${REMOTE || androidOn() ? '' : `<div class="section-title" data-sec="files">${tr('Your own files')}</div><div class="card" id="files-set"></div>`}
     <div class="section-title" data-sec="storage">Storage</div>
     <div class="card" id="storage-set"><div class="muted">Measuring…</div></div>
     ${REMOTE ? '' : '<div class="card" id="same-set" style="margin-top:var(--sp-3)"></div>'}
@@ -281,6 +281,8 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
     } catch (err) { toast(err.message, 'bad'); }
     e.target.value = '';
   };
+  // a screen reader says what each control is for: its row's title
+  $$('.setting .c').forEach(c => { const t = $('.t', c.parentElement)?.textContent.trim(); if (t) $$('input,select,textarea', c).forEach(x => { if (!x.title && !x.placeholder && !x.getAttribute('aria-label')) x.setAttribute('aria-label', t); }); });
   settingsTabs();
 }
 // Settings › Dictionaries › Check: each added dictionary against its folder's manifest.json (F36)

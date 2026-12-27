@@ -193,10 +193,10 @@ async function pageDeck({ id }) {
   S.deckNotes = notes; S.deckQ = S.deckQ || '';
   if (navAt !== S.nav) return;
   $('#main').innerHTML = `<div class="page"><div class="hero">
-      <button class="icon-btn" data-goto="decks" style="align-self:center">${icon('back')}</button>
+      <button class="icon-btn" data-goto="decks" title="Back" style="align-self:center">${icon('back')}</button>
       <div><h1 class="notr">${esc(d.name)}</h1><div class="sub"><span class="tag" lang="${d.lang}">${LANG_LABEL[d.lang]}</span> ${plural(d.notes, 'word')} · ${d.new} new · ${d.due} due</div></div>
       <div class="end"><button class="btn" id="sync">${icon('sync', 18)} Sync with Anki</button><button class="btn" id="exp">${icon('download', 18)} Export .apkg</button>
-      <button class="btn primary" id="rev" data-tu="magnetic" ${d.new + d.due ? '' : 'disabled'}>Review</button><button class="icon-btn" id="dmore">${icon('more')}</button></div></div>
+      <button class="btn primary" id="rev" data-tu="magnetic" ${d.new + d.due ? '' : 'disabled'}>Review</button><button class="icon-btn" id="dmore" title="More">${icon('more')}</button></div></div>
     <div class="card"><div class="row wrap"><div><h2>Card types</h2><div class="muted">Which cards each word gets.</div></div><span class="spacer"></span>
       <div class="chips" id="kinds">${Object.entries(S.boot.kinds).filter(([k]) => S.boot.word_kinds.includes(k)).map(([k, l]) => `<button class="chip ${d.kinds.includes(k) ? 'on' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}</div></div></div>
     <div class="card"><div class="row" style="margin-bottom:8px"><h2>Words</h2><span class="spacer"></span>

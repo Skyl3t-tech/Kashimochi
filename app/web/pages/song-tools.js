@@ -216,13 +216,15 @@ async function addCardsSheet(lemmas, lineIdx, hints = {}, { after } = {}) {
   const fit = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 4 + 'px'; };
   $$('textarea[data-f]', sh.el).forEach(ta => { fit(ta); ta.oninput = () => fit(ta); });
   $('#ok', sh.el).onclick = async () => {
+    $$('[data-f]', sh.el).forEach(inp => rows[+inp.dataset.i].meaning = inp.value.trim());
+    const bare = rows.filter(r => !r.meaning).length;  // a card with nothing on its back, never without a word
+    if (bare && !(await confirmSheet(tr('Add cards without a meaning?'), tr('{n} of {m} have no meaning, so their cards would show nothing as the answer. Type one, or download a dictionary in Settings › Lyrics & languages › Dictionaries.').replace('{n}', bare).replace('{m}', rows.length), tr('Add anyway')))) return;
     let deck = $('#deck', sh.el).value;
     if (deck === 'new') {
       const name = await askText(tr('Name of the new deck'), `${LANG_NAME[lang]} lyrics`);
       if (!name) return;
       try { deck = (await call('create_deck', { name, lang })).id; } catch (e) { return; }  // Mochi says why
     }
-    $$('[data-f]', sh.el).forEach(inp => rows[+inp.dataset.i].meaning = inp.value.trim());
     $('#ok', sh.el).disabled = true; $('#ok', sh.el).textContent = 'Adding';
     try {
       const r = await call('add_cards', { song_id: d.song.id, items: rows.map(({ options, picked, ...x }) => x), deck_id: +deck });

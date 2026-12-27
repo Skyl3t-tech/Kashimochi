@@ -14,7 +14,7 @@ async function pageSongReview({ id }) {
   S.srPick = new Set(d.key_words.filter(w => w.lemma && w.status === 'new').map(w => w.lemma));
   $('#main').innerHTML = `<div class="page" style="max-width:920px">
     <div class="song-head" style="padding-top:34px;padding-bottom:18px">
-      <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
+      <button class="icon-btn" id="back" title="Back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1"><div class="faint">${tr(isVid ? 'Review the video' : 'Review the song')}</div>
         <h1 class="notr" style="font-size:28px">${nmH(s)}</h1><div class="artist notr">${nmH(s, 'artist')}</div></div>
       <div class="row">${!isVid && s.audio && s.status === 'ready' ? `<button class="btn" id="sr-sing">${icon('mic', 18)} ${tr('Sing it again')}</button>` : ''}
@@ -99,7 +99,7 @@ function srWords() {
   for (const w of list) {
     api('word', { lang, lemma: w.lemma, reading: wordHint(w) || null }).then(r => {
       const g = $(`#sr-words .g[data-g="${CSS.escape(w.lemma)}"]`);
-      if (g) g.textContent = (r.reading && lang !== 'ko' ? r.reading + ' · ' : '') + (r.entries[0] ? r.entries[0].glosses.slice(0, 2).join('; ') : '');
+      if (g) g.textContent = glossLine(lang, r.reading, r.entries[0]?.glosses.slice(0, 2).join('; '));
     }).catch(() => { });
   }
 }

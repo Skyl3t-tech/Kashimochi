@@ -1,0 +1,72 @@
+/* The song cards (Library, Home, Sing, Practice, Studio, playlists) and Home's two cards. */
+
+/* A song card's bottom row stays at the bottom, whatever the title above it: tag or ring on the left, the length or the
+   number of cards on the right, never covered (V, 27 Dec) */
+.song-tile .foot { margin-top: auto; padding-top: 12px; min-height: 50px; }
+.song-tile .foot > .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.k-tile .foot { min-height: 40px; }
+.k-tile .foot .spacer { flex: 1 0 4px; }
+.k-tile .foot .mono, .k-tile .foot .spacer + .faint { flex: none; }
+.k-state:has(.k-busy) + .spacer { flex: 0 0 4px; }
+.k-state { display: flex; }
+.k-make { min-width: 0; white-space: nowrap; }
+.song-tile .foot .tag.accent { flex: none; }
+.song-tile .foot .known { min-width: 0; line-height: 1.2; }
+.song-tile .nm-alt { color: var(--text-3); opacity: 1; }
+
+/* Add a song: its small texts readable on the filled card */
+.add-card .muted, .add-card .or-video, .add-card .faint, .add-card .field label { color: color-mix(in srgb, var(--on-accent) 92%, transparent); }
+
+/* Today's review: the due cards, the button, the next two weeks and a few figures from Progress */
+.rv { display: flex; flex-direction: column; }
+.rv .kpis { justify-content: space-between; gap: 16px; margin: 14px 0 0; flex-wrap: nowrap; }
+.rv .kpis > div { flex: 1; min-width: 0; }
+.rv .stat-label { white-space: normal; line-height: 1.25; }
+.rv .kpis.sm { padding-top: 16px; border-top: 1px solid var(--line); margin-top: 16px; }
+.rv .kpis.sm .stat-big { font-size: 22px; letter-spacing: -.3px; }
+.rv #start-review { margin-top: 16px; justify-content: center; }
+.fc-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 18px; font-size: var(--fs-s); }
+.fc { flex: 1; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; margin-top: 10px; min-height: 110px; }
+.fc > div { display: flex; flex-direction: column; justify-content: flex-end; text-align: center; font-size: var(--fs-xs); color: var(--text-2); gap: 3px; }
+.fc i { display: block; min-height: 3px; border-radius: 6px 6px 3px 3px; background: var(--chart); }
+.fc .now { color: var(--text); font-weight: var(--fw-bold); }
+.fc .now i { background: var(--accent); }
+@media (max-width: 760px) {
+  .rv .kpis { gap: 10px; }
+  .fc { gap: 4px; }
+}
+
+/* The page headers in a narrow window: the title keeps its place, the buttons go below it instead of running off the
+   right (V's audit, 25 Dec: French up to 1180, a deck's page in every language) */
+.hero, .song-head { flex-wrap: wrap; }
+.hero > div:not(.end, .row):has(> h1) { flex: 1 1 340px; min-width: 0; }
+.hero h1, .song-head h1 { overflow-wrap: anywhere; }
+.hero > .end, .hero > .row, .song-head > .stack, .song-head > .sing-actions, .song-head > .row { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+@media (min-width: 761px) {
+  .song-head > div[style*="flex:1"] { flex: 1 1 340px !important; }
+  .song-head > .art ~ div[style*="flex:1"] { flex-basis: 200px !important; }
+  .af .seg.langs > button { padding-inline: 10px; }
+}
+
+/* pick-one bars go on a second line instead of being cut (a phone scrolls the long ones sideways) */
+@media (min-width: 761px) { .seg { flex-wrap: wrap; } }
+.count-tabs { display: flex; }
+.count-tabs button { flex: 1 1 0; flex-direction: column; gap: 0; padding-inline: 8px; }
+.count-tabs small { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--text-2); }
+
+/* Review: Show answer and the four answers always in sight, whatever the card's height */
+.rv-acts { position: sticky; bottom: -40px; z-index: 5; padding: 2px 0 14px; margin-bottom: -14px; background: linear-gradient(transparent, var(--bg) 22px); }
+body:has(.rv-acts) .tu-toasts { bottom: 128px; }
+
+/* the takes' player (parts/sound-bar.js), and a colour picker that looks like the app */
+.sound-bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.sound-bar input { flex: 1; min-width: 60px; }
+.sound-bar [data-sb-time] { white-space: nowrap; font-size: var(--fs-s); }
+input[type=color] { -webkit-appearance: none; appearance: none; width: 40px; height: 40px; padding: 0; border: 3px solid var(--surface); border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--line); background: none; cursor: pointer; overflow: hidden; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.kpick input[type=color] { width: 28px; height: 28px; }
+
+/* Sing's filters: short enough for one line on a computer */
+.k-filters select.input { max-width: 170px; }

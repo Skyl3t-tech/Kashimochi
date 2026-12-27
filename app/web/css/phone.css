@@ -36,10 +36,10 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   #rail .grow { display: none; }
   /* (widths follow the labels: equal widths cut French "Bibliothèque" and "File d’attente", deep work 22 Dec) */
   #rail .nav { flex: 1 1 auto; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px;
-    font-size: 10.5px; border-radius: 14px; text-align: center; }
+    font-size: 12px; letter-spacing: -.2px; border-radius: 14px; text-align: center; }
   #rail .nav span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   #rail .nav .ic, #rail .nav svg { width: 22px; height: 22px; }
-  #rail .nav .badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; min-width: 17px; height: 17px; font-size: 10px; padding: 0 5px; }
+  #rail .nav .badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; min-width: 17px; height: 17px; font-size: 12px; padding: 0 5px; }
 
   /* pages */
   .kpis { gap: 18px; flex-wrap: wrap; }  /* (Home's review numbers ran off the screen in French, deep work 22 Dec) */
@@ -47,8 +47,12 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   .hero { padding: 16px 2px 14px; min-height: 0; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
   .hero h1 { font-size: 28px; }
   .hero .sub { font-size: 14px; }
-  .hero .end { margin-left: 0; width: 100%; flex-wrap: wrap; }
-  .cols-2, .cols-3 { grid-template-columns: 1fr; }
+  .hero > div:not(.end, .row):has(> h1) { flex: 1 1 200px; }
+  .hero > .end, .hero > .row { margin-left: 0 !important; width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  /* several buttons: the main one across the page, the others sharing a line */
+  .hero > div:has(> .btn ~ .btn) > .btn { flex: 1 1 0; justify-content: center; padding-inline: 10px; }
+  .hero > div:has(> .btn ~ .btn) > .btn.primary { flex: 1 1 100%; order: -1; }
+  .cols-2, .cols-3 { grid-template-columns: minmax(0, 1fr); }
   .card { padding: 16px; }
   .btn, .chip, .seg button, .icon-btn { min-height: 40px; }
   .input { font-size: 16px; }  /* no zooming in when a field is tapped */
@@ -67,7 +71,21 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   .hero #rv-undo { position: absolute; top: 14px; right: 48px; }
   .hero:has(#rv-undo) .end { display: contents; }
   .af .seg.langs button { padding-inline: 6px; flex: 1 0 auto; }
-  .q-row { gap: 8px; }
+  .q-row { gap: 6px 8px; padding-right: 4px; }
+  /* a queue's or a playlist's song: its tag goes under the title instead of squeezing it to one letter a line */
+  .q-list .q-row { display: grid; grid-template-columns: auto 48px minmax(0, 1fr) auto; }
+  .q-list .q-t { min-width: 0; }
+  .q-list .q-t > b, .q-list .q-t > div { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-list .q-row > .tag { grid-area: 2 / 3 / 3 / 5; justify-self: start; }
+  /* bigger to the finger than to the eye */
+  .check { position: relative; }
+  .check::before { content: ""; position: absolute; inset: -12px; }
+  .rv-acts { bottom: -24px; }  /* (#main's own space for the bar counts already) */
+  #rv-show { justify-content: center; }
+  body:has(.rv-acts) .tu-toasts { bottom: calc(var(--phone-bottom) + var(--safe-bottom) + 140px); }
+  /* Sing's filters on one line, scrolled sideways */
+  .k-filters { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding-inline: 14px; }
+  .k-filters > * { flex: none; }
   .nt-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 44px; gap: 4px var(--sp-2); }
   .nt-head, .nt-from { display: none; }
   .nt-row > :nth-child(4) { grid-area: 2 / 2; padding-left: 8px; }
@@ -84,6 +102,25 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   .song-head .artist { font-size: 14px; }
   .song-head .sing-actions, .song-head .end { width: 100%; }
   .song-head #back { margin-top: 0 !important; }
+  /* the study pages' header: back, the cover, the title and ⋯ on one line, the tags and the buttons under it, so the
+     lyrics start higher (the 27 Dec audit: it took half the screen) */
+  .song-top { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 10px; position: relative; padding: 6px 2px 10px !important; }
+  .song-top > #back { grid-area: 1 / 1 / 3 / 2; align-self: center !important; }
+  .song-top > .art { grid-area: 1 / 2 / 3 / 3; width: 56px; aspect-ratio: 1; border-radius: 14px; }
+  .song-top > div[style*="flex:1"] { display: contents; }
+  .song-top h1 { grid-area: 1 / 3; align-self: end; font-size: 19px !important; padding-right: 42px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .song-top .artist { grid-area: 2 / 3; align-self: start; margin: 0; padding-right: 42px; font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .song-top > div[style*="flex:1"] > .row { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 8px 0 0 !important; }
+  .song-top > div[style*="flex:1"] > :not(h1, .artist, .row) { grid-column: 1 / -1; }
+  .song-top > .stack { grid-column: 1 / -1; align-items: stretch !important; gap: 0 !important; margin: 8px 0 0; }
+  .song-top > .stack > .row { justify-content: flex-start; gap: 8px; }
+  .song-top .btn { padding-inline: 14px; }
+  .song-head #song-more, .song-head #s-more { position: absolute; top: 12px; right: 0; }
+  .song-head:has(#s-more) { position: relative; }
+  .song-head:has(#s-more) h1 { padding-right: 42px; }
+  .song-head .sing-actions { position: static; }
+  .song-head .sing-actions .row { width: 100%; }
+  .song-head .sing-actions .btn { padding-inline: 12px; flex: 1 1 auto; justify-content: center; }
 
   /* Settings: a list of the sections, each opening as a page of its own (parts/settings-more.js settingsList) */
   .set-lh { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--accent-ink); margin: 18px 6px 8px; }
@@ -156,4 +193,4 @@ body.remote:not(.secure) .mic-ctl, body.remote:not(.secure) #s-recmenu { display
 .pg-form .input { width: 170px; text-align: center; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
 .pg-err { color: var(--bad) !important; }
 
-@media (max-width: 760px) { .pal-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; justify-items: center; width: 100%; } .pal { width: auto; } }
+@media (max-width: 760px) { .pal-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 4px; justify-items: center; width: 100%; } .pal { width: auto; } }

@@ -21,7 +21,7 @@
 .help-btn { font-weight: var(--fw-bold); font-size: var(--fs-m); background: var(--surface-2); color: var(--text-2); }
 .help-list { display: grid; gap: var(--sp-4); margin-top: var(--sp-4); }
 .help-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-3); align-items: center; }
-.help-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink); font-weight: var(--fw-bold); font-size: 11px; }
+.help-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink); font-weight: var(--fw-bold); font-size: 12px; }
 
 /* messages (Tobi UI's toast): above the phone's bottom bar, and above what Mochi says */
 .tu-toasts { bottom: 26px; }

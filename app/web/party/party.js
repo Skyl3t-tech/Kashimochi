@@ -29,7 +29,7 @@ const fmt = s => s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 const look = s => {  // the computer's colours
   if (!s?.look) return;
   const h = document.documentElement, dark = s.look.theme === 'dark' || (s.look.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  h.dataset.theme = dark ? 'dark' : 'light'; h.dataset.palette = s.look.palette || 'sakura';
+  h.dataset.theme = dark ? 'dark' : 'light'; h.dataset.palette = s.look.palette || 'tobiume';
   if (s.look.accent) { h.dataset.custom = '1'; h.style.setProperty('--custom', s.look.accent); }
 };
 

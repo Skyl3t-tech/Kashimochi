@@ -68,6 +68,7 @@ def readable(theme):
     out["accent-fill"] = acc if contrast(on, acc) >= AIM else push(acc, "#000000" if lum(on) > 0.5 else "#ffffff", [on])
     grounds = [theme["surface"], theme["surface-2"], theme["bg"], theme["accent-2"]]
     toward = "#ffffff" if dark else "#000000"
+    out["text-3"] = push(theme["text-3"], toward, grounds[:3])  # small grey text (item 63)
     out["accent-ink"] = push(theme.get("accent-ink") or acc, toward, grounds)
     for st in ("good", "warn", "bad"):
         out[st + "-ink"] = push(theme[st], toward, [theme["surface"], theme[st + "-2"]])
@@ -90,13 +91,19 @@ def build():
     first = next(iter(t["flavours"]))
     css = [f"/* {HEAD} */"]
     css += block(":root", {**t["base"], **t["light"]})
-    for name, f in t["flavours"].items():
-        if f["light"]:
-            css += block(f':root[data-palette="{name}"]', f["light"])
-    css += block(':root[data-theme="dark"]', t["dark"])
-    for name, f in t["flavours"].items():
-        if f["dark"]:
-            css += block(f':root[data-theme="dark"][data-palette="{name}"]', f["dark"])
+    # the first flavour is the default, so it's on :root too; the others put back what it changed there
+    lead = t["flavours"][first]
+    base = {"light": t["light"], "dark": {**t["light"], **t["dark"]}}
+    for mode, root in (("light", ":root"), ("dark", ':root[data-theme="dark"]')):
+        if mode == "dark":
+            css += block(root, t["dark"])
+        for name, f in t["flavours"].items():
+            sel = f'{root}[data-palette="{name}"]'
+            if name == first:
+                css += block(f"{root}, {sel}", f[mode])
+            else:
+                own = {**f["light"], **t["dark"]} if mode == "dark" else {}
+                css += block(sel, {**{k: own.get(k, base[mode][k]) for k in lead[mode] if k in base[mode]}, **f[mode]})
     # contrast: computed per flavour and mode from the resolved colours, so every flavour reaches MIN
     def resolved(name, mode):
         f = t["flavours"][name]

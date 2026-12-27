@@ -109,14 +109,14 @@ async function pageLibrary() {
   const f = S.libFilter;
   const attention = S.songs.filter(x => ['failed', 'stopped'].includes(x.status)).length;
   $('#main').innerHTML = `<div class="page">
-    <div class="hero"><div><h1>Library</h1><div class="sub">${plural(S.songs.filter(x => x.kind !== 'video').length, 'song')} · ${plural(S.songs.filter(x => x.kind === 'video').length, 'clip')}</div></div>
+    <div class="hero"><div><h1>Library</h1><div class="sub" id="lib-count"></div></div>
       <div class="end"><button class="btn tonal" id="lib-clip">${icon('film', 18)} Make video clips</button><button class="btn tonal" id="lib-batch">${icon('paste', 18)} Batch links</button><button class="btn primary" id="lib-add" data-tu="magnetic">${icon('plus', 18)} ${addLabel()}</button></div></div>
     <div class="row wrap" style="margin:0 var(--sp-2) var(--sp-4)">
       <div class="seg" id="lib-kind">${[['all', 'Everything'], ['song', 'Songs'], ['video', 'Clips']].map(([k, l]) => `<button data-k="${k}" class="${f.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="seg long" id="lib-langs">${[...(learnsSome() ? ['mine'] : []), 'all', ...learnLangs(), ...allLangs().filter(c => !learnLangs().includes(c) && S.songs.some(x => x.lang === c))].map(c => `<button class="${f.lang === c ? 'on' : ''} ${c !== 'mine' && c !== 'all' && !learnLangs().includes(c) ? 'faint' : ''}" data-lang="${c}">${c === 'all' ? tr('All') : c === 'mine' ? tr('My languages') : LANG_LABEL[c]}</button>`).join('')}</div>
       <div class="spacer"></div>
       <button class="btn small notr" id="lib-filt" hidden>${icon('close', 16)} ${tr('Clear filters')}</button>
-      <select class="input" id="lib-sort" style="width:auto">${[['recent', 'Recently opened'], ['added', 'Recently added'], ['title', 'Title'], ['artist', 'Artist'], ['known', 'Most words known'], ['unknown', 'Fewest words known']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select class="input" id="lib-sort" aria-label="Sort" style="width:auto">${[['recent', 'Recently opened'], ['added', 'Recently added'], ['title', 'Title'], ['artist', 'Artist'], ['known', 'Most words known'], ['unknown', 'Fewest words known']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       ${searchBox('lib-q', 'Search titles, artists, tags', f.q)}
     </div>
     ${tags.length || attention ? `<div class="seg long" id="lib-tags" style="margin:0 var(--sp-2) var(--sp-5)">
@@ -186,8 +186,11 @@ function drawSongGrid() {
   if (!g) return;
   const f = S.libFilter || { lang: 'all', q: '' };
   const q = (f.q || '').toLowerCase();
+  const inLang = S.songs.filter(s => f.lang === 'all' || s.lang === f.lang || (f.lang === 'mine' && learnLangs().includes(s.lang)));
+  const clips = inLang.filter(s => s.kind === 'video').length;  // counted for the languages shown, like the grid under it
+  $('#lib-count').innerHTML = `<span>${plural(inLang.length - clips, 'song')}</span> · <span>${plural(clips, 'clip')}</span>`;
   const ids = new Set(S.songs.map(s => s.id));  // the same song twice (F06): the newer one is shown as the older
-  let list = S.songs.filter(s => !(s.same_as && ids.has(s.same_as)) && (f.lang === 'all' || s.lang === f.lang || (f.lang === 'mine' && learnLangs().includes(s.lang))) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
+  let list = S.songs.filter(s => !(s.same_as && ids.has(s.same_as)) && inLang.includes(s) && (!f.kind || f.kind === 'all' || (s.kind || 'song') === f.kind)
     && (!f.tag || (s.tags || []).includes(f.tag)) && (f.status !== 'attention' || ['failed', 'stopped'].includes(s.status))
     && (!q || [nmAll(s), s.source_title, ...(s.tags || [])].join(' ').toLowerCase().includes(q)));
   const by = { title: (a, b) => nm(a).localeCompare(nm(b)), artist: (a, b) => nm(a, 'artist').localeCompare(nm(b, 'artist')) || nm(a).localeCompare(nm(b)),
@@ -197,8 +200,8 @@ function drawSongGrid() {
   const tb = $('#lib-filt');  // filters on: a button in the toolbar says so, and clears them
   if (tb) { tb.hidden = !filtered; tb.title = filtered; tb.onclick = () => { S.libFilter = null; pageLibrary(); }; }
   morph(g, list.length ? `<div class="songs">${list.map(songTile).join('')}</div>` : !S.songs.length
-    ? `<div class="card empty"><div class="big">🎵</div>No songs yet. Add one with its link, or paste several with Batch links.</div>`
-    : `<div class="card empty"><div class="big">🔍</div><div>No songs match.</div>${filtered ? `<div class="muted notr" style="margin-top:var(--sp-2)">${tr('Filters are on: {x}.').replace('{x}', filtered)}</div>
+    ? `<div class="card empty">No songs yet. Add one with its link, or paste several with Batch links.</div>`
+    : `<div class="card empty"><div>No songs match.</div>${filtered ? `<div class="muted notr" style="margin-top:var(--sp-2)">${tr('Filters are on: {x}.').replace('{x}', filtered)}</div>
       <div class="row" style="margin-top:var(--sp-4);justify-content:center"><button class="btn primary" id="lib-clear">${tr('Show everything')}</button></div>` : ''}</div>`);  // (no flicker while songs are made: F30)
   bindTiles(g);
   $('#lib-clear') && ($('#lib-clear').onclick = () => { S.libFilter = null; pageLibrary(); });

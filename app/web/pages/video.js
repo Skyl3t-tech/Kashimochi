@@ -7,8 +7,8 @@ function pageVideo(data) {
   S.vid = { autoPause: S.vid?.autoPause ?? !!st.auto_pause, hide: false, tab: S.vid?.tab || 'lines', cur: -1, pausedAt: -1 };
   const isSong = s.kind !== 'video';
   $('#main').innerHTML = `<div class="page" style="max-width:1400px">
-    <div class="song-head" style="padding-top:34px;padding-bottom:18px">
-      <button class="icon-btn" id="back" style="align-self:center">${icon('back')}</button>
+    <div class="song-head song-top" style="padding-top:34px;padding-bottom:18px">
+      <button class="icon-btn" id="back" title="Back" style="align-self:center">${icon('back')}</button>
       <div style="min-width:0;flex:1">
         <div class="row" style="margin-bottom:8px">
           <button class="chip" id="lang-btn" lang="${s.lang}">${LANG_NAME[s.lang] ? LANG_LABEL[s.lang] : 'Pick the language'}</button>
@@ -18,7 +18,7 @@ function pageVideo(data) {
         <h1 id="song-title" class="notr" style="font-size:28px">${nmH(s)}</h1>
         <div class="artist notr">${isSong ? nmH(s, 'artist') : esc( (s.source_title && s.source_title !== s.title ? s.source_title : ''))}</div>
       </div>
-      <div class="stack" style="align-items:flex-end;gap:10px"><div id="kara-box">${data.karaoke?.busy ? karaBar(data.karaoke.busy) : ''}</div><div class="row">${isSong ? viewSwitch(data.karaoke_view ? 'karaoke' : 'video', data) : ''}<button class="btn tonal" id="lyrics-btn" ${data.lines.length || s.audio ? '' : 'disabled'}>${icon('edit', 18)} ${isSong ? 'Lyrics' : 'Subtitles'}</button><button class="icon-btn" id="song-more">${icon('more')}</button></div></div>
+      <div class="stack" style="align-items:flex-end;gap:10px"><div id="kara-box">${data.karaoke?.busy ? karaBar(data.karaoke.busy) : ''}</div><div class="row">${isSong ? viewSwitch(data.karaoke_view ? 'karaoke' : 'video', data) : ''}<button class="btn tonal" id="lyrics-btn" ${data.lines.length || s.audio ? '' : 'disabled'}>${icon('edit', 18)} ${isSong ? 'Lyrics' : 'Subtitles'}</button><button class="icon-btn" id="song-more" title="More">${icon('more')}</button></div></div>
     </div>
     ${busy ? `<div class="status-bar" id="song-status"><div class="row"><b class="step">${esc(s.step || 'Waiting…')}</b><span class="spacer"></span><span class="live-time muted" data-live="${esc(id)}"></span><button class="btn small" id="cancel">Stop</button></div><div style="margin-top:14px">${progressBar(s)}</div></div>` : ''}
     ${['failed', 'stopped'].includes(s.status) ? `<div class="status-bar"><div class="row"><span class="tag ${s.status === 'stopped' ? '' : 'bad'}">${s.status === 'stopped' ? 'Stopped' : 'Didn\'t work'}</span><span>${esc(s.error)}</span><span class="spacer"></span><button class="btn small" id="retry">Try again</button></div></div>` : ''}
@@ -30,16 +30,16 @@ function pageVideo(data) {
           <div class="vsub ${topOn(s.lang) ? '' : 'no-ruby'}" id="vsub" lang="${s.lang}" style="--sub-scale:${lk('sub_scale') || 1}" title="Drag to move the lyrics"></div>
         </div>
         <div class="vcontrols">
-          <button class="icon-btn filled" id="v-pp">${icon('play', 26)}</button>
+          <button class="icon-btn filled" id="v-pp" title="Play or pause">${icon('play', 26)}</button>
           <button class="icon-btn" id="v-prev" title="Previous line (A)">${icon('prev')}</button>
           <button class="icon-btn" id="v-rep" title="Play this line again (S)">${icon('replay')}</button>
           <button class="icon-btn" id="v-next" title="Next line (D)">${icon('next')}</button>
           <span class="time mono muted" id="v-time">0:00 / ${fmtTime(s.duration)}</span>
-          <input type="range" id="v-seek" min="0" max="1000" value="0">${abHtml()}
+          <input type="range" id="v-seek" aria-label="Position in the song" min="0" max="1000" value="0">${abHtml()}
           <button class="chip speed" id="v-speed">1×</button>
           <button class="chip ${S.vid.autoPause ? 'on' : ''}" id="v-auto" title="Pause after each line (P)">${icon('pause', 14)} Each line</button>
           <span class="sync-ctl" title="Size of the lyrics on the video (- and +)"><button class="icon-btn" data-subsz="-1" title="Smaller">A−</button><span class="mono" id="subsz-v">${Math.round((lk('sub_scale') || 1) * 100)}%</span><button class="icon-btn" data-subsz="1" title="Bigger">A+</button></span>
-          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(st.guide_vocal > 0) : `<input type="range" class="guide-range" min="0" max="100" step="5" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span>`}</span>${keyCtl(data)}
+          <span class="guide-ctl" ${data.karaoke_view ? '' : 'hidden'} title="How much of the singer's voice to keep in Karaoke">${icon('mic', 15)}<span class="faint">Guide vocal</span>${IOS ? guideSwitch(st.guide_vocal > 0) : `<input type="range" class="guide-range" aria-label="Guide vocal" min="0" max="100" step="${GUIDE_STEP}" value="${Math.round((st.guide_vocal ?? 0) * 100)}"><span class="mono faint guide-v">${Math.round((st.guide_vocal ?? 0) * 100)}%</span>`}</span>${keyCtl(data)}
           <span class="vlook-wrap"><button class="icon-btn" id="v-look" title="Lyrics position and background">${icon('subtitles')}</button></span>
           <button class="icon-btn" id="v-hide" title="Hide the subtitles until you reveal them (H)">${icon('eyeoff')}</button>
           <button class="icon-btn ${lk('show_translation') && data.translation ? 'on' : ''}" id="v-tr" title="${data.translation ? 'Show the translation (T)' : 'No translation for this song yet'}" ${data.translation ? '' : 'disabled'}>${icon('translate')}</button>

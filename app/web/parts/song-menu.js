@@ -10,12 +10,12 @@ function studySongMenu(anchor, s, where) {
     ...(isSong && ready && s.audio ? [{ icon: 'mic', label: 'Sing it (Karaoke)', run: () => go('sing', { id }) }] : []),
     ...(ready && LANG_NAME[s.lang] ? [{ icon: 'eye', label: isSong ? 'Review the song: meaning, key lines and words' : 'Review the video: meaning, key lines and words', run: () => go('sreview', { id }) }] : []),
     ...(!busy ? [{ icon: 'edit', label: isSong ? 'Edit the details' : 'Rename', run: () => editSongInfo(s, again) }] : []),
-    ...(ready && LANG_NAME[s.lang] ? [{ icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) }] : []),
+    ...(ready && !isSong && LANG_NAME[s.lang] ? [{ icon: 'sparkle', label: 'Analyze the words again', run: () => reanalyze(id) }] : []),
     ...(ready ? [{ icon: 'mic', label: isSong ? 'Transcribe again' : 'Write the subtitles from the sound again', run: () => retranscribeSheet(id) }] : []),
     ...(isSong && ready && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
     ...(ready && s.lang === 'ja' ? [{ icon: 'edit', label: tr('Edit furigana'), run: () => furiganaSheet(id, again) }] : []),
     ...(isSong && !REMOTE && hasVersions(s) ? [{ icon: 'music', label: tr('Other versions'), run: () => sameVersions(s) }] : []),
-    ...(isSong && s.audio && !REMOTE ? [{ icon: 'folder', label: tr('Show the file'), run: () => call('song_show_file', { id }) }] : []),
+    ...(isSong && s.audio && !REMOTE && !androidOn() ? [{ icon: 'folder', label: tr('Show the file'), run: () => call('song_show_file', { id }) }] : []),
     ...(isSong && ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => {
       await call('add_video', { id });
       const b = onPage && $('#vdl-box'); if (b) { b.innerHTML = vdlBar({ progress: 0 }); bindVdl(); }
@@ -50,7 +50,7 @@ function karaSongMenu(anchor, s, where) {
     ...(ready && s.lang === 'ja' ? [{ icon: 'edit', label: tr('Edit furigana'), run: () => furiganaSheet(id, again) }] : []),
     ...(ready && s.audio ? [{ icon: 'film', label: tr('Find the music video'), run: () => mvSheet(s) }] : []),
     ...(!REMOTE && hasVersions(s) ? [{ icon: 'music', label: tr('Other versions'), run: () => sameVersions(s) }] : []),
-    ...(s.audio && !REMOTE ? [{ icon: 'folder', label: tr('Show the file'), run: () => call('song_show_file', { id }) }] : []),
+    ...(s.audio && !REMOTE && !androidOn() ? [{ icon: 'folder', label: tr('Show the file'), run: () => call('song_show_file', { id }) }] : []),
     ...(ready && !s.video && s.url ? [{ icon: 'film', label: 'Download the video', run: async () => {
       await call('add_video', { id }); toast('Downloading the video…');
     } }] : []),
