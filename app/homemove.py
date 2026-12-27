@@ -8,9 +8,26 @@ process of the app asks home_folder(), which answers the old folder for as long 
 library already in the new folder is never replaced or joined."""
 import os
 import time
+import traceback
 from pathlib import Path
 
+from homefolder import old_home_folder, old_layout
 from infra.proc import alive
+
+
+def bring_home(before=None):
+    """The app's first step (lyricards.pyw). before: called when there's a folder to rename (the copy that started this
+    one ends first). Nothing here may import plat or paths: they'd settle on the old folder for the whole session.
+    -> a line for the log, or ""."""
+    folders = old_home_folder()
+    if not folders or old_layout(os.environ, Path(__file__).resolve().parent.parent):
+        return ""
+    try:
+        if before and folders[0].exists():
+            before()
+        return carry_over(*folders)
+    except Exception:
+        return "the library's folder: " + traceback.format_exc()
 
 
 def carry_over(old, new, wait=15.0):

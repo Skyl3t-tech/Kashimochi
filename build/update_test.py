@@ -106,7 +106,7 @@ def open_app(program):
 def main(new):
     if os.environ.get("CI") != "true":
         raise SystemExit("Only on a build machine: this test writes in the user's app folders.")
-    from plat.desktop import home_folder, old_home_folder
+    from homefolder import home_folder, old_home_folder
     old = old_home_folder()  # (None on a Mac: the folder's name didn't change there)
     for h in {*(old or ()), home_folder()}:  # what the build's own tries left there
         if h.exists():
