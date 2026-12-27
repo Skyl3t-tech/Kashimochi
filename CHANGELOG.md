@@ -9,7 +9,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **New look**
 - The Tobiume look (cream paper, plum red and ink) is the default. The other flavours are one click away in Settings › Appearance.
 - Song cards keep their length, language and "ready to sing" tag on one line at the bottom, in any window size.
-- Home shows your streak and your week next to today's review.
+- Today's review on Home also shows the cards coming up and how well you remember them.
 
 **Fixed**
 - Karaoke sync moves the lyrics up to 5 minutes either way. Or press the line you hear, and all the lyrics move to it.
