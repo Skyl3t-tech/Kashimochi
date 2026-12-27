@@ -89,7 +89,7 @@ function syncSheet() {
   const list = $('.sync-lines', sh.el), rows = $$('button', list);
   const mark = follow => {  // the line the lyrics are at now
     if (S.song?.song?.id !== id) return sh.close();  // (the queue moved on to the next song)
-    const t = player().currentTime - (S.song.song.sync || 0), at = lines.findLastIndex(l => l.start <= t);
+    const t = player().currentTime - (S.song.song.sync || 0), at = lines.filter(l => l.start <= t).length - 1;  // (findLastIndex isn't on macOS 12.0 to 12.2)
     rows.forEach((b, i) => b.classList.toggle('on', i === at));
     if (follow && at > 0) list.scrollTop = rows[at].offsetTop - list.offsetTop - 60;
   };

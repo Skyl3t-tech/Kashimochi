@@ -29,6 +29,14 @@ PROBE = r"""
     const play = el.play.bind(el);
     el.play = () => { const p = play(); p.catch(x => { T.n[who + '.refused'] = (T.n[who + '.refused'] || 0) + 1; note(who, 'play refused: ' + x.name + ' ' + x.message); }); return p; };
   }
+  // how far the picture is from the sound, looked at every 100 ms (the first 4 s after a jump or a new sound left out)
+  let calm = 0; T.gaps = []; T.vvSeeks = 0;
+  document.getElementById('player').addEventListener('seeking', () => { calm = performance.now() + 4000; });
+  document.getElementById('player').addEventListener('loadstart', () => { calm = performance.now() + 4000; });
+  setInterval(() => { const v = document.getElementById('vv'), p = document.getElementById('player');
+    if (v && !v.__t) { v.__t = 1; calm = performance.now() + 4000; v.addEventListener('seeking', () => { T.vvSeeks++; }); }
+    if (v && v.readyState < 2) T.novideo = (T.novideo || 0) + 1;
+    if (v && !p.paused && !p.seeking && performance.now() > calm) T.gaps.push(+(v.currentTime - p.currentTime).toFixed(3)); }, 100);
   window.__state = () => { const s = el => ({ t: +el.currentTime.toFixed(3), paused: el.paused, seeking: el.seeking, ready: el.readyState, net: el.networkState, vol: el.volume, rate: el.playbackRate, err: el.error?.code || 0, src: (el.getAttribute('src') || '').slice(0, 60) });
     return { page: S.page, view: !!S.song?.karaoke_view, stems: !!S.song?.stems, music: s(document.getElementById('player')), voice: s(document.getElementById('voice')) }; };
   return navigator.userAgent;
@@ -43,6 +51,7 @@ def say(*a):
 def make_song(data):
     """A song in the library with its sound and its two parts, as separate.py leaves them."""
     from paths import AUDIO, KARAOKE_DIR, tool
+    from video import VIDEOS
     import store
     for d in (AUDIO, KARAOKE_DIR):
         d.mkdir(parents=True, exist_ok=True)
@@ -54,9 +63,12 @@ def make_song(data):
     ff(f"{music}[a];{voice}[b];[a][b]amix=2:normalize=0[out0]", AUDIO / f"{SID}.m4a", "128k")
     ff(music, KARAOKE_DIR / f"{SID}.m4a", "192k")
     ff(voice, KARAOKE_DIR / f"{SID}.voice.m4a", "160k")
+    VIDEOS.mkdir(parents=True, exist_ok=True)
+    subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30", "-t", str(SECS), "-c:v", "libx264",
+                    "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "150", "-movflags", "+faststart", str(VIDEOS / f"{SID}.mp4")], check=True)
     st = store.Store(data / "library.db")
     st.save_song(SID, kind="song", url="https://www.youtube.com/watch?v=playtest001", title="Playback test", artist="Nobody", lang="ja",
-                 audio=f"{SID}.m4a", duration=SECS, status="ready", view="audio")
+                 audio=f"{SID}.m4a", video=f"{SID}.mp4", duration=SECS, status="ready", view="audio")
     st.save_lines(SID, [{"start": 5.0 * i + 2, "end": 5.0 * i + 6, "text": "君の名は", "segs": [{"t": "君の名は"}]} for i in range(40)])
     st.db.close()
 
@@ -73,7 +85,7 @@ def voice_level(src):
 
 
 def drive(webview):
-    failed, levels = [], {}
+    failed, levels, pictures = [], {}, []
     try:
         time.sleep(3)
         w = webview.windows[0]
@@ -89,6 +101,7 @@ def drive(webview):
 
         def watch(what, secs):
             n0 = json.loads(js("JSON.stringify(__T.n)"))
+            js("__T.gaps = []; __T.vvSeeks = 0; 0")
             first, t0, last, still = state(), time.time(), None, 0
             for _ in range(int(secs * 2)):
                 time.sleep(0.5)
@@ -100,6 +113,13 @@ def drive(webview):
             more = {k: v - n0.get(k, 0) for k, v in n1.items() if v != n0.get(k, 0)}
             levels[what] = lv = voice_level(b["music"]["src"])
             say(f"\n== {what}\n moved {last - first['music']['t']:.1f} s in {took:.1f} s, standing still in {still} looks; the singer in it: {lv:.1f} dB\n events: {more}\n now: {json.dumps(b)}")
+            gaps = sorted(abs(g) for g in json.loads(js("JSON.stringify(__T.gaps)")))
+            if gaps:  # (Karaoke: the video follows the sound)
+                typical, worst, jumps = gaps[len(gaps) // 2], gaps[int(len(gaps) * 0.95)], js("__T.vvSeeks")
+                say(f" the picture against the sound: {typical * 1000:.0f} ms usually, {worst * 1000:.0f} ms at worst, {jumps} jumps, {len(gaps)} looks")
+                pictures.append(what)
+                if typical > 0.08 or jumps > 3:
+                    failed.append(f"{what}: the video isn't in step with the sound ({typical:.2f} s, {jumps} jumps)")
             if last - first["music"]["t"] < took - 2:
                 failed.append(f"{what}: the sound didn't keep playing")
             if b["voice"]["src"] and (more.get("voice.seeking", 0) > 4):
@@ -120,30 +140,31 @@ def drive(webview):
         js(f"player().pause(); go('sing', {{ id: '{SID}' }}); 0")
         time.sleep(4)
         js("player().play().catch(() => {}); 0")
-        a = watch("Karaoke, guide vocal at 0", 6)
+        a = watch("Karaoke, guide vocal at 0", 9)
         js("S.boot.settings.guide_vocal = 0.5; applyMix(); 0")
         t1 = time.time()
         while "/media/mix/" not in state()["music"]["src"] and time.time() - t1 < 60:  # (being made: a slow machine takes a while)
             time.sleep(0.5)
         say(f"the sound at 50 % came after {time.time() - t1:.1f} s")
-        b = watch("guide vocal up to 50 %", 6)
+        b = watch("guide vocal up to 50 %", 9)
         expect("the song went back or on when the guide vocal was turned up", abs(b["music"]["t"] - a["music"]["t"] - (b["at"] - a["at"])) < 2)
         js("player().playbackRate = 0.8; S.boot.settings.guide_vocal = 1; applyMix(); 0")
         time.sleep(6)
         expect("the speed was lost when the guide vocal changed", abs(state()["music"]["rate"] - 0.8) < 0.01)
         js("player().playbackRate = 1; 0")
-        watch("guide vocal up to 100 %", 5)
+        watch("guide vocal up to 100 %", 8)
         js("S.boot.settings.guide_vocal = 0; applyMix(); 0")
         time.sleep(2)
-        watch("guide vocal back to 0", 5)
+        watch("guide vocal back to 0", 8)
         js("player().pause(); 0")
         time.sleep(1)
         js("player().play().catch(() => {}); 0")
-        watch("paused, then played again", 4)
+        watch("paused, then played again", 8)
         k0, k50, k100 = levels["Karaoke, guide vocal at 0"], levels["guide vocal up to 50 %"], levels["guide vocal up to 100 %"]
         expect("Study plays without the singer", levels["Study"] > k0 + 10)
         expect("the guide vocal isn't in the sound", k100 > k50 + 3 > k0 + 13)
         expect("the guide vocal stays after going back to 0", abs(levels["guide vocal back to 0"] - k0) < 1)
+        expect("the video was never looked at, or never loaded", bool(pictures) and js("document.getElementById('vv').readyState") >= 2)
         say("\nlog:\n" + "\n".join(f"{int(t):6d} {who} {what}" for t, who, what in json.loads(js("JSON.stringify(__T.log)"))))
     except Exception as e:
         failed.append(f"the test itself: {type(e).__name__}: {e}")
