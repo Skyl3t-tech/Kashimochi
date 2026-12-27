@@ -209,7 +209,7 @@ ${REMOTE ? '' : `      <div class="setting"><div><div class="t">Restore a backup
   slider('#ret', '#retv', 'retention', x => x / 100, x => x + '%');
   $('#model').onchange = e => save({ model: e.target.value });
   const showUsage = async () => { if (!S.boot.settings.deepl_key) return; const u = await api('deepl_usage'); if ($('#dl-usage')) $('#dl-usage').textContent = u.ok ? `Used so far: ${u.used.toLocaleString()} of ${u.limit.toLocaleString()} characters.` : u.error; };
-  $$('[data-open]').forEach(b => b.onclick = () => api('open_url', { url: b.dataset.open }));
+  $$('#main [data-open]').forEach(b => b.onclick = () => api('open_url', { url: b.dataset.open }));
   $('#dl-key').onchange = async e => { await save({ deepl_key: e.target.value.trim() }); showUsage(); };
   $('#dl-test').onclick = async () => { await save({ deepl_key: $('#dl-key').value.trim() }); const u = await api('deepl_usage'); toast(u.ok ? 'DeepL is connected.' : u.error, u.ok ? '' : 'bad'); showUsage(); };
   $$('#dl-target button').forEach(b => b.onclick = () => { $$('#dl-target button').forEach(x => x.classList.toggle('on', x === b)); save({ deepl_target: b.dataset.v }); });

@@ -360,6 +360,7 @@ class LibraryApi:
         return True
 
     def song(self, id):
+        steps = log.Steps()
         s = self.store.song(id)
         if not s:
             raise UserError("This song isn't in the library anymore.")
@@ -372,6 +373,7 @@ class LibraryApi:
         out = {"song": self.song_summary(s), "lines": lines, "words": [], "sections_auto": self._sections_auto(s, lines),
                "audio": self.media_url(s, "audio"), "video": self.media_url(s, "video"),
                "has_transcript": self.store.transcript(id) is not None, "translation": ""}
+        steps.mark("lines")
         shown = self._shown(s)
         labels = []
         for i, c in enumerate(shown):
@@ -388,6 +390,7 @@ class LibraryApi:
         out["tr_langs"] = [{"code": c, "name": n, "native": bases.NATIVE[c]} for c, n in bases.BASES.items()
                            if bases.SAME.get(c) != s.get("lang")]
         out["tr_base"] = bases.base_of(self.settings)
+        steps.mark("translations")
         kara = self._karaoke_ready(id, s)
         out["karaoke"] = {"ready": bool(kara), "busy": self.kara.get(id)}
         if kara:
@@ -411,9 +414,12 @@ class LibraryApi:
                 self.key_want[id] = k
                 self._queue_keys(id, [k], first=True)
             self._queue_keys(id, [k + 1, k - 1] + ([1, -1, 2, -2] if k == 0 else []))
+        steps.mark("karaoke")
         if s.get("lang") in languages.LANGUAGES and out["lines"]:
             out["words"] = self.pick_words(s, out["lines"])
+            steps.mark("words")
             self._word_forms(s, out["lines"], out["words"])  # as written in its first line (the stand-out words list)
+        steps.mark("word forms")
         try:
             heard = self.store.transcript(id) or []
             karaoke_times(out["lines"], heard)
@@ -432,6 +438,8 @@ class LibraryApi:
         out["song"]["sync"] = s.get("sync") or 0
         if id in self.vdl:
             out["vdl"] = {k: self.vdl[id].get(k) for k in ("progress", "eta")}
+        steps.mark("timing")
+        steps.done("song")
         return out
 
     def set_view(self, id, view):

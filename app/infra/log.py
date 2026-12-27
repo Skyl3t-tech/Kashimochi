@@ -31,3 +31,20 @@ def error(area, *parts):
     """A line, then the traceback of the exception being handled (if any)."""
     tb = traceback.format_exc()
     say(area, *parts, *(["\n" + tb.rstrip()] if tb and not tb.startswith("NoneType") else []))
+
+
+class Steps:
+    """What a slow call spent its time on: mark("name") after each step, then done("song") writes one line when the
+    whole took longer than `over` seconds. "slow: song by step: lines 0.2s, words 7.9s"."""
+
+    def __init__(self):
+        self.t, self.took = time.monotonic(), []
+
+    def mark(self, name):
+        now = time.monotonic()
+        self.took.append((name, now - self.t))
+        self.t = now
+
+    def done(self, what, over=2.0):
+        if sum(s for _, s in self.took) > over:
+            say("slow", f"{what} by step:", ", ".join(f"{n} {s:.1f}s" for n, s in self.took if s >= 0.05))

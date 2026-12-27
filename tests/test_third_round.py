@@ -36,6 +36,17 @@ class ThirdRound(unittest.TestCase):
             self.api.page_error("TypeError: x is null\n  at draw (app.js:1)" + "y" * 900)
         self.assertRegex(out.getvalue(), r"^page error: TypeError: x is null at draw[^\n]{0,400}\n$")
 
+    def test_a_page_leaves_the_mini_players_buttons_alone(self):
+        """The mini player stays over every page: a page that sets every [data-…] of the window took its button over
+        (from Settings, it no longer went back to the song)."""
+        web = kmtest.ROOT / "app" / "web"
+        mini = (web / "parts" / "mini-player.js").read_text(encoding="utf-8")
+        own = set(re.findall(r"<[^>]*?\s(data-[a-z]+)[\s>]", mini))
+        self.assertIn("data-back", own)
+        for f in web.rglob("*.js"):
+            for sel in re.findall(r"""\$\$?\((['"`])\[(data-[a-z]+)[^'"`]*\1\)""", f.read_text(encoding="utf-8")):
+                self.assertNotIn(sel[1], own, f"{f.name}: say where, $$('#main [{sel[1]}]')")
+
     def test_no_button_ends_in_dots(self):
         web = kmtest.ROOT / "app" / "web"
         bad = [f"{f.name}: {m[-60:]}" for d in ("pages", "parts", "party") for f in (web / d).glob("*.js")

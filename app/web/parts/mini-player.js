@@ -21,10 +21,10 @@ function miniOpen() {
       <div class="mini-line notr" lang="${esc(s.lang || '')}"></div><div class="mini-rs" title="${tr('Resize')}"></div></div>
     <div class="mini-prog"><i></i></div>
     <div class="mini-bar"><button class="icon-btn" data-pp></button><div class="mini-t"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div></div>
-      <button class="icon-btn" data-open title="${tr('Back to the song')}">${icon('expand', 18)}</button><button class="icon-btn" data-x title="${tr('Close')}">${icon('close', 18)}</button></div>`;
+      <button class="icon-btn" data-back title="${tr('Back to the song')}">${icon('expand', 18)}</button><button class="icon-btn" data-x title="${tr('Close')}">${icon('close', 18)}</button></div>`;
   document.body.appendChild(el);
   el.querySelector('[data-pp]').onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
-  el.querySelector('[data-open]').onclick = () => go(S.mini.page, S.mini.params);
+  el.querySelector('[data-back]').onclick = () => go(S.mini.page, S.mini.params);
   el.querySelector('[data-x]').onclick = () => miniClose();
   el.querySelector('.mini-prog').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); if (p.duration) p.currentTime = (e.clientX - r.left) / r.width * p.duration; };
   el.querySelector('.mini-v').ondblclick = () => go(S.mini.page, S.mini.params);
