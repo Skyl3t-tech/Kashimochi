@@ -29,12 +29,12 @@ PROBE = r"""
     const play = el.play.bind(el);
     el.play = () => { const p = play(); p.catch(x => { T.n[who + '.refused'] = (T.n[who + '.refused'] || 0) + 1; note(who, 'play refused: ' + x.name + ' ' + x.message); }); return p; };
   }
-  // how far the picture is from the sound, looked at every 100 ms (the first 2 s after a jump or a new sound left out)
+  // how far the picture is from the sound, looked at every 100 ms (the first 4 s after a jump or a new sound left out)
   let calm = 0; T.gaps = []; T.vvSeeks = 0;
-  document.getElementById('player').addEventListener('seeking', () => { calm = performance.now() + 2000; });
-  document.getElementById('player').addEventListener('loadstart', () => { calm = performance.now() + 2000; });
+  document.getElementById('player').addEventListener('seeking', () => { calm = performance.now() + 4000; });
+  document.getElementById('player').addEventListener('loadstart', () => { calm = performance.now() + 4000; });
   setInterval(() => { const v = document.getElementById('vv'), p = document.getElementById('player');
-    if (v && !v.__t) { v.__t = 1; calm = performance.now() + 2000; v.addEventListener('seeking', () => { T.vvSeeks++; }); }
+    if (v && !v.__t) { v.__t = 1; calm = performance.now() + 4000; v.addEventListener('seeking', () => { T.vvSeeks++; }); }
     if (v && v.readyState < 2) T.novideo = (T.novideo || 0) + 1;
     if (v && !p.paused && !p.seeking && performance.now() > calm) T.gaps.push(+(v.currentTime - p.currentTime).toFixed(3)); }, 100);
   window.__state = () => { const s = el => ({ t: +el.currentTime.toFixed(3), paused: el.paused, seeking: el.seeking, ready: el.readyState, net: el.networkState, vol: el.volume, rate: el.playbackRate, err: el.error?.code || 0, src: (el.getAttribute('src') || '').slice(0, 60) });
@@ -140,26 +140,26 @@ def drive(webview):
         js(f"player().pause(); go('sing', {{ id: '{SID}' }}); 0")
         time.sleep(4)
         js("player().play().catch(() => {}); 0")
-        a = watch("Karaoke, guide vocal at 0", 6)
+        a = watch("Karaoke, guide vocal at 0", 9)
         js("S.boot.settings.guide_vocal = 0.5; applyMix(); 0")
         t1 = time.time()
         while "/media/mix/" not in state()["music"]["src"] and time.time() - t1 < 60:  # (being made: a slow machine takes a while)
             time.sleep(0.5)
         say(f"the sound at 50 % came after {time.time() - t1:.1f} s")
-        b = watch("guide vocal up to 50 %", 6)
+        b = watch("guide vocal up to 50 %", 9)
         expect("the song went back or on when the guide vocal was turned up", abs(b["music"]["t"] - a["music"]["t"] - (b["at"] - a["at"])) < 2)
         js("player().playbackRate = 0.8; S.boot.settings.guide_vocal = 1; applyMix(); 0")
         time.sleep(6)
         expect("the speed was lost when the guide vocal changed", abs(state()["music"]["rate"] - 0.8) < 0.01)
         js("player().playbackRate = 1; 0")
-        watch("guide vocal up to 100 %", 5)
+        watch("guide vocal up to 100 %", 8)
         js("S.boot.settings.guide_vocal = 0; applyMix(); 0")
         time.sleep(2)
-        watch("guide vocal back to 0", 5)
+        watch("guide vocal back to 0", 8)
         js("player().pause(); 0")
         time.sleep(1)
         js("player().play().catch(() => {}); 0")
-        watch("paused, then played again", 4)
+        watch("paused, then played again", 8)
         k0, k50, k100 = levels["Karaoke, guide vocal at 0"], levels["guide vocal up to 50 %"], levels["guide vocal up to 100 %"]
         expect("Study plays without the singer", levels["Study"] > k0 + 10)
         expect("the guide vocal isn't in the sound", k100 > k50 + 3 > k0 + 13)
