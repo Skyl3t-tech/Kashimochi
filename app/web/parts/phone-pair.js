@@ -32,7 +32,7 @@ async function phoneJoin(typed) {
 // an Android phone that scanned the QR code: the code links the phone app (kashimochi://pair, opened by the app:
 // android.js androidPair) or this browser, not both: asked before it's used (V, 22 Dec)
 async function phoneChoice(code) {
-  await loadI18n('').catch(() => { });
+  await loadI18n('').catch(() => { }); await basicsSetup();
   const link = 'kashimochi://pair?' + new URLSearchParams({ at: location.host, code });
   document.body.innerHTML = `<div class="phone-gate"><img src="logo.svg" alt=""><h1>${esc(tr('Add {app} to this phone').replace('{app}', appName()))}</h1>
     <p>${tr('The app gets this computer’s songs and plays them anywhere. The browser plays them from the computer, on the same Wi-Fi.')}</p>

@@ -5,7 +5,8 @@
   "es2022": true
  },
  "globals": {
-  "TobiUI": "readonly"
+  "TobiUI": "readonly",
+  "AppBasics": "readonly"
  },
  "parserOptions": {
   "ecmaVersion": 2022

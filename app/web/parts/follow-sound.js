@@ -51,6 +51,20 @@ function voiceKeep(vo, p, now) {
   const rate = p.playbackRate * (trim ? 1 - Math.max(-0.03, Math.min(0.03, dt)) : 1);
   if (Math.abs(vo.playbackRate - rate) > 0.004 || (!trim && vo.playbackRate !== rate)) vo.playbackRate = rate;
 }
+// On a Mac (WebKit) the picture starts up to 0.3 s ahead of the sound, and every change of a video's speed makes it stop
+// for up to 0.4 s, so the small changes used elsewhere never got it in step (measured on GitHub's Macs, 27 Dec,
+// build/mac_playback_test.py). There it jumps once, to a little ahead of the sound (what the jump itself takes, learned
+// from the last one), and then runs on alone. A Mac too slow for that is asked less and less often.
+function macPicture(vv, want, dt, now) {
+  if (vv.paused || vv.seeking || Math.abs(dt) <= 0.1) return;
+  if (now - (vv._tryAt || 0) < 1200) return;  // (just started: the sound's clock settles)
+  const since = now - (vv._seekAt || -1e9), wait = vv._wait || 1500;
+  if (since < wait) return;
+  const again = since < wait * 2;
+  if (again) vv._lead = Math.max(0, Math.min(0.6, (vv._lead ?? 0.1) - dt));
+  vv._wait = again ? Math.min(20000, wait * 2) : 1500;
+  vv._seekAt = now; vv.currentTime = want + (vv._lead ?? 0.1);
+}
 // the voice and the video keep up with the music
 function followSound() {
   requestAnimationFrame(followSound);
@@ -82,6 +96,7 @@ function followSound() {
     let rate = p.playbackRate;
     if (want < 0) { if (!vv.paused) vv.pause(); if (vv.currentTime > 0.01) vv.currentTime = 0; }  // the song starts before the video
     else if (p.paused) { if (!vv.seeking && Math.abs(dt) > 0.04) vv.currentTime = want; }
+    else if (ONE_SOUND) macPicture(vv, want, dt, now);
     else if (!vv.seeking && Math.abs(dt) > 1.0 && now - (vv._seekAt || 0) > 1500) {
       vv._seekAt = now; vv.currentTime = want;
     } else if (Math.abs(dt) > 0.04) rate = p.playbackRate * (1 - Math.max(-0.05, Math.min(0.05, dt * 0.5)));

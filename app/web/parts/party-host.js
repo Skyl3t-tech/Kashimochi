@@ -101,13 +101,13 @@ function partyHello(name) {
 const STEPS = [5, 10, 15, 30, 60];
 const stepSecs = () => +(S.boot.settings.step_secs || 10);
 const STEP_SVG = d => `<svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d < 0 ? '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/>' : '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M18 2v5h-5"/>'}</svg>`;
-const stepBtns = () => `<span class="step-ctl"><button class="icon-btn step-btn" id="s-back" title="${tr('Back {n} s (hold to change)').replace('{n}', stepSecs())}">${STEP_SVG(-1)}<b class="step-n">${stepSecs()}</b></button><button class="icon-btn step-btn" id="s-fwd" title="${tr('Forward {n} s (hold to change)').replace('{n}', stepSecs())}">${STEP_SVG(1)}<b class="step-n">${stepSecs()}</b></button></span>`;
+const stepBtns = () => `<span class="step-ctl"><button class="icon-btn step-btn" id="s-back" title="${tr(`Back ${stepSecs()} s (hold to change)`)}">${STEP_SVG(-1)}<b class="step-n">${stepSecs()}</b></button><button class="icon-btn step-btn" id="s-fwd" title="${tr(`Forward ${stepSecs()} s (hold to change)`)}">${STEP_SVG(1)}<b class="step-n">${stepSecs()}</b></button></span>`;
 function stepBy(dir) { const p = player(); if (p) p.currentTime = Math.max(0, Math.min((p.duration || 1e9) - 0.5, p.currentTime + dir * stepSecs())); }
 function stepSet(v) {
   S.boot.settings.step_secs = v; api('settings_update', { values: { step_secs: v } }).catch(() => { });
   $$('.step-n').forEach(x => x.textContent = v);
-  $('#s-back') && ($('#s-back').title = tr('Back {n} s (hold to change)').replace('{n}', v));
-  $('#s-fwd') && ($('#s-fwd').title = tr('Forward {n} s (hold to change)').replace('{n}', v));
+  $('#s-back') && ($('#s-back').title = tr(`Back ${v} s (hold to change)`));
+  $('#s-fwd') && ($('#s-fwd').title = tr(`Forward ${v} s (hold to change)`));
 }
 function stepMenu(btn) { menu(btn, STEPS.map(n => ({ label: `${n} s`, icon: n === stepSecs() ? 'check' : 'sync', run: () => stepSet(n) }))); }
 function bindStep() {

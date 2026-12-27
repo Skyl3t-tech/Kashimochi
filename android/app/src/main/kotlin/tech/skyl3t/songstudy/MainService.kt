@@ -93,7 +93,7 @@ class MainService : Service() {
         fun quitApp() = s.quitApp()
         /** A web page in the browser (the window's "open the song page", GitHub, the release page): http(s) only. */
         fun openLink(u: String) {
-            if (!(u.startsWith("https://") || u.startsWith("http://"))) return
+            if (!(u.startsWith("https://") || u.startsWith("http://") || u.startsWith("mailto:"))) return
             runCatching {
                 s.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }

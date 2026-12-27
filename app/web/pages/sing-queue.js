@@ -80,7 +80,7 @@ async function pageQueue() {
     <div class="hero"><div><h1>Queue</h1><div class="sub">The songs to sing next, in order. When a song ends, the next one starts.</div></div>
       <div class="row" style="gap:8px;margin-left:auto;align-self:center">${q.length ? `${androidOn() ? '' : `<button class="btn tonal" id="q-party" data-tu="magnetic">🎉 ${tr('Party')}</button>`}<button class="btn" id="q-clear">Clear</button><button class="btn primary" id="q-go" data-tu="magnetic">${icon('play', 18)} Start</button>` : ''}</div></div>
     ${q.length ? `<div class="card q-list">${q.map((id, i) => { const x = S.songs.find(y => y.id === id); return songRow(x, i, q.length, { under: qBar(x), tag: byTag(id), rm: 'Remove' }); }).join('')}</div>`
-      : `<div class="card empty">The queue is empty. ${tr('In Sing, press ⋯ on a song and choose Add to the queue.')}
+      : `<div class="card empty">${tr('The queue is empty.')} ${tr('In Sing, press ⋯ on a song and choose Add to the queue.')}
         ${androidOn() ? '' : `<div class="q-first"><button class="btn primary big" id="q-party">🎉 ${tr('Party')}</button><div class="faint">${tr('Friends add songs from their own phones.')}</div></div>`}</div>`}
   </div>`;
   if ($('#q-party')) $('#q-party').onclick = () => partySheet();  // (a phone can't host one)

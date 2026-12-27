@@ -263,12 +263,33 @@ class ModelsApi:
             threading.Timer(1.0, quit_app).start()
         return True
 
-    def ytdlp_version(self):
+    def ytdlp_version(self, wait=30):
+        """The downloader's version, remembered until its file changes: on a Mac it can take many seconds to answer.
+        wait: how long to wait for it; "" when it hasn't answered by then (it's remembered once it does)."""
+        path = media.tool("yt-dlp")
         try:
-            code, out, err = media.run([media.tool("yt-dlp"), "--version"], timeout=30)
-            return {"version": out.strip() if code == 0 else ""}
-        except Exception:
-            return {"version": ""}
+            st = os.stat(path)
+            key = (path, st.st_mtime_ns, st.st_size)
+        except OSError:  # (from the system's PATH, or a phone's Python package)
+            key = (path, 0, 0)
+        kept = getattr(self, "_ytdlp_seen", None)
+        if kept and kept[0] == key:
+            return {"version": kept[1]}
+
+        def ask():
+            try:
+                code, out, _ = media.run([path, "--version"], timeout=60)
+                if code == 0 and out.strip():
+                    self._ytdlp_seen = (key, out.strip())
+            except Exception as e:
+                log.say("models", f"the downloader didn't say its version: {type(e).__name__}")
+        t = getattr(self, "_ytdlp_asking", None)
+        if not (t and t.is_alive()):
+            t = self._ytdlp_asking = threading.Thread(target=ask, daemon=True)
+            t.start()
+        t.join(wait)
+        kept = getattr(self, "_ytdlp_seen", None)
+        return {"version": kept[1] if kept and kept[0] == key else ""}
 
     def font_ensure(self, key):
         """A lyrics font ready to use: downloaded once from Google Fonts' repository (OFL) into the fonts folder.

@@ -105,7 +105,7 @@ The `Api` methods fall into these groups. They're the planned feature modules fo
 
 ## Files and safe operations
 
-- `app/infra/fs.py` is the only code that deletes, moves or renames files (the ratchet allows none elsewhere):
+- `app/infra/fs.py` (App basics' `app/app_basics/fs.py`: the library is taken in unchanged, `tests/test_app_basics.py`) is the only code that deletes, moves or renames files (the ratchet allows none elsewhere):
   - `atomic_write` / `atomic_write_json`: a temp file in the same folder, then one replace;
   - `move`: retried while Windows holds the file; across drives, copy then delete;
   - `delete`: files or folders, retried for ~3 s, then queued in `data/pending-deletes.json` and tried at the next start (never raises);
