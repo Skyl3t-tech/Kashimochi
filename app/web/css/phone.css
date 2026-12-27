@@ -92,6 +92,7 @@ html.android-shell { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --sa
   .nt-row > :nth-child(5) { grid-area: 1 / 3 / 3 / 4; }
   .nt-row > :nth-child(1) { grid-row: 1 / 3; }
   #toasts { bottom: calc(var(--phone-bottom) + 14px); width: calc(100% - 24px); }
+  body:has(#sheet-root .scrim) #toasts { bottom: auto; top: calc(var(--safe-top) + 12px); }  /* (a dialog's buttons are at the bottom) */
   .toast { max-width: 100%; }
 
   /* a song's header (study and singing): the title takes the line, the buttons go under it */

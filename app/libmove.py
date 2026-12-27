@@ -32,8 +32,9 @@ from infra import fs, log  # noqa: E402
 from infra.proc import alive  # noqa: E402
 
 MARK = "migrated-from.json"  # in the new data folder: where the library came from, when, and what was checked
-# never copied: the open library's side files (the database is copied through SQLite), work in progress, the pid file
-SKIP_TOP = {"library.db", "library.db-wal", "library.db-shm", "app.pid", "partial", "incoming", "restore-pending"}
+# never copied: the open library's side files (the database is copied through SQLite), work in progress, the pid file, its log
+# (its old lines would sit above this app's in a problem report)
+SKIP_TOP = {"library.db", "library.db-wal", "library.db-shm", "app.pid", "partial", "incoming", "restore-pending", "log.txt"}
 SHA_TOP = {"settings.json"}
 SHA_FOLDERS = {"takes"}
 MARGIN = 200 << 20  # free space kept on top of the copy

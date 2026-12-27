@@ -97,6 +97,8 @@ The page titles of the Tobiume flavour are in Zen Antique (Copyright 2021 The Ze
 
 The app's transitions (switches, choices, menus and others: app/web/tobi-ui) are Tobi UI 1.7.1, by this app's own author, under the MIT licence (its text is in app/web/tobi-ui/LICENSE), so any project may use them.
 
+The app's file handling, plain error messages and problem reports (app/app_basics, app/web/app-basics) are App basics 0.2.0, by this app's own author, under the MIT licence (its text is beside them), so any project may use them.
+
 ## Downloaded when you use them
 
 | Component | Licence |

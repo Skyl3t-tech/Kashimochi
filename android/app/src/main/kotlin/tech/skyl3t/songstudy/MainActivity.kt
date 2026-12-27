@@ -189,7 +189,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() = back()
 
     private fun openLink(u: String) {
-        if (!(u.startsWith("https://") || u.startsWith("http://"))) return
+        if (!(u.startsWith("https://") || u.startsWith("http://") || u.startsWith("mailto:"))) return
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
     }
 

@@ -1,12 +1,15 @@
 """Help with problems: the report to paste in a bug report, the log, the licences, quitting. The window's API methods (/api/<name>), mixed into server.Api."""
-import json
 import re
 import threading
-from pathlib import Path
 
-from appname import NAME
+import app_basics
+from app_basics import report
+from appname import NAME, NAME_NATIVE
 from paths import APP, DATA
 from version import VERSION
+
+# the settings a problem report may show
+REPORTED = ("model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")
 
 
 class SupportApi:
@@ -20,25 +23,14 @@ class SupportApi:
         return False
 
     def problem_report(self):
-        """Text to paste into a bug report: versions and the end of the log, without keys or personal paths."""
-        import platform
-        lines = []
-        for name in ("log.txt",):
-            f = DATA / name
-            if f.exists():
-                lines = f.read_text(encoding="utf-8", errors="replace").splitlines()[-150:]
-        home = str(Path.home())
-        safe = {k: v for k, v in self.settings.data.items() if k in (
-            "model", "gpu", "parallel", "video_quality", "song_video", "prefer_subs", "tr_default", "ui_lang", "level")}
-        body = "\n".join([f"{NAME} {VERSION}", f"System: {platform.platform()}", f"Python: {platform.python_version()}",
-                          f"yt-dlp: {self.ytdlp_version()['version']}", f"Graphics card: {self.gpu_status()}",
-                          f"Models: {[m['id'] for m in self.models_on_disk()]}", f"Settings: {json.dumps(safe)}",
-                          "", "--- end of the log ---", *lines])
-        body = body.replace(home, "~")
-        for k in ("deepl_key", "ms_key"):
-            if self.settings.get(k):
-                body = body.replace(self.settings.get(k), "[key]")
-        return {"text": body}
+        """The report a person copies or sends by email (App basics): versions and the end of the log, without keys or
+        personal paths. -> {"text", "url": the email link, "whole", "to"}."""
+        about = app_basics.App(name=NAME, word=NAME_NATIVE, version=VERSION, data=DATA, secrets=("deepl_key", "ms_key"), report_settings=REPORTED)
+        settings = {**self.settings.data, **{k: self.settings.get(k) for k in about.secrets}}
+        text = report.report_text([f"yt-dlp: {self.ytdlp_version(wait=2)['version'] or 'did not answer'}",
+                                   f"Graphics card: {self.gpu_status()}", f"Models: {[m['id'] for m in self.models_on_disk()]}"],
+                                  settings, about)
+        return {"text": text, **report.mail_link(text, a=about)}
 
     def page_error(self, text):
         """A script error of the window's page: in the log, so the problem report has it (V, 25 Dec)."""

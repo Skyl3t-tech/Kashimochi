@@ -113,16 +113,16 @@ class ErrorCodes(unittest.TestCase):
     def test_every_code_is_documented_and_explained(self):
         import re
         doc = (ROOT / "docs/errors.md").read_text(encoding="utf-8")
-        js = (ROOT / "app/web/parts/error-help.js").read_text(encoding="utf-8")
+        js = "".join((ROOT / f).read_text(encoding="utf-8") for f in ("app/web/parts/error-help.js", "app/web/app-basics/app-basics.js"))
         raised = set()
         for p in (ROOT / "app").rglob("*.py"):
             t = p.read_text(encoding="utf-8", errors="ignore")
             raised |= set(re.findall(r'file_error\("([A-Z-]+)"', t)) | set(re.findall(r'return "([A-Z]+(?:-[A-Z]+)*)"', t)
-                                                                               if p.name == "plain.py" else [])
+                                                                               if p.name == "errors.py" else [])
         self.assertGreaterEqual(len(raised), 8)
         for c in raised:
             self.assertIn(f"| {c} |", doc, c)
-            self.assertIn(f"case '{c}'", js, c)
+            self.assertIn(f"'{c}':", js, c)
 
 
 class LookEditor(unittest.TestCase):

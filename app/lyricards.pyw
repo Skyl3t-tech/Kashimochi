@@ -370,7 +370,7 @@ def run(log, files=()):
     handoff.listen_mac_open(lambda paths: api.handoff_files(paths))
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={token}"
     win.main = webview.create_window(NAME_NATIVE, url, width=1360, height=880, min_size=(980, 640),
-                                     background_color="#F4F5F9", text_select=True)
+                                     background_color="#F9F2E3", text_select=True)
     loaded = threading.Event()
 
     def on(ev):
