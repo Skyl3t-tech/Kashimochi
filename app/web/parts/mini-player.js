@@ -13,9 +13,6 @@ function miniOpen() {
   p.onseeking = null;
   $('#mini')?.remove();
   const el = document.createElement('div'); el.id = 'mini'; el.className = 'mini';
-  let pos = {}; try { pos = JSON.parse(localStorage.getItem('lyricards.mini') || '{}'); } catch (e) { }
-  el.style.width = Math.max(220, Math.min(720, pos.w || 340)) + 'px';
-  if (pos.r != null) { el.style.right = pos.r + 'px'; el.style.bottom = pos.b + 'px'; }
   const cover = s.thumb ? media(`/media/covers/${s.thumb}`) : '';
   el.innerHTML = `<div class="mini-v">${d.video ? `<video id="mv" src="${media(d.video)}" muted playsinline preload="auto"></video>` : `<div class="mini-cover" style="${cover ? `background-image:url('${cover}')` : ''}"></div>`}
       <div class="mini-line notr" lang="${esc(s.lang || '')}"></div><div class="mini-rs" title="${tr('Resize')}"></div></div>
@@ -23,6 +20,7 @@ function miniOpen() {
     <div class="mini-bar"><button class="icon-btn" data-pp></button><div class="mini-t"><b class="notr">${nmH(s)}</b><div class="faint notr">${nmH(s, 'artist')}</div></div>
       <button class="icon-btn" data-back title="${tr('Back to the song')}">${icon('expand', 18)}</button><button class="icon-btn" data-x title="${tr('Close')}">${icon('close', 18)}</button></div>`;
   document.body.appendChild(el);
+  miniPlace(el);
   el.querySelector('[data-pp]').onclick = () => p.paused ? p.play().catch(() => { }) : p.pause();
   el.querySelector('[data-back]').onclick = () => go(S.mini.page, S.mini.params);
   el.querySelector('[data-x]').onclick = () => miniClose();
@@ -32,9 +30,18 @@ function miniOpen() {
   miniTick();
   requestAnimationFrame(miniFollow);
 }
-function miniSave(el) {
-  const r = el.getBoundingClientRect();
-  try { localStorage.setItem('lyricards.mini', JSON.stringify({ w: Math.round(r.width), r: Math.round(innerWidth - r.right), b: Math.round(innerHeight - r.bottom) })); } catch (e) { }
+// where it was left, always inside the window: a place saved in a larger window (maximized) can be outside this one
+function miniPlace(el) {
+  let pos = {}; try { pos = JSON.parse(localStorage.getItem('lyricards.mini') || '{}') || {}; } catch (e) { }
+  el.style.width = Math.max(220, Math.min(720, innerWidth - 40, pos.w || 340)) + 'px';
+  if (pos.r == null) return;
+  el.style.right = Math.max(0, Math.min(innerWidth - el.offsetWidth, pos.r)) + 'px';
+  el.style.bottom = Math.max(0, Math.min(innerHeight - el.offsetHeight, pos.b || 0)) + 'px';
+}
+addEventListener('resize', () => { const el = $('#mini'); if (el && !el.classList.contains('moving')) miniPlace(el); });
+function miniSave(el) {  // (offset…: its size and place without the tilt of the drag)
+  const { offsetWidth: w, offsetHeight: h, offsetLeft: x, offsetTop: y } = el;
+  try { localStorage.setItem('lyricards.mini', JSON.stringify({ w, r: innerWidth - x - w, b: innerHeight - y - h })); } catch (e) { }
 }
 // move it by dragging the picture; resize from the top-left corner (it stays put by its bottom-right corner)
 function miniDrag(el) {

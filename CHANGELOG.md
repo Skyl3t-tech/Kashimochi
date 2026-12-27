@@ -15,6 +15,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Karaoke sync moves the lyrics up to 5 minutes either way. Or press the line you hear, and all the lyrics move to it.
 - Lyrics timed for another recording of a song (a video with a longer intro, for example) are moved into place as a whole.
 - The mini player opens the song again from Settings, and after leaving Settings.
+- The mini player always stays inside the window, also when it was left on the far side of a larger one.
 - Problem reports open at once, and can be sent by email.
 - Review's answer buttons are always in view, and playlists fit a phone's screen.
 - Adding cards with no meaning asks first.
