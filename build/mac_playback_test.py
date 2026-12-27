@@ -35,6 +35,7 @@ PROBE = r"""
   document.getElementById('player').addEventListener('loadstart', () => { calm = performance.now() + 2000; });
   setInterval(() => { const v = document.getElementById('vv'), p = document.getElementById('player');
     if (v && !v.__t) { v.__t = 1; calm = performance.now() + 2000; v.addEventListener('seeking', () => { T.vvSeeks++; }); }
+    if (v && v.readyState < 2) T.novideo = (T.novideo || 0) + 1;
     if (v && !p.paused && !p.seeking && performance.now() > calm) T.gaps.push(+(v.currentTime - p.currentTime).toFixed(3)); }, 100);
   window.__state = () => { const s = el => ({ t: +el.currentTime.toFixed(3), paused: el.paused, seeking: el.seeking, ready: el.readyState, net: el.networkState, vol: el.volume, rate: el.playbackRate, err: el.error?.code || 0, src: (el.getAttribute('src') || '').slice(0, 60) });
     return { page: S.page, view: !!S.song?.karaoke_view, stems: !!S.song?.stems, music: s(document.getElementById('player')), voice: s(document.getElementById('voice')) }; };
@@ -49,7 +50,8 @@ def say(*a):
 
 def make_song(data):
     """A song in the library with its sound and its two parts, as separate.py leaves them."""
-    from paths import AUDIO, CLIPS, KARAOKE_DIR, tool
+    from paths import AUDIO, KARAOKE_DIR, tool
+    from video import VIDEOS
     import store
     for d in (AUDIO, KARAOKE_DIR):
         d.mkdir(parents=True, exist_ok=True)
@@ -61,9 +63,9 @@ def make_song(data):
     ff(f"{music}[a];{voice}[b];[a][b]amix=2:normalize=0[out0]", AUDIO / f"{SID}.m4a", "128k")
     ff(music, KARAOKE_DIR / f"{SID}.m4a", "192k")
     ff(voice, KARAOKE_DIR / f"{SID}.voice.m4a", "160k")
-    CLIPS.mkdir(parents=True, exist_ok=True)
+    VIDEOS.mkdir(parents=True, exist_ok=True)
     subprocess.run([tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30", "-t", str(SECS), "-c:v", "libx264",
-                    "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "150", "-movflags", "+faststart", str(CLIPS / f"{SID}.mp4")], check=True)
+                    "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "150", "-movflags", "+faststart", str(VIDEOS / f"{SID}.mp4")], check=True)
     st = store.Store(data / "library.db")
     st.save_song(SID, kind="song", url="https://www.youtube.com/watch?v=playtest001", title="Playback test", artist="Nobody", lang="ja",
                  audio=f"{SID}.m4a", video=f"{SID}.mp4", duration=SECS, status="ready", view="audio")
@@ -177,7 +179,7 @@ def drive(webview):
                   if (!v.seeking && !p.seeking) { %s } }; f(); }, 2500); return 0; })()""" % how)
             time.sleep(15)
             say(f"\n{name}: [ms, picture against sound in ms, speed, ready, dropped]\n " + js("JSON.stringify(window.__tr)"))
-        expect("the video was never looked at", bool(pictures))
+        expect("the video was never looked at, or never loaded", bool(pictures) and js("document.getElementById('vvx').readyState") >= 2)
         say("\nlog:\n" + "\n".join(f"{int(t):6d} {who} {what}" for t, who, what in json.loads(js("JSON.stringify(__T.log)"))))
     except Exception as e:
         failed.append(f"the test itself: {type(e).__name__}: {e}")
