@@ -170,7 +170,7 @@ class Language:
     @staticmethod
     def _ask(path, sql, keys):
         """{key: value} of a query that answers with one row, 400 keys at a time."""
-        out, keys = {}, sorted(keys)
+        out, keys = {}, sorted(k for k in keys if "\x1e" not in k and "\x1f" not in k)  # (the separators below)
         if not path or not path.exists() or not keys:
             return out
         db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)

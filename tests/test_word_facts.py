@@ -38,7 +38,7 @@ class WordFacts(unittest.TestCase):
         self.L = English(self.dir)
 
     def test_the_same_answers_as_one_by_one(self):
-        words = [*WORDS, "Dream", "unknown", "it's", "%'\""]
+        words = [*WORDS, "Dream", "unknown", "it's", "%'\"", "a\x1fb\x1e"]
         facts = self.L.facts(words)
         for w in words:
             self.assertEqual(facts[w][1], bool(self.L.lookup(w, 1)), w)
