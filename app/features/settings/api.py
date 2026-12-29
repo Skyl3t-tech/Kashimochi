@@ -7,6 +7,7 @@ import scoring
 import srs
 from lyric_fonts import LYRIC_FONTS
 from paths import DATA, DICTS
+from infra import log, warm
 from infra.errors import UserError
 from infra.routes import caller
 from version import VERSION
@@ -71,7 +72,7 @@ def dict_infos():
         if not (DICTS / f"{c}.db").exists():
             out[c] = {"installed": False}
             continue
-        L = languages.get(c, DICTS)
+        L = languages.LANGUAGES[c].reader(DICTS, languages.EXTRA_DIR)
         now = [sig(L.dict_path), sig(L.extra_path)]
         k = kept.get(c) or {}
         if k.get("sig") == now and isinstance(k.get("info"), dict):
@@ -88,15 +89,36 @@ def dict_infos():
     return out
 
 class SettingsApi:
+    def _warm(self):
+        """Once the window has started: the dictionaries and tokenizers of the library's languages, the most used first."""
+        if self.__dict__.setdefault("_warmed", False) or __import__("plat").P.procs.in_process:  # (a phone has no slow disk)
+            return
+        self._warmed = True
+        rows = self.store.q("SELECT lang, COUNT(*) n FROM songs GROUP BY lang ORDER BY n DESC")
+        steps = []
+        for c in (r["lang"] for r in rows if r["lang"] in languages.LANGUAGES):
+            L = languages.LANGUAGES[c].reader(DICTS, languages.EXTRA_DIR)
+            steps.append((L.name, lambda L=L: [p for p in (L.dict_path, L.extra_path, *L.tool_files()) if p],
+                          lambda c=c: languages.get(c, DICTS)))
+        warm.later(steps)
+
     def boot(self):
+        steps = log.Steps()
+        dicts = dict_infos()
+        steps.mark("dictionaries")
+        gpu, models = self.gpu_status(), speech_models()
+        steps.mark("models")
+        summary = self.summary()
+        steps.mark("summary")
+        steps.done("boot")
+        self._warm()
         return {"settings": for_caller(self.settings.shown()), "languages": languages.choices(), "other_languages": languages.other_choices(), "levels": scoring.LEVELS, "fonts": LYRIC_FONTS,
                 "kinds": srs.KINDS, "word_kinds": srs.WORD_KINDS, "version": VERSION, "app": {"name": appname.NAME, "native": appname.NAME_NATIVE, "homepage": appname.HOMEPAGE}, "platform": sys.platform, "android": __import__("plat").NAME == "android", "dev": __import__("features.dev.api", fromlist=["dev_on"]).dev_on(),
-                "dicts": dict_infos(),
+                "dicts": dicts,
                 "kanjium": {"ready": __import__("lang.kanjium", fromlist=["get"]).get().ready(),
                             "size": __import__("lang.kanjium", fromlist=["TOTAL"]).TOTAL},
                 "reading_names": {c: L.reading_name for c, L in languages.LANGUAGES.items()},
-                "gpu": self.gpu_status(), "models": speech_models(),
-                "summary": self.summary()}
+                "gpu": gpu, "models": models, "summary": summary}
 
     def settings_update(self, values):
         if not isinstance(values, dict):

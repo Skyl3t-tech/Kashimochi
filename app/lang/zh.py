@@ -133,16 +133,17 @@ class Chinese(Language):
             return entry["reading"]
         return " ".join(self.pinyin(lemma))
 
-    def freq_key(self, lemma):
-        return self.simplified(lemma)
+    def facts(self, lemmas):
+        with self._lock:
+            self._check_stamp()
+            new = {w for w in lemmas if w not in self._facts}
+            self._simple = self._ask(self.dict_path, "SELECT group_concat(form || char(31) || head, char(30)) FROM (SELECT "
+                                     "f.form form, e.head head, MIN(e.rank) FROM forms f JOIN entries e ON e.id = f.id "
+                                     "WHERE f.form IN ({}) GROUP BY f.form)", new)
+            return super().facts(lemmas)
 
-    def simplified(self, word):
-        db = self.db()
-        if db is None:
-            return word
-        row = db.execute("SELECT e.head FROM forms f JOIN entries e ON e.id = f.id WHERE f.form = ? ORDER BY e.rank LIMIT 1",
-                         (word,)).fetchone()
-        return row[0] if row else word
+    def freq_keys(self, lemma):
+        return (self._simple.get(lemma, lemma),)  # the frequency list is in simplified characters
 
     def word_forms(self, text):
         out = super().word_forms(text)

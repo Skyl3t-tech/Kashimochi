@@ -222,13 +222,8 @@ class Korean(Language):
             hanja = ""
         return romanize_hangul(lemma) + (f"  ·  {hanja}" if hanja else "")
 
-    def zipf(self, lemma):
-        z = super().zipf(lemma)
-        for tail in ("하다", "스럽다", "롭다"):
-            if not z and lemma.endswith(tail) and len(lemma) > len(tail):
-                z = super().zipf(lemma[:-len(tail)])  # 사랑하다: as common as 사랑
-        return z
-
-    def freq_key(self, lemma):
-        # the frequency list holds stems: 가다 -> 가, 사랑하다 -> 사랑하
-        return lemma[:-1] if lemma.endswith("다") and len(lemma) > 1 else lemma
+    def freq_keys(self, lemma):
+        # the frequency list holds stems: 가다 -> 가, 사랑하다 -> 사랑하; 사랑하다 is also as common as 사랑
+        stem = lambda w: w[:-1] if w.endswith("다") and len(w) > 1 else w  # noqa: E731
+        return tuple(stem(w) for w in [lemma] + [lemma[:-len(tail)] for tail in ("하다", "스럽다", "롭다")
+                                                 if lemma.endswith(tail) and len(lemma) > len(tail)])

@@ -37,13 +37,13 @@ def band_fit(z, level):
 def pick(language, lines, vocab, in_decks, level="beginner", limit=12, include_names=False):
     level = level if level in BANDS else "beginner"
     """Every word of the song with its status and score; the best new ones have picked=True."""
-    out = []
-    for lemma, e in collect(lines).items():
+    out, words = [], collect(lines)
+    facts = language.facts(words)
+    for lemma, e in words.items():
         if language.is_noise(lemma):
             continue
         status = "deck" if lemma in in_decks else vocab.get(lemma, "new")
-        z = language.zipf(lemma)
-        has_entry = bool(language.lookup(lemma, 1))
+        z, has_entry, _ = facts[lemma]
         score = 2.0 * band_fit(z, level) + 0.35 * min(e["count"], 6)
         if e["pos"] in ("verb", "adjective", "na-adjective"):
             score += 0.3
@@ -71,7 +71,9 @@ def pick(language, lines, vocab, in_decks, level="beginner", limit=12, include_n
 
 
 def known_share(language, lines, vocab, in_decks):
-    lemmas = [l for l in collect(lines) if not language.is_noise(l)]
+    words = collect(lines)
+    language.facts(words)  # all at once: is_noise asks for them one by one
+    lemmas = [l for l in words if not language.is_noise(l)]
     if not lemmas:
         return 0.0
     known = sum(1 for l in lemmas if l in in_decks or vocab.get(l) in ("known", "ignored"))

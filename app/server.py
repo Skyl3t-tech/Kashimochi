@@ -458,6 +458,9 @@ def start(port=0, hooks=None, token=None):
     except Exception:
         traceback.print_exc()
     threading.Thread(target=fix_install, daemon=True).start()
+    # sqlite lets the other threads run at every row it reads, and each time waits this long for its turn when another one
+    # is busy: 5 ms by default, seconds for a few hundred rows (V, 29 Dec: 25 s to open a song)
+    sys.setswitchinterval(0.0005)
     api = Api(hooks)
     api.uploads.sweep()
     Handler.api = api

@@ -8,14 +8,14 @@ from .ko import Korean
 from .zh import Chinese
 
 LANGUAGES = {"ko": Korean, "ja": Japanese, "zh": Chinese, "en": English}
-_cache, _lock = {}, threading.Lock()
+_cache, _locks = {}, {c: threading.Lock() for c in LANGUAGES}  # (one each: loading Korean doesn't hold up Japanese)
 
 
 EXTRA_DIR = None
 
 
 def get(code, dict_dir):
-    with _lock:
+    with _locks[code]:
         if code not in _cache:
             _cache[code] = LANGUAGES[code](dict_dir, EXTRA_DIR)
         return _cache[code]

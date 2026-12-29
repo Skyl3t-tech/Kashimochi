@@ -153,17 +153,18 @@ class English(Language):
     def word_reading(self, lemma, entry=None, hint=None):
         return ""
 
-    def freq_key(self, lemma):
-        return lemma.lower()
+    def freq_keys(self, lemma):
+        return (lemma.lower(),)
 
     def is_noise(self, lemma):
         """Not a stand-out word: the small words of every line (pronouns, prepositions, auxiliaries…) and sung fillers."""
         low = (lemma or "").lower()
         if not re.search(r"[a-z]{2}", low) or low in STOP or low in SUNG:
             return True
-        db = self.db()
-        r = db.execute("SELECT MIN(e.rank) FROM forms f JOIN entries e ON e.id = f.id WHERE f.form = ?", (low,)).fetchone() if db else None
-        return bool(r and r[0] == -1)
+        return self.facts([low])[low][2] == -1
+
+    def spellings(self, lemma):
+        return (lemma, lemma.lower()) if lemma != lemma.lower() else (lemma,)
 
     def lookup(self, word, limit=4, reading=None):
         return super().lookup(word, limit, reading) or (super().lookup(word.lower(), limit, reading) if word != word.lower() else [])

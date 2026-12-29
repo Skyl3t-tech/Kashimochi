@@ -16,6 +16,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Lyrics timed for another recording of a song (a video with a longer intro, for example) are moved into place as a whole.
 - The mini player opens the song again from Settings, and after leaving Settings.
 - The mini player always stays inside the window, also when it was left on the far side of a larger one.
+- Songs and the app itself open much faster, most of all from a hard disk.
 - Problem reports open at once, and can be sent by email.
 - Review's answer buttons are always in view, and playlists fit a phone's screen.
 - Adding cards with no meaning asks first.
@@ -26,6 +27,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 **Internal**
 - The data folder and the saved keys carry the app's present name; 0.5.1's are renamed at the first start (app/homemove.py).
 - App basics 0.2.0 (MIT) does the file handling, plain errors and problem reports, unchanged from the library (tests/test_app_basics.py).
+- A song's words are looked up all at once and kept in memory (Language.facts); the dictionaries are read ahead after the start (infra/warm.py); the start loads no tokenizer.
 - A song that takes over 2 s to open says in the log which step took the time.
 
 ## 0.5.1

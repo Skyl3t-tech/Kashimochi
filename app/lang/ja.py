@@ -4,6 +4,7 @@ SONG_READINGS, reading_of(), Japanese.reading_options(): Provenance: tobi-engine
 (only those lines were read; the rest of this file is 1.10.2's, with its fixes: 正義 せいぎ, 一途 いちず, 君 after ねえ).
 """
 import re
+from pathlib import Path
 
 from .base import Language
 from .kana import furigana, is_kanji, romaji, to_hiragana
@@ -139,6 +140,14 @@ class Japanese(Language):
         super().__init__(dict_dir, extra_dir)
         self.tagger = new_tagger()
         self._usual = {}
+
+    @classmethod
+    def tool_files(cls):
+        try:
+            import unidic_lite
+        except ImportError:
+            return []
+        return [Path(unidic_lite.DICDIR) / f for f in ("sys.dic", "matrix.bin")]
 
     def usual(self, word):
         """A word by itself -> (its usual spelling, its usual reading in hiragana): いる -> 居る, よい -> 良い, 里 -> さと."""

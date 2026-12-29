@@ -37,7 +37,7 @@ class StudyApi:
                 li = (w.get("lines") or [None])[0]
                 if li in by_idx:
                     if li not in forms:
-                        forms[li] = L.word_forms(by_idx[li]["text"])
+                        forms[li] = L.line_forms(by_idx[li]["text"])
                     got = forms[li].get(w["lemma"])
                     if got:
                         w["form"], w["kind"], w["how"], w["parts"] = got

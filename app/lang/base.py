@@ -12,6 +12,7 @@ import math
 import re
 import sqlite3
 import threading
+import time
 from pathlib import Path
 
 # words that are never worth a card, in any language
@@ -29,6 +30,20 @@ class Language:
         self.dict_path = Path(dict_dir) / f"{self.code}.db"
         self.extra_path = Path(extra_dir) / f"{self.code}-extra.db" if extra_dir else None
         self._local = threading.local()
+        self._facts, self._forms, self._stamp, self._checked = {}, {}, None, -1.0
+        self._lock = threading.RLock()
+
+    @classmethod
+    def reader(cls, dict_dir, extra_dir=None):
+        """The dictionary files only (dict_info), without the tokenizer, which takes seconds to load from a hard disk."""
+        out = cls.__new__(cls)
+        Language.__init__(out, dict_dir, extra_dir)
+        return out
+
+    @classmethod
+    def tool_files(cls):
+        """The tokenizer's own big files (infra/warm.py reads them ahead)."""
+        return []
 
     # --- to implement ---
     def analyze(self, text):
@@ -36,12 +51,22 @@ class Language:
         raise NotImplementedError
 
     def word_forms(self, text):
-        """lemma -> (the word as written in the line, part of speech). Languages without inflection: the lemma itself."""
+        """lemma -> (the word as written in the line, part of speech, how, parts). Without inflection: the lemma itself."""
         out = {}
         for sg in self.analyze(text):
             for w in sg.get("w") or []:
                 out.setdefault(w["k"], (w["k"] if w["k"] in sg["t"] else sg["t"], w.get("p", ""), "", ""))
         return out
+
+    def line_forms(self, text):
+        """word_forms, kept in memory: a song's page asks for the same lines each time it's opened."""
+        with self._lock:
+            self._check_stamp()
+            if text not in self._forms:
+                if len(self._forms) > 5000:
+                    self._forms.clear()
+                self._forms[text] = self.word_forms(text)
+            return self._forms[text]
 
     def romanize(self, text):
         return ""
@@ -49,8 +74,13 @@ class Language:
     def word_reading(self, lemma, entry=None, hint=None):
         return entry["reading"] if entry else (hint or "")
 
-    def freq_key(self, lemma):
-        return lemma
+    def freq_keys(self, lemma):
+        """How the frequency list writes a word: the first of these it knows counts."""
+        return (lemma,)
+
+    def spellings(self, lemma):
+        """The ways lookup() tries a word."""
+        return (lemma,)
 
     # --- shared ---
     def db(self):
@@ -93,14 +123,67 @@ class Language:
 
     def zipf(self, lemma):
         """How common a word is: about 7 for the most common words, 1 for very rare ones, 0 if unknown."""
-        db = self.db()
-        if db is None:
-            return 0.0
+        return self.facts([lemma])[lemma][0]
+
+    def _check_stamp(self):
+        """Another dictionary file (downloaded, imported, removed): what was kept in memory is read again."""
+        if time.monotonic() - self._checked < 0.5:
+            return
+        self._checked = time.monotonic()
+
+        def sig(p):
+            try:
+                st = p.stat()
+                return st.st_mtime_ns, st.st_size
+            except (OSError, AttributeError):
+                return None
+        now = (sig(self.dict_path), sig(self.extra_path))
+        if now != self._stamp:
+            self._facts.clear()
+            self._forms.clear()
+            self._stamp = now
+
+    def facts(self, lemmas):
+        """{lemma: (zipf, whether a dictionary has it, the rank of its best entry or None)}, kept in memory.
+        All the words are asked for at once, each answer in one row: sqlite lets the other threads run at every row, and
+        with several of them busy, a song's 200 words asked for one by one took 20 s instead of 0.01 (29 Dec)."""
+        with self._lock:
+            self._check_stamp()
+            new = [w for w in dict.fromkeys(lemmas) if w not in self._facts]
+            if new:
+                ranks = self._ranks(self.dict_path, {f for w in new for f in self.spellings(w)})
+                extra = self._ranks(self.extra_path, {f for w in new for f in self.spellings(w)})
+                common = self._ask(self.dict_path, "SELECT group_concat(word || char(31) || zipf, char(30)) FROM freq "
+                                                   "WHERE word IN ({})", {k for w in new for k in self.freq_keys(w)})
+                for w in new:
+                    mine = [ranks[f] for f in self.spellings(w) if f in ranks]
+                    z = next((float(common[k]) for k in self.freq_keys(w) if float(common.get(k) or 0)), 0.0)
+                    self._facts[w] = (z, bool(mine) or any(f in extra for f in self.spellings(w)), min(mine) if mine else None)
+            return {w: self._facts[w] for w in lemmas}
+
+    def _ranks(self, path, forms):
+        got = self._ask(path, "SELECT group_concat(form || char(31) || best, char(30)) FROM (SELECT f.form form, "
+                              "MIN(COALESCE(e.rank, 0)) best FROM forms f JOIN entries e ON e.id = f.id "
+                              "WHERE f.form IN ({}) GROUP BY f.form)", forms)
+        return {f: int(r) for f, r in got.items()}
+
+    @staticmethod
+    def _ask(path, sql, keys):
+        """{key: value} of a query that answers with one row, 400 keys at a time."""
+        out, keys = {}, sorted(keys)
+        if not path or not path.exists() or not keys:
+            return out
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
-            row = db.execute("SELECT zipf FROM freq WHERE word = ?", (self.freq_key(lemma),)).fetchone()
-        except sqlite3.OperationalError:
-            return 0.0
-        return row[0] if row else 0.0
+            for i in range(0, len(keys), 400):
+                part = keys[i:i + 400]
+                row = db.execute(sql.format(",".join("?" * len(part))), part).fetchone()
+                out.update(p.split("\x1f") for p in (row[0] or "").split("\x1e") if p)
+        except sqlite3.OperationalError:  # (an older file without a frequency list)
+            pass
+        finally:
+            db.close()
+        return out
 
     def in_script(self, text):
         return bool(self.script.search(text or ""))
