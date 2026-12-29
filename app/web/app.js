@@ -524,7 +524,7 @@ function go(page, params = {}) {
 }
 function render() {
   const fn = { home: pageHome, library: pageLibrary, song: pageSong, sreview: pageSongReview, review: pageReview, decks: pageDecks, deck: pageDeck, stats: pageStats, settings: pageSettings, clipper: pageClipper, karaoke: pageKaraoke, sing: pageSing, studio: pageStudio, kqueue: pageQueue, ktakes: pageTakes, kstudio: pageStudioHome, kpractice: pagePractice, kplaylists: pagePlaylists, kplaylist: pagePlaylist, dev: pageDev }[S.page];
-  fn(S.params);
+  S.drawn = pageWait(fn(S.params));
 }
 $$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
 

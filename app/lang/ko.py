@@ -44,6 +44,19 @@ def romanize_hangul(text):
     return "".join(out)
 
 
+def new_kiwi():
+    try:
+        from kiwipiepy import Kiwi
+    except ImportError:
+        try:  # a phone: the same Kiwi through its Android library
+            from .ko_java import Kiwi
+            return Kiwi()
+        except Exception as e:  # lines and romanization, no word splitting
+            print(f"Korean words: Kiwi isn't available ({type(e).__name__}: {e})")
+            return None
+    return Kiwi()
+
+
 class Korean(Language):
     code = "ko"
     name = "Korean"
@@ -51,19 +64,9 @@ class Korean(Language):
     script = re.compile(r"[가-힣ᄀ-ᇿ㄰-㆏]")
     reading_name = "Romanization"
 
-    def __init__(self, dict_dir, extra_dir=None):
-        super().__init__(dict_dir, extra_dir)
-        try:
-            from kiwipiepy import Kiwi
-        except ImportError:
-            try:  # a phone: the same Kiwi through its Android library
-                from .ko_java import Kiwi
-                self.kiwi = Kiwi()
-            except Exception as e:  # lines and romanization, no word splitting
-                print(f"Korean words: Kiwi isn't available ({type(e).__name__}: {e})")
-                self.kiwi = None
-        else:
-            self.kiwi = Kiwi()
+    @property
+    def kiwi(self):
+        return self.tool(new_kiwi)
 
     def tokens(self, text):
         """Kiwi's pieces, with two that Kiwi cuts differently from one version to the next made whole: 지우지 | 못해

@@ -161,7 +161,17 @@ class English(Language):
         low = (lemma or "").lower()
         if not re.search(r"[a-z]{2}", low) or low in STOP or low in SUNG:
             return True
-        return self.facts([low])[low][2] == -1
+        with self._lock:
+            if low not in self._best:
+                self.ready([low])
+            return self._best[low] == -1
+
+    def ready(self, lemmas):
+        with self._lock:
+            self._check_stamp()
+            new = {w.lower() for w in lemmas} - self._best.keys()
+            ranks = self._ranks(self.dict_path, new) if new else {}
+            self._best.update((w, ranks.get(w)) for w in new)
 
     def spellings(self, lemma):
         return (lemma, lemma.lower()) if lemma != lemma.lower() else (lemma,)

@@ -72,7 +72,7 @@ def dict_infos():
         if not (DICTS / f"{c}.db").exists():
             out[c] = {"installed": False}
             continue
-        L = languages.LANGUAGES[c].reader(DICTS, languages.EXTRA_DIR)
+        L = languages.get(c, DICTS)
         now = [sig(L.dict_path), sig(L.extra_path)]
         k = kept.get(c) or {}
         if k.get("sig") == now and isinstance(k.get("info"), dict):
@@ -97,9 +97,9 @@ class SettingsApi:
         rows = self.store.q("SELECT lang, COUNT(*) n FROM songs GROUP BY lang ORDER BY n DESC")
         steps = []
         for c in (r["lang"] for r in rows if r["lang"] in languages.LANGUAGES):
-            L = languages.LANGUAGES[c].reader(DICTS, languages.EXTRA_DIR)
+            L = languages.get(c, DICTS)
             steps.append((L.name, lambda L=L: [p for p in (L.dict_path, L.extra_path, *L.tool_files()) if p],
-                          lambda c=c: languages.get(c, DICTS)))
+                          lambda L=L: L.analyze("あ가的a")))  # (loads the tokenizer)
         warm.later(steps)
 
     def boot(self):

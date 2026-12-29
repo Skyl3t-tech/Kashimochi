@@ -16,7 +16,7 @@ Each change adds its line under **Unreleased** in the same commit, in the words 
 - Lyrics timed for another recording of a song (a video with a longer intro, for example) are moved into place as a whole.
 - The mini player opens the song again from Settings, and after leaving Settings.
 - The mini player always stays inside the window, also when it was left on the far side of a larger one.
-- Songs and the app itself open much faster, most of all from a hard disk.
+- Songs, the library and the app itself open much faster, most of all from a hard disk. A page that still takes a moment shows Mochi with a "Loading" sign.
 - Problem reports open at once, and can be sent by email.
 - Review's answer buttons are always in view, and playlists fit a phone's screen.
 - Adding cards with no meaning asks first.

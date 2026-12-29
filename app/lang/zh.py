@@ -29,6 +29,14 @@ def last_neutral(reading):
     return " " in (reading or "") and last == last.translate(TONES)
 
 
+def new_posseg():
+    import jieba
+    import jieba.posseg
+    jieba.setLogLevel(logging.WARNING)
+    jieba.initialize()  # (its word list, else read at the first line)
+    return jieba.posseg
+
+
 class Chinese(Language):
     code = "zh"
     name = "Chinese"
@@ -36,17 +44,13 @@ class Chinese(Language):
     script = re.compile(r"[一-鿿㐀-䶿]")
     reading_name = "Pinyin"
 
-    def __init__(self, dict_dir, extra_dir=None):
-        super().__init__(dict_dir, extra_dir)
-        import jieba
-        import jieba.posseg
-        jieba.setLogLevel(logging.WARNING)
-        self.posseg = jieba.posseg
-        from pypinyin import Style, pinyin
-        self._pinyin, self._style = pinyin, Style.TONE
+    @property
+    def posseg(self):
+        return self.tool(new_posseg)
 
     def pinyin(self, text):
-        return [p[0] for p in self._pinyin(text, style=self._style, heteronym=False, errors=lambda x: [c for c in x])]
+        from pypinyin import Style, pinyin
+        return [p[0] for p in pinyin(text, style=Style.TONE, heteronym=False, errors=lambda x: [c for c in x])]
 
     def same_reading(self, a, b):
         """The same but for a last syllable said without its tone: gào sù, gào su."""

@@ -138,8 +138,11 @@ class Japanese(Language):
 
     def __init__(self, dict_dir, extra_dir=None):
         super().__init__(dict_dir, extra_dir)
-        self.tagger = new_tagger()
         self._usual = {}
+
+    @property
+    def tagger(self):
+        return self.tool(new_tagger)
 
     @classmethod
     def tool_files(cls):

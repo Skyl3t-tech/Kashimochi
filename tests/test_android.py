@@ -272,7 +272,7 @@ class LanguagesWithoutNativeTest(unittest.TestCase):
         from lang import ja
         from lang.ja_janome import Tagger
         J = ja.Japanese.__new__(ja.Japanese)
-        J.tagger = Tagger()
+        J._tool = (Tagger(),)
         segs = J.analyze("私は正義の味方")
         words = [s for s in segs if s.get("w")]
         self.assertTrue(any(s["t"] == "正義" and s.get("rb") for s in segs), segs)
@@ -280,8 +280,6 @@ class LanguagesWithoutNativeTest(unittest.TestCase):
 
     def test_korean_without_kiwi(self):
         code = ("import sys; sys.modules['kiwipiepy'] = None\n"
-                "import lang.base\n"
-                "lang.base.Language.__init__ = lambda self, *a, **k: None\n"
                 "from lang.ko import Korean\n"
                 "K = Korean('.')\n"
                 "segs = K.analyze('사랑해 너를')\n"

@@ -30,15 +30,17 @@ class Language:
         self.dict_path = Path(dict_dir) / f"{self.code}.db"
         self.extra_path = Path(extra_dir) / f"{self.code}-extra.db" if extra_dir else None
         self._local = threading.local()
-        self._facts, self._forms, self._stamp, self._checked = {}, {}, None, -1.0
-        self._lock = threading.RLock()
+        self._facts, self._forms, self._best, self._stamp, self._checked = {}, {}, {}, None, -1.0
+        self._lock, self._tool, self._tool_lock = threading.RLock(), None, threading.Lock()
 
-    @classmethod
-    def reader(cls, dict_dir, extra_dir=None):
-        """The dictionary files only (dict_info), without the tokenizer, which takes seconds to load from a hard disk."""
-        out = cls.__new__(cls)
-        Language.__init__(out, dict_dir, extra_dir)
-        return out
+    def tool(self, make):
+        """The tokenizer, loaded when a text first needs it: from a hard disk that takes seconds, and the library or the
+        dictionaries' list don't need it."""
+        if self._tool is None:
+            with self._tool_lock:
+                if self._tool is None:
+                    self._tool = (make(),)
+        return self._tool[0]
 
     @classmethod
     def tool_files(cls):
@@ -141,10 +143,11 @@ class Language:
         if now != self._stamp:
             self._facts.clear()
             self._forms.clear()
+            self._best.clear()
             self._stamp = now
 
     def facts(self, lemmas):
-        """{lemma: (zipf, whether a dictionary has it, the rank of its best entry or None)}, kept in memory.
+        """{lemma: (zipf, whether a dictionary has it)}, kept in memory.
         All the words are asked for at once, each answer in one row: sqlite lets the other threads run at every row, and
         with several of them busy, a song's 200 words asked for one by one took 20 s instead of 0.01 (29 Dec)."""
         with self._lock:
@@ -156,9 +159,8 @@ class Language:
                 common = self._ask(self.dict_path, "SELECT group_concat(word || char(31) || zipf, char(30)) FROM freq "
                                                    "WHERE word IN ({})", {k for w in new for k in self.freq_keys(w)})
                 for w in new:
-                    mine = [ranks[f] for f in self.spellings(w) if f in ranks]
                     z = next((float(common[k]) for k in self.freq_keys(w) if float(common.get(k) or 0)), 0.0)
-                    self._facts[w] = (z, bool(mine) or any(f in extra for f in self.spellings(w)), min(mine) if mine else None)
+                    self._facts[w] = (z, any(f in ranks or f in extra for f in self.spellings(w)))
             return {w: self._facts[w] for w in lemmas}
 
     def _ranks(self, path, forms):
@@ -187,6 +189,9 @@ class Language:
 
     def in_script(self, text):
         return bool(self.script.search(text or ""))
+
+    def ready(self, lemmas):
+        """Before is_noise on many words: what it needs to know of them, asked for at once."""
 
     def is_noise(self, lemma):
         return bool(NOISE.match(lemma)) or not self.in_script(lemma)

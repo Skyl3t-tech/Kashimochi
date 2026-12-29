@@ -10,6 +10,7 @@ from unittest import mock
 import kmtest
 import scoring
 from infra import warm
+from lang.base import Language
 from lang.en import English
 
 WORDS = {"dream": (0, 5.1), "over": (-1, 5.9), "London": (3, 0), "night": (2, 5.6)}
@@ -51,7 +52,7 @@ class WordFacts(unittest.TestCase):
             {"k": f"word{chr(97 + i % 26)}{chr(97 + i // 26)}", "p": "noun"}]}]} for i in range(300)]
         with mock.patch.object(English, "_ask", side_effect=English._ask) as ask:
             first = scoring.pick(self.L, lines, {}, set())
-            self.assertLessEqual(ask.call_count, 3)
+            self.assertLessEqual(ask.call_count, 4)
             ask.reset_mock()
             self.assertEqual(scoring.pick(self.L, lines, {}, set()), first)
             scoring.known_share(self.L, lines, {}, set())
@@ -62,13 +63,16 @@ class WordFacts(unittest.TestCase):
         make(self.dir / "en.db", {**WORDS, "sakura": (0, 3.0)})
         os.utime(self.dir / "en.db", (1, 1))
         self.L._checked = -1.0  # (looked at twice a second at most)
-        self.assertEqual(self.L.facts(["sakura"])["sakura"], (3.0, True, 0))
+        self.assertEqual(self.L.facts(["sakura"])["sakura"], (3.0, True))
 
-    def test_the_start_loads_no_tokenizer(self):
+    def test_the_start_and_the_library_load_no_tokenizer(self):
         kmtest.app()
         from features.settings import api
-        with mock.patch.object(api.languages, "get", side_effect=AssertionError("a tokenizer at the start")):
+        with mock.patch.object(Language, "tool", side_effect=AssertionError("a tokenizer")):
             api.dict_infos()
+            lines = [{"idx": 0, "segs": [{"t": "夢", "w": [{"k": "夢", "p": "noun"}]}]}]
+            for L in api.languages.LANGUAGES.values():  # the library's "% of words known"
+                scoring.known_share(L(self.dir), lines, {}, set())
 
     def test_reading_ahead_skips_what_isnt_there(self):
         f = self.dir / "a.bin"
