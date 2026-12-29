@@ -44,18 +44,22 @@ function pageWait(p) {
   return new Promise(res => {
     const seen = new MutationObserver(() => done());
     const show = setTimeout(() => {
-      const el = document.createElement('div'), r = main.getBoundingClientRect();
       if (document.getElementById('splash')) return;  // the loading screen is still there
+      const el = document.createElement('div');
       el.id = 'page-wait'; el.setAttribute('role', 'status');
-      Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
       el.innerHTML = mochiSign(); el.querySelector('.sp-txt').textContent = tr('Loading');
-      document.body.appendChild(el);
+      document.body.appendChild(el); place();
     }, PAGE_WAIT.ms);
+    function place() {  // over the page only: the menu stays in use
+      const el = document.getElementById('page-wait'), r = main.getBoundingClientRect();
+      if (el) Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    }
+    addEventListener('resize', place);
     function done() {
-      clearTimeout(show); seen.disconnect(); res();
+      clearTimeout(show); seen.disconnect(); removeEventListener('resize', place); res();
       if (n === PAGE_WAIT.n) document.getElementById('page-wait')?.remove();
     }
     seen.observe(main, { childList: true });
-    p.then(done, done);
+    p.finally(done);  // (not then(done, done): a page's error still has to reach the log and Mochi, app.js)
   });
 }

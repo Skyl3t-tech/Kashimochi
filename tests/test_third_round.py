@@ -47,6 +47,12 @@ class ThirdRound(unittest.TestCase):
             for sel in re.findall(r"""\$\$?\((['"`])\[(data-[a-z]+)[^'"`]*\1\)""", f.read_text(encoding="utf-8")):
                 self.assertNotIn(sel[1], own, f"{f.name}: say where, $$('#main [{sel[1]}]')")
 
+    def test_a_pages_error_still_reaches_the_log(self):
+        """The loading sign waits for a page without swallowing its error (then(done, done) did)."""
+        js = (kmtest.ROOT / "app" / "web" / "parts" / "splash.js").read_text(encoding="utf-8")
+        self.assertIn("p.finally(done)", js)
+        self.assertNotRegex(js, r"p\.(then\([^)]*,|catch\()")
+
     def test_no_button_ends_in_dots(self):
         web = kmtest.ROOT / "app" / "web"
         bad = [f"{f.name}: {m[-60:]}" for d in ("pages", "parts", "party") for f in (web / d).glob("*.js")
